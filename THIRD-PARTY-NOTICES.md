@@ -376,9 +376,9 @@ stated; election does not alter your rights under the other arms.
 | libm | 0.2.16 | Copyright (c) 2018 Jorge Aparicio and the third-party copyright notices preserved verbatim in `licenses/libm.txt` |
 | qrcodegen | 1.8.0 | Copyright (c) Project Nayuki. The complete upstream MIT notice is preserved in `licenses/qrcodegen.txt` |
 | radium | 0.7.0 | Copyright (c) 2019 kneecaw (Nika Layzell) |
-| rquickjs | 0.14.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
-| rquickjs-core | 0.14.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
-| rquickjs-sys | 0.14.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
+| rquickjs | 0.15.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
+| rquickjs-core | 0.15.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
+| rquickjs-sys | 0.15.0 | Copyright (c) 2020 Mees Delzenne; Copyright (c) 2025 Rquickjs Contributors (licenses/rquickjs.txt) |
 | simd-adler32 | 0.3.9 | (c) 2021 Marvin Countryman |
 | tap | 1.0.1 | Copyright (c) 2017 Elliot Linder |
 | wyz | 0.5.1 | Copyright (c) 2018 myrrlyn (Alexander Payne) |
