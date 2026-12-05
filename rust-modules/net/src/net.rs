@@ -1185,6 +1185,11 @@ mod loopback_pms {
     fn ring_provider_once() {
         static ONCE: Once = Once::new();
         ONCE.call_once(|| {
+            // rustls deprecates the *ring* provider because it has no post-quantum
+            // key exchange, but it is the only provider this crate enables
+            // (`ring`, not `aws_lc_rs`), and rustls keeps calling it itself under
+            // the same scoped allow. Switching to aws-lc-rs is a separate change.
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
         });
     }
