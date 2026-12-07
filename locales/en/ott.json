@@ -225,30 +225,37 @@
     "description": "Hint inside a populated protected text-entry field. Never contains the secret value."
   },
   "ott.home_network.title": {
+    "translate": false,
     "value": "Home & network",
     "description": "Shared Classic and Modern Settings action opening the optional OTT Home companion app."
   },
   "ott.home_network.detail": {
+    "translate": false,
     "value": "Open the separately installed OTT Home app",
     "description": "Optional companion application; no Home Assistant credentials are stored by the native player."
   },
   "ott.home_network.busy": {
+    "translate": false,
     "value": "A Home launch request is already in progress",
     "description": "No automatic retry is performed while the earlier platform request is unresolved."
   },
   "ott.home_network.opening": {
+    "translate": false,
     "value": "Requesting OTT Home…",
     "description": "One launch request is in progress; foreground display is not confirmed."
   },
   "ott.home_network.requested": {
-    "value": "Home launch requested; screen change is not confirmed",
-    "description": "Platform accepted the request only. Do not translate this as application startup confirmed."
+    "translate": false,
+    "value": "The TV accepted the request to open OTT Home.",
+    "description": "Acknowledgment of the launch request from the platform."
   },
   "ott.home_network.rejected": {
-    "value": "OTT Home launch rejected; check that the companion app is installed",
+    "translate": false,
+    "value": "OTT Home launch rejected. Check that the companion app is installed.",
     "description": "Platform explicitly rejected the request. The optional companion must be installed separately."
   },
   "ott.home_network.unavailable": {
+    "translate": false,
     "value": "OTT Home is unavailable in the current context",
     "description": "No platform acceptance is available; source/owner, kiosk, background state or platform support may prevent this action."
   }

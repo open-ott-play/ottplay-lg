@@ -15,6 +15,9 @@ never place it in the dashboard, a player profile, an IPK or version control.
 The selected UI operations do not limit what the raw HA token can do, which is
 why it stays on the server. Restart the bridge to apply a configuration change.
 
+For an all-English dashboard, use English entity, action and app display labels
+in the gateway configuration. OTT Home displays those labels verbatim.
+
 ```sh
 OTT_HOME_CONFIG=/private/path/config.json node server.cjs
 ```

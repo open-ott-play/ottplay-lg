@@ -244,6 +244,7 @@ fn settings_view_text(view: &mut OttView, cx: &LocaleContext) {
 }
 
 fn view_in(mut view: OttView, cx: &LocaleContext) -> OttView {
+    if view.page_id == super::smart_home::PAGE { return view; }
     settings_view_text(&mut view, cx);
     sleep_view_text(&mut view, cx);
     show_progress_view_text(&mut view, cx);

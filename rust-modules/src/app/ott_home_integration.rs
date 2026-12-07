@@ -102,7 +102,7 @@ fn address(runtime: &Runtime, app: &App) -> Option<Address> {
     let owner = runtime.reply?;
     (runtime.loaded
         && !runtime.saving
-        && runtime.page == "settings"
+        && matches!(runtime.page, "settings" | smart_home::PAGE)
         && app.running
         && playback_allowed(app)
         && !app.pages.nav.suspended
@@ -314,6 +314,32 @@ mod tests {
         assert!(
             !entry(&runtime).enabled,
             "strict item pin cannot launch another application"
+        );
+    }
+    #[test]
+    fn home_entry_and_launch_feedback_stay_in_english_on_a_russian_player() {
+        use plx_platform::i18n::{self, msg, Preference};
+
+        let _locale = i18n::language_on_this_thread_for_test(Preference::Ru);
+        let runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
+        let row = entry(&runtime);
+        assert_eq!(row.title, "Home & network");
+        assert_eq!(row.detail, "Open the separately installed OTT Home app");
+        assert_eq!(
+            [
+                msg::ott_home_network_busy(),
+                msg::ott_home_network_opening(),
+                msg::ott_home_network_requested(),
+                msg::ott_home_network_rejected(),
+                msg::ott_home_network_unavailable(),
+            ],
+            [
+                "A Home launch request is already in progress",
+                "Requesting OTT Home…",
+                "The TV accepted the request to open OTT Home.",
+                "OTT Home launch rejected. Check that the companion app is installed.",
+                "OTT Home is unavailable in the current context",
+            ],
         );
     }
     #[test]
@@ -565,7 +591,19 @@ mod tests {
     fn actual_cancelled_completion_republishes_enabled_home_row_without_stale_status() {
         let _serial = plx_base::testlock::serial();
         for reply in [true, false] {
-            let (app, mut runtime) = mounted_settings();
+            let (mut app, mut runtime) = mounted_settings();
+            runtime.clock_sample = Some(
+                plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap(),
+            );
+            let open = runtime
+                .view()
+                .rows
+                .into_iter()
+                .find(|row| row.title == "Smart Home")
+                .expect("Smart Home Settings entry")
+                .action;
+            handle_action(&mut runtime, &mut app, open).unwrap();
+            assert_eq!(runtime.page, smart_home::PAGE);
             let original = address(&runtime, &app).unwrap();
             let (send, _) = runtime.home_integration.prepare(original).unwrap();
             runtime.home_integration.retire();

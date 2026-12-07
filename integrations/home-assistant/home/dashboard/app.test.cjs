@@ -171,14 +171,14 @@ test("real client refresh cannot overwrite failed or throwing host-close feedbac
         u.windowEvents.keydown({ keyCode: 461, preventDefault() {} });
         const message =
             "Return to OTT is unavailable. Open OTT from the TV launcher.";
-        assert.equal(u.elements.connection.textContent, "Connecting…");
+        assert.equal(u.elements.connection.textContent, "Home connected");
         assert.equal(u.elements["home-message"].textContent, message);
         reply();
         assert.equal(u.elements.connection.textContent, "Home connected");
         assert.equal(u.elements["home-message"].textContent, message);
         u.nav[2].onclick();
         u.nav[0].onclick();
-        assert.equal(u.elements.connection.textContent, "Connecting…");
+        assert.equal(u.elements.connection.textContent, "Home connected");
         assert.equal(u.elements["home-message"].textContent, message);
         reply();
         assert.equal(u.elements["home-message"].textContent, message);
@@ -705,4 +705,44 @@ test("oversized latest save removes previous remembered key before a reload", as
     const fresh = persistentUI(db); await settle();
     assert.equal(fresh.requests.length, 0);
     fresh.windowEvents.pagehide();
+});
+
+test("ready snapshots preserve navigation and text input focus after an earlier item refresh", () => {
+    for (const destination of ["navigation", "connection input"]) {
+        const u = ui();
+        const model = { version: 1, entities: [], actions: [{ id: "light", label: "Light" }], apps: [] };
+        u.render({ status: "ready", model });
+        u.elements.actions.children[0].focus();
+        u.render({ status: "ready", model });
+        const target = destination === "navigation" ? u.nav[2] : u.elements.base;
+        if (destination === "connection input") u.nav[3].onclick();
+        target.focus();
+        u.render({ status: "ready", model });
+        assert.equal(u.doc.activeElement, target, destination);
+    }
+});
+
+test("real client routine polling retains cards and focus but cannot dispatch while pending", () => {
+    const u = ui({}, true);
+    u.elements.base.value = "https://gateway.example";
+    u.elements.key.value = "x".repeat(32);
+    u.elements["connection-form"].onsubmit({ preventDefault() {} });
+    const model = { version: 1, entities: [{ id: "room", label: "Room", state: "20", kind: "temperature" }], actions: [{ id: "light", label: "Light" }], apps: [] };
+    u.requests.at(-1).done(null, { text: JSON.stringify(model) });
+    const card = u.elements.actions.children[0]; card.focus();
+    const [timerId, timer] = [...u.timers].find(([, item]) => item.ms === 15000);
+    u.timers.delete(timerId); timer.fn();
+    assert.equal(u.elements.actions.children[0], card);
+    assert.equal(u.elements.entities.children.length, 1);
+    assert.equal(u.doc.activeElement, card);
+    assert.equal(card.getAttribute("aria-disabled"), "true");
+    const count = u.requests.length; card.onclick(); assert.equal(u.requests.length, count);
+    u.requests.at(-1).done(null, { text: JSON.stringify(model) });
+    assert.equal(u.doc.activeElement.getAttribute("data-item"), "action:light");
+    assert.equal(u.elements.actions.children[0].disabled, false);
+    const [nextId, next] = [...u.timers].find(([, item]) => item.ms === 15000);
+    u.timers.delete(nextId); next.fn();
+    u.requests.at(-1).done("TIMEOUT");
+    assert.equal(u.elements.actions.children.length, 0);
+    assert.equal(u.elements.entities.children.length, 0);
 });

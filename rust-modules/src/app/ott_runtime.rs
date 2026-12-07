@@ -46,6 +46,8 @@ mod guide_projection;
 mod hosted_epg_settings;
 #[path = "ott_home_integration.rs"]
 mod home_integration;
+#[path = "ott_smart_home.rs"]
+mod smart_home;
 #[path = "ott_live_hud.rs"]
 mod live_hud;
 #[path = "ott_live_label.rs"]
@@ -751,6 +753,7 @@ pub(super) struct Runtime {
     multiview_local_profile_epoch: u64,
     system_tv: system_tv::State,
     home_integration: home_integration::State,
+    smart_home: smart_home::State,
     settings_groups: settings_groups::State,
     classic_navigation: classic_navigation::State,
     auth_return: auth_return::State,
@@ -1267,6 +1270,7 @@ impl Runtime {
             multiview_authority_epoch: 1,
             multiview_local_profile_epoch: 1,
             home_integration: home_integration::State::default(),
+            smart_home: smart_home::State::default(),
             settings_groups: settings_groups::State::default(),
             classic_navigation: classic_navigation::State::default(),
             auth_return: auth_return::State::default(),
@@ -2267,6 +2271,7 @@ impl Runtime {
     }
     fn suspend_with_retry_reason(&mut self, app: &mut App, reason: continuity_diagnostics::Reason) {
         home_integration::suspend(self);
+        smart_home::retire(self);
         self.remote.suspend_notifications();
         self.failed_playback = None;
         // Reset at the actual lifecycle edge, even if no frame is rendered
@@ -3368,6 +3373,7 @@ impl Runtime {
     }
 
     fn raw_view(&self) -> OttView {
+        if let Some(view) = smart_home::view(self) { return view; }
         if let Some(view) = multiview_local_menu::view(self) { return view; }
         if let Some(view) = vportal_quality::view(self) {
             return view;
@@ -3728,7 +3734,7 @@ impl Runtime {
                 }
                 item
             })
-            .chain(std::iter::once(home_integration::entry(self)))
+            .chain(std::iter::once(smart_home::entry(self)))
             .chain(std::iter::once(multiview_local_menu::entry(self)))
             .collect(),
             _ => {
@@ -7033,6 +7039,7 @@ fn tick_with_start(
     runtime.refresh_plex_sources();
     companion_adapter::tick(&mut runtime, app);
     home_integration::tick(&mut runtime, app);
+    smart_home::tick(&mut runtime, app);
     runtime.observe_live_health(app);
     if !runtime.multiview_local.active() { runtime.reconcile_failure(app); }
     if let Err(error) = kiosk_capture::tick(&mut runtime, app) {
@@ -7165,6 +7172,7 @@ fn tick_with_start(
                 let navigates = match &action {
                     action
                         if settings_groups::presentation_action(&runtime, action)
+                            || smart_home::presentation_action(&runtime, action)
                             || interface_mode::presentation_action(&runtime, action)
                             || matches!(action, OttAction::EditSetting(key) if key.starts_with("localmv."))
                             || (runtime.page == "multiview-local" && matches!(action, OttAction::Back))
@@ -7497,6 +7505,9 @@ fn handle_action(
     // Cancelling pending Home work is neither navigation nor a new effect.
     // Do it before Back handlers or refusal gates can return without a tick.
     home_integration::cancel_on_back(runtime, &selected);
+    if runtime.page == smart_home::PAGE && matches!(selected, OttAction::Back) {
+        smart_home::retire(runtime);
+    }
     if let Some(result) = boot_resume::back(runtime, app, &selected) {
         return result;
     }
@@ -7549,7 +7560,7 @@ fn handle_action(
     }
     // This inner picker owns Back even when the catalogue is a Player modal.
     // It still passes the ordinary policy gates before retiring its resources.
-    if !(matches!(runtime.page, "vportal-quality" | "multiview-local") && matches!(&selected, OttAction::Back)) {
+    if !(matches!(runtime.page, "vportal-quality" | "multiview-local" | smart_home::PAGE) && matches!(&selected, OttAction::Back)) {
         if let Some(result) = menu_settings::back(runtime, app, &selected) {
             return result;
         }
@@ -7606,6 +7617,9 @@ fn handle_action(
         matches!(&selected, OttAction::EditSetting(key) if key.starts_with("settings.open:"));
     if !home_group_navigation {
         home_integration::before_action(runtime, &selected);
+    }
+    if let Some(result) = smart_home::action(runtime, app, &selected) {
+        return result;
     }
     if let OttAction::VolumeStep(direction) = &selected {
         return desktop_input::volume_step(runtime, app, *direction);
@@ -8225,6 +8239,9 @@ fn handle_action(
                 }
                 if runtime.pending_editor_save.is_some() {
                     return Err("Another editor save is in progress");
+                }
+                if let Some(result) = smart_home::submit(runtime, app, &key, &value) {
+                    return result;
                 }
                 if key.starts_with("organization.") {
                     return runtime.submit_organization(&request, &value);
