@@ -1,7 +1,7 @@
 /* Original portable TV dashboard. No Home Assistant credentials or direct HA API. */
 (function () {
     "use strict";
-    var api = window.OTTHome, activeTab = "home", latest = null, connected = false, tcpHandle = null, tcpTimer = null, tcpGeneration = 0, rememberedFocus = null, lastProbe = null, closeFeedback = "";
+    var api = window.OTTHome, activeTab = "home", latest = null, connected = false, tcpHandle = null, tcpTimer = null, tcpGeneration = 0, rememberedFocus = null, renderedModel = null, lastProbe = null, closeFeedback = "";
     var platform = window.OTTHomeWebOS.create(window);
     platform.installClose();
     function byId(id) { return document.getElementById(id); }
@@ -18,12 +18,21 @@
         catch (ignored) { text("host-message", "The TV host could not launch this source."); }
     }
     function render(state) {
-        var ready = state.status === "ready", model = state.model, focused = document.activeElement && document.activeElement.getAttribute("data-item"), elements = byId("entities"), actions = byId("actions"), apps = byId("launchers"), i, row, card, button, candidates;
+        var ready = state.status === "ready", model = state.model, refreshing = state.status === "loading" && model && renderedModel, focused = document.activeElement && document.activeElement.getAttribute("data-item"), elements = byId("entities"), actions = byId("actions"), apps = byId("launchers"), i, row, card, button, candidates;
         connected = ready; latest = ready ? model : null;
         if (focused) rememberedFocus = focused;
-        text("connection", ready ? "Home connected" : state.status === "loading" ? "Connecting…" : state.status === "acting" ? "Sending action…" : state.status === "unconfigured" ? "Connection required" : state.status === "cancelled" ? "Disconnected" : "Home unavailable");
+        else if (document.activeElement && document.activeElement !== document.body) rememberedFocus = null;
+        text("connection", ready || refreshing ? "Home connected" : state.status === "loading" ? "Connecting…" : state.status === "acting" ? "Sending action…" : state.status === "unconfigured" ? "Connection required" : state.status === "cancelled" ? "Disconnected" : "Home unavailable");
         text("home-message", closeFeedback || (ready ? (model.entities.length ? "Status from your configured home devices." : "No status devices configured on your gateway.") : state.status === "loading" ? "Loading home status…" : state.status === "acting" ? "Waiting for the gateway…" : "Home status unavailable. Check the Connection tab."));
+        // Keep a healthy snapshot stable during polling, but never authorize
+        // actions until the current request has returned a validated snapshot.
+        if (refreshing) {
+            candidates = document.querySelectorAll("[data-item]");
+            for (i = 0; i < candidates.length; i++) candidates[i].setAttribute("aria-disabled", "true");
+            return;
+        }
         clear(elements); clear(actions); clear(apps);
+        renderedModel = ready ? model : null;
         if (!ready) return;
         for (i = 0; i < model.entities.length; i++) {
             row = model.entities[i]; card = node("div", "card"); card.appendChild(node("span", "label", row.label));

@@ -1013,6 +1013,19 @@ pub fn request_ca_bundle_evidence(
         Tls::CaBundle(bundle), None, false, TlsFallback::Disabled, &SinkMode::Buffer)
 }
 
+/// One bounded HTTPS request using the shipped public roots, or platform
+/// roots when the bundle is absent. Redirect and trust fallbacks are disabled.
+pub fn request_strict_https(
+    url: &str, headers: &[String], verb: &str, body: Option<&[u8]>,
+    timeouts: Timeouts, max_body: usize,
+) -> Option<Resp> {
+    if !url.starts_with("https://") { return None; }
+    let bundle = shipped_ca_bundle(plx_base::paths::app_dir());
+    let tls = bundle.as_deref().map_or(Tls::Ca, Tls::CaBundle);
+    request_tls_sink(url, headers, verb, body, timeouts, false, Some(max_body),
+        tls, None, false, TlsFallback::Disabled, &SinkMode::Buffer).ok()
+}
+
 /// Test-only override of the CA trust root `request_result` verifies against — see that
 /// function's doc. Process-global rather than thread-local: `auth::race_batch` dials each
 /// candidate on a real worker thread (`task::spawn_small`), which a thread-local would never see.

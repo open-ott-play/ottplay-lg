@@ -41,6 +41,26 @@ panel and blocks entry during kiosk/standby. That adapter and its native-shell
 asset staging must be delivered with the matching player build. Serving these
 files alone does not add a menu item to an older installed player.
 
+## Smart Home in OTTPlay Native on LG
+
+Start OTTPlay normally and open **Settings → Smart Home** in Classic or
+Modern. Set the **Gateway HTTPS address** to the origin of the running OTT
+Home bridge, then enter its **Gateway client access key**. Home status and
+the gateway's configured controls appear after the first successful read.
+Use **Refresh home status** when you want a new reading. Controls require
+recent readings and become available again after a successful refresh.
+
+Use **Back to Settings** to leave Smart Home and continue with the same
+player. The address and client key live in this running player session.
+**Disconnect** drops the key. The Home Assistant token stays on the gateway.
+OTTPlay sends one action request per selection, then refreshes the readings
+after the gateway acknowledges it. Back or Disconnect discards a late reply.
+An action already on its way to the gateway may still reach the device. After
+an uncertain result, check the device before choosing the action again.
+
+**Open OTT Home companion** opens the separately installed dashboard, where
+the **Network** tab offers the manual network checks.
+
 ## LG package, without root
 
 With the webOS CLI installed, choose a **new** output directory:
@@ -62,7 +82,7 @@ admitted file identity, and stage files are created exclusively. This excludes
 adjacent private files and symlink targets; it does not redact secrets manually
 inserted into one of the five public runtime assets.
 
-Install the generated `com.openottplay.home_1.0.0_all.ipk` through your existing
+Install the generated `com.openottplay.home_1.0.1_all.ipk` through your existing
 Developer Mode/Dev Manager workflow. It is a **separate optional app**, OTTPlay
 Home; it does not overwrite OTTPlay Native or install the global Home interceptor.
 Developer Mode still requires renewal. The optional JavaScript service uses the
@@ -94,7 +114,7 @@ No real network benchmark, TCP probe, HA action or TV operation is part of the
 offline tests. To check the components locally:
 
 ```sh
-node --test dashboard/*.test.cjs bridge/server.test.cjs package-webos.test.cjs
+node --test dashboard/*.test.cjs bridge/server.test.cjs package-webos.test.cjs network-service/test.cjs
 ```
 
 The Home Assistant startup/renewal tooling is in the parent directory. Keep an

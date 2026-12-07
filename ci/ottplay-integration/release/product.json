@@ -4,6 +4,5 @@
   "application_id": "com.openottplay.player.native",
   "version": "0.4.34",
   "notes": "ci/ottplay-integration/release/notes/v0.4.34.md",
-  "audit": "ci/ottplay-integration/release/audits/v0.4.34.md",
-  "notes_contract": "standalone-native-v1"
+  "audit": "ci/ottplay-integration/release/audits/v0.4.34.md",  "notes_contract": "standalone-native-v1"
 }

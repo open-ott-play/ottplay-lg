@@ -5,7 +5,7 @@ pub(super) fn applies(view: &OttView) -> bool {
     // Root and grouped draft pages share "settings". Real text editors are
     // excluded by their owner; provider setup/catalogue pages stay unchanged.
     !view.rows.is_empty() && matches!(view.page_id.as_str(),
-        "settings" | "interface-mode" | "osd-opacity" | "permanent-clock"
+        "settings" | "smart-home" | "interface-mode" | "osd-opacity" | "permanent-clock"
         | "classic-page-size" | "classic-list-position" | "classic-list-arrows"
         | "numeric-seek-step" | "classic-show-number" | "classic-show-name"
         | "classic-show-program" | "classic-show-progress" | "classic-show-description" | "menu-items")

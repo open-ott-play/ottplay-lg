@@ -764,6 +764,7 @@ impl OttScreen {
         // the active catalog rather than refresh a choice on this page.
         let static_settings = matches!(snapshot.page_id.as_str(),
             "settings" | "interface-mode" | "osd-opacity" | "permanent-clock" | "classic-page-size" | "classic-list-position" | "classic-list-arrows" | "numeric-seek-step" | "classic-show-number" | "classic-show-name" | "classic-show-program" | "classic-show-progress" | "classic-show-description" | "menu-items" | "torrent-settings" | "torrent-configure" | "sleep-timer" | "m3u-media-links")
+            || snapshot.page_id == "smart-home"
             || snapshot.page_id.strip_prefix("profile-setup:").is_some()
             || snapshot.page_id.starts_with("vportal-quality:");
         let owner_back = !self.browse && snapshot.rows.iter().any(|row| row.enabled && match
@@ -776,6 +777,7 @@ impl OttScreen {
                     .and_then(|rest| rest.split_once(':')).is_some_and(|(nonce, command)| command == "back"
                         && nonce.parse::<u64>().ok().is_some_and(|value| value > 0 && value.to_string() == nonce)),
                 ("m3u-media-links", "m3u-media.back", OttAction::ShowProfiles) => true,
+                ("smart-home", "smart-home.back", OttAction::Back) => true,
                 ("torrent-settings" | "torrent-configure", "torrent.back", OttAction::EditSetting(key)) => key == "torrent.back",
                 _ => false,
             });
@@ -1093,6 +1095,14 @@ impl OttScreen {
     }
 
     fn editor_form(&mut self, opening: bool) {
+        if self.editor.as_ref().is_some_and(|editor| editor.return_page == "smart-home") {
+            plx_platform::i18n::render_in_english(|| self.editor_form_labels(opening));
+        } else {
+            self.editor_form_labels(opening);
+        }
+    }
+
+    fn editor_form_labels(&mut self, opening: bool) {
         self.form.table.set_classic_catalogue(false);
         self.form.table.set_classic_choices(false);
         let Some(editor) = &self.editor else { return; };

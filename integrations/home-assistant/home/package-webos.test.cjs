@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {stage}=require('./package-webos.cjs');
+const crypto=require('node:crypto');
 function fixture(fn){const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'ott-home-package-'));try{fn(root);}finally{fs.rmSync(root,{recursive:true,force:true});}}
 test('only declared credential-free dashboard assets enter stage, never adjacent private files',()=>fixture(root=>{
   const src=path.join(root,'assets');fs.mkdirSync(src);
@@ -83,5 +84,24 @@ test('input replacement between path admission and descriptor open cannot packag
       assert.throws(()=>stage({dashboard:src,out}));
       assert.equal(swapped,true);assert.equal(fs.existsSync(out),false);
     } finally {fs.openSync=originalOpen;}
+  }
+}));
+
+
+test('standalone Home app includes its GPL license and the manifest binds every staged file',()=>fixture(root=>{
+  const result=stage({out:path.join(root,'licensed-stage')});
+  const license=fs.readFileSync(path.join(__dirname,'LICENSE'));
+  assert.deepEqual(fs.readFileSync(path.join(result.app,'LICENSE')),license);
+  const manifest=JSON.parse(fs.readFileSync(path.join(result.root,'manifest.json')));
+  assert.equal(manifest.app,'com.openottplay.home');
+  assert.equal(manifest.service,null);
+  assert.deepEqual(manifest.files.map(file=>file.path).sort(),[
+    'app/LICENSE','app/app.js','app/appinfo.json','app/core.js','app/icon.png',
+    'app/index.html','app/style.css','app/webos-host.js',
+  ]);
+  assert.equal(new Set(manifest.files.map(file=>file.path)).size,manifest.files.length);
+  for(const file of manifest.files){
+    const actual=fs.readFileSync(path.join(result.root,file.path));
+    assert.equal(file.sha256,crypto.createHash('sha256').update(actual).digest('hex'),file.path);
   }
 }));

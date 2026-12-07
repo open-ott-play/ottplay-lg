@@ -62,6 +62,7 @@ function stage(options){
   const assets=ASSETS.map(name=>({name,bytes:readPublicFile(path.join(dashboard,name))}));
   for(const asset of assets)if(asset.bytes.length===0||asset.bytes.length>1024*1024)fail();
   const png=readPublicFile(icon);if(png.length>1024*1024||png.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')fail();
+  const license=readPublicFile(path.join(__dirname,'LICENSE'));if(license.length===0)fail();
   let serviceFiles;
   if(service){
     serviceFiles=SERVICE_FILES.map(name=>({name,bytes:readPublicFile(path.join(service,name))}));
@@ -98,7 +99,8 @@ function stage(options){
   verifyStage();fs.mkdirSync(app);
   for(const asset of assets)writeNew(path.join(app,asset.name),asset.bytes);
   writeNew(path.join(app,'icon.png'),png);
-  writeNew(path.join(app,'appinfo.json'),JSON.stringify({id:APP,version:'1.0.0',vendor:'OTTPlay',title:'OTTPlay Home',
+  writeNew(path.join(app,'LICENSE'),license);
+  writeNew(path.join(app,'appinfo.json'),JSON.stringify({id:APP,version:'1.0.1',vendor:'OTTPlay',title:'OTTPlay Home',
     type:'web',main:'index.html',icon:'icon.png',appDescription:'Optional home controls and manual network diagnostics',
     requiredPermissions:service?['networkconnection.query']:[],
     requiredACG:service?['network.query','application.launcher']:['application.launcher']},null,2)+'\n');
