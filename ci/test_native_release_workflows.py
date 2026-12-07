@@ -27,10 +27,18 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
         self.assertNotIn("--verify-graph", source)
         self.assertNotIn("continue-on-error:", source)
         self.assertNotRegex(source, r"(?m)^    if:")
-        self.assertIn("needs: [source, native, arm, release-contracts, renderer-replay, local-decoder-build, local-decoder-sessions, local-virtual-output]", body)
+        self.assertIn("needs: [source, native, arm, release-contracts, renderer-replay, local-decoder-build, local-decoder-sessions, local-virtual-output, harness]", body)
         native = body.split("  native:", 1)[1].split("\n  arm:", 1)[0]
         self.assertLess(native.index("uses: ./.github/actions/rust-toolchain"),
                         native.index("python3 scripts/lg-build.py check"))
+
+    def test_complete_player_harness_is_required_by_the_gate(self):
+        body = workflow("ci.yml")
+        harness, gate = body.split("  harness:\n", 1)[1].split("\n  gate:", 1)
+        self.assertIn("- run: python3 tests/test_harness.py", harness)
+        self.assertNotIn("continue-on-error", harness)
+        self.assertIn("HARNESS: ${{ needs.harness.result }}", gate)
+        self.assertIn('test "$HARNESS" = success', gate)
 
     def test_isolated_host_cache_resolves_to_the_actual_build_target(self):
         native = workflow("ci.yml").split("  native:\n", 1)[1].split("\n  renderer-replay:", 1)[0]
@@ -92,6 +100,10 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
         for tokens in commands:
             self.assertIn("OTT_PRODUCT_CONFIG=" + config, tokens,
                           "candidate packaging must not fall back to upstream release documents")
+        candidate = workflow("native-candidate.yml")
+        self.assertIn("CARGO_PROFILE_RELEASE_OPT_LEVEL: 'z'", candidate)
+        self.assertLess(candidate.index(" ipk-stage\n"), candidate.index("ci/check-build-budgets.py --binary "))
+        self.assertLess(candidate.index("ci/check-build-budgets.py --binary "), candidate.index(" ipk-pack\n"))
         source = workflow("ci.yml").split("  source:", 1)[1].split("\n  native:", 1)[0]
         self.assertIn("python3 ci/check-package.py --tracked --product-config " + config, source)
 
@@ -166,7 +178,7 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
         self.assertRegex(body, r"(?m)^  workflow_call:")
         self.assertIn("name: Release contracts", body)
         self.assertIn("ci.test_native_release_workflows", body)
-        self.assertIn("needs: [source, native, arm, release-contracts, renderer-replay, local-decoder-build, local-decoder-sessions, local-virtual-output]", body)
+        self.assertIn("needs: [source, native, arm, release-contracts, renderer-replay, local-decoder-build, local-decoder-sessions, local-virtual-output, harness]", body)
         self.assertIn('test "$RELEASE" = success', body)
 
     def test_renderer_replay_is_network_denied_complete_and_required(self):
@@ -232,7 +244,6 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
         self.assertIn("range(9)", generator)
         self.assertIn("timeout=45", generator)
         self.assertIn("fixture destination must be empty", generator)
-        self.assertIn('if index in (2, 6, 7):', generator)
         self.assertIn('"video_count": 9', generator)
         self.assertIn('"hls_objects": hls_objects', generator)
         self.assertIn("Fixture object escaped its source directory", body)
@@ -243,6 +254,8 @@ class NativeReleaseWorkflowContracts(unittest.TestCase):
         build = body.split("def build(", 1)[1].split("def verify(", 1)[0]
         self.assertLess(build.index("assert_source(ident)"), build.index('"BUILD.json"'))
         self.assertLess(qualification.index('"nine-sessions"'), qualification.index("assert_source(ident)"))
+        self.assertLess(qualification.index('runner.run("nine-live-hls", [binary, NINE_HLS_TEST'), qualification.index("assert_source(ident)"))
+        self.assertLess(qualification.index('runner.run("four-live-hls", [binary, GRID_TEST'), qualification.index("assert_source(ident)"))
         self.assertLess(qualification.index("assert_source(ident)"), qualification.index('"QUALIFIED.json"'))
 
     def test_virtual_output_is_owned_dependent_and_part_of_the_gate(self):

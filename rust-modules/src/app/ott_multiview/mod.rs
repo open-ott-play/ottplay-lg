@@ -81,6 +81,11 @@ pub(super) enum Issue {
     BackendRejected,
     BackendUnsupported,
 }
+impl Issue {
+    pub(super) fn token(self) -> &'static str {
+        slot_failure_token(slot_failure(self))
+    }
+}
 
 /// A per-slot failure that the UI may show alongside successful neighboring slots.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -114,7 +119,7 @@ pub(super) enum BackendIntent {
     },
 }
 
-pub(super) enum Effect {
+pub(super) enum SceneEffect {
     PrepareMetadata {
         ticket: ResolveTicket,
         work: SourceWork,
@@ -128,7 +133,7 @@ pub(super) enum Effect {
 
 pub(super) struct Transition {
     pub revision: plx_data::ott::multiview::Revisions,
-    pub effects: Vec<Effect>,
+    pub effects: Vec<SceneEffect>,
     pub issues: Vec<SlotIssue>,
 }
 
@@ -316,7 +321,7 @@ impl Coordinator {
         self.lifecycle = Lifecycle::Active;
         let scene = self.scene.as_ref().ok_or(Error::SceneInactive)?;
         let mut result = Transition::new(scene);
-        result.effects.push(Effect::Backend(BackendIntent::Layout {
+        result.effects.push(SceneEffect::Backend(BackendIntent::Layout {
             scene: scene_id,
             layout,
         }));
@@ -376,6 +381,20 @@ impl Coordinator {
             (self.source_id(row.handle).as_deref() == Some(id)).then_some(row.handle)
         })
     }
+    pub(super) fn live_recovery_source(&self, ticket: ResolveTicket) -> Option<SourceHandle> {
+        self.require_current_ticket(ticket).ok()?;
+        self.sources[ticket.slot().index()]
+    }
+
+    pub(super) fn ready_after_retirement(&self, ticket: ResolveTicket) -> bool {
+        let slot = ticket.slot();
+        self.lifecycle == Lifecycle::Active
+            && self.scene_id == Some(ticket.scene())
+            && self.tickets[slot.index()].is_none()
+            && self.stopping[slot.index()].is_none()
+            && self.scene.as_ref().is_some_and(|scene| scene.just_retired(ticket))
+    }
+
     pub fn local_step_source(
         &self,
         slot: SlotId,
@@ -450,11 +469,20 @@ impl Coordinator {
     }
 
     pub fn scene_status(&self, runtime: &Runtime) -> Option<SceneStatus> {
+        self.scene_status_with_local(runtime, &runtime.multiview_local)
+    }
+
+    pub(super) fn scene_status_with_local(
+        &self,
+        runtime: &Runtime,
+        local: &super::multiview_local::Driver,
+    ) -> Option<SceneStatus> {
         let scene = self.scene.as_ref()?;
         if !self.snapshot.as_ref()?.current_for(runtime) {
             return None;
         }
         let scene_token = self.scene_token.as_ref()?.clone();
+        let scene_id = self.scene_id?;
         let revisions = scene.revisions();
         let slots = scene
             .visible_slots()
@@ -462,6 +490,9 @@ impl Coordinator {
                 let (source_generation, request_generation) = scene.slot_revisions(slot).ok()?;
                 let source = self.sources[slot.index()];
                 let (status, error) = match scene.slot_status(slot).ok()? {
+                    _ if source.is_some() && local.recovering(scene_id, slot) => {
+                        ("starting", None)
+                    }
                     SlotStatus::Empty => ("empty", None),
                     SlotStatus::Resolving { .. } | SlotStatus::Resolved { .. } => {
                         ("starting", None)
@@ -532,7 +563,9 @@ impl Coordinator {
         let scene = self.scene.as_ref().ok_or(Error::SceneInactive)?;
         let (event_revision, slot) = match event {
             plx_appkit::multiview_chrome::Event::FocusSlot { revision, slot }
-            | plx_appkit::multiview_chrome::Event::ActivateSlot { revision, slot } => {
+            | plx_appkit::multiview_chrome::Event::ActivateSlot { revision, slot }
+            | plx_appkit::multiview_chrome::Event::OpenWindowChannels { revision, slot }
+            | plx_appkit::multiview_chrome::Event::OpenWindowMenu { revision, slot } => {
                 (revision, slot)
             }
         };
@@ -561,6 +594,15 @@ impl Coordinator {
                 self.ui_focused = slot;
                 self.focus(slot)
             }
+            plx_appkit::multiview_chrome::Event::OpenWindowChannels { .. }
+            | plx_appkit::multiview_chrome::Event::OpenWindowMenu { .. } => {
+                self.ui_focused = slot;
+                if scene.active_slot() == slot {
+                    Ok(Transition::new(scene))
+                } else {
+                    self.focus(slot)
+                }
+            }
         }
     }
 
@@ -583,9 +625,9 @@ impl Coordinator {
     /// Verify that a queued effect still belongs to the exact live scene/slot operation.
     /// Cancellation is the exception: its own already-raised token may retire an old worker
     /// after the coordinator has cleared that ticket, but it can never authorize another worker.
-    pub fn effect_current(&self, runtime: &Runtime, effect: &Effect) -> bool {
+    pub fn effect_current(&self, runtime: &Runtime, effect: &SceneEffect) -> bool {
         match effect {
-            Effect::PrepareMetadata { ticket, work } => {
+            SceneEffect::PrepareMetadata { ticket, work } => {
                 self.require_current_ticket(*ticket).is_ok()
                     && self
                         .snapshot
@@ -595,14 +637,14 @@ impl Coordinator {
                         .cancellation()
                         .load(std::sync::atomic::Ordering::Acquire)
             }
-            Effect::CancelResolve {
+            SceneEffect::CancelResolve {
                 ticket,
                 cancellation,
             } => {
                 cancellation.load(std::sync::atomic::Ordering::Acquire)
                     && self.tickets[ticket.slot().index()] != Some(*ticket)
             }
-            Effect::Backend(intent) => match intent {
+            SceneEffect::Backend(intent) => match intent {
                 BackendIntent::Layout { scene, layout } => {
                     self.lifecycle == Lifecycle::Active
                         && self.scene_id == Some(*scene)
@@ -763,7 +805,7 @@ impl Coordinator {
                     Transition::new(self.scene.as_ref().ok_or(Error::SceneInactive)?);
                 transition
                     .effects
-                    .push(Effect::PrepareMetadata { ticket, work });
+                    .push(SceneEffect::PrepareMetadata { ticket, work });
                 Ok(transition)
             }
             Err(error) => {
@@ -861,7 +903,7 @@ impl Coordinator {
         let mut transition = Transition::new(self.scene.as_ref().ok_or(Error::SceneInactive)?);
         transition
             .effects
-            .push(Effect::Backend(BackendIntent::Load {
+            .push(SceneEffect::Backend(BackendIntent::Load {
                 ticket,
                 input: authorized,
             }));
@@ -887,7 +929,7 @@ impl Coordinator {
                     self.stopping[slot.index()] = Some(ticket);
                     transition
                         .effects
-                        .push(Effect::Backend(BackendIntent::Stop { ticket }));
+                        .push(SceneEffect::Backend(BackendIntent::Stop { ticket }));
                 }
                 AdmissionOutcome::Unsupported | AdmissionOutcome::Rejected => {
                     self.scene
@@ -917,6 +959,16 @@ impl Coordinator {
         Ok(transition)
     }
 
+    pub(super) fn playback_failed(&mut self, ticket: ResolveTicket) -> Result<Transition, Error> {
+        self.require_current_ticket(ticket)?;
+        if self.stopping[ticket.slot().index()].is_some() {
+            return Err(Error::BackendPending);
+        }
+        let scene = self.scene.as_mut().ok_or(Error::SceneInactive)?;
+        scene.report_playback_failed(ticket)?;
+        Ok(Transition::new(scene))
+    }
+
     /// Publish only the exact admitted pipeline's transport state. Repeated
     /// requests are idempotent and stale tickets cannot change a successor.
     pub fn set_paused(&mut self, ticket: ResolveTicket, paused: bool) -> Result<Transition, Error> {
@@ -944,14 +996,14 @@ impl Coordinator {
         let mut transition = Transition::new(scene);
         transition
             .effects
-            .push(Effect::Backend(BackendIntent::Layout {
+            .push(SceneEffect::Backend(BackendIntent::Layout {
                 scene: scene_id,
                 layout,
             }));
         if scene.active_slot() != prior_focus {
             transition
                 .effects
-                .push(Effect::Backend(BackendIntent::Focus {
+                .push(SceneEffect::Backend(BackendIntent::Focus {
                     scene: scene_id,
                     slot: scene.active_slot(),
                 }));
@@ -971,7 +1023,7 @@ impl Coordinator {
         let mut transition = Transition::new(scene);
         transition
             .effects
-            .push(Effect::Backend(BackendIntent::Focus {
+            .push(SceneEffect::Backend(BackendIntent::Focus {
                 scene: scene_id,
                 slot,
             }));
@@ -1027,7 +1079,7 @@ impl Coordinator {
             (SlotStatus::Resolving { .. }, Some(ticket)) => {
                 if let Some(cancellation) = self.cancellations[slot.index()].take() {
                     cancellation.store(true, Ordering::Release);
-                    transition.effects.push(Effect::CancelResolve {
+                    transition.effects.push(SceneEffect::CancelResolve {
                         ticket,
                         cancellation,
                     });
@@ -1048,7 +1100,7 @@ impl Coordinator {
                 self.stopping[slot.index()] = Some(ticket);
                 transition
                     .effects
-                    .push(Effect::Backend(BackendIntent::Stop { ticket }));
+                    .push(SceneEffect::Backend(BackendIntent::Stop { ticket }));
             }
             (SlotStatus::Failed { .. } | SlotStatus::Unsupported { .. }, Some(ticket)) => {
                 self.scene
@@ -1091,7 +1143,7 @@ impl Coordinator {
                 SlotStatus::Resolving { .. } => {
                     if let Some(cancellation) = self.cancellations[index].take() {
                         cancellation.store(true, Ordering::Release);
-                        transition.effects.push(Effect::CancelResolve {
+                        transition.effects.push(SceneEffect::CancelResolve {
                             ticket,
                             cancellation,
                         });
@@ -1110,7 +1162,7 @@ impl Coordinator {
                         self.closing_slots[index] = true;
                         transition
                             .effects
-                            .push(Effect::Backend(BackendIntent::Stop { ticket }));
+                            .push(SceneEffect::Backend(BackendIntent::Stop { ticket }));
                     }
                 }
                 SlotStatus::Failed { .. } | SlotStatus::Unsupported { .. } => {
@@ -1211,7 +1263,7 @@ impl Coordinator {
         self.audio_pending = Some((scene_id, revision, owner));
         transition
             .effects
-            .push(Effect::Backend(BackendIntent::AudioOwner {
+            .push(SceneEffect::Backend(BackendIntent::AudioOwner {
                 scene: scene_id,
                 audio_revision: revision,
                 owner,
@@ -1219,7 +1271,7 @@ impl Coordinator {
         Ok(())
     }
 
-    fn require_current_ticket(&self, ticket: ResolveTicket) -> Result<(), Error> {
+    pub(super) fn require_current_ticket(&self, ticket: ResolveTicket) -> Result<(), Error> {
         let index = ticket.slot().index();
         if self.lifecycle != Lifecycle::Active
             || self.tickets[index] != Some(ticket)

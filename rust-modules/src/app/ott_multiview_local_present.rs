@@ -2,7 +2,7 @@
 use super::*;
 use plx_appkit::multiview_layout::RasterPlan;
 use plx_data::ott::multiview::{ResolveTicket, SlotId};
-use plx_gfx::gfx::video::{Matrix, Range, Texture};
+use plx_gfx::gfx::video::{DrawBatch, Matrix, Range, Texture};
 use plx_media::local_multiview::{ColorMatrix, ColorRange};
 use plx_platform::local_audio::{OwnerToken, Sink};
 
@@ -92,6 +92,46 @@ impl LeaseClose {
             .then(|| self.success.load(Ordering::Acquire))
     }
 }
+/// Each uploaded frame can contribute at most one successful draw.
+#[derive(Clone, Copy, Default)]
+struct RenderedFrames {
+    pending_pts_us: Option<i64>,
+    last_pts_us: Option<i64>,
+    count: u64,
+    last_draw_ms: Option<u64>,
+    intervals_ms: [u32; 32],
+    intervals_ge_250ms_count: u64,
+    lifetime_max_ms: Option<u64>,
+}
+impl RenderedFrames {
+    fn submitted(&mut self, now_ms: u64) {
+        if let Some(pts) = self.pending_pts_us.take() {
+            if let Some(previous) = self.last_draw_ms {
+                // count is the number of pictures already drawn; the second
+                // picture supplies the first interval.
+                let index = (self.count.saturating_sub(1) % self.intervals_ms.len() as u64) as usize;
+                let interval_ms = now_ms.saturating_sub(previous);
+                self.intervals_ms[index] = interval_ms.min(u64::from(u32::MAX)) as u32;
+                if interval_ms >= 250 {
+                    self.intervals_ge_250ms_count = self.intervals_ge_250ms_count.saturating_add(1);
+                }
+                self.lifetime_max_ms = Some(self.lifetime_max_ms.unwrap_or(0).max(interval_ms));
+            }
+            self.last_draw_ms = Some(now_ms);
+            self.count = self.count.saturating_add(1);
+            self.last_pts_us = Some(pts);
+        }
+    }
+
+    fn draw_intervals(&self) -> Option<(u32, u32)> {
+        let count = self.count.saturating_sub(1).min(self.intervals_ms.len() as u64) as usize;
+        if count == 0 { return None; }
+        let mut ordered = self.intervals_ms;
+        ordered[..count].sort_unstable();
+        Some((ordered[(count * 95).div_ceil(100) - 1], ordered[count - 1]))
+    }
+}
+
 pub(super) struct State {
     taken: bool,
     graphics_ready: bool,
@@ -99,13 +139,15 @@ pub(super) struct State {
     lease: Option<LeaseClose>,
     lease_failed: bool,
     textures: [Option<Texture>; 9],
-    tickets: [Option<ResolveTicket>; 9],
-    sizes: [(u32, u32); 9],
+    frame_tickets: [Option<ResolveTicket>; 9],
+    display_aspects: [f32; 9],
+    frames: [RenderedFrames; 9],
     plan: Option<RasterPlan>,
     sink: Option<Sink>,
     audio: Option<(SlotId, ResolveTicket, OwnerToken)>,
     serial: u64,
     error: Option<&'static str>,
+    audio_epoch: u64,
     pending_pcm: Option<(SlotId, ResolveTicket, plx_media::local_multiview::PcmChunk)>,
 }
 impl Default for State {
@@ -117,13 +159,15 @@ impl Default for State {
             lease: None,
             lease_failed: false,
             textures: std::array::from_fn(|_| None),
-            tickets: [None; 9],
-            sizes: [(0, 0); 9],
+            frame_tickets: [None; 9],
+            display_aspects: [0.0; 9],
+            frames: [RenderedFrames::default(); 9],
             plan: None,
             sink: None,
             audio: None,
             serial: 0,
             error: None,
+            audio_epoch: 0,
             pending_pcm: None,
         }
     }
@@ -153,9 +197,7 @@ impl State {
         let Some((slot, ticket, token)) = self.audio else {
             return false;
         };
-        if runtime.multiview_local.audio_owner() != Some(slot)
-            || runtime.multiview_local.slot_ticket(slot) != Some(ticket)
-        {
+        if runtime.multiview_local.output_ticket(runtime.multiview_local.audio_owner()) != Some((slot, ticket)) {
             return false;
         }
         let Some(sink) = self.sink.as_mut() else {
@@ -187,7 +229,8 @@ impl State {
         self.audio = None;
         self.pending_pcm = None;
         self.textures = std::array::from_fn(|_| None);
-        self.tickets = [None; 9];
+        self.frame_tickets = [None; 9];
+        self.frames = [RenderedFrames::default(); 9];
         self.plan = None;
     }
     fn takeover(&mut self, runtime: &mut Runtime, app: &mut App) {
@@ -317,16 +360,16 @@ impl State {
                 continue;
             };
             let ticket = runtime.multiview_local.slot_ticket(slot);
-            if ticket != self.tickets[index] {
-                self.textures[index] = None;
-                self.tickets[index] = ticket;
+            if !self.update_frame_ticket(index, ticket) {
+                continue;
             }
             let Some(frame) = runtime.multiview_local.take_frame(slot) else {
                 continue;
             };
             let result = (|| {
                 if self.textures[index].is_none() {
-                    self.textures[index] = Some(Texture::new(app.adapters.player.mt())?);
+                    let sibling = self.textures.iter().flatten().next();
+                    self.textures[index] = Some(Texture::new_shared(app.adapters.player.mt(), sibling)?);
                 }
                 self.textures[index]
                     .as_mut()
@@ -352,13 +395,15 @@ impl State {
             })();
             if let Err(error) = result {
                 runtime.status = error.into();
+                runtime.multiview_local.texture_failed(slot);
                 if let Ok(t) = runtime.multiview.close_slot(slot) {
                     runtime.multiview_effects.extend(t.effects);
                 }
                 runtime.changed();
                 self.textures[index] = None;
             } else {
-                self.sizes[index] = (frame.width, frame.height);
+                self.display_aspects[index] = frame.display_aspect;
+                self.frames[index].pending_pts_us = Some(frame.pts_us);
             }
         }
         if app.adapters.player.release_busy() || self.lease.is_some() || self.lease_failed {
@@ -367,7 +412,19 @@ impl State {
             }
             return;
         }
-        if let Some((_scene, _revision, owner)) = runtime.multiview_local.audio_request() {
+        let output_epoch = runtime.multiview_local.audio_epoch();
+        if self.audio_epoch != output_epoch {
+            self.audio_epoch = output_epoch;
+            self.pending_pcm = None;
+            if let Some(sink) = self.sink.as_mut() {
+                sink.clear(app.adapters.player.mt());
+            }
+        }
+        let request = runtime.multiview_local.audio_request();
+        let owner = request.map(|(_, _, slot)| slot).unwrap_or_else(|| runtime.multiview_local.audio_owner());
+        let expected = runtime.multiview_local.output_ticket(owner);
+        let current = self.audio.map(|(slot, ticket, _)| (slot, ticket));
+        if request.is_some() || current != expected {
             let Some(next_serial) = self.serial.checked_add(1) else {
                 if let Some(sink) = self.sink.as_mut() {
                     sink.clear(app.adapters.player.mt());
@@ -379,20 +436,12 @@ impl State {
                 return;
             };
             self.serial = next_serial;
-            let next = owner.and_then(|slot| {
-                runtime.multiview_local.slot_ticket(slot).map(|ticket| {
-                    (
-                        slot,
-                        ticket,
-                        OwnerToken {
-                            scene: self.serial,
-                            slot: slot.index() as u8,
-                            generation: self.serial,
-                        },
-                    )
-                })
-            });
-            let result = if owner.is_none() {
+            let next = expected.map(|(slot, ticket)| (slot, ticket, OwnerToken {
+                scene: self.serial,
+                slot: slot.index() as u8,
+                generation: self.serial,
+            }));
+            let result = if owner.is_none() || (expected.is_none() && runtime.multiview_local.mixing_audio()) {
                 if let Some(sink) = self.sink.as_mut() {
                     sink.set_owner(app.adapters.player.mt(), None)
                 } else {
@@ -425,12 +474,15 @@ impl State {
             }
             self.audio = if accepted { next } else { None };
             let mut driver = std::mem::take(&mut runtime.multiview_local);
-            driver.confirm_audio(runtime, accepted);
+            if request.is_some() {
+                driver.confirm_audio(runtime, accepted);
+            } else if !accepted {
+                driver.audio_output_failed(runtime);
+            }
             runtime.multiview_local = driver;
         }
         if self.audio.is_some_and(|(slot, ticket, _)| {
-            runtime.multiview_local.audio_owner() != Some(slot)
-                || runtime.multiview_local.slot_ticket(slot) != Some(ticket)
+            runtime.multiview_local.output_ticket(runtime.multiview_local.audio_owner()) != Some((slot, ticket))
         }) {
             if let Some(sink) = self.sink.as_mut() {
                 let _ = sink.set_owner(app.adapters.player.mt(), None);
@@ -443,10 +495,12 @@ impl State {
             return;
         }
         for _ in 0..16 {
+            let Some(sink) = self.sink.as_ref() else { break };
+            let queued_frames = (sink.queued_bytes(app.adapters.player.mt()) / 4) as usize;
             let Some((slot, ticket, chunk)) = self
                 .pending_pcm
                 .take()
-                .or_else(|| runtime.multiview_local.take_audio())
+                .or_else(|| runtime.multiview_local.take_audio(queued_frames))
             else {
                 break;
             };
@@ -486,7 +540,23 @@ impl State {
             }
         }
     }
-    fn draw(&self, app: &App) {
+    fn update_frame_ticket(&mut self, index: usize, ticket: Option<ResolveTicket>) -> bool {
+        let Some(ticket) = ticket else {
+            // Drop pixels immediately; keep only successfully drawn evidence under
+            // the original ticket. A pending upload was never shown.
+            self.textures[index] = None;
+            self.frames[index].pending_pts_us = None;
+            return false;
+        };
+        if self.frame_tickets[index] != Some(ticket) {
+            self.textures[index] = None;
+            self.frame_tickets[index] = Some(ticket);
+            self.frames[index] = RenderedFrames::default();
+        }
+        true
+    }
+
+    fn draw(&mut self, app: &App, draw_ms: u64) {
         let Some(plan) = self.plan.as_ref() else {
             return;
         };
@@ -503,24 +573,18 @@ impl State {
             0.0,
             1.0,
         );
+        let mut batch = DrawBatch::new(app.adapters.player.mt());
         for slot in plan.slots() {
             let index = usize::from(slot.id);
             let Some(texture) = self.textures[index].as_ref() else {
                 continue;
             };
-            let (w, h) = self.sizes[index];
-            if w == 0 || h == 0 {
-                continue;
+            let (rect, uv) = picture_placement(slot.bounds(), self.display_aspects[index], plan.slots().len());
+            if texture.draw_uv_batched(&mut batch, rect, uv, 1.0) == Ok(true)
+                && !plx_gfx::gfx::blur_source_pass()
+            {
+                self.frames[index].submitted(draw_ms);
             }
-            let bounds = slot.bounds();
-            let scale = (bounds.w / w as f32).min(bounds.h / h as f32);
-            let rect = plx_ui::Rect::new(
-                bounds.x + (bounds.w - w as f32 * scale) / 2.0,
-                bounds.y + (bounds.h - h as f32 * scale) / 2.0,
-                w as f32 * scale,
-                h as f32 * scale,
-            );
-            let _ = texture.draw(app.adapters.player.mt(), rect, 1.0);
         }
     }
 }
@@ -529,12 +593,64 @@ pub(super) fn tick(runtime: &mut Runtime, app: &mut App) {
     state.tick(runtime, app);
     runtime.multiview_local_present = state;
 }
+/// A multi-window scene paints right up to the shared pixel edge. Crop the texture at
+/// its centre rather than expanding the quad, which could overwrite a neighbouring slot.
+fn picture_placement(bounds: plx_ui::Rect, aspect: f32, slots: usize) -> (plx_ui::Rect, [f32; 4]) {
+    if slots > 1 {
+        return (bounds, bounds.cover_uv(aspect, 1.0, plx_gfx::gfx::Crop::Centre));
+    }
+    // A perimeter with no satellites is a single picture; show the entire frame.
+    let h = (bounds.w / aspect).min(bounds.h);
+    let w = aspect * h;
+    (plx_ui::Rect::new(bounds.cx() - w * 0.5, bounds.cy() - h * 0.5, w, h), plx_gfx::gfx::UV_FULL)
+}
+
 pub(super) fn draw(app: &mut App) {
-    let Some(runtime) = app.ott.take() else {
+    let Some(mut runtime) = app.ott.take() else {
         return;
     };
-    runtime.multiview_local_present.draw(app);
+    if runtime.multiview_local_present.plan.is_some() {
+        let draw_ms = runtime.now_ms();
+        runtime.multiview_local_present.draw(app, draw_ms);
+    }
     app.ott = Some(runtime);
+}
+/// Snapshot only the current ticket; a status read can interleave with queued cleanup.
+pub(super) fn video_evidence(runtime: &Runtime) -> Option<Value> {
+    if !runtime.multiview_local.active() {
+        return None;
+    }
+    let scene = runtime.multiview.scene_status(runtime)?;
+    let state = &runtime.multiview_local_present;
+    let slots: Vec<_> = scene.slots.iter().map(|row| {
+        let i = row.slot.index();
+        let frames = state.frame_tickets[i]
+            .filter(|&ticket| runtime.multiview.require_current_ticket(ticket).is_ok()
+                && (runtime.multiview_local.slot_ticket(row.slot) == Some(ticket)
+                    || row.status == "failed"))
+            .map_or_else(RenderedFrames::default, |_| state.frames[i]);
+        let intervals = frames.draw_intervals();
+        let reader_ticket = runtime.multiview_local.slot_ticket(row.slot)
+            .filter(|&ticket| runtime.multiview.require_current_ticket(ticket).is_ok());
+        let lookahead = reader_ticket.and_then(|t| runtime.multiview_local.hls_lookahead_counts(t));
+        let compressed = reader_ticket.and_then(|t| runtime.multiview_local.hls_compressed_bytes(t));
+        let texture = reader_ticket.filter(|ticket| Some(*ticket) == state.frame_tickets[i])
+            .and_then(|_| state.textures[i].as_ref()?.dimensions());
+        json!({"slot_id": i, "slot_generation": row.slot_generation, "source_revision": row.source_revision,
+            "drawn_frames": frames.count, "last_pts_us": frames.last_pts_us,
+            "hls_compressed_current_bytes": compressed.map(|v| v.0),
+            "hls_compressed_peak_bytes": compressed.map(|v| v.1),
+            "texture_width": texture.map(|(w, _)| w),
+            "texture_height": texture.map(|(_, h)| h),
+            "hls_prefetch_ready": lookahead.map(|v| v.0),
+            "hls_prefetch_budget_deferrals": lookahead.map(|v| v.1),
+            "draw_interval_p95_ms": intervals.map(|pair| pair.0),
+            "draw_interval_max_ms": intervals.map(|pair| pair.1),
+            "draw_intervals_ge_250ms_count": frames.intervals_ge_250ms_count,
+            "draw_interval_lifetime_max_ms": frames.lifetime_max_ms,
+            "last_stop": runtime.multiview_local.last_stop(row.slot)})
+    }).collect();
+    Some(json!({"version": 1, "scene": scene.scene, "slots": slots}))
 }
 /// Decoder retirement does not transfer the previous fullscreen lease or output.
 /// Keep admission fenced until the presenter's independent custody has settled.
@@ -570,6 +686,131 @@ pub(super) fn flush_audio(runtime: &mut Runtime, app: &App) {
 #[cfg(all(test, feature = "hostsim"))]
 mod tests {
     use super::*;
+    #[test]
+    fn mismatched_pictures_fill_their_own_tiles_and_preserve_display_aspect() {
+        let tile = plx_ui::Rect::new(961.0, 541.0, 960.0, 540.0);
+        for slots in [2, 4, 9] {
+            for (aspect, expected) in [
+                (4.0 / 3.0, [0.0, 0.125, 1.0, 0.75]),
+                (64.0 / 27.0, [0.125, 0.0, 0.75, 1.0]),
+                (16.0 / 9.0, plx_gfx::gfx::UV_FULL),
+            ] {
+                let (rect, uv) = picture_placement(tile, aspect, slots);
+                assert_eq!(rect, tile);
+                for (actual, wanted) in uv.into_iter().zip(expected) {
+                    assert!((actual - wanted).abs() < 1e-6);
+                }
+                assert!((aspect * uv[2] / uv[3] - rect.w / rect.h).abs() < 1e-6);
+            }
+        }
+        assert_eq!(picture_placement(tile, 4.0 / 3.0, 1),
+            (plx_ui::Rect::new(1081.0, 541.0, 720.0, 540.0), plx_gfx::gfx::UV_FULL));
+    }
+
+    #[test]
+    fn rendered_frames_count_new_successful_draws_only() {
+        let mut frames = RenderedFrames::default();
+        frames.submitted(0);
+        assert_eq!(frames.count, 0);
+        frames.pending_pts_us = Some(12);
+        frames.pending_pts_us = Some(16); // a newer upload superseded it before draw
+        frames.submitted(0);
+        frames.submitted(0); // a UI redraw of the same texture
+        assert_eq!((frames.count, frames.last_pts_us), (1, Some(16)));
+        frames.pending_pts_us = Some(2); // a new picture after seek
+        frames.submitted(0);
+        assert_eq!((frames.count, frames.last_pts_us), (2, Some(2)));
+    }
+    #[test]
+    fn draw_intervals_measure_new_pictures_and_expire_old_pauses() {
+        let mut frames = RenderedFrames::default();
+        let mut now = 0u64;
+        frames.pending_pts_us = Some(0);
+        frames.submitted(now);
+        assert_eq!(frames.draw_intervals(), None);
+        for i in 1..=33 {
+            now += if i == 1 { 900 } else { 40 };
+            frames.submitted(now); // ordinary UI redraw
+            frames.pending_pts_us = Some(i * 40_000);
+            frames.submitted(now);
+            if i == 32 { assert_eq!(frames.draw_intervals(), Some((40, 900))); }
+        }
+        assert_eq!(frames.draw_intervals(), Some((40, 40)));
+    }
+    #[test]
+    fn lifetime_draw_gaps_outlast_the_ring_and_reset_on_a_new_ticket() {
+        let _serial = plx_base::testlock::serial();
+        use plx_data::ott::multiview::{Layout, Scene};
+        let (_, _, _, handles, original, _) = crate::app::ott_runtime::multiview_local::lease_tests::queued_local_attempt();
+        let handle = handles[0];
+        let slot = original.slot();
+        let mut scene = Scene::new(original.scene());
+        scene.set_layout(Layout::Grid4).unwrap();
+        scene.bind_source(slot, handle.source_ref()).unwrap();
+        let first = scene.begin_resolution(slot, handle.source_ref(), handle.media_ref()).unwrap();
+        let mut output = State::default();
+        assert!(output.update_frame_ticket(slot.index(), Some(first)));
+        let frames = &mut output.frames[slot.index()];
+        let mut now = 0;
+        for interval in [0, 249, 250, 900].into_iter().chain([40; 32]) {
+            now += interval;
+            frames.submitted(now); // repainting a held texture cannot close a gap
+            frames.pending_pts_us = Some(now as i64 * 1_000);
+            frames.submitted(now);
+        }
+        assert_eq!(frames.draw_intervals(), Some((40, 40)));
+        assert_eq!(frames.intervals_ge_250ms_count, 2);
+        assert_eq!(frames.lifetime_max_ms, Some(900));
+
+        scene.report_pipeline_stopped(first).unwrap();
+        scene.bind_source(slot, handle.source_ref()).unwrap();
+        let second = scene.begin_resolution(slot, handle.source_ref(), handle.media_ref()).unwrap();
+        assert_ne!(first, second);
+        assert!(output.update_frame_ticket(slot.index(), Some(second)));
+        let frames = &mut output.frames[slot.index()];
+        frames.pending_pts_us = Some(0);
+        frames.submitted(now + 2_000);
+        assert_eq!(frames.intervals_ge_250ms_count, 0);
+        assert_eq!(frames.lifetime_max_ms, None);
+    }
+    #[test]
+    fn a_failed_current_window_keeps_its_last_drawn_frame_count_until_stop() {
+        let _serial = plx_base::testlock::serial();
+        use crate::app::ott_runtime::multiview_local::lease_tests::{queued_local_attempt, resolve_attempt};
+        use plx_data::ott::multiview::AdmissionOutcome;
+        let (app, mut runtime, mut driver, _, ticket, work) = queued_local_attempt();
+        resolve_attempt(&mut runtime, &app, work);
+        runtime.multiview.backend_start_completed(ticket, AdmissionOutcome::Admitted).unwrap();
+        let index = ticket.slot().index();
+        let output = &mut runtime.multiview_local_present;
+        assert!(output.update_frame_ticket(index, Some(ticket)));
+        output.frames[index].pending_pts_us = Some(41000);
+        output.frames[index].submitted(0);
+        output.frames[index].pending_pts_us = Some(42000);
+        output.frames[index].submitted(300);
+        output.frames[index].pending_pts_us = Some(43000);
+        assert!(!output.update_frame_ticket(index, None));
+        output.frames[index].submitted(900);
+        runtime.multiview.playback_failed(ticket).unwrap();
+        runtime.multiview_local = driver;
+        let failed = &video_evidence(&runtime).unwrap()["slots"][index];
+        assert_eq!(failed["drawn_frames"], 2);
+        assert_eq!(failed["last_pts_us"], 42000);
+        assert_eq!(failed["draw_intervals_ge_250ms_count"], 1);
+        assert_eq!(failed["draw_interval_lifetime_max_ms"], 300);
+        driver = std::mem::take(&mut runtime.multiview_local);
+        driver.stop_slot(&mut runtime, ticket.slot()).unwrap();
+        runtime.multiview_local = driver;
+        let stopped = &video_evidence(&runtime).unwrap()["slots"][index];
+        assert_eq!(stopped["drawn_frames"], 0);
+        assert!(stopped["last_pts_us"].is_null());
+        for field in ["hls_compressed_current_bytes", "hls_compressed_peak_bytes", "texture_width", "texture_height"] {
+            assert_eq!(stopped.get(field), Some(&Value::Null));
+        }
+        assert_eq!(stopped["draw_intervals_ge_250ms_count"], 0);
+        assert_eq!(stopped.get("draw_interval_lifetime_max_ms"), Some(&Value::Null));
+    }
+
     fn previous_favorite_fixture() -> (Runtime, Playing, Favorite) {
         use plx_data::ott::favorites::{Locator, Origin};
         let mut runtime =

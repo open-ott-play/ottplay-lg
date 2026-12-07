@@ -595,6 +595,10 @@ DKrIb2EKk5NpOpE6/XttQYZV/3gilB9l+Cc/DOVwmyg=\n\
     }
 
     fn verifies(roots: &rustls::RootCertStore, leaf: &str, intermediate: &str) -> Result<(), rustls::Error> {
+        // The *ring* provider is deprecated for lacking post-quantum key exchange,
+        // but it is the only provider this crate enables; only its signature
+        // algorithms are needed here. rustls itself calls it under this allow.
+        #[allow(deprecated)]
         let algs = rustls::crypto::ring::default_provider().signature_verification_algorithms;
         let ee = CertificateDer::from(der_of(leaf));
         let parsed = rustls::server::ParsedCertificate::try_from(&ee)?;

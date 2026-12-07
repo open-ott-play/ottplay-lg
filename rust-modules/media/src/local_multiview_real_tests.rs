@@ -6,26 +6,66 @@ use std::{
     collections::HashSet,
     fs::File,
     path::PathBuf,
+    sync::atomic::AtomicUsize,
     time::{Duration, Instant},
 };
 
-/// This listener is created only by the explicitly requested ignored fixture test.
-/// No arbitrary paths, upstream requests, persistent service or external network.
+#[derive(Default)]
+struct LiveGridFixture {
+    load: Option<load::Origin>,
+    segments: [Vec<Vec<u8>>; 4],
+    last_served: [AtomicUsize; 4],
+    segment_timeout_reads: AtomicUsize,
+    segment_503_reads: AtomicUsize,
+    delay_next_segment: AtomicBool,
+    segment_waiting: AtomicBool,
+    release_segment: AtomicBool,
+}
+
+/// Loopback listener for explicit fixture tests. All content comes from generated files.
 struct FixtureServer {
     address: std::net::SocketAddr,
     stop: Arc<AtomicBool>,
     done: Arc<AtomicBool>,
     worker: Option<std::thread::JoinHandle<()>>,
     redirects: Arc<std::sync::atomic::AtomicUsize>,
+    live_grid: Arc<LiveGridFixture>,
 }
+fn is_segment(name: &str) -> bool {
+    name.len() == 13
+        && name.starts_with("segment")
+        && name.ends_with(".ts")
+        && name.as_bytes()[7..10].iter().all(u8::is_ascii_digit)
+}
+
 impl FixtureServer {
     fn open(root: PathBuf) -> Self {
+        Self::with_state(root, LiveGridFixture::default())
+    }
+    fn open_four_live(root: PathBuf) -> Self {
+        // The clocked tests control origin latency themselves. Stage the 24-second
+        // fixtures before starting the listener so host disk stalls cannot block all panes.
+        let segments = [2, 6, 7, 8].map(|index| {
+            let dir = root.join(format!("slot{index}-hls"));
+            (0..12)
+                .map(|n| {
+                    let path = dir.join(format!("segment{n:03}.ts"));
+                    assert!((1..=1_048_576).contains(&path.metadata().unwrap().len()));
+                    std::fs::read(path).unwrap()
+                })
+                .collect()
+        });
+        Self::with_state(root, LiveGridFixture { segments, ..Default::default() })
+    }
+    fn with_state(root: PathBuf, state: LiveGridFixture) -> Self {
         let listener = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).unwrap();
         listener.set_nonblocking(true).unwrap();
         let address = listener.local_addr().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let done = Arc::new(AtomicBool::new(false));
         let redirects = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let live_grid = Arc::new(state);
+        let live_requests = Arc::clone(&live_grid);
         let flag = Arc::clone(&stop);
         let finished = Arc::clone(&done);
         let redirected = Arc::clone(&redirects);
@@ -43,7 +83,8 @@ impl FixtureServer {
                 while !flag.load(Ordering::Acquire) && Instant::now() < expiry {
                     match listener.accept() {
                         Ok((socket, _)) => {
-                            let _ = Self::serve(socket, &root, &redirected);
+                            let _ =
+                                Self::serve(socket, &root, &redirected, &live_requests);
                         }
                         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                             std::thread::sleep(Duration::from_millis(2))
@@ -59,6 +100,7 @@ impl FixtureServer {
             done,
             worker: Some(worker),
             redirects,
+            live_grid,
         }
     }
     fn url(&self, path: &str) -> String {
@@ -82,8 +124,12 @@ impl FixtureServer {
         mut socket: std::net::TcpStream,
         root: &std::path::Path,
         redirects: &std::sync::atomic::AtomicUsize,
+        live_grid: &LiveGridFixture,
     ) -> std::io::Result<()> {
         use std::io::Read;
+        // Darwin may inherit O_NONBLOCK from the listener. Blocking I/O on a
+        // single accepted connection is bounded by the two socket timeouts.
+        socket.set_nonblocking(false)?;
         socket.set_read_timeout(Some(Duration::from_millis(500)))?;
         socket.set_write_timeout(Some(Duration::from_millis(500)))?;
         let mut header = Vec::new();
@@ -104,10 +150,70 @@ impl FixtureServer {
             return Self::response(&mut socket, "405 Method Not Allowed", "", b"");
         }
         let path = request.next().unwrap_or("");
+        if let Some(origin) = &live_grid.load {
+            return origin.serve(&mut socket, path);
+        }
         let mut file = None;
         for index in [1, 3, 5] {
             if path == format!("/files/{index}.mp4") {
                 file = Some(root.join(format!("slot{index}.mp4")));
+            }
+        }
+        // Advance each live playlist as its reader consumes segments. A slow test
+        // runner cannot skip either injected fault by joining at a later live edge.
+        if path.starts_with("/live/") {
+            for (slot, index) in [2, 6, 7, 8].into_iter().enumerate() {
+                if path == format!("/live/{index}/media.m3u8") {
+                    let Some(end) = live_grid.segments[slot].len().checked_sub(1) else {
+                        return Self::response(&mut socket, "404 Not Found", "", b"");
+                    };
+                    let last = (1 + live_grid.last_served[slot].load(Ordering::Acquire)).min(end);
+                    let first = last.saturating_sub(3);
+                    let mut playlist = format!(
+                        "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:{first}\n"
+                    );
+                    for seq in first..=last {
+                        playlist.push_str(&format!("#EXTINF:2,\nsegment{seq:03}.ts\n"));
+                    }
+                    return Self::response(
+                        &mut socket,
+                        "200 OK",
+                        "Content-Type: application/vnd.apple.mpegurl\r\n",
+                        playlist.as_bytes(),
+                    );
+                }
+                if path == "/live/2/segment004.ts" && live_grid.delay_next_segment.swap(false, Ordering::AcqRel) {
+                    live_grid.segment_waiting.store(true, Ordering::Release);
+                    let deadline = Instant::now() + Duration::from_secs(3);
+                    while !live_grid.release_segment.load(Ordering::Acquire) && Instant::now() < deadline {
+                        std::thread::sleep(Duration::from_millis(2));
+                    }
+                }
+                if path == format!("/live/{index}/segment002.ts") {
+                    if index == 2
+                        && live_grid
+                            .segment_timeout_reads
+                            .fetch_add(1, Ordering::AcqRel)
+                            == 0
+                    {
+                        return Self::response(&mut socket, "200 OK", "", b"ESOCKETTIMEDOUT");
+                    }
+                    if index == 6 && live_grid.segment_503_reads.fetch_add(1, Ordering::AcqRel) == 0
+                    {
+                        return Self::response(&mut socket, "503 Service Unavailable", "", b"");
+                    }
+                }
+                if let Some(name) = path.strip_prefix(&format!("/live/{index}/")) {
+                    if is_segment(name) {
+                        let sequence = name[7..10].parse::<usize>().unwrap();
+                        let Some(segment) = live_grid.segments[slot].get(sequence) else {
+                            return Self::response(&mut socket, "404 Not Found", "", b"");
+                        };
+                        Self::response(&mut socket, "200 OK", "Content-Type: video/mp2t\r\n", segment)?;
+                        live_grid.last_served[slot].fetch_max(sequence, Ordering::Release);
+                        return Ok(());
+                    }
+                }
             }
         }
         for index in [2, 6, 7] {
@@ -141,11 +247,7 @@ impl FixtureServer {
                 file = Some(root.join(format!("slot{index}-hls/media.m3u8")));
             }
             if let Some(name) = path.strip_prefix(&format!("/edge/{index}/")) {
-                if name.len() == 13
-                    && name.starts_with("segment")
-                    && name.ends_with(".ts")
-                    && name.as_bytes()[7..10].iter().all(u8::is_ascii_digit)
-                {
+                if is_segment(name) {
                     file = Some(root.join(format!("slot{index}-hls")).join(name));
                 }
             }
@@ -221,14 +323,44 @@ impl FixtureServer {
         self.worker.is_none()
     }
 }
+#[test]
+fn fixture_waits_for_the_rest_of_a_split_request() {
+    use std::io::{Read, Write};
+    use std::net::{Ipv4Addr, TcpListener, TcpStream};
+
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    client.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
+    let (socket, _) = listener.accept().unwrap();
+    // Exercise Darwin's inherited mode on every host.
+    socket.set_nonblocking(true).unwrap();
+    client.write_all(b"GET /unknown HTTP/1.1\r\n").unwrap();
+    let writer = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(40));
+        client.write_all(b"\r\n").unwrap();
+        let mut response = String::new();
+        client.read_to_string(&mut response).unwrap();
+        response
+    });
+    let served = FixtureServer::serve(
+        socket,
+        std::path::Path::new("."),
+        &AtomicUsize::default(),
+        &LiveGridFixture::default(),
+    );
+    let response = writer.join().unwrap();
+    served.unwrap();
+    assert!(response.starts_with("HTTP/1.1 404 Not Found\r\n"));
+}
+
 impl Drop for FixtureServer {
     fn drop(&mut self) {
         let _ = self.stop();
     }
 }
 struct Readers(Vec<Session>);
-impl Drop for Readers {
-    fn drop(&mut self) {
+impl Readers {
+    fn cancel_and_wait(&mut self) -> bool {
         for s in &mut self.0 {
             s.cancel();
         }
@@ -236,6 +368,12 @@ impl Drop for Readers {
         while self.0.iter().any(|s| !s.is_retired()) && Instant::now() < end {
             std::thread::sleep(Duration::from_millis(5));
         }
+        self.0.iter().all(Session::is_retired)
+    }
+}
+impl Drop for Readers {
+    fn drop(&mut self) {
+        self.cancel_and_wait();
     }
 }
 fn open_mixed_readers(
@@ -281,6 +419,9 @@ struct Seen {
     failure: bool,
 }
 fn pump(readers: &mut Readers, seen: &mut [Seen], revoked: Option<usize>) {
+    pump_at_size(readers, seen, revoked, (96, 64));
+}
+fn pump_at_size(readers: &mut Readers, seen: &mut [Seen], revoked: Option<usize>, (w, h): (u32, u32)) {
     for (index, session) in readers.0.iter_mut().enumerate() {
         for _ in 0..24 {
             let Some(event) = session.poll() else {
@@ -296,11 +437,11 @@ fn pump(readers: &mut Readers, seen: &mut [Seen], revoked: Option<usize>) {
                             frame.chroma_width,
                             frame.chroma_height
                         ),
-                        (96, 64, 48, 32)
+                        (w, h, w / 2, h / 2)
                     );
                     assert_eq!(
                         (frame.y.len(), frame.u.len(), frame.v.len()),
-                        (96 * 64, 48 * 32, 48 * 32)
+                        ((w * h) as usize, (w * h / 4) as usize, (w * h / 4) as usize)
                     );
                     if let Some(last) = seen[index].last {
                         assert!(frame.pts_us > last, "slot {index} PTS did not advance");
@@ -360,6 +501,7 @@ fn pump(readers: &mut Readers, seen: &mut [Seen], revoked: Option<usize>) {
         }
     }
 }
+#[track_caller]
 fn until(
     readers: &mut Readers,
     seen: &mut [Seen],
@@ -372,7 +514,8 @@ fn until(
         pump(readers, seen, revoked);
         std::thread::sleep(Duration::from_millis(5));
     }
-    assert!(condition(seen), "actual decode condition timed out");
+    assert!(condition(seen), "actual decode condition timed out; (frames, last PTS) per slot: {:?}",
+            seen.iter().map(|s| (s.frames, s.last)).collect::<Vec<_>>());
 }
 fn paused_seek_lands_without_resuming(readers: &mut Readers, seen: &mut [Seen], index: usize) {
     readers.0[index].set_paused(true);
@@ -438,6 +581,80 @@ fn paused_seek_lands_without_resuming(readers: &mut Readers, seen: &mut [Seen], 
     });
 }
 
+/// Decode four independent fixture tones through the same held/HTTP/HLS
+/// readers as the renderer. Check all frequencies after each focus change;
+/// a mixer which forwards only one input cannot pass this measurement.
+fn check_four_window_audio(readers: &mut Readers) {
+    const CAPTURE: usize = 12 * 1024;
+    let mut pcm: [Vec<i16>; 4] = std::array::from_fn(|_| Vec::new());
+    for reader in &mut readers.0[..4] {
+        reader.set_audio(true);
+    }
+    let until = Instant::now() + Duration::from_secs(6);
+    while pcm.iter().any(|samples| samples.len() < CAPTURE * 2) {
+        assert!(Instant::now() < until, "four decoders did not publish audio");
+        for (lane, reader) in pcm.iter_mut().zip(&mut readers.0) {
+            while let Some(event) = reader.poll() {
+                match event {
+                    Event::Audio(chunk) => {
+                        let remaining = (CAPTURE * 2).saturating_sub(lane.len());
+                        lane.extend(chunk.samples.into_iter().take(remaining));
+                    }
+                    Event::Failure(error) => panic!("four-window qualification: {error}"),
+                    Event::Ended => panic!("fixture ended before producing enough audio"),
+                    _ => {},
+                }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    for reader in &mut readers.0[1..4] {
+        reader.set_audio(false);
+    }
+    let mut mixer = crate::local_pcm_mix::Mixer::default();
+    for focus in [0, 2] {
+        let mut output = Vec::new();
+        let start = if focus == 0 { 0 } else { CAPTURE / 2 };
+        for offset in (start..start + CAPTURE / 2).step_by(1024) {
+            for (slot, lane) in pcm.iter().enumerate() {
+                mixer.push(slot, PcmChunk {
+                    samples: lane[offset * 2..(offset + 1024) * 2].to_vec(),
+                    pts_us: (offset as i64) * 1_000_000 / 48_000,
+                });
+            }
+            while let Some(chunk) = mixer.pull(focus, 20, 0) {
+                output.extend(chunk.samples.chunks_exact(2).map(|pair| f64::from(pair[0])));
+            }
+        }
+        let steady = &output[1024..]; // omit the focus ramp and AAC entry delay
+        let tones: [f64; 4] = std::array::from_fn(|slot| {
+            let omega = std::f64::consts::TAU * (300 + slot * 37) as f64 / 48_000.0;
+            let (mut re, mut im) = (0.0, 0.0);
+            for (i, &sample) in steady.iter().enumerate() {
+                let t = i as f64;
+                let window = 0.5 - 0.5 * (std::f64::consts::TAU * t / steady.len() as f64).cos();
+                re += sample * window * (omega * t).cos();
+                im += sample * window * (omega * t).sin();
+            }
+            re.hypot(im)
+        });
+        for (slot, amplitude) in tones.iter().enumerate() {
+            if slot != focus {
+                let ratio = amplitude / tones[focus];
+                assert!((0.13..0.29).contains(&ratio), "focus {focus}, slot {slot}, ratio {ratio}");
+            }
+        }
+    }
+}
+
+fn boot_real_decoders() {
+    // Start the same queued writer as the app before timed workers emit their first records.
+    plx_base::eventlog::start();
+    assert!(plx_net::net::global_init());
+    crate::ff::boot();
+    assert!(available(), "bundled H264 decoder unavailable");
+}
+
 #[test]
 #[ignore = "Explicit real bundled-decoder qualification; requires generated fixtures and PLXNATIVE_APP_DIR"]
 fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
@@ -449,9 +666,7 @@ fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
         std::env::var_os("PLXNATIVE_APP_DIR").is_some(),
         "new decoder prefix required"
     );
-    assert!(plx_net::net::global_init());
-    crate::ff::boot();
-    assert!(available(), "bundled H264 decoder unavailable");
+    boot_real_decoders();
     let mut server = FixtureServer::open(root.clone());
     let (mut readers, latches) = open_mixed_readers(&root, &server);
     let off = plx_base::task::OffFrame::for_test();
@@ -470,6 +685,7 @@ fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
         ),
         "live worker bound not enforced"
     );
+    check_four_window_audio(&mut readers);
     readers.0[0].set_audio(true);
     let mut seen: Vec<Seen> = (0..9).map(|_| Seen::default()).collect();
     until(&mut readers, &mut seen, Duration::from_secs(6), None, |s| {
@@ -563,15 +779,8 @@ fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
         Some(4),
         |s| s[4].failure,
     );
-    for s in &mut readers.0 {
-        s.cancel();
-    }
-    let end = Instant::now() + Duration::from_secs(4);
-    while readers.0.iter().any(|s| !s.is_retired()) && Instant::now() < end {
-        std::thread::sleep(Duration::from_millis(5));
-    }
     assert!(
-        readers.0.iter().all(Session::is_retired),
+        readers.cancel_and_wait(),
         "cancel was incorrectly reported as retirement"
     );
     let path = root.join("slot0.mp4");
@@ -582,8 +791,30 @@ fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
         Arc::new(AtomicBool::new(false)),
     )
     .unwrap();
-    let mut reopened = Session::open(ExternalSource::HeldLocal(held), Limits::default())
+    let mut reopened = Session::open_with_output_tile(ExternalSource::HeldLocal(held), Limits::default(), (48, 32))
         .expect("retired permits leaked");
+    // A grid supplies the tile before the worker starts. Changing geometry returns the
+    // next decoded picture at its new size, preserving the same demux and timeline.
+    let mut staged_pts = None;
+    let end = Instant::now() + Duration::from_secs(3);
+    let mut resized = false;
+    while Instant::now() < end && !resized {
+        match reopened.poll() {
+            Some(Event::Video(frame)) if staged_pts.is_none() => {
+                assert_eq!((frame.width, frame.height, frame.y.len()), (48, 32, 48 * 32));
+                staged_pts = Some(frame.pts_us);
+                reopened.set_output_tile(0, 0);
+            }
+            Some(Event::Video(frame)) if frame.width == 96 => {
+                assert_eq!(frame.height, 64);
+                assert!(Some(frame.pts_us) > staged_pts);
+                resized = true;
+            }
+            Some(Event::Failure(error)) => panic!("resized session failed: {error:?}"),
+            _ => std::thread::sleep(Duration::from_millis(2)),
+        }
+    }
+    assert!(resized, "live tile did not resume full-resolution publication");
     reopened.cancel();
     let end = Instant::now() + Duration::from_secs(3);
     while !reopened.is_retired() && Instant::now() < end {
@@ -593,5 +824,99 @@ fn nine_independent_real_decoders_video_audio_seek_withdrawal_and_retirement() {
     assert!(server.stop(), "owned fixture HTTP worker did not retire");
 }
 
+#[test]
+#[ignore = "Explicit real bundled-decoder qualification; requires generated HLS fixtures"]
+fn four_live_hls_windows_advance_after_gateway_timeouts() {
+    let _serial = plx_base::testlock::serial();
+    let root = PathBuf::from(std::env::var_os("PLXNATIVE_LOCAL_VIDEO_FIXTURES").unwrap());
+    boot_real_decoders();
+    let mut server = FixtureServer::open_four_live(root);
+    let mut readers = Readers(Vec::new());
+    for (slot, index) in [2, 6, 7, 8].into_iter().enumerate() {
+        let source = ExternalSource::Hls(server.url(&format!("/live/{index}/media.m3u8")));
+        readers
+            .0
+            .push(Session::open(source, Limits::grid4(slot == 0)).unwrap());
+    }
+    let mut seen: Vec<Seen> = (0..4).map(|_| Seen::default()).collect();
+    until(
+        &mut readers,
+        &mut seen,
+        Duration::from_secs(15),
+        None,
+        |slots| {
+            server
+                .live_grid
+                .segment_timeout_reads
+                .load(Ordering::Acquire)
+                >= 2
+                && server.live_grid.segment_503_reads.load(Ordering::Acquire) >= 2
+                && slots.iter().all(|slot| slot.frames >= 3)
+        },
+    );
+    // Keep the original assignments when focus moves from the film to the
+    // 29.97 fps broadcast. Compare delivered frames to EACH source's media
+    // time: one advancing PTS every few seconds would otherwise pass.
+    for focused in [0, 1] {
+        for (slot, session) in readers.0.iter_mut().enumerate() {
+            session.set_max_fps(Limits::grid4(slot == focused).max_fps);
+        }
+        let start: Vec<_> = seen.iter().map(|s| (s.last.unwrap(), s.frames)).collect();
+        until(&mut readers, &mut seen, Duration::from_secs(12), None, |slots| {
+            slots.iter().zip(&start).all(|(s, (pts, _))| s.last.unwrap() - pts >= 4_000_000)
+        });
+        for (slot, (s, (pts, count))) in seen.iter().zip(&start).enumerate() {
+            let elapsed_us = (s.last.unwrap() - pts) as f64;
+            let frames = (s.frames - count) as f64;
+            let fps = frames * 1_000_000.0 / elapsed_us;
+            let source_fps = [24_000.0 / 1_001.0, 30_000.0 / 1_001.0, 25.0, 50.0][slot];
+            let target = f64::min(source_fps, if slot == focused { 30.0 } else { 25.0 });
+            eprintln!("grid4 slot {} focus {} delivered {fps:.2} fps, target {target:.2}", slot + 1, focused + 1);
+            assert!(fps >= target * 0.9 && frames <= target * elapsed_us / 1_000_000.0 + 2.0,
+                    "slot {}: {fps:.2} fps for {target:.2} target", slot + 1);
+        }
+    }
+    assert_eq!(
+        seen.iter()
+            .filter_map(|s| s.hash)
+            .collect::<HashSet<_>>()
+            .len(),
+        4
+    );
+    assert!(readers.cancel_and_wait(), "grid workers did not retire");
+    assert!(server.stop());
+}
+
+#[test]
+#[ignore = "Explicit real bundled-decoder qualification; requires generated HLS fixtures"]
+fn grid4_displays_frames_while_next_segment_is_delayed() {
+    let _serial = plx_base::testlock::serial();
+    let root = PathBuf::from(std::env::var_os("PLXNATIVE_LOCAL_VIDEO_FIXTURES").unwrap());
+    boot_real_decoders();
+    let mut server = FixtureServer::open_four_live(root);
+    server.live_grid.delay_next_segment.store(true, Ordering::Release);
+    let source = ExternalSource::Hls(server.url("/live/2/media.m3u8"));
+    let mut readers = Readers(vec![Session::open(source, Limits::grid4(false)).unwrap()]);
+    let mut seen = [Seen::default()];
+    until(&mut readers, &mut seen, Duration::from_secs(15), None, |_| {
+        server.live_grid.segment_waiting.load(Ordering::Acquire)
+    });
+    let start = seen[0].frames;
+    let deadline = Instant::now() + Duration::from_millis(400);
+    while Instant::now() < deadline {
+        pump(&mut readers, &mut seen, None);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    server.live_grid.release_segment.store(true, Ordering::Release);
+    let during_delay = seen[0].frames - start;
+    assert!(during_delay >= 4, "only {during_delay} frames during a stalled segment GET");
+    assert!(readers.0[0].hls_lookahead_counts().0 > 0);
+    assert!(readers.cancel_and_wait());
+    assert!(server.stop());
+}
+
 #[path = "local_multiview_output_tests.rs"]
 mod output;
+
+#[path = "local_multiview_load_tests.rs"]
+mod load;

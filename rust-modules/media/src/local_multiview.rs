@@ -2,8 +2,8 @@
 //! A grid is presentation geometry, never evidence that nine decoders fit a particular TV.
 use crate::ff::ExternalSource;
 use std::sync::{
-    atomic::{AtomicBool, AtomicU64, Ordering},
-    Arc, Mutex,
+    atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering},
+    Arc, Condvar, Mutex, OnceLock,
 };
 use std::time::Duration;
 
@@ -13,6 +13,10 @@ pub enum Error {
     InvalidLimits,
     Unsupported,
     Source,
+    SourceDenied,
+    LostProviderLease,
+    SourceInterrupted,
+    SourceTemporarilyUnavailable,
     Playlist,
     Decode,
     Budget,
@@ -39,6 +43,8 @@ pub enum ColorMatrix {
 pub struct FrameYuv {
     pub width: u32,
     pub height: u32,
+    /// Display width / height, including non-square pixels from the stream or decoded frame.
+    pub display_aspect: f32,
     pub chroma_width: u32,
     pub chroma_height: u32,
     pub y: Vec<u8>,
@@ -66,7 +72,10 @@ pub struct Limits {
     pub max_source_pixels: u32,
     pub max_frame_bytes: usize,
     pub max_fps: u32,
+    /// Pace texture publication against elapsed wall time when a dense grid catches up.
+    pub wall_paced_video: bool,
     pub max_object_bytes: usize,
+    pub prefetch_live_segment: bool,
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -74,11 +83,27 @@ impl Default for Limits {
             max_source_pixels: 1920 * 1080,
             max_frame_bytes: 1920 * 1080 * 3 / 2 + 4096,
             max_fps: 15,
+            wall_paced_video: false,
             max_object_bytes: 16 * 1024 * 1024,
+            prefetch_live_segment: false,
         }
     }
 }
 impl Limits {
+    /// Four equally sized pictures retain film/PAL cadence, including background slots.
+    pub fn grid4(focused: bool) -> Self {
+        Self { max_fps: if focused { 30 } else { 25 }, prefetch_live_segment: true, ..Self::default() }
+    }
+
+    /// Small pictures keep their presentation limit while reading the next live segment.
+    pub fn grid9() -> Self {
+        Self { wall_paced_video: true, prefetch_live_segment: true, ..Self::default() }
+    }
+
+    fn frame_pacing(self) -> u32 {
+        self.max_fps | if self.wall_paced_video { WALL_PACED } else { 0 }
+    }
+
     pub(crate) fn valid(self) -> bool {
         self.max_source_pixels > 0
             && self.max_source_pixels <= 3840 * 2160
@@ -95,8 +120,82 @@ pub(crate) struct Mailbox {
     pub audio: std::collections::VecDeque<(u64, PcmChunk)>,
     pub terminal: Option<Result<(), Error>>,
 }
+/// A completed request counts after a retirement only if it also *started* afterwards.
+static HLS_REQUEST_ORDER: AtomicU64 = AtomicU64::new(0);
+
+/// Sample after the outgoing reader has fully retired. A sibling's receipt must exceed this value.
+pub fn hls_handoff_barrier() -> u64 {
+    HLS_REQUEST_ORDER.load(Ordering::SeqCst)
+}
+
+pub(crate) fn hls_request_started() -> u64 {
+    HLS_REQUEST_ORDER.fetch_add(1, Ordering::SeqCst) + 1
+}
+
+/// Canonical, credential-free origin shared by the scheduler and HLS transport.
+pub fn hls_handoff_origin(url: &str) -> Option<String> {
+    if url.contains('#') { return None; }
+    let url = plx_data::ott::http_url(url)?;
+    let (origin, _) = plx_net::net::origin::split(&url);
+    Some(origin.base().to_ascii_lowercase())
+}
+
+/// Charged once per allocated compressed block, including one still filling from curl.
+#[derive(Default)]
+pub(crate) struct CompressedMemory {
+    usage: Mutex<(usize, usize)>, // reserved payload bytes and their lifetime peak
+    released: Condvar,
+}
+impl CompressedMemory {
+    pub(crate) fn usage(&self) -> (usize, usize) {
+        *self.usage.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub(crate) fn charge(&self, capacity: usize, limit: usize) -> bool {
+        let mut bytes = self.usage.lock().unwrap_or_else(|e| e.into_inner());
+        if capacity > limit.saturating_sub(bytes.0) { return false; }
+        bytes.0 += capacity;
+        bytes.1 = bytes.1.max(bytes.0);
+        true
+    }
+
+    pub(crate) fn release(&self, capacity: usize) {
+        let mut bytes = self.usage.lock().unwrap_or_else(|e| e.into_inner());
+        bytes.0 -= capacity;
+        self.released.notify_one();
+    }
+
+    /// Only this source's reader allocates. Its decoder can only make more room.
+    pub(crate) fn wait_for_room(&self, ceiling: usize, c: &Control, deferred: &mut bool) -> Result<Duration, Error> {
+        let mut bytes = self.usage.lock().unwrap_or_else(|e| e.into_inner());
+        if bytes.0 <= ceiling { return Ok(Duration::ZERO); }
+        if !*deferred {
+            c.hls_prefetch_limited.fetch_add(1, Ordering::Relaxed);
+            *deferred = true;
+        }
+        let parked = std::time::Instant::now();
+        while bytes.0 > ceiling {
+            if c.stopped() { return Err(Error::Cancelled); }
+            // Cancellation can also originate outside the decoder (e.g. source revocation).
+            let wait = self.released.wait_timeout(bytes, Duration::from_millis(50))
+                .unwrap_or_else(|e| e.into_inner());
+            bytes = wait.0;
+        }
+        Ok(parked.elapsed())
+    }
+}
+
+// Rate and clock must change together when a playing slot moves between layouts.
+const WALL_PACED: u32 = 1 << 31;
+
+#[cfg_attr(test, derive(Default))]
 pub(crate) struct Control {
     pub cancel: AtomicBool,
+    pub reader_abandoned: AtomicBool,
+    pub hls_compressed: Arc<CompressedMemory>,
+    pub hls_prefetch: AtomicBool,
+    pub hls_prefetched: AtomicU32,
+    pub hls_prefetch_limited: AtomicU32,
     held: Option<crate::ff::HeldLocalFile>,
     pub retired: AtomicBool,
     pub paused: AtomicBool,
@@ -105,7 +204,17 @@ pub(crate) struct Control {
     pub timeline: AtomicU64,
     /// Seek identity survives pause-only publication/audio invalidations.
     pub seek_generation: AtomicU64,
+    frame_pacing: AtomicU32,
     pub seekable: AtomicBool,
+    pub hls_origin: OnceLock<String>,
+    pub hls_gateway_lease: AtomicBool,
+    /// Set only after parsing a media leaf. ENDLIST can change a live leaf to finite.
+    hls_media_live: OnceLock<AtomicBool>,
+    pub video_decoded: AtomicBool,
+    pub hls_request: AtomicU64,
+    /// Physical output tile, or zero for full-resolution publication.
+    output_tile: AtomicU64,
+    pub duration_us: AtomicI64,
     pub seek: Mutex<Option<(u64, i64)>>,
     pub mailbox: Mutex<Mailbox>,
 }
@@ -118,6 +227,25 @@ pub(crate) struct Iteration {
     pub seek_generation: u64,
 }
 impl Control {
+    pub(crate) fn frame_pacing(&self) -> (u32, bool) {
+        let packed = self.frame_pacing.load(Ordering::Relaxed);
+        (packed & !WALL_PACED, packed & WALL_PACED != 0)
+    }
+
+    pub(crate) fn output_tile(&self) -> (u32, u32) {
+        let size = self.output_tile.load(Ordering::Relaxed);
+        ((size >> 32) as u32, size as u32)
+    }
+
+
+    pub(crate) fn record_hls_media_leaf(&self, live: bool) {
+        self.hls_media_live.get_or_init(|| AtomicBool::new(live)).store(live, Ordering::Release);
+    }
+
+    pub(crate) fn opened_hls_live(&self) -> Option<bool> {
+        self.hls_media_live.get().map(|live| live.load(Ordering::Acquire))
+    }
+
     pub(crate) fn take_iteration(&self) -> Iteration {
         let mut request = self.seek.lock().unwrap_or_else(|e| e.into_inner());
         Iteration {
@@ -128,7 +256,7 @@ impl Control {
         }
     }
     pub(crate) fn stopped(&self) -> bool {
-        self.cancel.load(Ordering::Acquire)
+        self.cancel.load(Ordering::Acquire) || self.reader_abandoned.load(Ordering::Acquire)
             || self.held.as_ref().is_some_and(|file| !file.is_live())
     }
     pub(crate) fn wait(&self, d: Duration) -> bool {
@@ -170,6 +298,11 @@ pub struct Session {
 }
 impl Session {
     pub fn open(source: ExternalSource, limits: Limits) -> Result<Self, Error> {
+        Self::open_with_output_tile(source, limits, (0, 0))
+    }
+
+    /// Apply the presentation size before the worker publishes its first frame.
+    pub fn open_with_output_tile(source: ExternalSource, limits: Limits, tile: (u32, u32)) -> Result<Self, Error> {
         if !limits.valid() {
             return Err(Error::InvalidLimits);
         }
@@ -186,6 +319,11 @@ impl Session {
         };
         let control = Arc::new(Control {
             cancel: AtomicBool::new(false),
+            reader_abandoned: AtomicBool::new(false),
+            hls_compressed: Arc::default(),
+            hls_prefetch: AtomicBool::new(limits.prefetch_live_segment),
+            hls_prefetched: AtomicU32::new(0),
+            hls_prefetch_limited: AtomicU32::new(0),
             held,
             retired: AtomicBool::new(false),
             paused: AtomicBool::new(false),
@@ -193,7 +331,15 @@ impl Session {
             audio_generation: AtomicU64::new(1),
             timeline: AtomicU64::new(1),
             seek_generation: AtomicU64::new(1),
+            frame_pacing: AtomicU32::new(limits.frame_pacing()),
             seekable: AtomicBool::new(false),
+            hls_origin: OnceLock::new(),
+            hls_gateway_lease: AtomicBool::new(false),
+            hls_media_live: OnceLock::new(),
+            video_decoded: AtomicBool::new(false),
+            hls_request: AtomicU64::new(0),
+            output_tile: AtomicU64::new((u64::from(tile.0) << 32) | u64::from(tile.1)),
+            duration_us: AtomicI64::new(0),
             seek: Mutex::new(None),
             mailbox: Mutex::new(Mailbox::default()),
         });
@@ -250,6 +396,7 @@ impl Session {
         }
         if let Some((generation, f)) = m.video.take() {
             if generation == self.control.timeline.load(Ordering::Acquire) {
+                self.control.video_decoded.store(true, Ordering::Release);
                 return Some(Event::Video(f));
             }
         }
@@ -264,6 +411,49 @@ impl Session {
             Ok(()) => Event::Ended,
             Err(e) => Event::Failure(e),
         })
+    }
+    /// Native demux duration for this exact input. A live or unknown timeline
+    /// has no duration; catalogue metadata remains a separate caller fallback.
+    pub fn duration_us(&self) -> Option<i64> {
+        let duration = self.control.duration_us.load(Ordering::Acquire);
+        (duration > 0).then_some(duration)
+    }
+
+    /// Counts completed lookahead hits and compressed-buffer budget deferrals for this source.
+    pub fn hls_lookahead_counts(&self) -> (u32, u32) {
+        (self.control.hls_prefetched.load(Ordering::Relaxed),
+         self.control.hls_prefetch_limited.load(Ordering::Relaxed))
+    }
+
+    /// Live and peak payload allocation of the block reader; excludes codecs, curl and textures.
+    pub fn hls_compressed_bytes(&self) -> Option<(usize, usize)> {
+        let usage = self.control.hls_compressed.usage();
+        (usage.1 > 0).then_some(usage)
+    }
+
+    /// Takes effect at segment boundaries without replacing the private source or its decoder.
+    pub fn set_hls_prefetch(&self, enabled: bool) {
+        if self.control.hls_prefetch.load(Ordering::Relaxed) != enabled {
+            self.control.hls_prefetch.store(enabled, Ordering::Release);
+        }
+    }
+
+    /// Apply a layout's presentation rate and clock without restarting video or PCM.
+    pub fn set_presentation_limits(&self, limits: Limits) {
+        let pacing = limits.frame_pacing();
+        if (1..=60).contains(&limits.max_fps) && self.control.frame_pacing.load(Ordering::Relaxed) != pacing {
+            self.control.frame_pacing.store(pacing, Ordering::Relaxed);
+        }
+    }
+
+    /// Change only the rate of the current pacing policy.
+    pub fn set_max_fps(&self, fps: u32) {
+        if (1..=60).contains(&fps) {
+            let _ = self.control.frame_pacing.try_update(Ordering::Relaxed, Ordering::Relaxed, |old| {
+                let new = (old & WALL_PACED) | fps;
+                (old != new).then_some(new)
+            });
+        }
     }
     pub fn set_audio(&mut self, on: bool) {
         if self.control.audio.swap(on, Ordering::AcqRel) == on {
@@ -325,6 +515,14 @@ impl Session {
         m.video = None;
         m.audio.clear();
     }
+    /// This hint affects copies sent to GLES. Input admission retains the source limits.
+    pub fn set_output_tile(&self, width: u32, height: u32) {
+        let size = (u64::from(width) << 32) | u64::from(height);
+        if self.control.output_tile.load(Ordering::Relaxed) != size {
+            self.control.output_tile.store(size, Ordering::Relaxed);
+        }
+    }
+
     /// Available only after this reader opened a seekable transport. HLS,
     /// unopened, withdrawn and retired readers never advertise seeking.
     pub fn is_seekable(&self) -> bool {
@@ -332,6 +530,27 @@ impl Session {
             && !self.control.retired.load(Ordering::Acquire)
             && self.control.seekable.load(Ordering::Acquire)
     }
+    /// Returns the latest parsed media leaf’s live status. A master response alone
+    /// cannot establish this, even when the gateway has already registered a lease.
+    pub fn opened_hls_live(&self) -> Option<bool> {
+        self.control.opened_hls_live()
+    }
+
+    /// An opted-in live HLS gateway and the latest completed leaf/segment GET's start order.
+    /// Origin discovery alone has a zero receipt. No path, query or playback ID escapes the worker.
+    pub fn hls_handoff(&self) -> Option<(String, u64)> {
+        if !self.control.video_decoded.load(Ordering::Acquire) { return None; }
+        self.hls_handoff_lease()
+    }
+
+    /// The gateway can register a confirmed master before its leaf or first picture arrives.
+    /// Keep that fact available for retirement while the decoder is still starting.
+    pub fn hls_handoff_lease(&self) -> Option<(String, u64)> {
+        if !self.control.hls_gateway_lease.load(Ordering::Acquire) { return None; }
+        let origin = self.control.hls_origin.get()?;
+        Some((origin.clone(), self.control.hls_request.load(Ordering::Acquire)))
+    }
+
     pub fn is_retired(&self) -> bool {
         self.control.retired.load(Ordering::Acquire)
             && self.worker.as_ref().is_none_or(|w| w.is_finished())
@@ -345,6 +564,21 @@ impl Drop for Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn starting_live_gateway_has_a_retirement_lease_before_its_first_video() {
+        let session = manual_session();
+        assert!(session.hls_handoff_lease().is_none());
+        session.control.hls_origin.set("http://gateway.invalid:8080".into()).unwrap();
+        session.control.hls_gateway_lease.store(true, Ordering::Release);
+        assert_eq!(session.hls_handoff_lease(), Some(("http://gateway.invalid:8080".into(), 0)));
+        assert!(session.hls_handoff().is_none());
+        session.control.video_decoded.store(true, Ordering::Release);
+        assert_eq!(session.hls_handoff(), session.hls_handoff_lease());
+        session.control.hls_gateway_lease.store(false, Ordering::Release);
+        assert!(session.hls_handoff_lease().is_none());
+        assert!(session.hls_handoff().is_none());
+    }
+
     #[test]
     fn budgets_are_closed_and_bounded() {
         assert!(Limits::default().valid());
@@ -363,10 +597,49 @@ mod tests {
             Err(Error::Unsupported)
         ));
     }
+    #[test]
+    fn grid_focus_changes_only_the_video_publication_budget() {
+        let session = manual_session();
+        let c = &session.control;
+        let source_timeline = c.timeline.load(Ordering::Acquire);
+        let audio_generation = c.audio_generation.load(Ordering::Acquire);
+        for (focused, expected_fps) in [(true, 30), (false, 25), (true, 30)] {
+            session.set_presentation_limits(Limits::grid4(focused));
+            assert_eq!(c.frame_pacing(), (expected_fps, false));
+        }
+        let nine = Limits::grid9();
+        session.set_presentation_limits(nine);
+        assert_eq!(c.frame_pacing(), (15, true));
+        assert_eq!(c.output_tile(), (0, 0), "cadence is active before the drawable is known");
+        session.set_output_tile(640, 360);
+        session.set_output_tile(0, 0);
+        assert_eq!(c.frame_pacing(), (15, true), "resizing cannot select another clock");
+        session.set_max_fps(14);
+        assert_eq!(c.frame_pacing(), (14, true));
+        session.set_presentation_limits(Limits::default());
+        assert_eq!(c.frame_pacing(), (15, false), "restore PiP pacing for a surviving slot");
+        assert_eq!(nine.max_fps, 15);
+        assert!(nine.prefetch_live_segment);
+        assert!(!Limits::default().prefetch_live_segment);
+        session.set_hls_prefetch(nine.prefetch_live_segment);
+        assert!(c.hls_prefetch.load(Ordering::Acquire));
+        session.set_hls_prefetch(false);
+        assert!(!c.hls_prefetch.load(Ordering::Acquire));
+        session.set_max_fps(0);
+        assert_eq!(c.frame_pacing(), (15, false));
+        assert_eq!(c.timeline.load(Ordering::Acquire), source_timeline);
+        assert_eq!(c.audio_generation.load(Ordering::Acquire), audio_generation);
+    }
+
     fn manual_session() -> Session {
         Session {
             control: Arc::new(Control {
                 cancel: AtomicBool::new(false),
+                reader_abandoned: AtomicBool::new(false),
+                hls_compressed: Arc::default(),
+                hls_prefetch: AtomicBool::new(false),
+                hls_prefetched: AtomicU32::new(0),
+                hls_prefetch_limited: AtomicU32::new(0),
                 held: None,
                 retired: AtomicBool::new(false),
                 paused: AtomicBool::new(false),
@@ -374,13 +647,31 @@ mod tests {
                 audio_generation: AtomicU64::new(1),
                 timeline: AtomicU64::new(1),
                 seek_generation: AtomicU64::new(1),
+                frame_pacing: AtomicU32::new(Limits::default().frame_pacing()),
                 seekable: AtomicBool::new(true),
+                hls_origin: OnceLock::new(),
+                hls_gateway_lease: AtomicBool::new(false),
+                hls_media_live: OnceLock::new(),
+                video_decoded: AtomicBool::new(false),
+                hls_request: AtomicU64::new(0),
+                output_tile: AtomicU64::new(0),
+                duration_us: AtomicI64::new(0),
                 seek: Mutex::new(None),
                 mailbox: Mutex::new(Mailbox::default()),
             }),
             worker: None,
         }
     }
+    #[test]
+    fn duration_is_private_to_the_open_decoder() {
+        let first = manual_session();
+        let second = manual_session();
+        assert_eq!(first.duration_us(), None);
+        first.control.duration_us.store(90_000_000, Ordering::Release);
+        assert_eq!(first.duration_us(), Some(90_000_000));
+        assert_eq!(second.duration_us(), None);
+    }
+
     #[test]
     fn repeated_audio_owner_preserves_pcm_but_owner_change_withdraws_it() {
         let mut s = manual_session();

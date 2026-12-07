@@ -76,7 +76,8 @@ impl Driver {
     pub fn status(&self, runtime: &Runtime) -> Value {
         let c = context(runtime);
         let cx = json!({"scene":c.scene,"layout_revision":c.layout_revision,"focus_revision":c.focus_revision,"audio_revision":c.audio_revision});
-        let Some(s) = runtime.multiview.scene_status(runtime) else {
+        // Dispatch temporarily owns this driver outside Runtime.
+        let Some(s) = runtime.multiview.scene_status_with_local(runtime, self) else {
             return json!({"context":cx,"layout":"off","satellites":0,"focus_slot":null,"audio_policy":"muted","audio_slot":null,"slots":[]});
         };
         let (layout, satellites) = match runtime.multiview.layout().unwrap_or(Layout::Single) {
@@ -293,11 +294,8 @@ impl Driver {
                     runtime.multiview_effects.extend(t.effects);
                 }
                 wire::Operation::Stop(slot) => {
-                    let t = runtime
-                        .multiview
-                        .close_slot(SlotId::new(slot.slot_id).ok_or(wire::Reason::InvalidRequest)?)
+                    self.stop_slot(runtime, SlotId::new(slot.slot_id).ok_or(wire::Reason::InvalidRequest)?)
                         .map_err(reason)?;
-                    runtime.multiview_effects.extend(t.effects);
                 }
                 wire::Operation::Off(wire::OffMode::RestorePrevious) => {
                     self.close_restore_previous(runtime, app).map_err(reason)?;

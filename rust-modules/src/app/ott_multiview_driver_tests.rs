@@ -1,4 +1,5 @@
 use super::*;
+use std::time::Instant;
 use plx_data::ott::favorites::{Favorite, Locator, Origin as FavoriteOrigin};
 use std::sync::{Mutex, OnceLock};
 
@@ -372,15 +373,19 @@ fn binding_fixture() -> service::ServiceBinding {
     service::ServiceBinding::from_protected_json(&json!({"server_id":"server_fixture","origin":"https://service.invalid",
         "audience":service::AUDIENCE,"installation_id":"dev_driver","control_bearer":"fixture-bearer-abcdefghijklmnopqrstuvwxyz"}).to_string()).unwrap().unwrap()
 }
-fn setup() -> (Driver, App, Runtime, Arc<Mutex<FixtureState>>) {
+// Recovery fixtures nest several setup steps on a normal host test thread.
+// Keep the two large owners on the heap as each step transfers them.
+type DriverFixture = (Driver, Box<App>, Box<Runtime>, Arc<Mutex<FixtureState>>);
+
+fn setup() -> DriverFixture {
     setup_with_capabilities(capabilities())
 }
-fn setup_with_capabilities(
-    advertised_capabilities: service::Capabilities,
-) -> (Driver, App, Runtime, Arc<Mutex<FixtureState>>) {
-    let mut app = crate::app::run::lifecycle_regression_tests::app();
+fn setup_with_capabilities(advertised_capabilities: service::Capabilities) -> DriverFixture {
+    let mut app = Box::new(crate::app::run::lifecycle_regression_tests::app());
     app.running = true;
-    let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
+    let mut runtime = Box::new(Runtime::unloaded(
+        crate::app::ott_companion::Supervisor::inert_for_test(),
+    ));
     runtime.loaded = true;
     runtime.state_load = StateLoad::Idle;
     runtime.entropy = Some([1; 16]);
@@ -450,6 +455,7 @@ fn setup_with_capabilities(
             "real capabilities qualification must settle"
         );
         runtime.multiview_connection.tick(
+            runtime.frame_time(),
             true,
             true,
             Some(&protected),
@@ -983,7 +989,7 @@ fn late_metadata_failure_cannot_clear_a_successor_ticket() {
         .effects
         .iter()
         .find_map(|effect| match effect {
-            scene::Effect::PrepareMetadata { ticket, .. } => Some(*ticket),
+            scene::SceneEffect::PrepareMetadata { ticket, .. } => Some(*ticket),
             _ => None,
         })
         .expect("successor play creates a fresh resolver ticket");
@@ -1599,7 +1605,7 @@ fn finish_current_worker(driver: &mut Driver, runtime: &mut Runtime, app: &mut A
         std::thread::sleep(Duration::from_millis(1));
     }
 }
-fn preparing_play_fixture(id: u64) -> (Driver, App, Runtime, Arc<Mutex<FixtureState>>) {
+fn preparing_play_fixture(id: u64) -> DriverFixture {
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, id, "grid4");
@@ -1622,7 +1628,7 @@ fn preparing_play_fixture(id: u64) -> (Driver, App, Runtime, Arc<Mutex<FixtureSt
 }
 fn begin_poll(driver: &mut Driver, runtime: &mut Runtime, app: &mut App) {
     assert!(runtime.multiview_effects.is_empty());
-    driver.last_poll = Instant::now() - Duration::from_secs(1);
+    driver.last_poll = runtime.frame_time().saturating_sub(Duration::from_secs(1));
     driver.tick(runtime, app);
     assert!(matches!(
         driver.pending.as_ref().map(|p| &p.kind),
@@ -2114,7 +2120,7 @@ fn accepted_budget_play_slot(
     drive(driver, runtime, app);
     assert!(driver.inputs[slot].is_some());
 }
-fn accepted_budget_setup() -> (Driver, App, Runtime, Arc<Mutex<FixtureState>>) {
+fn accepted_budget_setup() -> DriverFixture {
     let (mut driver, mut app, mut runtime, state) = setup();
     driver.metadata_fixture = Some(metadata_fixture);
     layout(&mut driver, &mut runtime, &mut app, 900, "pip");
@@ -2284,9 +2290,9 @@ fn accepted_budget_status_poll_and_renew_never_admit_a_reported_new_generation()
             'd',
         );
         if renew {
-            driver.last_renew = Instant::now() - Duration::from_secs(21);
+            driver.last_renew = runtime.frame_time().saturating_sub(Duration::from_secs(21));
         } else {
-            driver.last_poll = Instant::now() - Duration::from_secs(1);
+            driver.last_poll = runtime.frame_time().saturating_sub(Duration::from_secs(1));
         }
         driver.tick(&mut runtime, &mut app);
         drive(&mut driver, &mut runtime, &mut app);
@@ -2497,7 +2503,7 @@ fn recovery_rejected_control_ack_never_becomes_successful_status_for_any_operati
     }
 }
 
-fn recovery_fixture() -> (Driver, App, Runtime, Arc<Mutex<FixtureState>>) {
+fn recovery_fixture() -> DriverFixture {
     let (mut driver, mut app, mut runtime, state) = accepted_budget_setup();
     runtime.multiview_connection.refresh();
     driver.tick(&mut runtime, &mut app);
@@ -2680,7 +2686,7 @@ fn recovery_uncaptured_focus_cannot_borrow_stop_custody() {
         .scene();
     runtime
         .multiview_effects
-        .push_back(scene::Effect::Backend(scene::BackendIntent::Focus {
+        .push_back(scene::SceneEffect::Backend(scene::BackendIntent::Focus {
             scene,
             slot: SlotId::SLOT_0,
         }));
@@ -2943,6 +2949,7 @@ fn review_qualify(runtime: &mut Runtime) {
     let until = Instant::now() + Duration::from_secs(5);
     loop {
         runtime.multiview_connection.tick(
+            runtime.frame_time(),
             true,
             true,
             Some(&protected),
@@ -3136,8 +3143,8 @@ fn review_admitted_picture() -> ReviewPictureRig {
     assert_eq!(runtime.multiview_output.status, "admitted");
     ReviewPictureRig {
         driver,
-        app: Box::new(app),
-        runtime: Box::new(runtime),
+        app,
+        runtime,
         state,
     }
 }
@@ -3250,20 +3257,12 @@ fn review_confirmed_recovery_off_retires_only_owned_picture_and_allows_explicit_
         );
         let before = rig.runtime.multiview_connection.generation();
         rig.state.lock().unwrap().capabilities = Some(capabilities());
-        let until = Instant::now() + Duration::from_secs(35);
-        let mut id = 6300;
-        while rig.runtime.multiview_connection.generation() == before {
-            assert!(
-                Instant::now() < until,
-                "eligible Status must trigger the real bounded rediscovery after cooldown"
-            );
+        let start = rig.runtime.clock_sample.unwrap();
+        for (id, elapsed, due) in [(6300, 29_999, false), (6301, 30_000, true)] {
+            rig.runtime.clock_sample = Some(start.advance_for_test(Duration::from_millis(elapsed)));
             let status = invocation(&mut rig.runtime, id, json!({"version":1,"op":"status"}));
-            id += 1;
-            assert!(rig
-                .driver
-                .command(&mut rig.runtime, &rig.app, &status)
-                .is_some());
-            std::thread::sleep(Duration::from_millis(20));
+            assert!(rig.driver.command(&mut rig.runtime, &rig.app, &status).is_some());
+            assert_eq!(rig.runtime.multiview_connection.generation() != before, due);
         }
         review_qualify(&mut rig.runtime);
         let request = layout(

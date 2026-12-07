@@ -1,14 +1,41 @@
 //! Independent on-device slots. No fullscreen route ticket, compositor client,
 //! global player transport or active-provider mutation is spent here.
-use super::multiview::{BackendIntent, Effect, StopResult, Transition};
+use super::multiview::{BackendIntent, SceneEffect, StopResult, Transition};
 use super::multiview_sources::{LocalResolved, PreparedMetadata};
 use super::*;
 use plx_data::ott::multiview::{AdmissionOutcome, Layout, ResolveTicket, SceneId, SlotId};
 use plx_media::local_multiview::{Event, FrameYuv, Limits, PcmChunk, Session};
 use std::sync::mpsc::{self, Receiver, Sender};
 
+fn picture_limits(runtime: &Runtime, slot: SlotId) -> Limits {
+    match runtime.multiview.layout() {
+        Some(Layout::Grid4) => Limits::grid4(runtime.multiview.active_slot() == Some(slot)),
+        Some(Layout::Grid9) => Limits::grid9(),
+        _ => Limits::default(),
+    }
+}
+
+// Round up on split pixel edges. Each texture retains enough samples for the larger tile.
+fn grid_output_tile(layout: Option<Layout>, width: i32, height: i32) -> (u32, u32) {
+    let divisions = match layout {
+        Some(Layout::Grid4) => 2,
+        Some(Layout::Grid9) => 3,
+        _ => return (0, 0),
+    };
+    ((width.max(0) as u32).div_ceil(divisions), (height.max(0) as u32).div_ceil(divisions))
+}
+
+fn current_grid_tile(layout: Option<Layout>) -> (u32, u32) {
+    let (_, _, width, height) = plx_base::surface::viewport();
+    grid_output_tile(layout, width, height)
+}
+
 #[path = "ott_multiview_local_commands.rs"]
 mod commands;
+#[path = "ott_multiview_local_handoff.rs"]
+mod handoff;
+#[path = "ott_multiview_local_recovery.rs"]
+mod recovery;
 #[path = "ott_multiview_local_transport.rs"]
 mod transport;
 pub(super) use transport::player_request;
@@ -47,6 +74,9 @@ struct LeaseWork {
 }
 pub(super) struct Driver {
     pictures: [Option<Picture>; 9],
+    handoff: handoff::Handoff,
+    recovery: [recovery::Budget; 9],
+    last_stop: [Option<&'static str>; 9],
     workers: [Option<Work>; 9],
     stopping: [Option<ResolveTicket>; 9],
     leases: [std::collections::VecDeque<LeaseWork>; 9],
@@ -57,6 +87,10 @@ pub(super) struct Driver {
     audio_request: Option<(SceneId, u64, Option<SlotId>)>,
     audio_applied: Option<SlotId>,
     audio: std::collections::VecDeque<(SlotId, ResolveTicket, PcmChunk)>,
+    mixer: plx_media::local_pcm_mix::Mixer,
+    background_audio_percent: u8,
+    mixing: bool,
+    audio_epoch: u64,
     serial: u64,
     sources: Vec<commands::SourceReceipt>,
     replacements: [Option<multiview_sources::SourceHandle>; 9],
@@ -70,6 +104,9 @@ impl Default for Driver {
         let (tx, rx) = mpsc::channel();
         Self {
             pictures: std::array::from_fn(|_| None),
+            handoff: Default::default(),
+            recovery: Default::default(),
+            last_stop: [None; 9],
             workers: std::array::from_fn(|_| None),
             stopping: [None; 9],
             leases: std::array::from_fn(|_| Default::default()),
@@ -80,6 +117,10 @@ impl Default for Driver {
             audio_request: None,
             audio_applied: None,
             audio: Default::default(),
+            mixer: Default::default(),
+            background_audio_percent: 20,
+            mixing: false,
+            audio_epoch: 0,
             serial: 0,
             sources: Vec::new(),
             replacements: [None; 9],
@@ -91,6 +132,13 @@ impl Default for Driver {
     }
 }
 impl Driver {
+    #[cfg(all(test, feature = "hostsim"))]
+    pub(super) fn active_layout_for_test(layout: Layout) -> Self {
+        let mut driver = Self::default();
+        driver.layout = Some(layout);
+        driver
+    }
+
     pub fn owns_ui(&self, runtime: &Runtime, app: &App) -> bool {
         self.active()
             && !self.closing
@@ -126,6 +174,9 @@ impl Driver {
         };
         runtime.multiview = coordinator;
         runtime.multiview_effects.extend(result?.effects);
+        if self.layout.is_none() {
+            self.last_stop = [None; 9];
+        }
         self.layout = Some(layout);
         self.cleanup_failed = false;
         self.restore_ready = false;
@@ -210,7 +261,9 @@ impl Driver {
         self.layout.is_some()
     }
     pub fn has_work(&self) -> bool {
-        self.workers.iter().any(Option::is_some)
+        self.handoff.has_waiters()
+            || self.recovery.iter().any(recovery::Budget::pending)
+            || self.workers.iter().any(Option::is_some)
             || self.pictures.iter().any(Option::is_some)
             || self.stopping.iter().any(Option::is_some)
             || self.replacements.iter().any(Option::is_some)
@@ -225,23 +278,6 @@ impl Driver {
         height: u32,
     ) -> Option<plx_appkit::multiview_layout::RasterPlan> {
         use plx_appkit::multiview_layout::{Layout as Geometry, Mode};
-        if self.layout == Some(Layout::Single) {
-            return plx_appkit::multiview_layout::RasterPlan::checked(
-                self.geometry_revision,
-                width,
-                height,
-                Mode::Perimeter { satellites: 0 },
-                vec![plx_appkit::multiview_layout::RasterSlot {
-                    id: 0,
-                    layer: 0,
-                    x: 0,
-                    y: 0,
-                    width,
-                    height,
-                }],
-            )
-            .ok();
-        }
         let mode = match self.layout? {
             Layout::Single => Mode::Perimeter { satellites: 0 },
             Layout::PictureInPicture => Mode::Pip,
@@ -255,7 +291,7 @@ impl Driver {
             1.0,
         )
         .ok()?
-        .rasterize_even(self.geometry_revision)
+        .rasterize_pixels(self.geometry_revision)
         .ok()
     }
     pub fn play_source(
@@ -270,6 +306,7 @@ impl Driver {
         }
         runtime.multiview.validate_active_owner(runtime, app)?;
         let index = slot.index();
+        self.recovery[index] = Default::default();
         if self.stopping[index].is_some() || self.replacements[index].is_some() {
             self.replacements[index] = Some(handle);
             return Ok(());
@@ -292,7 +329,19 @@ impl Driver {
             runtime.multiview_effects.extend(transition.effects);
             return Ok(());
         }
+        self.start_source(runtime, app, slot, handle)
+    }
+
+    fn start_source(
+        &mut self,
+        runtime: &mut Runtime,
+        app: &App,
+        slot: SlotId,
+        handle: multiview_sources::SourceHandle,
+    ) -> Result<(), multiview::Error> {
+        let index = slot.index();
         let t = runtime.multiview.bind_source(slot, handle)?;
+        self.last_stop[index] = None;
         runtime.multiview_effects.extend(t.effects);
         let mut coordinator = std::mem::take(&mut runtime.multiview);
         let result = coordinator.begin_play_local(runtime, app, slot);
@@ -323,7 +372,7 @@ impl Driver {
             .map_err(|_| "Window playback changed before pause")?;
         p.decoder.set_paused(paused);
         p.paused = paused;
-        self.audio.clear();
+        self.clear_slot_audio(slot);
         runtime.multiview_effects.extend(transition.effects);
         runtime.changed();
         Ok(())
@@ -352,7 +401,7 @@ impl Driver {
             .map_err(|_| "This slot cannot seek")?;
         p.position_us = position_us;
         p.frame = None;
-        self.audio.clear();
+        self.clear_slot_audio(slot);
         Ok(())
     }
     pub fn take_frame(&mut self, slot: SlotId) -> Option<FrameYuv> {
@@ -365,16 +414,78 @@ impl Driver {
     pub fn slot_ticket(&self, slot: SlotId) -> Option<ResolveTicket> {
         self.pictures[slot.index()]
             .as_ref()
-            .filter(|p| p.admitted && !p.receipt.input.is_cancelled())
+            .filter(|p| p.admitted && !p.terminal && self.stopping[slot.index()].is_none() && !p.receipt.input.is_cancelled())
             .map(|p| p.ticket)
     }
+    pub fn hls_lookahead_counts(&self, ticket: ResolveTicket) -> Option<(u32, u32)> {
+        self.pictures[ticket.slot().index()].as_ref().filter(|picture| picture.ticket == ticket)
+            .map(|picture| picture.decoder.hls_lookahead_counts())
+    }
+    pub(super) fn hls_compressed_bytes(&self, ticket: ResolveTicket) -> Option<(usize, usize)> {
+        self.pictures[ticket.slot().index()].as_ref().filter(|picture| picture.ticket == ticket)
+            .and_then(|picture| picture.decoder.hls_compressed_bytes())
+    }
+    pub fn last_stop(&self, slot: SlotId) -> Option<&'static str> {
+        self.last_stop[slot.index()]
+    }
+    pub fn texture_failed(&mut self, slot: SlotId) {
+        self.last_stop[slot.index()] = Some("texture_upload");
+    }
+    pub fn set_background_audio_percent(&mut self, percent: u8) {
+        let percent = percent.min(100);
+        if self.background_audio_percent != percent {
+            self.background_audio_percent = percent;
+            self.reset_audio();
+        }
+    }
+
+    pub fn mixing_audio(&self) -> bool {
+        self.mixing
+    }
+
+    pub fn audio_epoch(&self) -> u64 {
+        self.audio_epoch
+    }
+
+    fn reset_audio(&mut self) {
+        self.audio.clear();
+        self.mixer.clear();
+        self.audio_epoch = self.audio_epoch.wrapping_add(1);
+    }
+
+    fn clear_slot_audio(&mut self, slot: SlotId) {
+        self.mixer.clear_slot(slot.index());
+        self.audio.retain(|(s, _, _)| *s != slot);
+        if self.mixing || self.audio_applied == Some(slot) {
+            self.audio_epoch = self.audio_epoch.wrapping_add(1);
+        }
+    }
+
+    /// A silent/empty focused slot has no receipt. Its admitted neighbours
+    /// can still contribute at background level through a current output ticket.
+    pub fn output_ticket(&self, owner: Option<SlotId>) -> Option<(SlotId, ResolveTicket)> {
+        let slot = owner?;
+        if let Some(ticket) = self.slot_ticket(slot) {
+            return Some((slot, ticket));
+        }
+        if self.mixing {
+            for picture in self.pictures.iter().flatten() {
+                let slot = picture.ticket.slot();
+                if let Some(ticket) = self.slot_ticket(slot) {
+                    return Some((slot, ticket));
+                }
+            }
+        }
+        None
+    }
+
     pub fn audio_owner(&self) -> Option<SlotId> {
         self.audio_applied
     }
     pub fn audio_output_failed(&mut self, runtime: &mut Runtime) {
         self.audio_applied = None;
         self.audio_request = None;
-        self.audio.clear();
+        self.reset_audio();
         let transition = runtime
             .multiview
             .set_audio_policy(plx_data::ott::multiview::AudioPolicy::Explicit(None));
@@ -394,14 +505,25 @@ impl Driver {
             .is_ok()
         {
             self.audio_applied = if accepted { owner } else { None };
-            self.audio.clear();
+            if !accepted || owner.is_none() {
+                self.reset_audio();
+            }
         }
     }
-    pub fn take_audio(&mut self) -> Option<(SlotId, ResolveTicket, PcmChunk)> {
-        self.audio.pop_front()
+    pub fn take_audio(&mut self, queued_frames: usize) -> Option<(SlotId, ResolveTicket, PcmChunk)> {
+        if !self.mixing {
+            return self.audio.pop_front();
+        }
+        let focus = self.audio_applied?;
+        let (slot, ticket) = self.output_ticket(Some(focus))?;
+        let chunk = self.mixer.pull(focus.index(), self.background_audio_percent, queued_frames)?;
+        Some((slot, ticket, chunk))
     }
     fn queue(&mut self, runtime: &mut Runtime, transition: Result<Transition, multiview::Error>) {
         if let Ok(transition) = transition {
+            for issue in transition.issues {
+                self.last_stop[issue.slot.index()].get_or_insert(issue.issue.token());
+            }
             runtime.multiview_effects.extend(transition.effects);
         }
     }
@@ -452,9 +574,7 @@ impl Driver {
                 self.queue(runtime, transition);
             }
             Job::Media(_, result) => {
-                self.media_ready_with(runtime, app, ticket, result, |source| {
-                    Session::open(source, Limits::default())
-                })
+                self.media_ready(runtime, app, ticket, result)
             }
         }
     }
@@ -471,6 +591,7 @@ impl Driver {
     fn slot_drained(&self, index: usize) -> bool {
         self.pictures[index].is_none()
             && self.workers[index].is_none()
+            && !self.handoff.waiting(index)
             && self.leases[index].is_empty()
     }
     fn finish_lease_if_ready(&mut self, runtime: &mut Runtime, index: usize) {
@@ -488,6 +609,19 @@ impl Driver {
             runtime.changed();
         }
         self.leases[index].pop_front();
+    }
+    fn media_ready(
+        &mut self,
+        runtime: &mut Runtime,
+        app: &App,
+        ticket: ResolveTicket,
+        result: Result<LocalResolved, multiview_sources::Error>,
+    ) {
+        let limits = picture_limits(runtime, ticket.slot());
+        let tile = current_grid_tile(self.layout);
+        self.media_ready_with(runtime, app, ticket, result, |source| {
+            Session::open_with_output_tile(source, limits, tile)
+        })
     }
     fn media_ready_with(
         &mut self,
@@ -511,6 +645,10 @@ impl Driver {
                         .multiview
                         .backend_start_completed(ticket, AdmissionOutcome::Rejected);
                     self.queue(runtime, t);
+                    return;
+                }
+                if let Some(origin) = self.wait_for_handoff(&receipt) {
+                    self.handoff.hold(ticket, receipt, origin, runtime.frame_time());
                     return;
                 }
                 match open(receipt.source.clone()) {
@@ -547,6 +685,7 @@ impl Driver {
     pub fn revoke(&mut self, runtime: &mut Runtime) {
         self.restore_previous = false;
         self.replacements = [None; 9];
+        self.recovery = Default::default();
         if !self.closing {
             self.closing = true;
             let transition = runtime.multiview.close_scene();
@@ -554,7 +693,7 @@ impl Driver {
         }
         self.audio_applied = None;
         self.audio_request = None;
-        self.audio.clear();
+        self.reset_audio();
         self.sources.clear();
         for work in self.workers.iter().flatten() {
             work.cancel.store(true, Ordering::Release);
@@ -570,6 +709,12 @@ impl Driver {
         }
     }
     pub fn tick(&mut self, runtime: &mut Runtime, app: &App) {
+        let mixing = self.background_audio_percent > 0
+            && runtime.multiview.audio_policy() == Some(plx_data::ott::multiview::AudioPolicy::FollowsFocus);
+        if self.mixing != mixing {
+            self.mixing = mixing;
+            self.reset_audio();
+        }
         for index in 0..9 {
             self.finish_lease_if_ready(runtime, index);
         }
@@ -596,8 +741,8 @@ impl Driver {
                 break;
             };
             let start = match &effect {
-                Effect::PrepareMetadata { ticket, .. }
-                | Effect::Backend(BackendIntent::Load { ticket, .. }) => {
+                SceneEffect::PrepareMetadata { ticket, .. }
+                | SceneEffect::Backend(BackendIntent::Load { ticket, .. }) => {
                     Some(ticket.slot().index())
                 }
                 _ => None,
@@ -607,7 +752,7 @@ impl Driver {
                 && !self.closing
                 && matches!(
                     &effect,
-                    Effect::PrepareMetadata { .. } | Effect::Backend(BackendIntent::Load { .. })
+                    SceneEffect::PrepareMetadata { .. } | SceneEffect::Backend(BackendIntent::Load { .. })
                 )
             {
                 if runtime.multiview.effect_current(runtime, &effect) {
@@ -624,17 +769,22 @@ impl Driver {
             };
             self.receive_job(runtime, app, job);
         }
+        let output_tile = current_grid_tile(self.layout);
         for index in 0..9 {
             let Some(picture) = self.pictures[index].as_mut() else {
                 continue;
             };
+            picture.decoder.set_output_tile(output_tile.0, output_tile.1);
             if picture.receipt.input.reauthorize(runtime, app).is_err()
                 && self.stopping[index].is_none()
             {
+                self.last_stop[index] = Some("authorization_changed");
                 let transition = runtime.multiview.close_slot(picture.ticket.slot());
                 if let Ok(transition) = transition {
                     runtime.multiview_effects.extend(transition.effects);
                 }
+                self.mixer.clear_slot(index);
+                self.audio_epoch = self.audio_epoch.wrapping_add(1);
                 picture.decoder.cancel();
                 picture.frame = None;
                 picture
@@ -643,9 +793,15 @@ impl Driver {
                     .cancellation()
                     .store(true, Ordering::Release);
             }
-            picture.decoder.set_audio(
-                self.audio_applied == Some(picture.ticket.slot()) && self.stopping[index].is_none(),
-            );
+            let routing_mix = self.mixing && (self.audio_applied.is_some()
+                || self.audio_request.is_some_and(|(_, _, owner)| owner.is_some()));
+            let audible = (routing_mix || self.audio_applied == Some(picture.ticket.slot()))
+                && self.stopping[index].is_none() && !picture.terminal && !picture.paused
+                && !picture.receipt.input.is_cancelled();
+            let limits = picture_limits(runtime, picture.ticket.slot());
+            picture.decoder.set_presentation_limits(limits);
+            picture.decoder.set_hls_prefetch(limits.prefetch_live_segment);
+            picture.decoder.set_audio(audible);
             for _ in 0..8 {
                 let Some(event) = picture.decoder.poll() else {
                     break;
@@ -661,6 +817,7 @@ impl Driver {
                                 AdmissionOutcome::Admitted,
                             );
                             picture.admitted = transition.is_ok();
+                            if picture.admitted { self.recovery[index].resumed(); }
                             if let Ok(t) = transition {
                                 runtime.multiview_effects.extend(t.effects);
                             }
@@ -672,26 +829,59 @@ impl Driver {
                         }
                     }
                     Event::Audio(chunk)
-                        if self.audio_applied == Some(picture.ticket.slot())
-                            && picture.admitted
+                        if audible && picture.admitted
                             && self.stopping[index].is_none()
                             && !picture.receipt.input.is_cancelled() =>
                     {
-                        if self.audio.len() >= 8 {
-                            self.audio.pop_front();
+                        if self.mixing {
+                            self.mixer.push(index, chunk);
+                        } else {
+                            if self.audio.len() >= 8 {
+                                self.audio.pop_front();
+                            }
+                            self.audio.push_back((picture.ticket.slot(), picture.ticket, chunk));
                         }
-                        self.audio
-                            .push_back((picture.ticket.slot(), picture.ticket, chunk));
                     }
                     Event::Failure(_) | Event::Ended => {
+                        let retry_requested = !self.closing
+                            && !self.cleanup_failed
+                            && self.stopping[index].is_none()
+                            && self.replacements[index].is_none()
+                            && !picture.paused
+                            && !picture.receipt.input.is_cancelled()
+                            && self.recovery[index].on_failure(&event, picture, runtime);
+                        if self.stopping[index].is_none() {
+                            use plx_media::local_multiview::Error;
+                            self.last_stop[index] = Some(match event {
+                                Event::Failure(Error::Unavailable) => "unavailable",
+                                Event::Failure(Error::InvalidLimits) => "invalid_limits",
+                                Event::Failure(Error::Unsupported) => "unsupported",
+                                Event::Failure(Error::Source) => "source_read",
+                                Event::Failure(Error::SourceDenied) => "provider_session_denied",
+                                Event::Failure(Error::SourceInterrupted) => "provider_interrupted",
+                                Event::Failure(Error::LostProviderLease) => "provider_lease_expired",
+                                Event::Failure(Error::SourceTemporarilyUnavailable) => "source_temporarily_unavailable",
+                                Event::Failure(Error::Playlist) => "playlist",
+                                Event::Failure(Error::Decode) => "decode",
+                                Event::Failure(Error::Budget) => "resource_limit",
+                                Event::Failure(Error::Cancelled) => "cancelled",
+                                Event::Failure(Error::Thread) => "worker_unavailable",
+                                _ => "ended",
+                            });
+                        }
                         picture.terminal = true;
                         picture.frame = None;
                         picture.decoder.cancel();
-                        if self.audio_applied == Some(picture.ticket.slot()) {
+                        self.mixer.clear_slot(index);
+                        if self.mixing {
+                            self.audio_epoch = self.audio_epoch.wrapping_add(1);
+                        } else if self.audio_applied == Some(picture.ticket.slot()) {
                             self.audio_applied = None;
                             self.audio.clear();
                         }
-                        let transition = if picture.admitted {
+                        let transition = if picture.admitted && !retry_requested && matches!(event, Event::Failure(_)) {
+                            runtime.multiview.playback_failed(picture.ticket)
+                        } else if picture.admitted || retry_requested {
                             runtime.multiview.close_slot(picture.ticket.slot())
                         } else {
                             runtime
@@ -716,6 +906,7 @@ impl Driver {
             });
             if retired && self.workers[index].is_none() {
                 if let Some(mut picture) = self.pictures[index].take() {
+                    self.retired_handoff(&picture);
                     if let Some(lease) = picture.receipt.lease.take() {
                         self.retain_lease(index, lease);
                     }
@@ -755,24 +946,28 @@ impl Driver {
                         if let Some(slot) = SlotId::new(index as u8) {
                             let _ = self.play_source(runtime, app, slot, handle);
                         }
+                    } else if self.recovery[index].pending() {
+                        self.recover_drained_slot(runtime, app, index, runtime.frame_time());
                     }
                 }
             }
         }
+        self.poll_handoffs(runtime, app);
         if self.closing && !self.has_work() {
+            self.handoff = Default::default();
             self.layout = None;
             self.closing = false;
             self.restore_ready = std::mem::take(&mut self.restore_previous) && !self.cleanup_failed;
         }
     }
-    fn apply(&mut self, runtime: &mut Runtime, app: &App, effect: Effect) {
+    fn apply(&mut self, runtime: &mut Runtime, app: &App, effect: SceneEffect) {
         if self.closing || self.cleanup_failed {
             match &effect {
-                Effect::PrepareMetadata { work, .. } => {
+                SceneEffect::PrepareMetadata { work, .. } => {
                     work.cancellation().store(true, Ordering::Release);
                     return;
                 }
-                Effect::Backend(BackendIntent::Load { input, .. }) => {
+                SceneEffect::Backend(BackendIntent::Load { input, .. }) => {
                     input.cancellation().store(true, Ordering::Release);
                     return;
                 }
@@ -783,7 +978,7 @@ impl Driver {
             return;
         }
         match effect {
-            Effect::PrepareMetadata { ticket, work } => {
+            SceneEffect::PrepareMetadata { ticket, work } => {
                 let index = ticket.slot().index();
                 if self.workers[index].is_some() || self.pictures[index].is_some() {
                     return;
@@ -813,7 +1008,7 @@ impl Driver {
                     self.queue(runtime, t);
                 }
             }
-            Effect::CancelResolve {
+            SceneEffect::CancelResolve {
                 ticket,
                 cancellation,
             } => {
@@ -825,7 +1020,7 @@ impl Driver {
                     work.cancel.store(true, Ordering::Release);
                 }
             }
-            Effect::Backend(BackendIntent::Load { ticket, input }) => {
+            SceneEffect::Backend(BackendIntent::Load { ticket, input }) => {
                 if input.reauthorize(runtime, app).is_err() {
                     let t = runtime
                         .multiview
@@ -859,7 +1054,7 @@ impl Driver {
                     self.queue(runtime, t);
                 }
             }
-            Effect::Backend(BackendIntent::Stop { ticket }) => {
+            SceneEffect::Backend(BackendIntent::Stop { ticket }) => {
                 let index = ticket.slot().index();
                 self.stopping[index] = Some(ticket);
                 if let Some(w) = self.workers[index].as_ref().filter(|w| w.ticket == ticket) {
@@ -869,25 +1064,27 @@ impl Driver {
                     p.decoder.cancel();
                     p.frame = None;
                 }
-                if self.audio_applied == Some(ticket.slot()) {
+                self.clear_slot_audio(ticket.slot());
+                if !self.mixing && self.audio_applied == Some(ticket.slot()) {
                     self.audio_applied = None;
-                    self.audio.clear();
                 }
             }
-            Effect::Backend(BackendIntent::Layout { layout, .. }) => {
+            SceneEffect::Backend(BackendIntent::Layout { layout, .. }) => {
                 self.layout = Some(layout);
                 self.geometry_revision = self.geometry_revision.saturating_add(1);
             }
-            Effect::Backend(BackendIntent::AudioOwner {
+            SceneEffect::Backend(BackendIntent::AudioOwner {
                 scene,
                 audio_revision,
                 owner,
             }) => {
-                self.audio.clear();
+                if !self.mixing || owner.is_none() {
+                    self.reset_audio();
+                }
                 self.audio_applied = None;
                 self.audio_request = Some((scene, audio_revision, owner));
             }
-            Effect::Backend(BackendIntent::Focus { .. }) => {}
+            SceneEffect::Backend(BackendIntent::Focus { .. }) => {}
         }
     }
 }
@@ -908,4 +1105,19 @@ impl Drop for Driver {
 
 #[cfg(all(test, feature = "hostsim"))]
 #[path = "ott_multiview_local_lease_tests.rs"]
-mod lease_tests;
+pub(super) mod lease_tests;
+
+#[cfg(test)]
+mod tile_tests {
+    use super::*;
+
+    #[test]
+    fn texture_sizes_follow_drawable_and_keep_all_split_pixels() {
+        assert_eq!(grid_output_tile(Some(Layout::Grid9), 1920, 1080), (640, 360));
+        assert_eq!(grid_output_tile(Some(Layout::Grid9), 3840, 2160), (1280, 720));
+        assert_eq!(grid_output_tile(Some(Layout::Grid9), 1921, 1081), (641, 361));
+        assert_eq!(grid_output_tile(Some(Layout::Grid4), 1921, 1081), (961, 541));
+        assert_eq!(grid_output_tile(Some(Layout::PictureInPicture), 1920, 1080), (0, 0));
+        assert_eq!(grid_output_tile(None, 1920, 1080), (0, 0));
+    }
+}

@@ -16,12 +16,17 @@ layout. It does not create nine instances of the single global hardware player.
 
 The same scene supports PiP, four equal windows, nine equal windows, and a large
 central window with up to eight satellites. Rendering and Magic Remote hit tests
-share one pixel layout. Selecting a window changes the active input; one audio
-owner feeds the queued SDL output. Owner changes, pause, seek and scene retirement
-flush queued audio. One player volume/mute setting applies to the acknowledged
-audio owner through the software sink. It does not change the television's
-hardware volume. Commands accepted for an earlier scene cannot change a later
-scene or ordinary playback.
+share one pixel layout. In **Follows focus**, the active window plays at full
+player gain and other windows play at the background level (20% by default).
+Set that level in **Settings → Interface → Multiview background volume** or run
+`ott l_ setting multiviewBackgroundVolume 15`. A value of 0 gives audio
+only to the focused window. Selecting one explicit audio window isolates its
+sound. The player mixes decoded PCM into one SDL output and applies the ordinary
+volume and mute controls before playback.
+
+Each occupied window uses the current Classic or Modern player footer. Selecting
+a new item reveals that window's information for the configured display time.
+Empty windows leave the video area clear.
 
 Local source choices combine captured saved Favorites and the current catalog.
 They retain provider and profile identities, so M3U, VPortal, Plex and authorized
@@ -33,8 +38,17 @@ see more captured catalog rows; discovery is bounded to 1152 entries.
 
 Software limits are admission limits, not a promise of nine simultaneous HD
 streams. Each slot has one decoder thread, a 1080p input-pixel ceiling, a bounded
-mailbox and a 15 fps presentation ceiling. Unsupported codecs, pixel formats or
-sources fail that slot independently. Supported output is 8-bit planar YUV420.
+mailbox and a layout-specific presentation limit. The four-window grid targets
+up to 30 fps in the focused window and 25 fps in the other three. Moving focus
+keeps the existing playback session and audio. Other layouts use a 15 fps ceiling.
+The renderer sizes each regular grid tile using the drawable in device pixels.
+On a 1920×1080 display, a 1080p source can produce a 960×540 texture for four
+windows or a 640×360 texture for nine. It keeps more samples when the display or
+aspect-ratio crop requires them. Both filters average the source pixels and can
+use NEON on compatible ARM devices. Nine 640×360 YUV420 pictures occupy
+3,110,400 bytes per set of textures. The decoder also needs memory for the
+original pictures and reference frames. Unsupported inputs fail independently
+in the affected window.
 Authorized local files and progressive HTTP media whose final response advertises
 byte ranges support seek. The decoder reports its opened transport capability to
 remote clients; HLS and unavailable windows do not advertise seek. Accepted paused
@@ -42,6 +56,15 @@ seeks publish a landing picture and remain paused. Seeking suppresses preroll PC
 until the target picture, and later pause changes cannot cancel an accepted seek. The initial HLS
 reader supports same-origin TS/fMP4 playlists; encrypted, byte-range,
 discontinuous and external-audio renditions are rejected. HLS seek is unavailable.
+A clear live MPEG-TS source can read one segment ahead in either regular grid.
+Each window uses one private HTTP session for both segments and allocates buffer
+space as data arrives. The current and next segments share a 16 MiB allowance
+per window, up to 64 MiB across four occupied windows or 144 MiB across nine.
+When that window's allowance is full, its reader waits until the decoder frees
+a block of up to 128 KiB. Other windows keep their own allowance. The limits
+apply to compressed segment payloads. Process and GPU memory also include the
+decoders, textures, audio and transport. A layout change updates the existing
+live reader at a segment boundary. VOD and fMP4 continue to read on demand.
 Plex uses direct media; this path does not silently start a transcoder.
 
 Pause/resume and supported seeks target the active slot. Backgrounding, policy
@@ -57,20 +80,92 @@ The feature must be qualified in stages: pure tests, actual concurrent decoding,
 GL and audio output, ARM packaging, then sustained playback on the target TV.
 Host compilation alone does not establish physical TV capacity or playback.
 
+To check a local grid, run `ott -j NAME status --details | jq .multiview_video_evidence`
+twice, several seconds apart. The slot IDs are zero-based. Compare the same
+scene and slot generation in both readings. Each successful GLES draw of a newly
+uploaded video frame increments `drawn_frames` once. `last_pts_us` gives its
+media timestamp. UI redraws of a held picture leave both values unchanged.
+These readings measure rendering inside the application. Verify audio and
+the visible panel separately. If a window stops, `last_stop` can identify the
+source, decoder or renderer stage. `hls_prefetch_ready` counts segments ready
+before the decoder requested them. `hls_prefetch_budget_deferrals` counts times
+the compressed-byte budget held back a read or allocation.
+`hls_compressed_current_bytes` and `hls_compressed_peak_bytes` give the current
+and highest compressed block capacity for this source attempt, including
+in-flight blocks. A null value means there is no measurement for the current
+reader. Adding the current readings gives an approximate grid snapshot.
+Individual peaks can occur at different times. `texture_width` and
+`texture_height` give the dimensions uploaded for the current selection.
+A new source attempt clears the old reason.
+For example, `source_temporarily_unavailable` can result from an upstream
+timeout or HTTP 502, 503 or 504. `source_read` means the reader could not
+supply the requested bytes. To investigate a repeatable failure, record the
+window, channel and time and compare that interval with the gateway log.
+A selected window waiting to retry reports `starting`. If recovery ends, it
+reports `failed` and keeps the last frame count and PTS for that selection.
+Stopping or replacing the window clears those measurements. To measure how
+smoothly an individual window is playing, take two samples from an unchanged
+scene and slot generation. Divide the increase in `drawn_frames` by the wall
+time between samples. For example, 250 new frames in ten seconds gives 25 fps.
+A growing media timestamp alone can also occur when the picture is jerky.
+`draw_interval_p95_ms` and `draw_interval_max_ms` summarize the most recent
+32 intervals between new pictures submitted to the renderer. A held picture
+adds no samples. `draw_intervals_ge_250ms_count` counts all intervals of at least
+250 ms in the current window generation. `draw_interval_lifetime_max_ms` is the
+longest measured interval, or `null` until the second picture.
+These two fields preserve gaps that have rolled out of the 32-interval sample.
+A deliberate pause contributes its full elapsed interval when the first new
+picture appears after resume. Compare samples during continuous playback in
+the same window generation to look for unexpected stalls.
+Once playback has started, the player reopens a window automatically only
+when its selected HLS playlist confirms a live broadcast. A movie with an
+unknown catalogue duration keeps its failure visible without rewinding.
+
+Run this command twice several seconds apart to see each CLI window number
+and compare the same generation:
+
+```sh
+ott -j l_ status --details | jq '.multiview_video_evidence.slots[] |
+  {window: (.slot_id + 1), slot_generation, drawn_frames, last_pts_us, last_stop,
+   draw_interval_p95_ms, draw_intervals_ge_250ms_count, draw_interval_lifetime_max_ms,
+   hls_compressed_current_bytes, hls_compressed_peak_bytes, texture_width, texture_height}'
+```
+
+### Replacing a channel on a session-limited HLS server
+
+Some HLS servers keep a session open briefly after its last request. On a
+four-session server, switching the fourth window can then evict another
+window. A gateway with this behavior can send the response header
+`OTT-Multiview-Admission: refresh-peers-v1` on its successful live HLS
+playlists. Configure the header on the device-specific media route.
+
+For direct M3U playback, OTTPlay then waits for the old reader to close and
+for the surviving windows on that origin to read their existing streams
+before opening the replacement. The other pictures and their audio keep
+playing. If the surviving sessions cannot confirm a read in time, the
+target window reports the timeout. Other HLS origins and TV-local files
+keep their usual start behavior.
+
 ## Using local scenes
 
-Open **Settings → Multiview** and choose a layout. On the video surface,
-press Back to open its controls, then use **Choose video / active slot** to pick
-a source for each window. The slot menu also selects the active video and audio owner. On the
-video surface, the shared focus controls and Magic Remote pointer use the same
-rectangles as rendering. Back opens the Multiview controls; Close restores the
-previous ordinary source only after retirement and fresh authorization.
-Inside those controls, Back returns from source selection to Videos, then to
-Layouts and audio, then to the initiating menu. Each return retires the old
-selection receipt and focuses the same window or the Videos control in its
-parent. If its source is no longer authorized, Back safely leaves
-the controls. A nonempty window also offers **Stop**, which retires only that
-window and leaves the other videos and the saved ordinary provider alone.
+The grid and perimeter layouts use the entire screen. Neighboring tiles share
+the same edge. PiP places its inset against the screen edge. Each multi-window
+picture fills its tile at its display aspect ratio, cropping equally from
+opposite sides when the tile and source proportions differ. A single window
+shows the full picture. Black bars embedded in the broadcast stay in the video.
+
+Open **Settings → Multiview** and choose a layout. Move the highlight with the
+arrow keys, then press **OK** to activate that window and open its **Channel
+list**. With the Magic Remote pointer, click the window to do the same. Clicking
+near the top of a window opens its **Menu**. Both gestures follow the same
+rectangles as rendering, including the inset in picture-in-picture.
+
+Press **Yellow** or **M** for the active window's **Menu**. It offers source
+selection, play or pause, previous and next, restart, audio selection and stop
+when those actions are available. **Blue** or **I** reveals the active
+window's **Info** footer. **Back** closes the list or menu to the same grid.
+Selecting a different source changes only that window. **Close multiview**
+restores the previous ordinary source after retirement and fresh authorization.
 
 On a build that advertises these capabilities, the existing CLI uses windows
 1–9 (the wire protocol uses 0–8):
@@ -87,6 +182,23 @@ ott l mv audio follows-focus
 ott l mv off restore_previous
 ```
 
+With a CLI that lists named selection in `ott PLAYER mv --help`, assign an
+M3U channel or an authorized TV-local file directly. In this example, replace
+the player alias and file name with your own:
+
+```sh
+ott l_ mv layout grid4
+ott l_ mv 1 m3u "VF Disney Movie"
+ott l_ mv 2 m3u "BCU Premiere HD"
+ott l_ mv 3 local "Movie.mp4"
+ott l_ mv sources 4 --provider m3u --search "РЕН ТВ HD"
+ott l_ mv window 4 play TICKET_FROM_WINDOW_4
+```
+
+Use the file's exact displayed name from the player's Local catalog or Favorites.
+Its spelling and case matter. When two channels share a name, choose the ticket
+for the intended entry or pass its `--source` ID with the named command.
+
 Repeat the source-list/play pair for `vportal` or `local`, or use a returned
 opaque profile token with `--profile`. Apply each fresh source ticket before
 refreshing discovery; tickets and cursors cannot be reused across windows or
@@ -100,12 +212,33 @@ not a decoded-frame or TV-capacity measurement.
 
 ## Hosted output qualification
 
-The Native checks workflow keeps three mandatory results separate:
+The Native checks workflow runs these checks:
 
 - Build the pinned bundled FFmpeg component set, assert the C ABI, and record
   source, configuration, library and header identities.
 - Execute the explicit mixed nine-session test: three held files, three HTTP
   sources and three HLS sources, with seek, cancellation and retirement checks.
+- Run four independent live HLS readers against rolling playlists on loopback.
+  Two feeds encounter a temporary fault on a media segment (HTTP 503 on one,
+  an HTTP 200 response containing the gateway timeout message on another).
+  Verify both segments are requested again. For 23.976, 29.97, 25 and 50 fps
+  inputs, count the frames each reader actually delivers over its media timeline
+  both before and after moving focus from the first window to the second.
+- Delay a requested HLS segment and verify that the preceding segment continues
+  to deliver video frames during the delay.
+- Start nine independent 720p H.264/AAC live streams on nine loopback origins. Each
+  stream sends four consecutive 10 MiB MPEG-TS segments with standard null
+  packet padding, and delays one response by 350–470 ms. Generated inputs
+  are loaded before timing starts. The process RSS includes these host
+  fixtures; the player’s compressed-buffer counters exclude them. Verify distinct
+  pictures, advancing timestamps in every window, PCM after moving audio
+  focus, per-window buffer bounds and worker retirement. The job log records
+  per-window peaks, sampled aggregate compressed memory and the longest
+  observed gap between delivered frames. Each 25 fps source publishes into
+  a 640 × 360 tile. All nine must advance by 8.2 seconds of media time
+  during the same observation. CI requires 85% of the configured frame
+  rate in media time and 50% in wall time. It rejects any delivery gap of
+  1.5 seconds, including a pane that stops before the observation finishes.
 - Execute the production YUV Texture and SDL Sink paths in separate OpenGL core
   and GLES processes using owned Mesa/Xvfb and virtual PulseAudio resources.
 
