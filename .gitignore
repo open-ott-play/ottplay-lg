@@ -230,3 +230,5 @@ __pycache__/
 # Local, non-shared repository instructions.
 /AGENTS.md
 /CLAUDE.md
+
+AGENTS.md
