@@ -1,5 +1,6 @@
 Package: com.openottplay.player.native
-Version: 0.4.34Section: misc
+Version: 0.4.34
+Section: misc
 Priority: optional
 Architecture: arm
 Installed-Size: 10117
