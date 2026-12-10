@@ -59,6 +59,19 @@ Thirty seconds of sustained native position progress renews the fast retry
 allowance; merely entering Playing or briefly showing a picture does not.
 Finite-file failure handling retains its existing bounded policy.
 
+A live playlist whose window has slid past the committed cursor — the provider
+no longer advertises the segment this worker wants next because one acquisition
+ran slow — resyncs to the window edge in place instead of tearing the channel
+down. The skip keeps the decoder, the committed transport clock and the
+buffered A/V: the non-contiguous segment boundary restarts the transport clock
+at the previous segment's end exactly as an `EXT-X-DISCONTINUITY` does, and the
+bounded cold-entry search arms for the window start, so a window that does not
+begin at an IDR is still refused rather than bridged. The budget is bounded
+(`MAX_LIVE_RESYNCS`, 16 per playback worker); past it, or for a finite
+playlist's gap — which is real data loss, not an edge jump — the typed failure
+above still applies. A pending seek or a cold start never resyncs: there is no
+committed cursor to fall behind, and a seek supersedes the producer.
+
 Stop, Back, pause/suspend, replacement requests and changed source/profile/list
 ownership cancel or refuse old recovery. Each reopening runs ordinary source,
 parental and kiosk admission again. Authentication, TLS trust, malformed media

@@ -78,6 +78,32 @@ struct ColdEntrySearch {
     binding: Option<(String, u64)>,
     deadline: Option<Instant>,
 }
+/// The bounded budget for in-place live-edge resyncs on one playback worker.
+/// Past it, a window that keeps sliding away from the cursor is a source failure
+/// and the same-source recovery ladder re-opens the channel from scratch.
+const MAX_LIVE_RESYNCS: u32 = 16;
+
+/// The bounded in-place live-edge resync decision, pure over the cursor facts.
+///
+/// A mid-stream live playlist whose window has slid past the committed cursor
+/// resyncs to the window start in place while the budget holds. Every other
+/// shape keeps the existing failure: a finite playlist's gap is real data loss,
+/// a cold start has no cursor to fall behind, a pending seek supersedes this
+/// producer, and a window at or before the cursor is not a resync at all.
+fn live_edge_resync_allowed(
+    window_start: u64,
+    expected: u64,
+    ended: bool,
+    committed: bool,
+    resyncs: u32,
+    seek_pending: bool,
+) -> bool {
+    window_start > expected
+        && !ended
+        && committed
+        && !seek_pending
+        && resyncs < MAX_LIVE_RESYNCS
+}
 impl ColdEntrySearch {
     fn new() -> Self {
         Self { requests: 0, remaining_bytes: 64 * 1024 * 1024, binding: None, deadline: None }
@@ -872,6 +898,7 @@ pub(super) fn demux_video_for_epoch(
     let mut timeline = crate::hls::SegmentTimeline::default();
     let mut media_bitrate = crate::player::media_bitrate::MediaBitrate::default();
     let mut last_progress = Instant::now();
+    let mut resyncs = 0_u32;
     let recovery_generation = SHARED.hls_candidate_generation.load(Ordering::Acquire);
     let (media_url, first_media) = initial_playback_media(url, may_bootstrap_live_entry(entry_duration_ns, presentation.is_some()),
         Instant::now() + Duration::from_secs(15),
@@ -917,16 +944,49 @@ pub(super) fn demux_video_for_epoch(
             }
         });
         if media.segments[0].inner.sequence > expected {
-            if !media.ended && next.is_some() {
+            // Mid-stream the live window can slide past the committed cursor when
+            // one acquisition runs slow: the window starts newer than the segment
+            // this worker wants next. Live television carries no contract with the
+            // skipped content, so a bounded resync to the window edge keeps the
+            // picture on the same decoder instead of tearing the channel down for
+            // the slow same-source recovery ladder. This is NOT a bridge across
+            // missing reference pictures: the bounded cold-entry search armed
+            // below still refuses a window that does not begin at an IDR.
+            if live_edge_resync_allowed(
+                media.segments[0].inner.sequence,
+                expected,
+                media.ended,
+                next.is_some(),
+                resyncs,
+                SHARED.seek_to_ns.load(Ordering::Acquire) >= 0,
+            ) {
+                resyncs += 1;
+                crate::player::log(&format!(
+                    "hls: live window advanced past cursor; resync {resyncs} skipped {} segment(s) to the edge",
+                    media.segments[0].inner.sequence.saturating_sub(expected)
+                ));
+                next = Some(media.segments[0].inner.sequence);
+                // The window start is a fresh reference epoch: no reused decoder
+                // state, no MP2/PCM carry-over and no measured-bitrate history may
+                // cross it. `video_continuation` is deliberately RETAINED so the
+                // non-contiguous branch below restarts the transport clock at the
+                // previous segment's end, exactly as an EXT-X-DISCONTINUITY does.
+                cold_entry = Some(ColdEntrySearch::new());
+                mp2 = (acodec == "mp2").then(hls_mp2::Decoder::default);
+                media_bitrate.reset();
+                SHARED.publish_measured_media_bps(native_epoch, None);
+            } else if !media.ended && next.is_some() {
                 // This producer has an exact committed cursor, but the live
-                // server no longer advertises it. A fresh same-source decoder
-                // may recover; never bridge missing reference pictures here.
+                // server no longer advertises it and the bounded resync budget is
+                // spent. A fresh same-source decoder may recover; never bridge
+                // missing reference pictures here.
                 return Err(HlsExit::OpenFailed {
                     reason: "HLS live window advanced past playback",
                     outcome: TraceOutcome::ServerState,
                 });
+            } else {
+                return Err(HlsExit::Failed("HLS live window advanced past playback"));
             }
-            return Err(HlsExit::Failed("HLS live window advanced past playback"));
         }
         let mut progressed = false;
         for segment in media.segments.iter().filter(|s| s.inner.sequence >= expected) {
@@ -1143,6 +1203,24 @@ mod fetch_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_edge_resync_admits_only_a_midstream_live_cursor_behind_the_window() {
+        // A committed live cursor behind a slid window resyncs to the edge.
+        assert!(live_edge_resync_allowed(120, 100, false, true, 0, false));
+        // A finite playlist's gap is real data loss, never an edge jump.
+        assert!(!live_edge_resync_allowed(120, 100, true, true, 0, false));
+        // A cold start has no committed cursor to fall behind.
+        assert!(!live_edge_resync_allowed(120, 100, false, false, 0, false));
+        // A pending seek supersedes this producer's cursor.
+        assert!(!live_edge_resync_allowed(120, 100, false, true, 0, true));
+        // The budget is bounded per worker.
+        assert!(!live_edge_resync_allowed(120, 100, false, true, MAX_LIVE_RESYNCS, false));
+        assert!(live_edge_resync_allowed(120, 100, false, true, MAX_LIVE_RESYNCS - 1, false));
+        // A window at or before the cursor is not a resync at all.
+        assert!(!live_edge_resync_allowed(100, 100, false, true, 0, false));
+        assert!(!live_edge_resync_allowed(99, 100, false, true, 0, false));
+    }
 
     #[test]
     fn muxed_codec_admission_accepts_native_pairs_only() {

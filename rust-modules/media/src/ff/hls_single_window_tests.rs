@@ -42,6 +42,65 @@ fn external_hls_single_window_refreshes_immediately_after_progress() {
 
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
+fn external_hls_single_window_live_slip_resyncs_to_the_edge_in_place() {
+    let _serial = plx_base::testlock::serial();
+    let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
+    assert!(plx_net::net::global_init());
+    crate::curlio::boot();
+    let dir = Scratch::new();
+    entry_fixture_with_length(&dir.0, "10", false, "2", 2);
+    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let visits = seen.clone();
+    let http = HttpFixture::start_with(dir.0.clone(), move |request| {
+        if !request.starts_with("GET /slip.m3u8 ") { return None; }
+        let n = visits.fetch_add(1, Ordering::Relaxed);
+        // The first window is whole. The second slides the live window past the
+        // committed cursor (101 is skipped); the third ends the finite entry so
+        // the bounded drain terminates after the resync's own window segment.
+        Some(match n {
+            0 => response(100, 0, false),
+            1 => response(102, 0, false),
+            _ => response(102, 0, true),
+        })
+    });
+    let (result, aus, _) = entry_demux(&http, "slip.m3u8", -1);
+    assert!(result.is_ok(),
+        "a live window that slid past the cursor resyncs to the edge in place: {result:?}");
+    assert_eq!(aus.len(), 20, "the resync's window segment must reach the AU queues");
+    assert!(aus.windows(2).all(|pair| pair[1].0 - pair[0].0 == 100_000_000),
+        "the resync keeps half-second spacing: {aus:?}");
+    assert_eq!(seen.load(Ordering::Relaxed), 3);
+}
+
+#[test]
+#[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
+fn external_hls_single_window_repeated_slips_exhaust_the_bounded_resync_budget() {
+    let _serial = plx_base::testlock::serial();
+    let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
+    assert!(plx_net::net::global_init());
+    crate::curlio::boot();
+    let dir = Scratch::new();
+    entry_fixture_with_length(&dir.0, "10", false, "2", 2);
+    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let visits = seen.clone();
+    let http = HttpFixture::start_with(dir.0.clone(), move |request| {
+        if !request.starts_with("GET /slip.m3u8 ") { return None; }
+        let n = visits.fetch_add(1, Ordering::Relaxed);
+        // Every refresh slides the window two segments: the cursor always falls
+        // behind until the bounded per-worker resync budget is spent.
+        Some(response(100 + 2 * n as u64, 0, false))
+    });
+    let (result, aus, _) = entry_demux(&http, "slip.m3u8", -1);
+    assert!(matches!(result, Err(HlsExit::OpenFailed {
+        reason: "HLS live window advanced past playback", outcome: TraceOutcome::ServerState })),
+        "a spent resync budget needs typed same-source recovery authority: {result:?}");
+    assert_eq!(aus.len(), 170,
+        "the initial entry plus every bounded resync feed reaches the AU queues");
+    assert_eq!(seen.load(Ordering::Relaxed), 18);
+}
+
+#[test]
+#[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_slip_is_typed_but_finite_and_seek_stay_terminal() {
     let _serial = plx_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
@@ -49,24 +108,20 @@ fn external_hls_single_window_slip_is_typed_but_finite_and_seek_stay_terminal() 
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
-    for finite in [false, true] {
+    {
+        // A finite entry's gap is real data loss: it never resyncs to an edge
+        // (the live case has its own in-place resync test above).
         let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let visits = seen.clone();
         let http = HttpFixture::start_with(dir.0.clone(), move |request| {
             if !request.starts_with("GET /slip.m3u8 ") { return None; }
             let n = visits.fetch_add(1, Ordering::Relaxed);
-            Some(response(if n == 0 { 100 } else { 102 }, 0, finite && n > 0))
+            Some(response(if n == 0 { 100 } else { 102 }, 0, n > 0))
         });
         let (result, aus, _) = entry_demux(&http, "slip.m3u8", -1);
         assert_eq!(aus.len(), 10, "a skipped segment must not lend AUs or references");
-        if finite {
-            assert!(matches!(result, Err(HlsExit::Failed("HLS live window advanced past playback"))),
-                "finite mismatch has no live-recovery authority: {result:?}");
-        } else {
-            assert!(matches!(result, Err(HlsExit::OpenFailed {
-                reason: "HLS live window advanced past playback", outcome: TraceOutcome::ServerState })),
-                "proven live eviction needs typed authority: {result:?}");
-        }
+        assert!(matches!(result, Err(HlsExit::Failed("HLS live window advanced past playback"))),
+            "finite mismatch has no live-recovery authority: {result:?}");
         assert_eq!(seen.load(Ordering::Relaxed), 2);
     }
     std::fs::write(dir.0.join("live-seek.m3u8"),
