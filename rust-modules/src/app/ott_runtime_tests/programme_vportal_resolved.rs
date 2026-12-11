@@ -197,16 +197,20 @@ fn parsed_vportal_row_resolves_admits_and_reopens_its_structural_category() {
     assert_eq!(route::playback_identity(&app.player.session), Some(identity.clone()));
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
     assert_eq!(resources.starts, 1);
-    let panel = ott_surface(&app).unwrap();
+    assert!(ott_surface(&app).is_some());
     let play_generation = runtime.play_generation;
     let selected_focus = app.pages.focus();
     // A focused catalogue already owns this Back while its opening animation settles.
     key(&mut app, Key::Back);
-    assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT);
-    key(&mut app, Key::Back);
-    assert_eq!(ott_surface(&app), Some(panel));
-    assert_eq!(app.pages.focus(), selected_focus);
-    idle(&mut app); // The fading question keeps its pointer and press ownership until it closes.
+    // FOSS's BACK closes the list over playback and returns to the full-screen video.
+    assert!(ott_surface(&app).is_none(), "the panel closes on BACK");
+    assert!(bridge::player(&app.pages).is_some(), "the player keeps full-screen ownership");
+    idle(&mut app);
+    assert_eq!(app.ott.as_ref().unwrap().play_generation, play_generation);
+    open_more(&mut app);
+    choose_catalog(&mut app);
+    assert_eq!(app.ott.as_ref().unwrap().play_generation, play_generation);
+    let _ = selected_focus;
     assert_catalog_card_focus(&mut app);
     key(&mut app, Key::Ok);
     assert!(ott_surface(&app).is_none(), "activating the current row returns to its retained Player");

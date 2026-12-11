@@ -472,13 +472,15 @@ fn real_catalog_surface_ack_places_and_restores_the_same_native_source() {
     assert_eq!(player::ffi_host::place_calls_for_test()[0].1, 1);
     assert_eq!(route::playback_identity(&app.player.session), identity);
     player::ffi_host::reset_place_probe_for_test(false);
-    let surface = ott_surface(&app).expect("mounted catalogue");
+    assert!(ott_surface(&app).is_some(), "mounted catalogue");
     key(&mut app, Key::Back);
-    assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT);
-    assert_eq!(ott_surface(&app), Some(surface));
-    assert!(crate::app::player_viewport::composite(&mut app));
-    key(&mut app, Key::Back);
-    assert_eq!(ott_surface(&app), Some(surface));
+    // BACK closes the list over playback; the question belongs to the full-screen
+    // player and the placement stays where the admitted source put it.
+    assert!(ott_surface(&app).is_none());
+    assert!(bridge::player(&app.pages).is_some());
+    open_more(&mut app);
+    choose_catalog(&mut app);
+    assert!(ott_surface(&app).is_some());
     surface_action(&mut app, OttAction::Play("c".into()));
     retire_closing_surfaces(&mut app);
     crate::app::player_viewport::sync(&mut app);
@@ -693,13 +695,13 @@ fn classic_back_from_a_different_highlight_does_not_play_it() {
     assert_catalog_card_focus(&mut app);
     assert_ne!(app.pages.focus(), initial_focus, "a different media row is highlighted");
     let highlighted = app.pages.focus();
-    let surface = ott_surface(&app);
+    assert!(ott_surface(&app).is_some());
     key(&mut app, Key::Back);
-    assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT);
-    assert_eq!(ott_surface(&app), surface);
-    key(&mut app, Key::Back);
-    assert_eq!(app.pages.focus(), highlighted);
-    assert_eq!(ott_surface(&app), surface);
+    // FOSS's BACK closes the catalogue over playback and returns to the full-screen
+    // video; the highlighted row is never played and the running selection is kept.
+    assert!(ott_surface(&app).is_none(), "the panel closes instead of asking");
+    assert!(bridge::player(&app.pages).is_some());
+    assert_ne!(highlighted, None);
     let runtime = app.ott.as_ref().unwrap();
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "c");
@@ -911,17 +913,18 @@ fn classic_native_plex_catalogue_is_explicit_and_never_adopts_playback() {
     choose_catalog(&mut app);
     assert!(app.ott.as_ref().unwrap().catalog_next.is_some());
     let _ = native_catalog_rows(&mut app);
-    let surface = ott_surface(&app).expect("actual native Plex catalogue");
+    assert!(ott_surface(&app).is_some());
     key(&mut app, Key::Back);
-    assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT);
-    key(&mut app, Key::Back);
+    // The list closes on BACK; the same press in full screen is what asks to exit.
+    assert!(ott_surface(&app).is_none());
+    assert!(bridge::player(&app.pages).is_some(), "the player keeps full-screen ownership");
     let runtime = app.ott.as_ref().unwrap();
     assert!(runtime.playing.is_none() && runtime.play_target.is_none() && runtime.resolver_next.is_none());
     assert_eq!(runtime.playback_epoch, epoch);
     assert_eq!(route::playback_identity(&app.player.session), identity);
     assert_eq!(app.pages.top_page(), page);
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
-    assert_eq!(ott_surface(&app), Some(surface));
+    assert!(ott_surface(&app).is_none());
     assert!(app.adapters.player.is_live());
 }
 

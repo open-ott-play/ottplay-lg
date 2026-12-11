@@ -129,14 +129,10 @@ fn browse_settings_return_preserves_player_and_has_a_finite_back_chain() {
         assert_eq!(app.ott.as_ref().unwrap().page, "channels", "Menu Back restores its list");
         assert_eq!(ott_surface(&app), Some(surface));
         key(&mut app, Key::Back);
-        if mode == UiMode::Classic {
-            assert_eq!(ott_surface(&app), Some(surface));
-            assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT, "No owns the exit question");
-            key(&mut app, Key::Back);
-            assert_eq!(ott_surface(&app), Some(surface));
-        } else {
-            assert!(ott_surface(&app).is_none(), "Modern list returns to Player");
-        }
+        // A catalogue over playback closes on BACK in both themes; the exit question
+        // belongs to the full-screen player, so the list is what leaves the screen.
+        assert!(ott_surface(&app).is_none());
+        assert!(bridge::player(&app.pages).is_some());
         let runtime = app.ott.as_ref().unwrap();
         assert_eq!((runtime.generation, runtime.play_generation, runtime.playback_epoch), epochs);
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);

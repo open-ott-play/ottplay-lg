@@ -218,7 +218,9 @@ fn media_arrow_override_and_accept_are_explicit_source_policy() {
     let (session, mut offer) = playback();
     for seek in [false, true] {
         offer.seek_arrows = seek;
-        for (sym, expected) in [(consts::SDLK_LEFT, if seek { Action::SeekBackward } else { Action::OpenMenu }),
+        // LEFT opens the menu whatever the sequence: seeking from full screen is UP's
+        // dialog in the original, and RIGHT keeps the source's own failure fallback.
+        for (sym, expected) in [(consts::SDLK_LEFT, Action::OpenMenu),
             (consts::SDLK_RIGHT, if seek { Action::SeekForward } else { Action::ShowInfo })] {
             let (_, requests) = send(&mut bare(&session), &session, Some(&offer), UiMode::Classic,
                 sym, 0, Edge::Down, false, None);
@@ -528,10 +530,12 @@ fn failed_current_source_keeps_catalogue_and_channel_keys_but_never_seeks() {
         let (_, requests) = send(&mut page, &session, Some(&offer), mode, 0, consts::WCODE_CH_DOWN_KEY, Edge::Down, false, None);
         assert_eq!(ott(&requests)[0].action, Action::Previous);
         offer.seek_arrows = true;
-        for sym in [consts::SDLK_LEFT, consts::SDLK_RIGHT] {
-            let (_, requests) = send(&mut page, &session, Some(&offer), mode, sym, 0, Edge::Down, false, None);
-            assert!(requests.is_empty(), "dead source cannot receive seek or play/pause");
-        }
+        // RIGHT is a seek when the source owns a sequence, and a dead source cannot
+        // receive one. LEFT still opens the menu: it touches no transport.
+        let (_, requests) = send(&mut page, &session, Some(&offer), mode, consts::SDLK_RIGHT, 0, Edge::Down, false, None);
+        assert!(requests.is_empty(), "dead source cannot receive seek or play/pause");
+        let (_, requests) = send(&mut page, &session, Some(&offer), mode, consts::SDLK_LEFT, 0, Edge::Down, false, None);
+        assert_eq!(ott(&requests)[0].action, Action::OpenMenu);
         offer.seek_arrows = false;
     }
 }
