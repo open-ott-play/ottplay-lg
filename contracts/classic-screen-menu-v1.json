@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "source": {
+    "repository": "open-ott-play/ottplay-foss",
+    "path": "src/ui/menu-registry.ts",
+    "reference_commit": "47adabad66b41b33e126925f7f00b17c7bf19b58",
+    "notes": "Extracted from screenMenuDefinitions and the bindings table. The original Classic player's screen-menu actions are stable identities independent of translated labels. Number/colour keys are how the original's remote reaches them."
+  },
+  "actions": [
+    {"id": "video.aspect", "title": "Toggle Aspect Ratio", "key": null, "number": null, "colour": null, "legacy_label": "strAspect"},
+    {"id": "video.zoom", "title": "Toggle Zoom Mode", "key": null, "number": null, "colour": null, "legacy_label": "strZoom"},
+    {"id": "audio.track", "title": "Switch sound track", "key": "AUDIO", "number": "1", "colour": null, "legacy_label": "strAudio"},
+    {"id": "subtitle.track", "title": "Switch subtitle", "key": "SUBTITLE", "number": null, "colour": null, "legacy_label": "strSubt"},
+    {"id": "channel.previous", "title": "Return to previous channel", "key": "N3", "number": "3", "colour": null, "legacy_label": "strPRECH"},
+    {"id": "playback.toggle", "title": "Pause/Play", "key": null, "number": null, "colour": null, "legacy_label": "strPlayPause"},
+    {"id": "playback.live", "title": "Restart stream / Live", "key": "N7", "number": "7", "colour": null, "legacy_label": "strSTOP"},
+    {"id": "archive.seek", "title": "Rewind", "detail": "Show rewind window", "key": "N4", "number": "4", "colour": null},
+    {"id": "pip.toggle", "title": "Call PiP / PiP exchange", "key": "N5", "number": "5", "colour": null, "legacy_label": "strPip"},
+    {"id": "pip.close", "title": "Close PiP", "key": "N6", "number": "6", "colour": null},
+    {"id": "channels.categories", "title": "Category selection", "key": "BLUE", "number": null, "colour": "blue", "aliases": ["PREV"]},
+    {"id": "guide.open", "title": "Show EPG and archive for channel", "key": "RED", "number": null, "colour": "red", "aliases": ["EPG"]},
+    {"id": "archive.records", "title": "Show list of channel archive records", "detail": "Show list of channel archive records without duplication", "key": "GREEN", "number": null, "colour": "green"},
+    {"id": "media.open", "title": "Show Media Library", "key": "YELLOW", "number": null, "colour": "yellow"},
+    {"id": "settings.open", "title": "Settings", "key": "TOOLS", "number": "9", "colour": null, "aliases": ["N9"], "legacy_label": "strTools"},
+    {"id": "app.restart", "title": "Restart player", "key": "N8", "number": "8", "colour": null},
+    {"id": "app.exit", "title": "Exit player", "key": "N0", "number": "0", "colour": null},
+    {"id": "information.open", "title": "Information", "key": "N2", "number": "2", "colour": null, "legacy_label": "strInfo"},
+    {"id": "favorites.open", "title": "Favorite lists", "key": null, "number": null, "colour": null}
+  ],
+  "bindings": [
+    ["ZOOM", "video.zoom"],
+    ["ASPECT", "video.aspect"],
+    ["N0", "app.exit"],
+    ["N1", "audio.track"],
+    ["AUDIO", "audio.track"],
+    ["N2", "information.open"],
+    ["N3", "channel.previous"],
+    ["N4", "archive.seek"],
+    ["N5", "pip.toggle"],
+    ["N6", "pip.close"],
+    ["N7", "playback.live"],
+    ["N8", "app.restart"],
+    ["N9", "settings.open"],
+    ["TOOLS", "settings.open"],
+    ["SUBTITLE", "subtitle.track"],
+    ["EPG", "guide.open"],
+    ["RED", "guide.open"],
+    ["GREEN", "archive.records"],
+    ["YELLOW", "media.open"],
+    ["BLUE", "channels.categories"],
+    ["PREV", "channels.categories"]
+  ],
+  "screens": [
+    {"screen": "classic-list", "menu": ["channels.categories", "favorites.open", "search.open", "settings.open", "app.exit"]},
+    {"screen": "fullscreen-live", "menu": ["archive.seek", "playback.live", "channels.categories", "guide.open", "archive.records"]},
+    {"screen": "fullscreen-finite", "menu": ["archive.seek", "playback.toggle", "audio.track", "subtitle.track", "video.aspect", "video.zoom"]}
+  ]
+}

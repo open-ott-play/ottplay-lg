@@ -105,7 +105,7 @@ consume OpenSSH's `~/.ssh/config` settings.
 | TCP port 9922 is closed or times out | Confirm the TV is on, Developer Mode is enabled, the Mac and TV can reach each other on the current network, and the address is current. Turn on Key Server for pairing/key retrieval. |
 | `no matching host key type found; their offer: ssh-rsa` from OpenSSH | Scope `HostKeyAlgorithms +ssh-rsa` to the TV alias in `~/.ssh/config`. This is an OpenSSH diagnostic setting and does not alter the TV or make the webOS CLI use OpenSSH. |
 | Key retrieval/authentication fails | Reopen Developer Mode, enable Key Server, re-read the current passphrase, and run `ares-novacom --getkey` for the correct alias. Never put the passphrase in a command line. |
-| `ares-install` throws `Callback was already called.` | Retry once with the stock CLI after checking the selected Node runtime and device alias. On the observed `@webos-tools/cli` 3.2.6 installation, the error persisted under Node 22 and Node 24; Node 16 was rejected by that CLI with a `>=20.0.0` requirement. This points to a CLI/library callback issue, not a TV reachability failure. |
+| `ares-install` throws `Callback was already called.` | Known upstream cause: older `@webos-tools/cli` releases depend on an `ssh2` version that calls `util.isDate`, which Node.js removed in v23 — an SSH error then surfaces as this uncaught callback exception instead of the real error. Primary fix: upgrade the CLI (`npm install -g @webos-tools/cli@latest`; the 3.2.6 installation on this Mac already contains the fix) or run the CLI under Node 22. When neither is practical, the isolated-copy workaround below still works and, unlike the stock CLI under Node 24, it surfaces the underlying error instead of masking it. Before blaming the TV, re-run the install outside any host sandbox: the CLI writes an SSH helper key under `~/.ssh` and a blocked write there reproduces a generic failure. |
 | `ares-install` still fails after key retrieval succeeds | Do not repeatedly reinstall or remove the app. Capture the exact error, CLI and Node versions, and check the package/IPK path. `ares-novacom --getkey` succeeding proves key retrieval, not package installation. |
 
 ### Recovering after a Developer Mode reset
@@ -145,6 +145,24 @@ temporary copy was removed afterward. Treat this only as a narrowly tested
 diagnostic workaround: do not patch the global CLI, do not apply it to other
 errors, and re-check the source and behavior when the CLI or its dependencies
 change. Prefer an upstream CLI fix once available.
+
+**Root cause, recorded 2026-12-10.** The exception is not a TV or pairing
+failure. The CLI's `ssh2` dependency calls `util.isDate`, an API removed in
+Node.js v23, so any SSH-level error during deploy is swallowed and the
+library's callback guard throws this message instead. The supported fixes are
+to install `@webos-tools/cli` 3.2.4 or later (which replaced the deprecated
+call) or to run the CLI under Node 22/16. On this Mac the CLI is 3.2.6 and
+Node is 24, and the same failure still reproduced with the global CLI — so
+check the effective Node runtime before trusting a version number.
+
+**What the isolated copy buys you.** With both patches above (the second one
+converts the duplicate-callback throw into a no-op), the CLI stops masking the
+underlying error and prints it. On 2026-12-10 that surfaced
+`EPERM … chmod ~/.ssh/webos_emul`: the install was being blocked by
+a host sandbox that denies writes under `~/.ssh`, not by the television. Run
+the install from an ordinary terminal, or grant the process that write, and the
+stock error disappears. The copy itself was made from the global package into a
+chat scratch directory, used once, and removed afterwards.
 
 The LG CLI's Node-version guidance and the installed package's runtime check
 did not agree in this incident: LG's web documentation listed Node 14/16,

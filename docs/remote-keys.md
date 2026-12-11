@@ -388,7 +388,7 @@ kept: it existed only to let a caller quit by pressing BACK, and BACK is no long
 anybody.
 
 **OTTPlay asks before returning to Home.** In Classic, BACK on the main Channel list
-opens “Exit OTTPlay?” with **No** selected. **No** or BACK dismisses the question and
+opens “Do you want to exit the player?” with **No** selected. **No** or BACK dismisses the question and
 restores focus to the same row. **Yes** returns to the television’s Home screen.
 In Modern, BACK on the Providers screen opens the confirmation with **Cancel**
 selected. Nested pages handle BACK before the main screen does.
@@ -418,7 +418,9 @@ reproduce rather than a rule to obey by quitting.
 
   The historical presses above were inert in that build. Current OTT screens do bind physical
   colour buttons: **BLUE** invokes the available **Categories** action, including on provider
-  screens. Catalogue screens also use **RED** for guide/description and **YELLOW** for the
+  screens, and **GREEN** opens the selected channel's archive **Records** when the row advertises
+  one (the original Classic menu's `archive.records` binding; an ordinary channel keeps it inert).
+  Catalogue screens also use **RED** for guide/description and **YELLOW** for the
   available actions (or favorite removal in Classic Favorites). These shortcuts do not run over
   an open editor, description reader or Browse menu (`screens/ott/remote.rs`). This does not add
   `blue` to the OTT CLI input protocol: its navigation input remains Up, Down, Left, Right, OK

@@ -1,7 +1,7 @@
 {
   "ott.exit_question": {
-    "value": "Exit OTTPlay?",
-    "description": "Question shown when Back reaches the main OTTPlay screen."
+    "value": "Do you want to exit the player?",
+    "description": "Question shown when Back reaches the main player screen."
   },
   "ott.exit_confirm": {
     "value": "Exit",
