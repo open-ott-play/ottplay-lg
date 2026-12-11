@@ -1,0 +1,68 @@
+# Why a channel change is slower than the original player
+
+Measured on 2026-12-11 against the live M3U provider the reference player uses
+(`hls-proxy.2560801.xyz:9999`, 1960 channels), from this Mac, over the same
+network the television uses.
+
+## The measurement
+
+Three channels, timed request by request (curl, TTFB):
+
+| Request | Channel A | Channel B | Channel C |
+| --- | --- | --- | --- |
+| channel playlist (master) | 430 ms | 428 ms | 440 ms |
+| variant / media playlist | **3019 ms** | **20005 ms (timeout)** | **7021 ms** |
+
+The provider's second hop — master → variant — is the expensive one: seconds,
+sometimes past the 20 s probe. The first hop is a steady ~430 ms.
+
+## What the native path does with those seconds
+
+Two walks, not one:
+
+1. **Admission (`ff::external_hls::inspect`)** fetches the master, then the
+   selected variant, then opens one segment and probes its codecs
+   (`inspect_from_first`). Two to three sequential requests.
+2. **Playback (`ff::external_hls::initial_playback_media`)** establishes a
+   *fresh* context and walks the master chain again: master, then variant.
+
+So a zap pays the provider's slow second hop twice. With the numbers above that
+is roughly 2 × (0.43 s + 3…7 s) ≈ **7–15 s** of pure provider latency before the
+first decoded picture, which matches what the owner sees and what the decoder
+priming (~0.7 s) cannot explain.
+
+The original web player walks the same chain **once** and starts on the first
+segment it already has. That single difference accounts for most of the gap;
+decoder priming, worker spawn and teardown are noise beside it.
+
+## Why the second walk is not simply removed
+
+`initial_playback_media`'s contract says a playback worker must establish its
+own context — the provider issues a per-session master, so reusing the
+admission response across a new session is not safe in general
+(`inspected_hls_source` keeps the admitted input for exactly this reason). The
+duplication is deliberate; the cost is the provider's.
+
+## The levers, in order of value
+
+1. **One walk instead of two.** Pass the admission's master→variant result into
+   the playback worker as a *prefetch* that it validates against its own
+   context, falling back to a fresh walk on any mismatch (401/403, session
+   token, changed variant list). Saves 3–7 s on every zap. This is the change
+   worth doing, and it needs device verification because the fallback path is
+   what protects providers with per-session masters.
+2. **Skip the segment probe when the master declares `CODECS=`.** The playlist
+   usually names `avc1…/mp4a…`; when it does, admission can validate the
+   declaration instead of downloading and demuxing a segment. Saves one request
+   and a segment's bytes. Needs the same frozen-codec guarantees the probe
+   gives today.
+3. **Nothing else in the native path is comparable.** Teardown, worker spawn
+   and decoder priming together are under a second on this hardware.
+
+## What is not the cause
+
+- The live-edge resync fix (`ff/external_hls.rs`, v0.5.0) does not touch the
+  cold path: a zap is a fresh Load with a fresh cursor.
+- Connection reuse across channels is blocked by a documented boundary in
+  `curlio` (inspection and playback own separate HTTP contexts), and it would
+  save ~0.4 s — an order of magnitude less than lever 1.

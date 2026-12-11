@@ -118,7 +118,16 @@ impl OttScreen {
                 }
                 return Some(Handled::Yes);
             }
-            RemoteButton::Green => return Some(Handled::Yes),
+            RemoteButton::Green => {
+                if edge == Edge::Down {
+                    // The original Classic menu binds GREEN to the channel archive
+                    // record list (contract classic-screen-menu-v1 `archive.records`).
+                    // The nav row exists only while the selected channel advertises
+                    // an archive, so an ordinary channel keeps this a no-op.
+                    self.activate_shortcut("nav:records", fx);
+                }
+                return Some(Handled::Yes);
+            }
         };
         if let Some(key) = cx.focus.current.filter(|key| key.entry == self.entry)
             .and_then(|key| self.remote_page_key(key.elem, direction)) {
