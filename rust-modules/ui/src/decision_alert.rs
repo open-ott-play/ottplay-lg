@@ -393,9 +393,12 @@ impl DecisionAlert {
             .break_long_words()
     }
     pub fn question_view(text: &str) -> TextView<'_> {
+        // The question is CENTRED while the body below it stays left-aligned: the Classic
+        // reference centres its question over the answers (an alert is one sentence asking one
+        // thing), and a body that runs to several lines reads better ranged left.
         TextView::new(text, theme::size::TITLE, crate::palette::color(crate::palette::Role::Text, theme::TEXT_PRIMARY))
             .bold()
-            .h(theme::alert::TEXT_ALIGN)
+            .h(crate::label::HAlign::Center)
             .break_long_words()
     }
     /// Instant hide — see [`Popover::close`]. Interactive answers take [`dismiss`](Self::dismiss).

@@ -6,6 +6,40 @@ what the Classic presentation still does differently and what closing each gap
 means. It is the checklist the parity work is graded against, not a claim of
 completion.
 
+## Measured against the running reference (2026-12-11)
+
+The reference is the original web player served by the local controller
+(`http://localhost:8443/`, OTT-play FOSS 1.1.75, demo provider) captured at
+1280×800; the native side is the simulator (`plxnative-sim`, fixture M3U,
+`PLXNATIVE_WIN=1920x1080`) captured at 1920×1080. Both are the Classic screen.
+
+**Palette: exact match.** The reference's computed styles are
+`#0E1114` background, `#F0F3F1` text, `#A3AFA9` secondary, selected row
+`#E7F1EB` with `#112119` ink and `#4A6255` programme text. The native
+constants are the same values (`theme::STUDIO_950/0/350`, `STUDIO_900`,
+`CLASSIC_SECONDARY_ON_SELECTION`).
+
+**Geometry: aligned.** Reference at 1280×720-equivalent: caption band 74 px,
+preview 440×248 at (40, 100), list at x 520 with 24 px rows, footer band 74 px.
+Native: identical (caption 74, preview 440×248 at (40, 100), list x 520, rows
+24, footer 74). The 11 px offset in the raw captures is the 800-vs-720 window
+height, not a layout difference.
+
+**Deltas found by the captures, in the order they should be closed:**
+
+| # | Delta | Reference | Native (before) | State |
+| --- | --- | --- | --- | --- |
+| E1 | Alert question alignment | centred over the answers | left-aligned | **fixed** (`decision_alert::question_view` now centres; `plx_ui` 1530 tests green) |
+| E2 | Alert answer style | key-hint chips `ENTER Yes` · `✖ No` | filled/outline pills | open |
+| E3 | Alert question copy | "Do you want to exit the player?" | "Exit OTTPlay?" (`ott_exit.json`) | open — locale copy |
+| E4 | List footer hints | static set: `RED EPG`, `BLUE Category`, `YELLOW/0 Actions`, `INFO/2 Description`, `W/5 PiP` | `Category` + `Browse` only | open (D10) |
+| E5 | Empty-list chrome | no section label, no counter | `CHANNEL LIST` label + `Loaded: 0` | open |
+| E6 | Clock format | 24-hour `21:13:07` | locale preference (12-hour in the sim) | by design — matches on a 24-hour TV |
+
+Evidence: `scratchpad/screenshots/reference-classic-*.jpg` (reference) and
+`scratchpad/lgshots/lg-*.png` / `lgshots2/after-*.png` (native, before/after
+E1). These are captures of the two running players, not mockups.
+
 ## The reference: what the original Classic does
 
 The original player's Classic UI has ONE screen-menu model behind every
