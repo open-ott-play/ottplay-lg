@@ -158,7 +158,7 @@ check the effective Node runtime before trusting a version number.
 **What the isolated copy buys you.** With both patches above (the second one
 converts the duplicate-callback throw into a no-op), the CLI stops masking the
 underlying error and prints it. On 2026-12-10 that surfaced
-`EPERM … chmod /Users/<user>/.ssh/webos_emul`: the install was being blocked by
+`EPERM … chmod ~/.ssh/webos_emul`: the install was being blocked by
 a host sandbox that denies writes under `~/.ssh`, not by the television. Run
 the install from an ordinary terminal, or grant the process that write, and the
 stock error disappears. The copy itself was made from the global package into a
