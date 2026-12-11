@@ -388,7 +388,7 @@ kept: it existed only to let a caller quit by pressing BACK, and BACK is no long
 anybody.
 
 **OTTPlay asks before returning to Home.** In Classic, BACK on the main Channel list
-opens “Exit OTTPlay?” with **No** selected. **No** or BACK dismisses the question and
+opens “Do you want to exit the player?” with **No** selected. **No** or BACK dismisses the question and
 restores focus to the same row. **Yes** returns to the television’s Home screen.
 In Modern, BACK on the Providers screen opens the confirmation with **Cancel**
 selected. Nested pages handle BACK before the main screen does.

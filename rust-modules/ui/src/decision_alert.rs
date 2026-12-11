@@ -58,8 +58,8 @@ use crate::vstack::{Anchor, VFlow, VStack};
 use plx_machine::machine::Measure;
 use crate::popover::Popover;
 use crate::text_view::TextView;
-use crate::widgets::{Button, ControlStyle, CtlPop, StatusOverlay};
-use crate::{theme, Env, Painter, Rect, Spring, View};
+use crate::widgets::{CapFace, CtlPop, StatusOverlay};
+use crate::{theme, Painter, Rect, Spring};
 
 const PANEL_W: f32 = 660.0;
 const PAD_TOP: f32 = theme::alert::PAD;
@@ -498,26 +498,36 @@ impl DecisionAlert {
             }
         });
         if self.passive { return; }
-        let env = Env::inert();
         crate::profile::phase("da.ctl", || {
-        Button::new(cancel.as_ptr(), theme::size::BODY, l.cancel)
-            .focused(self.choice == Choice::Cancel)
-            .scale(self.controls.scale(0))
-            .draw(&env, p);
+        // The answers are key hints, as the Classic reference draws them (`ENTER Yes` · `✖ No`):
+        // a cap naming the physical key, then the answer. The rects stay the button geometry, so
+        // the pointer stops and the focus order are unchanged; only what fills them is.
+        answer_chip(p, l.cancel, CapFace::Glyph(crate::icons::Icon::Close), cancel,
+            self.choice == Choice::Cancel, measure);
         if self.answers == Answers::One {
             return;
         }
-        let destructive_style = match self.tone {
-            Tone::Destructive => ControlStyle::Danger,
-            Tone::Neutral => ControlStyle::Accent,
-        };
-        Button::new(destructive.as_ptr(), theme::size::BODY, l.destructive)
-            .style(destructive_style)
-            .focused(self.choice == Choice::Destructive)
-            .scale(self.controls.scale(1))
-            .draw(&env, p);
+        answer_chip(p, l.destructive, CapFace::Label(c"OK"), destructive,
+            self.choice == Choice::Destructive, measure);
         });
     }
+}
+
+/// One answer drawn as a physical key cap followed by its label, centred in the answer's rect.
+/// The focused answer takes the primary ink; the other stays secondary, which is the whole focus
+/// indication now that there is no pill to fill.
+fn answer_chip(p: Painter, rect: Rect, cap: CapFace<'_>, label: &core::ffi::CStr, focused: bool,
+    measure: &dyn Measure) {
+    let role = if focused { crate::palette::Role::Text } else { crate::palette::Role::Muted };
+    let ink = crate::palette::color(role, if focused { theme::TEXT_PRIMARY } else { theme::TEXT_SECONDARY });
+    let cy = rect.y + rect.h * 0.5;
+    let gap = theme::space::SM;
+    let cap_w = crate::widgets::key_cap_w(cap, measure);
+    let label_w = measure.width(label, theme::size::BODY, focused);
+    let x = rect.x + (rect.w - (cap_w + gap + label_w)).max(0.0) * 0.5;
+    crate::widgets::key_cap(p, x, cy, cap, ink, measure);
+    p.text(label.as_ptr(), x + cap_w + gap, crate::typography::text_vcenter_y(theme::size::BODY, 0, cy),
+        theme::size::BODY, ink, 0, 0);
 }
 
 /// The body block's height from each paragraph's measured height: stacked [`PARA_GAP`] apart, and

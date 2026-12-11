@@ -11,7 +11,7 @@ this mode selection.
 The **Channel list** is the main Classic screen. On first use, choose
 **Providers** in the empty list to configure a source. To change providers
 later, choose **Menu → Providers**. From fullscreen playback, press **OK**
-to open the list. **Back** on the list asks “Exit OTTPlay?” with **No**
+to open the list. **Back** on the list asks “Do you want to exit the player?” with **No**
 selected. Choose **No** or press **Back** again to keep the same list and
 focused row. Choose **Yes** to return to the television’s Home screen.
 
