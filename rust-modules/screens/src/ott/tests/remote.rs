@@ -31,6 +31,25 @@ fn remote_colors_use_the_current_admitted_context_actions() {
 }
 
 #[test]
+fn remote_green_opens_the_selected_channels_archive_records() {
+    // Contract classic-screen-menu-v1: the original Classic menu binds GREEN to
+    // the channel archive record list (`archive.records`).
+    let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
+    let mut view = (*snapshot(1, &["first", "second"])).clone();
+    view.rows[1].records_available = true;
+    screen.install(Arc::new(view));
+    let selected = screen.keys["item:second"];
+    deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
+        to: FocusKey { entry: EntryId(1), elem: selected }, by: plx_ui::screen::By::Dir });
+    assert_eq!(actions(&deliver_recorded(&mut screen, raw(consts::WCODE_GREEN, Edge::Down))),
+        vec![OttAction::OpenRecords("second".into())]);
+    // Without an advertised archive the same key stays a harmless no-op.
+    let mut plain = OttScreen::new(EntryId(1), InstanceId(1));
+    plain.install(snapshot(1, &["first", "second"]));
+    assert!(actions(&deliver_recorded(&mut plain, raw(consts::WCODE_GREEN, Edge::Down))).is_empty());
+}
+
+#[test]
 fn remote_red_reads_movie_description_and_never_starts_playback() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["movie"]));

@@ -418,7 +418,9 @@ reproduce rather than a rule to obey by quitting.
 
   The historical presses above were inert in that build. Current OTT screens do bind physical
   colour buttons: **BLUE** invokes the available **Categories** action, including on provider
-  screens. Catalogue screens also use **RED** for guide/description and **YELLOW** for the
+  screens, and **GREEN** opens the selected channel's archive **Records** when the row advertises
+  one (the original Classic menu's `archive.records` binding; an ordinary channel keeps it inert).
+  Catalogue screens also use **RED** for guide/description and **YELLOW** for the
   available actions (or favorite removal in Classic Favorites). These shortcuts do not run over
   an open editor, description reader or Browse menu (`screens/ott/remote.rs`). This does not add
   `blue` to the OTT CLI input protocol: its navigation input remains Up, Down, Left, Right, OK
