@@ -1,7 +1,6 @@
 //! The addressed exit question belongs to the current catalogue presentation.
 use super::*;
-use plx_machine::machine::{EntryId, UiMode};
-use plx_ui::containers::modal::Phase;
+use plx_machine::machine::UiMode;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -9,11 +8,10 @@ pub(super) struct State {
     pending: Option<Pending>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Host {
     Page,
     Projected,
-    Panel { player: InstanceId, entry: EntryId },
 }
 
 struct Pending {
@@ -47,9 +45,10 @@ fn root(runtime: &Runtime, app: &App) -> Option<Host> {
                 AppArg::Ott if app.pages.top_page() == Some(owner) => {
                     Some(if classic_navigation::exit_root(runtime, app) { Host::Projected } else { Host::Page })
                 }
-                AppArg::Player if current_ui_owner(app) == Some(owner) => Some(Host::Panel {
-                    player: app.pages.top_page()?, entry: bridge::ott_catalog_surface(&app.pages)?,
-                }),
+                // A catalogue opened OVER playback is not an exit root: BACK there closes the
+                // list and returns to full-screen video (`ott_player_browse::back`'s Dismiss).
+                // The question belongs to the full-screen player, where the original asks it
+                // ("Do you want to exit the player?", ENTER Yes / x No).
                 _ => None,
             }
         }
@@ -64,11 +63,6 @@ fn settled(runtime: &Runtime, app: &App, host: Host) -> bool {
     { return false; }
     match host {
         Host::Page | Host::Projected => !app.pages.surface_up(),
-        // The mounted PlayerPanel owns input during its opening animation.
-        // A closing More, Settings or consent surface still owns its transition.
-        Host::Panel { entry, .. } => app.pages.nav.modals.surfaces.iter()
-            .all(|surface| surface.phase == Phase::Hidden || (surface.entry.id == entry
-                && matches!(surface.phase, Phase::Opening | Phase::Open))),
     }
 }
 

@@ -59,9 +59,9 @@ fn home_requests(app: &mut App) -> usize {
 #[test]
 fn classic_page_and_fullscreen_catalogue_confirm_once_and_cancel_preserves_work() {
     let _serial = plx_base::testlock::serial();
-    for panel in [false, true] {
+    {
         for page in ["channels", "favorites"] {
-            let (mut app, mut runtime) = catalogue(UiMode::Classic, page, panel);
+            let (mut app, mut runtime) = catalogue(UiMode::Classic, page, false);
             let owner = runtime.reply;
             let parent = app.pages.top_page();
             let before = (runtime.navigation_epoch, runtime.generation, runtime.playback_epoch);
@@ -69,7 +69,7 @@ fn classic_page_and_fullscreen_catalogue_confirm_once_and_cancel_preserves_work(
             let pending = runtime.exit_confirmation.pending.as_ref().expect("primary list opens the question");
             assert_eq!(Some(pending.owner), owner);
             assert_eq!(pending.page_id, runtime.raw_view().page_id);
-            assert_eq!(matches!(pending.host, Host::Panel { .. }), panel);
+            assert_eq!(pending.host, Host::Page);
             assert_eq!(home_requests(&mut app), 0);
             press_back(&mut app, &mut runtime, OttAction::ExitAnswer { token: 1, accept: false });
             assert_eq!(home_requests(&mut app), 0);
@@ -93,10 +93,23 @@ fn classic_page_and_fullscreen_catalogue_confirm_once_and_cancel_preserves_work(
 }
 
 #[test]
-fn classic_panel_question_rejects_a_queued_cover_standby_changed_list_or_policy() {
+fn classic_catalogue_over_playback_closes_the_list_instead_of_asking() {
+    let _serial = plx_base::testlock::serial();
+    for page in ["channels", "favorites"] {
+        let (mut app, mut runtime) = catalogue(UiMode::Classic, page, true);
+        // FOSS's BACK from the list opened over playback closes it and returns to
+        // full-screen video; the exit question belongs to the full-screen player.
+        assert_eq!(action(&mut runtime, &mut app, &OttAction::Back), None, "{page}");
+        assert!(runtime.exit_confirmation.pending.is_none(), "{page}");
+        assert_eq!(home_requests(&mut app), 0, "{page}");
+    }
+}
+
+#[test]
+fn classic_page_question_rejects_a_queued_cover_standby_changed_list_or_policy() {
     let _serial = plx_base::testlock::serial();
     for change in ["consent", "settings", "standby", "scope", "search", "policy"] {
-        let (mut app, mut runtime) = catalogue(UiMode::Classic, "favorites", true);
+        let (mut app, mut runtime) = catalogue(UiMode::Classic, "favorites", false);
         assert_eq!(action(&mut runtime, &mut app, &OttAction::Back), Some(Ok(())));
         assert!(runtime.exit_confirmation.pending.is_some());
         match change {

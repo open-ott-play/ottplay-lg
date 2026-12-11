@@ -186,3 +186,19 @@ Missing or malformed stored values fall back to the corresponding defaults.
 Unknown settings, invalid ranges and stale write contexts are rejected by the
 existing settings contract. Consumers receive new preferences only after an
 authoritative load or a successful durable save.
+
+## BACK and the arrow keys over playback (measured 2026-12-11)
+
+Both were checked against the running reference (`http://localhost:8443`), not read
+off the legacy source:
+
+- **BACK from the channel list opened over playback closes the list and returns to
+  the full-screen video.** The exit question does not appear there; it belongs to
+  the full-screen player. Captured: the list over playback, then BACK, then the
+  identical video frame running.
+- **LEFT in full-screen playback opens the menu.** The reference's own legend
+  (`joyMenu`) says `LEFT Menu`, and UP is its seek dialog. Before this, LEFT sought
+  instead of opening the menu whenever the source owned a seekable sequence — which
+  on a live M3U channel is always — so a press appeared to do nothing.
+
+Tests: `plx_screens` 2326 passed, `plxnative-modules` (hostsim) 5331 passed.
