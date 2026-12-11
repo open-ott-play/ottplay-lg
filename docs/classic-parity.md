@@ -30,15 +30,30 @@ height, not a layout difference.
 | # | Delta | Reference | Native (before) | State |
 | --- | --- | --- | --- | --- |
 | E1 | Alert question alignment | centred over the answers | left-aligned | **fixed** (`decision_alert::question_view` now centres; `plx_ui` 1530 tests green) |
-| E2 | Alert answer style | key-hint chips `ENTER Yes` · `✖ No` | filled/outline pills | open |
-| E3 | Alert question copy | "Do you want to exit the player?" | "Exit OTTPlay?" (`ott_exit.json`) | open — locale copy |
-| E4 | List footer hints | static set: `RED EPG`, `BLUE Category`, `YELLOW/0 Actions`, `INFO/2 Description`, `W/5 PiP` | `Category` + `Browse` only | open (D10) |
-| E5 | Empty-list chrome | no section label, no counter | `CHANNEL LIST` label + `Loaded: 0` | open |
-| E6 | Clock format | 24-hour `21:13:07` | locale preference (12-hour in the sim) | by design — matches on a 24-hour TV |
+| E2 | Alert answer style | key-hint chips `ENTER Yes` · `✖ No` | filled/outline pills | open — shared widget, needs a device decision |
+| E3 | Alert question copy | "Do you want to exit the player?" | "Exit OTTPlay?" (`ott_exit.json`) | open — brand copy, not a layout defect |
+| E4 | Clock format | 24-hour `21:13:07` | locale preference (12-hour in the sim) | by design — matches on a 24-hour TV |
 
-Evidence: `scratchpad/screenshots/reference-classic-*.jpg` (reference) and
-`scratchpad/lgshots/lg-*.png` / `lgshots2/after-*.png` (native, before/after
-E1). These are captures of the two running players, not mockups.
+**Withdrawn after the populated capture.** An earlier pass compared the
+*first-run* empty list (Providers / Refresh / Back, `Loaded: 0`) and reported the
+empty-state chrome and a two-item footer as deltas. That screen is the first-run
+provider setup, not the channel list. Driving the repo's own scenario against a
+local M3U fixture (`tools/classic-ui-local.py`) produced the real populated
+list, and against it the two remaining claims do not hold:
+
+- The footer carries the reference's coloured hints — `EPG` on red,
+  `Category` on blue, `Actions` on yellow — plus plain chips. The reference's
+  `INFO 2 Description` and `W 5 Open in PiP` are replaced by `OK Description`
+  and the native affordances, which is the documented platform adaptation:
+  webOS has no INFO key and its digits tune channels, so a fictitious INFO
+  scancode or stealing `2` would be worse than the difference.
+- The empty-state chrome is the first-run screen's own control list, not
+  something the Classic list grows.
+
+Evidence: `scratchpad/screenshots/reference-classic-*.jpg` (reference),
+`scratchpad/classic-run/channel-list-classic.png` (native populated list),
+`scratchpad/lgshots2/after-4.png` (native alert, after E1). Captures of the two
+running players, not mockups.
 
 ## The reference: what the original Classic does
 
