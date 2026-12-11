@@ -135,7 +135,14 @@ mod exit_confirmation_tests {
                         plx_ui::screen::Activate::Press);
                 }));
                 plx_gfx::gfx::set_video_plane_frame(previous_plane);
-                for label in [msg::ott_exit_question(), msg::ott_settings_no(), msg::ott_settings_yes()] {
+                // The question is centred, so a long one wraps and its census arrives as one run
+                // per line. Compare words, not whole lines, and keep the answers exact: they are
+                // short enough to be single runs and that is what the click geometry depends on.
+                let drawn = labels.iter().map(|run| run.text.as_str()).collect::<Vec<_>>().join(" ");
+                for word in msg::ott_exit_question().split_whitespace() {
+                    assert!(drawn.split_whitespace().any(|run| run == word), "missing exit question word {word}");
+                }
+                for label in [msg::ott_settings_no(), msg::ott_settings_yes()] {
                     assert!(labels.iter().any(|run| run.text == label), "missing exit label {label}");
                 }
                 let outside = d.input.hit.resolve(Some(origin.entry), plx_ui::hit::PointerKind::Click,
