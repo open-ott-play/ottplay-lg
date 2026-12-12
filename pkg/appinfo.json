@@ -1,6 +1,6 @@
 {
   "id": "com.openottplay.player.native",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "vendor": "OTTPlay",
   "type": "native",
   "main": "plxnative",
