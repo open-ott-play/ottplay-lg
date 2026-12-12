@@ -31,7 +31,7 @@ jobs:
        contains(fromJSON('["4alvit","californiantiramisu","renovate[bot]"]'), github.event.pull_request.user.login)) ||
       (contains(fromJSON('["workflow_run","status","check_run","schedule","workflow_dispatch"]'), github.event_name) &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@1de69ce57ccfcdfc156a828dea8c8034b8e5c909
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@b3dc07945a3960ad92d174b88971ad66b9004577
     with:
       task: merge
       channel: prototype
