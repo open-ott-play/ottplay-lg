@@ -4,10 +4,16 @@
     "entry": "victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml",
     "entry_revision": "1de69ce57ccfcdfc156a828dea8c8034b8e5c909",
     "channel": "prototype",
-    "allowed_channels": ["prototype"],
-    "allowed_revisions": ["1de69ce57ccfcdfc156a828dea8c8034b8e5c909"],
+    "allowed_channels": [
+      "prototype"
+    ],
+    "allowed_revisions": [
+      "2b680c5f7d42780049ee38af90c0e955b6fe0f45"
+    ],
     "require_annotated_tag": true,
     "require_main_ancestry": false,
-    "trusted_taggers": ["alvit"]
+    "trusted_taggers": [
+      "alvit"
+    ]
   }
 }
