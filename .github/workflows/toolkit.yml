@@ -1,0 +1,48 @@
+# The toolkit entry point: verify the revision we will execute, then run its checks.
+#
+# The pin in both `uses:` lines below is the only reference this repository holds to the
+# toolkit. A toolkit release moves the `channel/prototype` tag; this file does not change.
+# `.release-policy.json` carries the allow-list that decides which revision is acceptable.
+name: Toolkit entry
+
+on:
+  pull_request:
+    paths:
+      - '.github/**'
+      - '.release-policy.json'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Toolkit entry point
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve and verify the toolkit revision
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@1de69ce57ccfcdfc156a828dea8c8034b8e5c909
+        with:
+          mode: verify
+          channel: prototype
+
+  contracts:
+    name: Toolkit workflow checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the toolkit's workflow checks
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@1de69ce57ccfcdfc156a828dea8c8034b8e5c909
+        with:
+          mode: contracts
+          contracts-mode: all
+          channel: prototype
