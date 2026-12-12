@@ -1,0 +1,64 @@
+# The toolkit entry point: verify the revision we will execute, then run its checks.
+#
+# The pins below are the only references this repository holds to the toolkit. A toolkit
+# release moves the `channel/prototype` tag; this file does not change. `.release-policy.json`
+# carries the allow-list that decides which revision is acceptable.
+#
+# `policy-fallback: head` is bootstrap only: the policy is not on the default branch yet, so
+# the verifier reads the pull request's copy and records that in the run summary. Remove it
+# once the policy is merged.
+name: Toolkit entry
+
+on:
+  pull_request:
+    paths:
+      - '.github/**'
+      - '.release-policy.json'
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Toolkit entry point
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve and verify the toolkit revision
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@5e21b40f0dbb999294eb3aff631eae9f30ea1bbe
+        with:
+          mode: verify
+          channel: prototype
+          policy-fallback: head
+
+  contracts:
+    name: Toolkit workflow checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the toolkit's workflow checks
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@5e21b40f0dbb999294eb3aff631eae9f30ea1bbe
+        with:
+          mode: contracts
+          contracts-mode: all
+          channel: prototype
+          policy-fallback: head
+
+  entry:
+    name: Toolkit entry workflow
+    permissions:
+      contents: read
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@5e21b40f0dbb999294eb3aff631eae9f30ea1bbe
+    with:
+      task: contracts
+      channel: prototype
+      policy-fallback: head
