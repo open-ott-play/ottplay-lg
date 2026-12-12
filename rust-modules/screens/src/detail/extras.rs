@@ -3,19 +3,19 @@
 //! OK plays a playable extra only. A missing thumb draws the card placeholder. The hero Trailer
 //! disc is a separate control and stays until a preview path replaces it.
 
-use plx_data::metadata::{extra_play_context, Detail, Extra};
+use ott_data::metadata::{extra_play_context, Detail, Extra};
 use crate::registry::PlayIntent;
-use plx_ui::cards::{self as ui_cards, RowStyle, TileLabel};
-use plx_machine::machine::GroupId;
-use plx_ui::widgets::Art;
-use plx_ui::{theme, Painter};
+use ott_ui::cards::{self as ui_cards, RowStyle, TileLabel};
+use ott_machine::machine::GroupId;
+use ott_ui::widgets::Art;
+use ott_ui::{theme, Painter};
 
 pub const EXTRAS_ELEM_RANGE_START: u32 = 5 * super::SECTION_BLOCK;
 /// The shelf's own block; the engine keys for its tiles are interned above every block.
 pub const EXTRAS_ELEM_RANGE_END: u32 = 6 * super::SECTION_BLOCK;
 pub const EXTRAS_GROUP: GroupId = GroupId(6);
 /// Heading cap top to card top — the SHARED shelf pitch, as on [`super::related`].
-pub const LABEL_H: f32 = plx_ui::consts::TITLE_DY + plx_ui::consts::CARD_DY;
+pub const LABEL_H: f32 = ott_ui::consts::TITLE_DY + ott_ui::consts::CARD_DY;
 const MAX: usize = (EXTRAS_ELEM_RANGE_END - EXTRAS_ELEM_RANGE_START) as usize;
 const STYLE: RowStyle = RowStyle::EPISODE;
 
@@ -44,7 +44,7 @@ pub fn block_h(band: f32) -> f32 {
 pub fn play(d: &Detail, key: u32) -> Option<PlayIntent> {
     let extra = locate(key).and_then(|i| d.extras.get(i)).filter(|e| e.playable())?;
     Some(PlayIntent::Item {
-        sid: plx_media::route::item_sid(d.sid),
+        sid: ott_media::route::item_sid(d.sid),
         rk: extra.rk.clone(),
         part: extra.part.clone(),
         vcodec: extra.vcodec.clone(),
@@ -84,11 +84,11 @@ pub fn label(d: &Detail, i: usize) -> TileLabel {
 /// The shelf's heading, `lift` being the row's live label lift (`Shelf::heading_lift`).
 pub fn draw_heading(p: Painter, top: f32, lift: f32) {
     p.text(
-        plx_platform::i18n::msg::browse_detail_extras_c().as_ptr(),
-        plx_ui::consts::MARGIN_X,
+        ott_platform::i18n::msg::browse_detail_extras_c().as_ptr(),
+        ott_ui::consts::MARGIN_X,
         top - lift,
         theme::size::HEADLINE,
-        plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING),
+        ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING),
         0,
         1,
     );
@@ -140,7 +140,7 @@ mod tests {
             PlayIntent::Item { rk, part, context, .. } => {
                 assert_eq!(rk, "9");
                 assert_eq!(part, "/p");
-                assert_eq!(context, plx_data::metadata::EXTRA_CONTEXT);
+                assert_eq!(context, ott_data::metadata::EXTRA_CONTEXT);
             }
             PlayIntent::Movie { .. } => panic!("an extra is not the parent movie"),
         }

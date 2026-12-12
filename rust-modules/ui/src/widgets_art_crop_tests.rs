@@ -59,14 +59,14 @@ fn every_person_photo_takes_the_headshot_crop_and_other_art_is_even() {
 #[test]
 fn art_at_its_tiles_aspect_is_untouched_and_a_poster_in_a_landscape_tile_is_cropped() {
     let poster = Rect::new(0.0, 0.0, 250.0, 375.0);
-    assert_eq!(art_uv(&Art::Poster(None), 250.0, 375.0, poster), plx_gfx::gfx::UV_FULL);
+    assert_eq!(art_uv(&Art::Poster(None), 250.0, 375.0, poster), ott_gfx::gfx::UV_FULL);
     let still = Rect::new(0.0, 0.0, RowStyle::EPISODE.w, RowStyle::EPISODE.h);
     let uv = art_uv(&Art::Still(None), 250.0, 375.0, still);
     let (sx, sy) = texel_scale(uv, 250.0, 375.0, still);
     assert!((sx - sy).abs() < 1e-4, "poster fallback drawn with uneven scale {sx} x {sy}");
     assert!(uv[3] < 1.0 && uv[2] == 1.0, "a tall poster in a wide tile loses top and bottom: {uv:?}");
     // an undecoded texture answers the whole window, never a NaN
-    assert_eq!(art_uv(&headshot("k"), 0.0, 0.0, cast_circle(1.0)), plx_gfx::gfx::UV_FULL);
+    assert_eq!(art_uv(&headshot("k"), 0.0, 0.0, cast_circle(1.0)), ott_gfx::gfx::UV_FULL);
 }
 
 /// Channel row and footer slots must show a whole emblem or wordmark, unlike
@@ -74,7 +74,7 @@ fn art_at_its_tiles_aspect_is_untouched_and_a_poster_in_a_landscape_tile_is_crop
 /// the fit must preserve aspect, stay centred and leave no sampled edge behind.
 #[test]
 fn channel_identity_art_fits_both_row_and_footer_without_cropping() {
-    let key = plx_machine::machine::PosterKey(701);
+    let key = ott_machine::machine::PosterKey(701);
     let arts = [Art::Http { url: "https://fixture.invalid/channel.png", res: (96, 64) },
         Art::Thumb { sid: SRC, key: "/channel", res: (240, 240) },
         Art::Local { key: &key }];
@@ -89,7 +89,7 @@ fn channel_identity_art_fits_both_row_and_footer_without_cropping() {
             assert!((frame.w / w - frame.h / h).abs() < 1e-5);
             for art in &arts {
                 let uv = art_uv(art, w, h, frame);
-                for (actual, expected) in uv.into_iter().zip(plx_gfx::gfx::UV_FULL) {
+                for (actual, expected) in uv.into_iter().zip(ott_gfx::gfx::UV_FULL) {
                     assert!((actual - expected).abs() < 1e-5,
                         "logo loses an edge: source={w}×{h}, slot={slot:?}, uv={uv:?}");
                 }
@@ -110,7 +110,7 @@ fn unresolved_or_invalid_identity_art_keeps_its_reserved_slot() {
 /// fit maths: a regression at either call boundary must not silently re-crop.
 #[test]
 fn resident_channel_logos_reach_renderer_whole_and_inside_the_slot() {
-    use plx_machine::machine::{PosterKey, PresentHandle};
+    use ott_machine::machine::{PosterKey, PresentHandle};
     use crate::tex::{Source, Warm, Uploader, Tex, Decoded, PosterReady};
     struct Logos;
     impl Source for Logos {
@@ -129,7 +129,7 @@ fn resident_channel_logos_reach_renderer_whole_and_inside_the_slot() {
         fn warm(&mut self, _: Tex) {}
         fn free(&mut self, _: Tex) {}
     }
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     crate::tex::install(&Logos);
     crate::tex::reset_for_test(1 << 20);
     for (key, w, h) in [(1, 160, 20), (2, 20, 160), (3, 80, 80)] {
@@ -139,7 +139,7 @@ fn resident_channel_logos_reach_renderer_whole_and_inside_the_slot() {
     }
     let mut budget = crate::frame::Budget::new();
     budget.begin_frame(0);
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert_eq!(crate::tex::prepare(&mut budget, &mut Upload, &mut PresentHandle::of(&mut present), || 0), 3);
     let key = PosterKey(3);
     for slot in [Rect::new(90.0, 90.0, 48.0, 32.0), Rect::new(32.0, 900.0, 120.0, 120.0)] {
@@ -150,7 +150,7 @@ fn resident_channel_logos_reach_renderer_whole_and_inside_the_slot() {
             assert_eq!(quads.len(), 1);
             let (tex, uv, rect) = quads[0];
             assert_ne!(tex, 0);
-            assert!(uv.into_iter().zip(plx_gfx::gfx::UV_FULL).all(|(a, b)| (a-b).abs() < 1e-5));
+            assert!(uv.into_iter().zip(ott_gfx::gfx::UV_FULL).all(|(a, b)| (a-b).abs() < 1e-5));
             assert!(rect.x >= slot.x && rect.y >= slot.y);
             assert!(rect.x + rect.w <= slot.x + slot.w + 1e-4);
             assert!(rect.y + rect.h <= slot.y + slot.h + 1e-4);

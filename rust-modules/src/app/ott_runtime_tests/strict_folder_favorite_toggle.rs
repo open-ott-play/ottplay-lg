@@ -54,7 +54,7 @@ fn admit_favorite(app: &mut App, resources: &mut AcceptedResources) {
     let resolver = runtime.resolver_next.as_ref().unwrap();
     let profile = resolver.profile.clone();
     let entry = crate::app::ott_catalog::find_favorite(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         &profile,
         resolver.favorite.as_ref().unwrap(),
         resolver.local_proof.as_ref(),
@@ -67,7 +67,7 @@ fn admit_favorite(app: &mut App, resources: &mut AcceptedResources) {
         .rebind_native_admission(app, &profile, &entry)
         .unwrap();
     let source = transient::open_video_source(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         runtime.resolver_next.as_ref().unwrap().local_read.as_ref(),
         &profile,
         &entry,
@@ -80,7 +80,7 @@ fn admit_favorite(app: &mut App, resources: &mut AcceptedResources) {
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    let before = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
     let _ = runtime.play_ticket.take();
     let _ = runtime.resolver_next.take();
     let generation = runtime.play_generation;
@@ -96,7 +96,7 @@ fn admit_favorite(app: &mut App, resources: &mut AcceptedResources) {
     let native = NativeStartReceipt {
         generation,
         before,
-        after: plx_media::route::play_request_ticket(),
+        after: ott_media::route::play_request_ticket(),
     };
     if let Some(reply) = transient::finish_native(&mut runtime, app, Ok(()), Some(&native)) {
         assert_eq!(reply["status"], "ok");
@@ -116,7 +116,7 @@ fn admit_favorite(app: &mut App, resources: &mut AcceptedResources) {
 }
 
 fn toggle_strict(app: &mut App) {
-    let native = plx_media::route::playback_identity(&app.player.session);
+    let native = ott_media::route::playback_identity(&app.player.session);
     let mut runtime = app.ott.take().unwrap();
     let selection = runtime.playing.as_ref().unwrap().selection_id.clone();
     let epoch = runtime.playback_epoch;
@@ -163,7 +163,7 @@ fn toggle_strict(app: &mut App) {
     assert_eq!(runtime.playback_epoch, epoch);
     assert_eq!(runtime.playing.as_ref().unwrap().selection_id, selection);
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         native
     );
     runtime.saving = true;
@@ -171,7 +171,7 @@ fn toggle_strict(app: &mut App) {
 
 #[test]
 fn strictness_only_toggle_advances_current_folder_favorite_without_waiting_for_scan_end() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(false);
     let mut resources = AcceptedResources::default();
@@ -207,7 +207,7 @@ fn strictness_only_toggle_advances_current_folder_favorite_without_waiting_for_s
 
 #[test]
 fn strictness_only_toggle_removed_folder_favorite_still_wraps_to_canonical_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, root) = fixture(false);
     let mut resources = AcceptedResources::default();

@@ -3,7 +3,7 @@
 use super::ott_local_root::{LocalSource, RootError};
 use super::ott_local_session::{BoundSource, SourceKind};
 use super::ott_local_sources::UsbBinding;
-use plx_platform::tv::removable::identity::{self, IdentityError, IdentityObservation};
+use ott_platform::tv::removable::identity::{self, IdentityError, IdentityObservation};
 
 #[path = "ott_usb_stable.rs"]
 mod stable;
@@ -14,8 +14,8 @@ pub(super) use browser::{BrowsePage, BrowseTask, PAGE_ROWS};
 mod remembered_identity;
 pub(super) use remembered_identity::{ConfirmedFolder, ConfirmFolderError};
 use super::ott_removable as policy;
-use plx_base::task::OffFrame;
-use plx_platform::tv::removable::{self, MountCandidate};
+use ott_base::task::OffFrame;
+use ott_platform::tv::removable::{self, MountCandidate};
 pub(super) use stable::VerifiedRelocation;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -197,7 +197,7 @@ pub(super) fn relative_folder(path: &str) -> Option<String> {
         return None;
     }
     let relative = parts.next().unwrap_or("").to_owned();
-    (relative.is_empty() || plx_data::ott::valid_local_relative_path(&relative)).then_some(relative)
+    (relative.is_empty() || ott_data::ott::valid_local_relative_path(&relative)).then_some(relative)
 }
 pub(super) fn is_usb_path(path: &str) -> bool {
     path == "/tmp/usb" || path.starts_with("/tmp/usb/")
@@ -218,7 +218,7 @@ fn io_error(error: std::io::Error) -> Error {
     }
 }
 fn folder(mount: &MountCandidate, relative: &str, cancel: &AtomicBool) -> Result<PathBuf, Error> {
-    if !relative.is_empty() && !plx_data::ott::valid_local_relative_path(relative) {
+    if !relative.is_empty() && !ott_data::ott::valid_local_relative_path(relative) {
         return Err(Error::Invalid);
     }
     check(cancel)?;

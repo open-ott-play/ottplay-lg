@@ -330,7 +330,7 @@ class RuntimeDependencies(unittest.TestCase):
 
     def elf(self, *, host=True, machine='aarch64', system='Linux', elf_class='ELF64',
             elf_machine='AArch64', needed=('libc.so.6', 'ld-linux-aarch64.so.1'),
-            names=('plx_ass_init',), header=None):
+            names=('ott_ass_init',), header=None):
         path = Path('/private/libass-plx-host.so.0')
         if header is None:
             header = 'ELF Header:\n  Class: ' + elf_class + '\n  Machine: ' + elf_machine + '\n'
@@ -425,7 +425,7 @@ class RuntimeDependencies(unittest.TestCase):
                              elf_machine='AArch64' if host else 'ARM', needed=(dependency,))
 
     def test_empty_and_leaked_exports_still_fail(self):
-        for names in ((), ('plx_ass_init', 'FT_Init_FreeType'), ('ass_library_init',)):
+        for names in ((), ('ott_ass_init', 'FT_Init_FreeType'), ('ass_library_init',)):
             for host in (False, True):
                 with self.subTest(names=names, host=host), \
                         self.assertRaisesRegex(ValueError, 'outside the private ASS facade'):
@@ -436,8 +436,8 @@ class RuntimeDependencies(unittest.TestCase):
         path = Path('/private/libass-plx-host.dylib')
         allowed = ('@loader_path/' + path.name, '/usr/lib/libSystem.B.dylib', '/usr/lib/libiconv.2.dylib')
         for extra, exports, error in (
-                ((), '0000 T _plx_ass_init\n', None),
-                (('/usr/lib/libc++.1.dylib',), '0000 T _plx_ass_init\n', 'unexpected runtime'),
+                ((), '0000 T _ott_ass_init\n', None),
+                (('/usr/lib/libc++.1.dylib',), '0000 T _ott_ass_init\n', 'unexpected runtime'),
                 ((), '0000 T _FT_Init_FreeType\n', 'outside the private ASS facade'),
                 ((), '', 'outside the private ASS facade')):
             outputs = {

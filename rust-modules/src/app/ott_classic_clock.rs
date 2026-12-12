@@ -1,8 +1,8 @@
 //! Accepted wall-clock samples for Classic paint. This is application-side
 //! presentation work: it neither rebuilds the catalogue nor gives a screen IO.
 use super::{App, Runtime, current_ui_owner};
-use plx_machine::machine::{Delivery, Fx, InstanceId, MachineId, UiMode};
-use plx_screens::registry::{AppMsg, OttClockSample};
+use ott_machine::machine::{Delivery, Fx, InstanceId, MachineId, UiMode};
+use ott_screens::registry::{AppMsg, OttClockSample};
 
 #[derive(Default)]
 pub(super) struct State {
@@ -13,15 +13,15 @@ pub(super) struct State {
 
 impl State {
     fn observe(&mut self, recipient: Option<InstanceId>, seconds: Option<i64>,
-        locale: &plx_platform::i18n::LocaleContext) -> Option<(InstanceId, OttClockSample)>
+        locale: &ott_platform::i18n::LocaleContext) -> Option<(InstanceId, OttClockSample)>
     {
         let Some(recipient) = recipient else { self.recipient = None; return None; };
         // Reuse the existing calendar/time_t range check, retaining second precision.
-        let seconds = seconds.filter(|seconds| plx_platform::i18n::clock_minute_key(*seconds).is_some());
+        let seconds = seconds.filter(|seconds| ott_platform::i18n::clock_minute_key(*seconds).is_some());
         let key = (seconds, locale as *const _ as usize);
         if self.key == Some(key) && self.recipient == Some(recipient) { return None; }
         let sample = if self.key != Some(key) {
-            let label = seconds.and_then(plx_platform::i18n::local_clock_parts)
+            let label = seconds.and_then(ott_platform::i18n::local_clock_parts)
                 .and_then(|parts| locale.time(parts));
             self.key = Some(key);
             OttClockSample { utc_s: seconds, label }
@@ -61,24 +61,24 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) {
     }
     let seconds = runtime.wall_now_s();
     if let Some((recipient, sample)) = runtime.classic_clock.observe(
-        recipient, seconds, plx_platform::i18n::current())
+        recipient, seconds, ott_platform::i18n::current())
     {
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(recipient),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttClock(sample)))));
+            Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttClock(sample)))));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_screens::registry::OttClockSample;
+    use ott_screens::registry::OttClockSample;
 
     #[test]
     fn seconds_locale_and_recipient_are_independent_cache_inputs() {
-        let a = plx_platform::i18n::LocaleContext::resolve(
-            plx_platform::i18n::Preference::En, None, Some("en-US"), Some("24"), None);
-        let b = plx_platform::i18n::LocaleContext::resolve(
-            plx_platform::i18n::Preference::En, None, Some("en-US"), Some("12"), None);
+        let a = ott_platform::i18n::LocaleContext::resolve(
+            ott_platform::i18n::Preference::En, None, Some("en-US"), Some("24"), None);
+        let b = ott_platform::i18n::LocaleContext::resolve(
+            ott_platform::i18n::Preference::En, None, Some("en-US"), Some("12"), None);
         let mut state = State::default();
         let second = 1_730_000_001;
         let first = state.observe(Some(InstanceId(1)), Some(second), &a).unwrap();
@@ -88,7 +88,7 @@ mod tests {
         let next = state.observe(Some(InstanceId(1)), Some(second + 1), &a).unwrap();
         assert_ne!(next.1.label, first.1.label, "seconds are visible, not rounded to minutes");
         assert_eq!(next.1.utc_s, Some(second + 1));
-        let local = plx_platform::i18n::local_clock_parts(second + 1).unwrap();
+        let local = ott_platform::i18n::local_clock_parts(second + 1).unwrap();
         assert_eq!(state.observe(Some(InstanceId(1)), Some(second + 1), &b).unwrap().1.label, b.time(local));
         assert!(state.observe(Some(InstanceId(2)), Some(second + 1), &b).is_some());
         assert_eq!(state.observe(None, Some(second + 1), &b), None);
@@ -120,8 +120,8 @@ mod tests {
 
     #[test]
     fn missing_invalid_and_backwards_wall_samples_never_invent_time() {
-        let locale = plx_platform::i18n::LocaleContext::resolve(
-            plx_platform::i18n::Preference::En, None, Some("en-US"), Some("24"), None);
+        let locale = ott_platform::i18n::LocaleContext::resolve(
+            ott_platform::i18n::Preference::En, None, Some("en-US"), Some("24"), None);
         let mut state = State::default();
         let owner = Some(InstanceId(1));
         assert_eq!(state.observe(owner, None, &locale), Some((InstanceId(1), OttClockSample::default())));

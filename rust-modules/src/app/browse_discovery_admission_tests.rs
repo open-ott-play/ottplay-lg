@@ -13,9 +13,9 @@
 
 use std::collections::VecDeque;
 
-use plx_data::stores::browse::BrowseCmd;
-use plx_data::stores::StoreWork;
-use plx_plex::plex::ServerId;
+use ott_data::stores::browse::BrowseCmd;
+use ott_data::stores::StoreWork;
+use ott_plex::plex::ServerId;
 
 use super::*;
 
@@ -24,22 +24,22 @@ use super::*;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_base::task::drain_workers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// One server registered at a port nothing listens on, so a read that does start fails at once.
-fn one_server() -> (ServerId, &'static plx_plex::plex::Client) {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("discovery-admission", "127.0.0.1", 9, "t", "cid");
+fn one_server() -> (ServerId, &'static ott_plex::plex::Client) {
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("discovery-admission", "127.0.0.1", 9, "t", "cid");
     assert_eq!(sid.raw(), 0, "the first server registered is slot 0, which the recorded descriptors name");
-    assert!(plx_plex::plex::set_current(sid));
-    (sid, plx_plex::plex::client_for(sid).expect("registered"))
+    assert!(ott_plex::plex::set_current(sid));
+    (sid, ott_plex::plex::client_for(sid).expect("registered"))
 }
 
 fn controlled(replay: bool) -> Bridge {
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     Bridge::controlled_home(|| 0, &initial, &mt, replay)
 }
@@ -48,7 +48,7 @@ fn controlled(replay: bool) -> Bridge {
 fn deliver(bridge: &mut Bridge, msg: AppMsg) {
     let parts = CxParts { tick: Tick::default(), press: Default::default(),
         focus: Default::default(), owner: InputOwner::Entry(EntryId(0)) };
-    let mut present = plx_machine::present::Present::default();
+    let mut present = ott_machine::present::Present::default();
     let mut out = Vec::new();
     let to = MachineId::Store(StoreId::Browse.ord());
     let mut fx = Effects::new(&mut out, to, &mut present);
@@ -56,15 +56,15 @@ fn deliver(bridge: &mut Bridge, msg: AppMsg) {
 }
 
 /// The sections request of the first step, as the fixtures record it.
-fn sections_request(client: &plx_plex::plex::Client, admitted: bool) -> serde_json::Value {
+fn sections_request(client: &ott_plex::plex::Client, admitted: bool) -> serde_json::Value {
     serde_json::json!({"epoch":0,"source":0,"sid":0,"client":client.instance_gen(),
         "token_gen":client.token_gen(),"name":true,"sections":true,"counts":[],"admitted":admitted})
 }
 
 /// A discovery landing for source 0 that brings a Movies section, as a recording carries it.
-fn sections_landing(bridge: &Bridge, client: &'static plx_plex::plex::Client) -> plx_data::browse::record::Result {
+fn sections_landing(bridge: &Bridge, client: &'static ott_plex::plex::Client) -> ott_data::browse::record::Result {
     let epoch = bridge.stores.browse.borrow().table_epoch_for_test();
-    plx_data::browse::record::decode(serde_json::json!({
+    ott_data::browse::record::decode(serde_json::json!({
         "kind": "discovery", "version": 1, "epoch": epoch, "source": 0, "sid": client.id().raw(),
         "client": client.instance_gen(), "token_gen": client.token_gen(), "name": "home",
         "what": { "Sections": [[1, "Movies", "movie"]] },
@@ -75,7 +75,7 @@ fn sections_landing(bridge: &Bridge, client: &'static plx_plex::plex::Client) ->
 /// claim is up until a landing applies), and nothing was left for a later frame to start.
 #[test]
 fn recording_the_discovery_arm_writes_the_sections_request_and_starts_the_job_inside_the_arm() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_sid, client) = one_server();
     let mut bridge = controlled(false);
@@ -92,7 +92,7 @@ fn recording_the_discovery_arm_writes_the_sections_request_and_starts_the_job_in
 /// worker, no failure), and the claim stays up until the recorded landing applies and lowers it.
 #[test]
 fn replaying_the_discovery_arm_answers_from_the_line_and_launches_nothing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_sid, client) = one_server();
     let mut bridge = controlled(true);
@@ -117,7 +117,7 @@ fn replaying_the_discovery_arm_answers_from_the_line_and_launches_nothing() {
 /// store guessing.
 #[test]
 fn replaying_the_discovery_arm_against_a_different_line_fails_the_run() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_sid, client) = one_server();
     let mut bridge = controlled(true);
@@ -135,7 +135,7 @@ fn replaying_the_discovery_arm_against_a_different_line_fails_the_run() {
 /// controlled run, so a frame carrying one fails the run before it reaches the Bridge.
 #[test]
 fn the_controlled_encoder_encodes_only_the_discovery_pump_and_refuses_its_retries() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let encode_work = |work: StoreWork| crate::app::bootstrap::effects::app(&AppFx::StoreWork(work));
     let encode_cmd = |cmd: BrowseCmd| {

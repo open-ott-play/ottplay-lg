@@ -5,7 +5,7 @@
 use super::*;
 use crate::stores::metadata::{MetadataCmd, MetadataStore};
 
-fn request(store: &mut MetadataStore, sid: plx_plex::plex::ServerId, rk: &str) {
+fn request(store: &mut MetadataStore, sid: ott_plex::plex::ServerId, rk: &str) {
     assert!(store.run(MetadataCmd::RequestDetail { sid, rk: rk.to_string() }));
 }
 
@@ -17,8 +17,8 @@ fn request(store: &mut MetadataStore, sid: plx_plex::plex::ServerId, rk: &str) {
 /// no test could see the second reservation outlive a pump, or the stale answer arrive.
 #[test]
 fn a_superseded_detail_request_keeps_its_reservation_until_answered() {
-    let _serial = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::UNSET;
+    let _serial = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut store = MetadataStore::default();
     let to = detail_addr(1).to;
     let inflight = |store: &MetadataStore| store.adapter_ref().detail_landing_ref().inflight(to);
@@ -52,26 +52,26 @@ fn a_superseded_detail_request_keeps_its_reservation_until_answered() {
 #[test]
 fn a_detail_request_emits_one_job_carrying_everything_the_worker_needs() {
     use crate::stores::StoreJob;
-    use plx_machine::job::Job;
-    let _serial = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_machine::job::Job;
+    let _serial = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut store = MetadataStore::default();
     assert!(!store.has_jobs());
 
     request(&mut store, sid, "42");
     assert!(store.has_jobs());
-    plx_machine::assert_fx!(store.take_jobs(), [
+    ott_machine::assert_fx!(store.take_jobs(), [
         StoreJob::Detail(
             Job { addr: detail_addr(1), req: DetailReq { sid, rk: "42".into(), prefer: None } },
             store.detail_port(),
         ),
     ]);
     assert!(!store.has_jobs(), "taking the jobs empties the outbox");
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
 
     request(&mut store, sid, "43");
     request(&mut store, sid, "44");
-    plx_machine::assert_fx!(store.take_jobs(), [
+    ott_machine::assert_fx!(store.take_jobs(), [
         StoreJob::Detail(
             Job { addr: detail_addr(2), req: DetailReq { sid, rk: "43".into(), prefer: None } },
             store.detail_port(),
@@ -87,7 +87,7 @@ fn a_detail_request_emits_one_job_carrying_everything_the_worker_needs() {
     // can answer it a second time. The fourth request is the last the landing admits.
     request(&mut store, sid, "45");
     request(&mut store, sid, "46");
-    plx_machine::assert_fx!(store.take_jobs(), [
+    ott_machine::assert_fx!(store.take_jobs(), [
         StoreJob::Detail(
             Job { addr: detail_addr(4), req: DetailReq { sid, rk: "45".into(), prefer: None } },
             store.detail_port(),
@@ -103,9 +103,9 @@ fn a_detail_request_emits_one_job_carrying_everything_the_worker_needs() {
 #[test]
 fn a_detail_job_captures_the_season_the_page_shows_for_the_same_item_only() {
     use crate::stores::StoreJob;
-    use plx_machine::job::Job;
-    let _serial = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_machine::job::Job;
+    let _serial = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut store = MetadataStore::default();
     let season = |index| Season {
         rk: format!("s{index}"), index, title: format!("Season {index}"), leaf_count: 0, viewed_leaf_count: 0,
@@ -117,7 +117,7 @@ fn a_detail_job_captures_the_season_the_page_shows_for_the_same_item_only() {
 
     request(&mut store, sid, "show");
     request(&mut store, sid, "another");
-    plx_machine::assert_fx!(store.take_jobs(), [
+    ott_machine::assert_fx!(store.take_jobs(), [
         StoreJob::Detail(
             Job { addr: detail_addr(1), req: DetailReq { sid, rk: "show".into(), prefer: Some(3) } },
             store.detail_port(),
@@ -135,9 +135,9 @@ fn a_detail_job_captures_the_season_the_page_shows_for_the_same_item_only() {
 #[test]
 fn a_job_emitted_before_a_reset_answers_into_the_retired_adapter() {
     use crate::stores::StoreJob;
-    use plx_machine::job::Port;
-    let _serial = plx_base::testlock::serial();
-    let sid = plx_plex::plex::ServerId::UNSET;
+    use ott_machine::job::Port;
+    let _serial = ott_base::testlock::serial();
+    let sid = ott_plex::plex::ServerId::UNSET;
     let mut store = MetadataStore::default();
 
     request(&mut store, sid, "42");

@@ -139,7 +139,7 @@ mod tests {
     const CLAIM_OFFSET_NS: i64 = 100_000_000_000;
 
     struct Rig {
-        _serial: plx_base::testlock::Serial,
+        _serial: ott_base::testlock::Serial,
         /// The sink clock reads this virtual time on the test thread, so the position a test
         /// grades is a function of what it advanced, not of how long its statements took.
         clock: crate::player::ffi_host::pinned_clock::Pinned,
@@ -149,7 +149,7 @@ mod tests {
     impl Rig {
         /// A playing stream at the claim offset on the host sink.
         fn playing() -> Rig {
-            let serial = plx_base::testlock::serial();
+            let serial = ott_base::testlock::serial();
             crate::player::ffi_host::force_clocksink_for_test(true);
             TX.reset();
             SHARED.reset_hls_clock_for_test();
@@ -160,7 +160,7 @@ mod tests {
             Rig {
                 _serial: serial,
                 clock,
-                pa: super::super::adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() }),
+                pa: super::super::adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() }),
             }
         }
         fn paused() -> Rig {

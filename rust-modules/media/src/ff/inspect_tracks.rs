@@ -397,7 +397,7 @@ mod tests {
     #[test]
     #[ignore = "requires bundled host FFmpeg and OTTPLAY_EXTERNAL_TRACKS_FIXTURES"]
     fn bundled_probe_enumerates_interleaved_tracks_and_bitmap_decoder() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _ffmpeg = crate::ff::image_subtitle_tests::bind_host_ffmpeg();
         let directory = std::path::PathBuf::from(
             std::env::var_os("OTTPLAY_EXTERNAL_TRACKS_FIXTURES")

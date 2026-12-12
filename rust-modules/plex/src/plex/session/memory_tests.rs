@@ -203,7 +203,7 @@ fn with_memory_returns_none_when_unchanged_and_the_edited_session_otherwise() {
 /// queued against one view of the list lands against whatever the file holds when it runs.
 #[test]
 fn a_queued_memory_edit_merges_against_the_file_it_finds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("memory-queued-merge");
     save(&Session { client_id: "cid-1".into(), account_token: "acct".into(), ..Default::default() });
     let _ = peek();
@@ -235,7 +235,7 @@ fn a_queued_memory_edit_merges_against_the_file_it_finds() {
 /// The tenure moves on revocation and on nothing else a reader would call ordinary.
 #[test]
 fn the_tenure_moves_when_the_session_is_revoked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("memory-tenure");
     let before = tenure();
     assert_eq!(tenure(), before, "stable while nothing is revoked");
@@ -358,7 +358,7 @@ fn a_session_stamps_the_offsets_it_records_with_its_own_account() {
 /// previous one's last library and sorts. A different account clears them; the same one keeps them.
 #[test]
 fn a_login_over_another_accounts_session_does_not_inherit_its_library_views() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("relogin-library-views");
     let mut first = Session { client_id: "cid-1".into(), account_token: "acct-1".into(),
         home_users: roster_of(7), ..Default::default() };
@@ -389,7 +389,7 @@ fn a_login_over_another_accounts_session_does_not_inherit_its_library_views() {
 /// different account clears them, the same one keeps them.
 #[test]
 fn a_login_over_another_accounts_session_does_not_inherit_its_pins_or_searches() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("relogin-pins-searches");
     let first = Session {
         client_id: "cid-1".into(),
@@ -431,7 +431,7 @@ fn login_with_roster(token: &str, roster: Vec<HomeUserRef>) {
 /// on the disk or in the new save), loses them: unknown identity fails safe to clearing.
 #[test]
 fn a_login_keeps_what_belongs_to_the_same_account_identity_whatever_its_token() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("relogin-identity");
     let mut first = Session {
         client_id: "cid-1".into(), account_token: "token-a".into(), home_users: roster_of(7),

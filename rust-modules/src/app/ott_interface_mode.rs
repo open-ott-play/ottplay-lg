@@ -1,7 +1,7 @@
 //! The local picker shares the persisted player-settings field and write door.
 //! Presentation changes never navigate the source owner or restart playback.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 pub(super) fn label(mode: UiMode) -> &'static str {
     match mode {

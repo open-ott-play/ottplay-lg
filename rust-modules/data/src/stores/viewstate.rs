@@ -2,7 +2,7 @@
 //! `Bridge` owns one [`ViewStateStore`]: main-thread state, an `Arc` mailbox adapter every sent
 //! write's port captures, and notice.
 
-use plx_plex::plex::{ClientKeys, ServerId};
+use ott_plex::plex::{ClientKeys, ServerId};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -86,7 +86,7 @@ impl ViewStateStore {
     /// Route-unconditional landing pass for this owner's adapter.
     pub fn pump_with_gate(
         &mut self,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         keys: &ClientKeys,
         profile: u32,
         browse: &mut dyn FnMut(crate::stores::browse::BrowseCmd) -> bool,
@@ -115,7 +115,7 @@ impl ViewStateStore {
         search: &mut dyn FnMut(crate::stores::search::SearchCmd) -> bool,
         metadata: &mut dyn FnMut(crate::stores::metadata::MetadataCmd) -> bool,
     ) -> super::EndpointRefreshSet {
-        self.pump_with_gate(plx_machine::landgate::fixture_gate(), &ClientKeys::default(), 0, browse, hubs, person,
+        self.pump_with_gate(ott_machine::landgate::fixture_gate(), &ClientKeys::default(), 0, browse, hubs, person,
             collection, search, metadata)
     }
 

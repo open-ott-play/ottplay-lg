@@ -1,11 +1,11 @@
 //! Classic catalogue presentation. It reads the same accepted OTT snapshot;
 //! there is no source selection, fetching or playback policy in this module.
 use super::{OttAction, OttNowNext, OttPoster, OttRow, OttView};
-use plx_machine::machine::Measure;
-use plx_ui::{classic::Layout, theme, Painter, Rect};
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VFlow, VStack};
-use plx_ui::hstack::Item;
+use ott_machine::machine::Measure;
+use ott_ui::{classic::Layout, theme, Painter, Rect};
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VFlow, VStack};
+use ott_ui::hstack::Item;
 
 /// Compact only an adapter-owned content list and its existing controls. A
 /// pending/empty chooser or another provider's rows keep the ordinary form.
@@ -23,7 +23,7 @@ pub(super) fn torrent_catalogue(view: &OttView) -> bool {
         })
 }
 
-pub(super) fn list_label(row: &OttRow, preferences: plx_appkit::classic_settings::Preferences, now: Option<i64>) -> String {
+pub(super) fn list_label(row: &OttRow, preferences: ott_appkit::classic_settings::Preferences, now: Option<i64>) -> String {
     let name = row.content_title.as_deref().filter(|name| !name.is_empty()).unwrap_or(&row.title);
     let mut parts = Vec::with_capacity(2);
     if preferences.show_name() { parts.push(name); }
@@ -37,7 +37,7 @@ pub(super) fn list_label(row: &OttRow, preferences: plx_appkit::classic_settings
 
 /// The same one-line channel/programme projection as the Classic web client.
 /// Keep the localized identity when both visible fields have no accepted text.
-pub(super) fn catalogue_label(row: &OttRow, preferences: plx_appkit::classic_settings::Preferences, now: Option<i64>) -> String {
+pub(super) fn catalogue_label(row: &OttRow, preferences: ott_appkit::classic_settings::Preferences, now: Option<i64>) -> String {
     let label=list_label(row, preferences, now);
     if label.is_empty() { catalogue_title(row, preferences) } else { label }
 }
@@ -55,17 +55,17 @@ pub(super) fn catalogue_live(row: &OttRow) -> bool {
 
 pub(super) fn catalogue_title(
     row: &OttRow,
-    preferences: plx_appkit::classic_settings::Preferences,
+    preferences: ott_appkit::classic_settings::Preferences,
 ) -> String {
     if !preferences.show_name() {
-        return plx_platform::i18n::msg::ott_channel_list().to_owned();
+        return ott_platform::i18n::msg::ott_channel_list().to_owned();
     }
     row.content_title.as_deref().filter(|name| !name.trim().is_empty()).unwrap_or(&row.title).to_owned()
 }
 
 pub(super) fn catalogue_detail(
     row: &OttRow,
-    preferences: plx_appkit::classic_settings::Preferences,
+    preferences: ott_appkit::classic_settings::Preferences,
     now: Option<i64>,
 ) -> String {
     if !preferences.show_program() { return String::new(); }
@@ -74,7 +74,7 @@ pub(super) fn catalogue_detail(
 
 /// The secondary run is derived from the same name/visibility projection as
 /// `list_label`; it never parses server-provided punctuation or changes identity.
-pub(super) fn list_secondary_start(row: &OttRow, preferences: plx_appkit::classic_settings::Preferences, label: &str) -> Option<usize> {
+pub(super) fn list_secondary_start(row: &OttRow, preferences: ott_appkit::classic_settings::Preferences, label: &str) -> Option<usize> {
     if !preferences.show_program() || !live_guide(row) { return None; }
     let name = row.content_title.as_deref().filter(|name| !name.is_empty()).unwrap_or(&row.title);
     let at = if preferences.show_name() { name.len() + 2 } else { 0 };
@@ -116,8 +116,8 @@ fn live_guide(row: &OttRow) -> bool {
 }
 
 fn programme_clock(at: i64) -> String {
-    plx_platform::i18n::local_clock_parts(at)
-        .and_then(|parts| plx_platform::i18n::current().time_minute(parts)).unwrap_or_default()
+    ott_platform::i18n::local_clock_parts(at)
+        .and_then(|parts| ott_platform::i18n::current().time_minute(parts)).unwrap_or_default()
 }
 
 fn programme_interval(programme: ProgrammeView<'_>, now: i64) -> String {
@@ -125,7 +125,7 @@ fn programme_interval(programme: ProgrammeView<'_>, now: i64) -> String {
     let elapsed = now.saturating_sub(programme.start_s).clamp(0, duration);
     let minutes = duration.saturating_add(30) / 60;
     let elapsed = elapsed.saturating_add(30) / 60;
-    let total = plx_platform::i18n::msg::core_duration_minutes_in(plx_platform::i18n::current(), minutes);
+    let total = ott_platform::i18n::msg::core_duration_minutes_in(ott_platform::i18n::current(), minutes);
     let length = if elapsed > 0 { format!("{elapsed}/{total}") } else { total };
     format!("{} - {} ({length})", programme_clock(programme.start_s), programme_clock(programme.end_s))
 }
@@ -156,7 +156,7 @@ impl GuideClock {
         let guide = guide?;
         if self.sample == Some(guide.now_s) { self.now() } else { Some(guide.now_s) }
     }
-    pub(super) fn write(&self, out: &mut plx_machine::machine::Canon) {
+    pub(super) fn write(&self, out: &mut ott_machine::machine::Canon) {
         out.option(self.sample, |out, sample| { out.u64(sample as u64); });
         out.u32(self.anchor).u32(self.elapsed_s);
     }
@@ -199,7 +199,7 @@ fn text_slot<'a>(view: TextView<'a>, flow: &mut VFlow, width: f32, bottom: f32, 
 
 fn line(p: Painter, flow: &mut VFlow, width: f32, bottom: f32, text: &str, size: i32, bold: bool, measure: &dyn Measure) {
     if text.is_empty() { return; }
-    let color = if bold { plx_ui::palette::color(plx_ui::palette::Role::Text, theme::CLASSIC_TEXT) } else { plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY) };
+    let color = if bold { ott_ui::palette::color(ott_ui::palette::Role::Text, theme::CLASSIC_TEXT) } else { ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY) };
     let view = TextView::new(text, size, color).max_lines(2).with_measure(measure);
     let view = if bold { view.bold() } else { view };
     if let Some((view, rect)) = text_slot(view, flow, width, bottom, 2) {
@@ -207,13 +207,13 @@ fn line(p: Painter, flow: &mut VFlow, width: f32, bottom: f32, text: &str, size:
     }
 }
 
-pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str, status_working: bool, now: Option<i64>, preferences: plx_appkit::classic_settings::Preferences, measure: &dyn Measure) {
+pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str, status_working: bool, now: Option<i64>, preferences: ott_appkit::classic_settings::Preferences, measure: &dyn Measure) {
     let area = layout.details;
-    let _clip = plx_ui::screen::ClipScope::open_in(p, area);
+    let _clip = ott_ui::screen::ClipScope::open_in(p, area);
     let p = p.translate(area.x, 0.0);
     // Reserve complete measured footer lines before any metadata is placed.
     // In a short panel, status has priority over upcoming programme metadata.
-    let status_view = (!status.is_empty()).then(|| TextView::new(status, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)).with_measure(measure))
+    let status_view = (!status.is_empty()).then(|| TextView::new(status, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)).with_measure(measure))
         .and_then(|view| fit_text(view, area.w, area.h - theme::space::SM, 2));
     let status_h = status_view.as_ref().map(|(_, height)| *height);
     let (current, next) = row.guide.as_ref().map(|g| g.at(now.unwrap_or(g.now_s))).unwrap_or((None, None));
@@ -223,8 +223,8 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
     let next_clock = next_programme.map_or_else(String::new, |programme| programme_clock(programme.start_s));
     let next_budget = area.h - status_h.map_or(0.0, |height| height + theme::space::SM) - theme::space::SM;
     let next_view = next_programme.map(|programme| {
-        let view = TextView::new(&programme.title, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Accent, theme::CLASSIC_PROGRESS)).with_measure(measure);
-        if next_clock.is_empty() { view } else { view.lead_quiet(&next_clock, plx_ui::palette::color(plx_ui::palette::Role::EpgTime, theme::CLASSIC_TEXT)) }
+        let view = TextView::new(&programme.title, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Accent, theme::CLASSIC_PROGRESS)).with_measure(measure);
+        if next_clock.is_empty() { view } else { view.lead_quiet(&next_clock, ott_ui::palette::color(ott_ui::palette::Role::EpgTime, theme::CLASSIC_TEXT)) }
     })
         .and_then(|view| fit_text(view, area.w, next_budget, 2));
     let bands = DetailBands::new(area, status_h, next_view.as_ref().map(|(_, height)| *height));
@@ -242,7 +242,7 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
         line(p, &mut flow, area.w, content_bottom, programme.title, theme::size::BODY, true, measure);
         let interval = programme_interval(programme, now.unwrap_or_else(|| row.guide.as_ref().map_or(programme.start_s, |g| g.now_s)));
         let time = TextView::new(&interval,theme::size::CAPTION,
-            plx_ui::palette::color(plx_ui::palette::Role::EpgTime,theme::CLASSIC_SECONDARY))
+            ott_ui::palette::color(ott_ui::palette::Role::EpgTime,theme::CLASSIC_SECONDARY))
             .max_lines(2).with_measure(measure);
         if let Some((view,rect)) = text_slot(time,&mut flow,area.w,content_bottom,2) { view.draw(p,rect); }
     } else {
@@ -253,8 +253,8 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
             line(p, &mut flow, area.w, content_bottom, &detail, theme::size::CAPTION, false, measure);
         }
         for item in [current, next.filter(|_| !live)].into_iter().flatten() {
-            let clock = plx_platform::i18n::local_clock_parts(item.start_s)
-                .and_then(|parts| plx_platform::i18n::current().time(parts)).unwrap_or_default();
+            let clock = ott_platform::i18n::local_clock_parts(item.start_s)
+                .and_then(|parts| ott_platform::i18n::current().time(parts)).unwrap_or_default();
             line(p, &mut flow, area.w, content_bottom, &format!("{clock}  {}", item.title), theme::size::CAPTION, current.is_some_and(|c| std::ptr::eq(c, item)), measure);
         }
     }
@@ -264,9 +264,9 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
         let width = (body.w * 0.24).min(body.h * 2.0 / 3.0);
         if width > 0.0 {
             let art = match poster {
-                OttPoster::Plex { server, key } => plx_ui::widgets::Art::Thumb { sid: *server, key, res: (250, 375) },
-                OttPoster::Http { url } => plx_ui::widgets::Art::Http { url, res: (250, 375) },
-                OttPoster::Local { key } => plx_ui::widgets::Art::Local { key },
+                OttPoster::Plex { server, key } => ott_ui::widgets::Art::Thumb { sid: *server, key, res: (250, 375) },
+                OttPoster::Http { url } => ott_ui::widgets::Art::Http { url, res: (250, 375) },
+                OttPoster::Local { key } => ott_ui::widgets::Art::Local { key },
             };
             super::metadata::paint_art(p, Rect::new(0.0, body.y, width, width * 1.5), art, theme::space::XS);
             body.x += width + theme::space::MD;
@@ -274,7 +274,7 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
         }
     }
     if preferences.show_description() && !description.is_empty() && body.h > 0.0 {
-        let view = TextView::new(description, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
+        let view = TextView::new(description, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
             .with_measure(measure).fade_last(theme::space::LG);
         if let Some((view, _)) = fit_text(view, body.w, body.h, usize::MAX) { view.draw(p, body); }
     }
@@ -302,10 +302,10 @@ mod tests {
     #[test]
     fn typed_live_catalogue_respects_name_and_program_preferences() {
         let row = catalogue_row();
-        let all = plx_appkit::classic_settings::Preferences::default();
+        let all = ott_appkit::classic_settings::Preferences::default();
         assert_eq!(catalogue_title(&row, all), "Station");
         assert_eq!(catalogue_title(&row, all.with_channel_display(0, 0, 1, 1).unwrap()),
-            plx_platform::i18n::msg::ott_channel_list(), "hidden names keep a localized nonempty row identity");
+            ott_platform::i18n::msg::ott_channel_list(), "hidden names keep a localized nonempty row identity");
         assert_eq!(catalogue_detail(&row, all.with_channel_display(1, 1, 0, 1).unwrap(), Some(10)), "");
     }
 
@@ -313,12 +313,12 @@ mod tests {
     fn full_guide_is_authoritative_over_a_still_active_compact_programme() {
         let mut row = catalogue_row();
         row.guide_available = true;
-        row.current_programme = Some(plx_data::ott::guide::rows::CurrentProgramme {
+        row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme {
             title: "Stale compact".into(), start_s: 10, end_s: 30 });
         row.guide = Some(OttNowNext { now_s: 21,
             current: Some(OttGuideProgramme { title: "News".into(), description: String::new(), start_s: 10, end_s: 20 }),
             next: Some(OttGuideProgramme { title: "Sports".into(), description: String::new(), start_s: 20, end_s: 30 }) });
-        let all = plx_appkit::classic_settings::Preferences::default();
+        let all = ott_appkit::classic_settings::Preferences::default();
         assert_eq!(catalogue_detail(&row, all, Some(21)), "Sports");
     }
 
@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn short_details_reserve_footer_lines_before_fitting_metadata() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let area = Rect::new(0.0, 50.0, 180.0, 100.0);
         let footer = TextView::new("Loading", theme::size::CAPTION, theme::TEXT_TERTIARY)
             .with_measure(&measure).max_lines(2);

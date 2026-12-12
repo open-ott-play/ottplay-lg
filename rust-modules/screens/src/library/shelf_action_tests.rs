@@ -1,17 +1,17 @@
 //! Activation ports: a deck promises playback only under `DeckPress::Play`; discovery, even an episode, never does.
 use super::*;
-use plx_media::route::DeckPress;
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_ui::focus::FocusEngine;
-use plx_machine::machine::{Host, InputOwner, PressId, PressRead, Tick};
+use ott_media::route::DeckPress;
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_ui::focus::FocusEngine;
+use ott_machine::machine::{Host, InputOwner, PressId, PressRead, Tick};
 
 struct TestHost;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for TestHost {
     type Arg = FixtureArg;
@@ -23,25 +23,25 @@ impl Host for TestHost {
     type Memory = PageMemory;
 }
 impl LibraryLike for TestHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> {
         cx.views.listing
     }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         cx.views.directory
     }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> {
         cx.views.hubs
     }
 }
 
 #[test]
 fn shelf_activate_and_hold_keep_the_deck_promise_and_engine_item_identity() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-shelf-actions");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-shelf-actions");
     session.watching("u-library-shelf-actions");
-    let stores = plx_data::stores::Stores::default();
+    let stores = ott_data::stores::Stores::default();
     stores.browse.borrow_mut().seed_two_source_table_for_test();
-    let mut directory = plx_data::stores::browse::DirectorySnapshot::default();
+    let mut directory = ott_data::stores::browse::DirectorySnapshot::default();
     stores.capture_browse(&mut directory);
     stores.browse_run_for_test(BrowseCmd::SetCur(0));
     {
@@ -106,17 +106,17 @@ fn shelf_activate_and_hold_keep_the_deck_promise_and_engine_item_identity() {
             (DeckPress::Play, true),
             (DeckPress::Details, true),
         ] {
-            let prior = plx_media::route::deck_press();
-            plx_media::route::restore_deck_press(mode);
+            let prior = ott_media::route::deck_press();
+            ott_media::route::restore_deck_press(mode);
             struct Back(DeckPress);
             impl Drop for Back {
                 fn drop(&mut self) {
-                    plx_media::route::restore_deck_press(self.0);
+                    ott_media::route::restore_deck_press(self.0);
                 }
             }
             let _back = Back(prior);
             let mut out = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let event = if held {
                 ScreenEvent::PressHold(PressId(7))
             } else {
@@ -167,14 +167,14 @@ fn shelf_activate_and_hold_keep_the_deck_promise_and_engine_item_identity() {
 /// the heading is a hover-focus pointer stop. Every other shelf keeps its plain heading.
 #[test]
 fn a_collection_shelf_heading_is_a_linked_focus_stop_that_opens_the_collection() {
-    use plx_ui::focus::Outcome;
-    use plx_ui::screen::{DrawFrame, Hover};
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-linked-heading");
+    use ott_ui::focus::Outcome;
+    use ott_ui::screen::{DrawFrame, Hover};
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-linked-heading");
     session.watching("u-library-linked-heading");
-    let stores = plx_data::stores::Stores::default();
+    let stores = ott_data::stores::Stores::default();
     stores.browse.borrow_mut().seed_two_source_table_for_test();
-    let mut directory = plx_data::stores::browse::DirectorySnapshot::default();
+    let mut directory = ott_data::stores::browse::DirectorySnapshot::default();
     stores.capture_browse(&mut directory);
     stores.browse_run_for_test(BrowseCmd::SetCur(0));
     {
@@ -229,7 +229,7 @@ fn a_collection_shelf_heading_is_a_linked_focus_stop_that_opens_the_collection()
     // OK opens the collection page.
     engine.set(owner, page.key(heading), Some(heading_group), By::Restore);
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(&ScreenEvent::Activate(heading), &cx(&engine),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(21)), &mut present));
     assert_eq!(handled, Handled::Yes);
@@ -245,7 +245,7 @@ fn a_collection_shelf_heading_is_a_linked_focus_stop_that_opens_the_collection()
     // Pointer: the heading registers a hover-focus stop on its drawn face.
     page.relayout(engine.current(owner));
     let context = cx(&engine);
-    let mut frame = DrawFrame::new(&context, plx_ui::Painter::root());
+    let mut frame = DrawFrame::new(&context, ott_ui::Painter::root());
     page.record_stops(&mut frame);
     let stops = frame.into_stops();
     let stop = stops.iter().find(|stop| stop.key.elem == heading).expect("heading stop");

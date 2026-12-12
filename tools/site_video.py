@@ -1613,7 +1613,7 @@ def hero_report_passes():
     declared subject clears the hero's text and control zones): the pages a film may SHOW."""
     # By path: `tests/` is on `sys.path` for the mock, and its `demo_library/` directory would shadow the module.
     import importlib.util
-    spec = importlib.util.spec_from_file_location("plx_demo_library", ROOT / "tools" / "demo_library.py")
+    spec = importlib.util.spec_from_file_location("ott_demo_library", ROOT / "tools" / "demo_library.py")
     demo_library = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(demo_library)
     assets, catalog = demo_library.load()

@@ -8,7 +8,7 @@ fn fixture() -> (Runtime, App, Adapter) {
     let mut runtime = Runtime::unloaded(Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
     runtime.loaded = true;
-    let worker = plx_base::task::OffFrame::for_test();
+    let worker = ott_base::task::OffFrame::for_test();
     runtime.clock_sample = Some(ClockSample::capture(&worker).unwrap());
     let mut adapter = Adapter::default();
     adapter.applied = Some(Configuration {
@@ -82,7 +82,7 @@ fn navigation_fixture() -> (Runtime, App, Adapter) {
 
 #[test]
 fn generic_navigation_retires_torrent_catalog_requests_without_reopening_the_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for action in [OttAction::ShowProviders, OttAction::ShowProfiles,
         OttAction::ShowSettings, OttAction::SelectProvider("local".into())] {
         let (mut runtime, mut app, mut adapter) = navigation_fixture();
@@ -119,7 +119,7 @@ fn generic_navigation_retires_torrent_catalog_requests_without_reopening_the_pag
 
 #[test]
 fn generic_navigation_cancels_pending_search_but_keeps_remote_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = navigation_fixture();
     adapter.search(&mut runtime, false).unwrap();
     let cancel = adapter.pending[0].cancelled.clone();
@@ -147,7 +147,7 @@ fn generic_navigation_cancels_pending_search_but_keeps_remote_requests() {
 
 #[test]
 fn catalog_navigation_preserves_submitted_remote_plugin_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = navigation_fixture();
     let mut submitted = runtime.companion.ready_mailbox_for_test();
     assert!(runtime.companion.snapshot().ready, "fixture must publish a current helper lifetime");
@@ -185,7 +185,7 @@ fn catalog_navigation_preserves_submitted_remote_plugin_epoch() {
 
 #[test]
 fn abandoned_catalog_is_retired_without_cancelling_an_active_session_poll() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = navigation_fixture();
     let mut submitted = runtime.companion.ready_mailbox_for_test();
     runtime.page = "torrent-sources";
@@ -229,17 +229,17 @@ fn abandoned_catalog_is_retired_without_cancelling_an_active_session_poll() {
 
 #[test]
 fn generic_navigation_retires_pending_create_and_queued_direct_inspection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for direct in [false, true] {
         let (mut runtime, mut app, mut adapter) = navigation_fixture();
         if direct {
             runtime.page = "stremio-streams";
             adapter.media_provider = "stremio";
-            adapter.direct_source = Some(plx_media::ff::ExternalSource::Http(
+            adapter.direct_source = Some(ott_media::ff::ExternalSource::Http(
                 "https://media.example/film.mp4".into()));
             adapter.media_generation = runtime.play_generation;
             adapter.media_deadline = runtime.now_ms().saturating_add(120_000);
-            adapter.route_ticket = Some(plx_media::route::worker_ticket());
+            adapter.route_ticket = Some(ott_media::route::worker_ticket());
             adapter.inspecting = true;
             adapter.inspected_tx.send(Completed::Media(Inspected {
                 generation: adapter.generation,
@@ -277,17 +277,17 @@ fn generic_navigation_retires_pending_create_and_queued_direct_inspection() {
 
 #[test]
 fn pending_stremio_torrent_and_direct_media_keep_their_actual_page_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for direct in [false, true] {
         let (mut runtime, mut app, mut adapter) = navigation_fixture();
         runtime.page = if direct { "stremio-streams" } else { "torrent-files" };
         adapter.media_provider = "stremio";
         adapter.media_generation = runtime.play_generation;
         adapter.media_deadline = runtime.now_ms().saturating_add(120_000);
-        adapter.route_ticket = Some(plx_media::route::worker_ticket());
+        adapter.route_ticket = Some(ott_media::route::worker_ticket());
         adapter.inspecting = true;
         if direct {
-            adapter.direct_source = Some(plx_media::ff::ExternalSource::Http(
+            adapter.direct_source = Some(ott_media::ff::ExternalSource::Http(
                 "https://media.example/film.mp4".into()));
         }
         let cancel = adapter.cancelled.clone();
@@ -304,7 +304,7 @@ fn pending_stremio_torrent_and_direct_media_keep_their_actual_page_owner() {
 
 #[test]
 fn generic_navigation_does_not_retire_an_active_media_poll() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = navigation_fixture();
     runtime.page = "torrent-files";
     adapter.playing = true;
@@ -329,7 +329,7 @@ fn generic_navigation_does_not_retire_an_active_media_poll() {
 
 #[test]
 fn file_click_is_bound_to_session_and_generation_not_just_file_index() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.session = Some(select_session());
     let (mut adapter, old_action) = capture_file_action(&mut runtime, adapter);
@@ -346,7 +346,7 @@ fn file_click_is_bound_to_session_and_generation_not_just_file_index() {
 }
 #[test]
 fn one_file_choice_enqueues_once_and_preserves_its_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.session = Some(select_session());
     let (mut adapter, action) = capture_file_action(&mut runtime, adapter);
@@ -359,7 +359,7 @@ fn one_file_choice_enqueues_once_and_preserves_its_session() {
 }
 #[test]
 fn scoped_search_keeps_exact_child_query_category_and_language_order_across_pages() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, app, mut adapter) = fixture();
     adapter.indexer = Some("ChildA".into());
     runtime
@@ -421,7 +421,7 @@ fn scoped_search_keeps_exact_child_query_category_and_language_order_across_page
 }
 #[test]
 fn wrong_or_aggregate_scope_cannot_publish_into_child_results() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, app, mut adapter) = fixture();
     adapter.indexer = Some("ChildA".into());
     for reply in [
@@ -441,7 +441,7 @@ fn wrong_or_aggregate_scope_cannot_publish_into_child_results() {
 }
 #[test]
 fn refreshed_result_cannot_reuse_previous_result_action_even_with_same_reference() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -469,7 +469,7 @@ fn refreshed_result_cannot_reuse_previous_result_action_even_with_same_reference
 }
 #[test]
 fn repeated_page_ends_pagination_instead_of_offering_infinite_load_more() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -496,7 +496,7 @@ fn repeated_page_ends_pagination_instead_of_offering_infinite_load_more() {
 }
 #[test]
 fn back_cancels_pending_search_and_preserves_the_scope_for_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.indexer = Some("ChildA".into());
     adapter.search(&mut runtime, false).unwrap();
@@ -520,7 +520,7 @@ fn back_cancels_pending_search_and_preserves_the_scope_for_retry() {
 }
 #[test]
 fn child_enumeration_failure_retries_children_without_aggregate_fallback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.children_request(&mut runtime).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -545,7 +545,7 @@ fn child_enumeration_failure_retries_children_without_aggregate_fallback() {
 }
 #[test]
 fn child_choice_is_generation_bound_and_keeps_exact_identifier() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     runtime.page = "torrent-children";
     adapter.children = Some(IndexerChildren {
@@ -622,7 +622,7 @@ fn remote_scoped_reply_preserves_child_identity() {
 
 #[test]
 fn reply_at_deadline_ends_loading_without_publishing_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -640,7 +640,7 @@ fn reply_at_deadline_ends_loading_without_publishing_rows() {
 }
 #[test]
 fn late_prepare_cancels_media_without_creating_a_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter
         .ui_request(
@@ -675,7 +675,7 @@ fn late_prepare_cancels_media_without_creating_a_session() {
 }
 #[test]
 fn cancelled_generation_cannot_replace_a_newer_screen_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -695,7 +695,7 @@ fn cancelled_generation_cannot_replace_a_newer_screen_status() {
 
 #[test]
 fn direct_torrent_retry_keeps_original_source_and_does_not_open_aggregate_search() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     let url = "https://media.example/open-film.torrent?ticket=opaque";
     adapter
@@ -732,7 +732,7 @@ fn direct_torrent_retry_keeps_original_source_and_does_not_open_aggregate_search
 
 #[test]
 fn leaving_results_rejects_queued_play_without_losing_restorable_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -772,7 +772,7 @@ fn leaving_results_rejects_queued_play_without_losing_restorable_rows() {
 
 #[test]
 fn entering_stremio_rejects_old_torrent_rows_and_editor_submission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, mut adapter) = fixture();
     adapter.search(&mut runtime, false).unwrap();
     let pending = adapter.pending.pop().unwrap();
@@ -854,15 +854,15 @@ fn entering_stremio_rejects_old_torrent_rows_and_editor_submission() {
 struct ResetSubtitleAdmission;
 impl Drop for ResetSubtitleAdmission {
     fn drop(&mut self) {
-        let mut idle = plx_media::route::PlaybackSession::IDLE;
-        plx_media::route::cancel_play(&mut idle);
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        let mut idle = ott_media::route::PlaybackSession::IDLE;
+        ott_media::route::cancel_play(&mut idle);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
-fn subtitle_admission_media() -> plx_media::ff::inspect::MediaInfo {
-    plx_media::ff::inspect::MediaInfo {
+fn subtitle_admission_media() -> ott_media::ff::inspect::MediaInfo {
+    ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(),
         resolved_source: None,
         hls_playback: None,
@@ -875,16 +875,16 @@ fn subtitle_admission_media() -> plx_media::ff::inspect::MediaInfo {
         audio_channels: 2,
         audio_sample_rate: 48_000,
         audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     }
 }
 fn saved_subtitle_admission_preferences(runtime: &mut Runtime)
-    -> (plx_media::route::NativeSubtitlePreferences, plx_media::player::text_style::TextAppearance)
+    -> (ott_media::route::NativeSubtitlePreferences, ott_media::player::text_style::TextAppearance)
 {
     use super::super::subtitle_settings::Edit;
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
-    use plx_media::player::text_style::{TextAppearance, TextColor};
-    let geometry = plx_media::route::NativeSubtitlePreferences {
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+    use ott_media::player::text_style::{TextAppearance, TextColor};
+    let geometry = ott_media::route::NativeSubtitlePreferences {
         size: SubtitleSize::Huge,
         position: SubtitlePosition::High,
         tone: SubtitleTone::Silver,
@@ -897,11 +897,11 @@ fn saved_subtitle_admission_preferences(runtime: &mut Runtime)
     (geometry, appearance)
 }
 fn arm_direct_subtitle_admission(adapter: &mut Adapter, url: &str)
-    -> plx_media::ff::ExternalSource
+    -> ott_media::ff::ExternalSource
 {
-    let source = plx_media::ff::ExternalSource::Http(url.into());
+    let source = ott_media::ff::ExternalSource::Http(url.into());
     adapter.direct_source = Some(source.clone());
-    adapter.route_ticket = Some(plx_media::route::worker_ticket());
+    adapter.route_ticket = Some(ott_media::route::worker_ticket());
     adapter.media_provider = "stremio";
     adapter.title = "Subtitle fixture".into();
     source
@@ -909,57 +909,57 @@ fn arm_direct_subtitle_admission(adapter: &mut Adapter, url: &str)
 
 #[test]
 fn companion_cold_start_admission_restores_saved_subtitle_geometry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetSubtitleAdmission;
     let (mut runtime, mut app, mut adapter) = fixture();
     // Reset the native acquisition slot as well as the fresh per-App session.
-    plx_media::route::cancel_play(&mut app.player.session);
-    assert!(!plx_media::route::play_pending());
-    plx_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
+    assert!(!ott_media::route::play_pending());
+    ott_media::route::reset_player_control_for_test(&app.player.session);
     let (geometry, appearance) = saved_subtitle_admission_preferences(&mut runtime);
     let saved = runtime.saved.settings.clone();
     // This is the same verified-load publication as the real Runtime. With no
     // external source yet, geometry cannot be published into a native session.
     super::super::commands::settings_after_saved(&mut runtime, &mut app).unwrap();
-    assert!(plx_media::route::native_subtitle_preferences(&app.player.session).is_none());
-    assert_eq!(plx_media::route::subtitle_text_appearance(&app.player.session), appearance);
+    assert!(ott_media::route::native_subtitle_preferences(&app.player.session).is_none());
+    assert_eq!(ott_media::route::subtitle_text_appearance(&app.player.session), appearance);
     let source = arm_direct_subtitle_admission(&mut adapter, "https://media.invalid:443/movie.mp4");
     assert_eq!(adapter.admit_playback(&mut runtime, &mut app, source.clone(), subtitle_admission_media()), Ok(()));
-    assert_eq!(plx_media::route::external_source(&app.player.session), Some(source));
-    assert_eq!(plx_media::route::native_subtitle_preferences(&app.player.session), Some(geometry));
-    assert_eq!(plx_media::route::subtitle_text_appearance(&app.player.session), appearance);
+    assert_eq!(ott_media::route::external_source(&app.player.session), Some(source));
+    assert_eq!(ott_media::route::native_subtitle_preferences(&app.player.session), Some(geometry));
+    assert_eq!(ott_media::route::subtitle_text_appearance(&app.player.session), appearance);
     assert_eq!(runtime.saved.settings, saved, "admission restores without another save");
     assert!(!runtime.saving);
 }
 
 #[test]
 fn companion_invalid_saved_subtitles_reject_before_replacing_current_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetSubtitleAdmission;
     let (mut runtime, mut app, mut adapter) = fixture();
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    let previous = plx_media::ff::ExternalSource::Http("https://media.invalid:443/previous.mp4".into());
-    plx_media::route::request_external_source(&mut app.player.session, &subtitle_admission_media(),
-        previous.clone(), "Previous", "Fixture", plx_platform::devcaps::assumed_shared()).unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    let previous = ott_media::ff::ExternalSource::Http("https://media.invalid:443/previous.mp4".into());
+    ott_media::route::request_external_source(&mut app.player.session, &subtitle_admission_media(),
+        previous.clone(), "Previous", "Fixture", ott_platform::devcaps::assumed_shared()).unwrap();
+    let identity = ott_media::route::playback_identity(&app.player.session);
     runtime.saved.settings.insert("nativeSubtitleSize".into(), json!("invalid"));
     let source = arm_direct_subtitle_admission(&mut adapter, "https://media.invalid:443/replacement.mp4");
     assert_eq!(adapter.admit_playback(&mut runtime, &mut app, source, subtitle_admission_media()),
         Err("Invalid stored subtitle settings"));
-    assert_eq!(plx_media::route::external_source(&app.player.session), Some(previous));
-    assert!(plx_media::route::playback_identity(&app.player.session) == identity);
+    assert_eq!(ott_media::route::external_source(&app.player.session), Some(previous));
+    assert!(ott_media::route::playback_identity(&app.player.session) == identity);
     assert!(app.bridge.metadata_view().now_playing().is_none());
     assert!(!runtime.saving);
 }
 
 #[test]
 fn companion_rejected_media_does_not_publish_saved_subtitle_preferences() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetSubtitleAdmission;
     let (mut runtime, mut app, mut adapter) = fixture();
-    plx_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::reset_player_control_for_test(&app.player.session);
     let (_, appearance) = saved_subtitle_admission_preferences(&mut runtime);
-    let before = plx_media::route::subtitle_text_appearance(&app.player.session);
+    let before = ott_media::route::subtitle_text_appearance(&app.player.session);
     assert_ne!(before, appearance);
     let saved = runtime.saved.settings.clone();
     let source = arm_direct_subtitle_admission(&mut adapter, "https://media.invalid:443/unsupported.mp4");
@@ -967,9 +967,9 @@ fn companion_rejected_media_does_not_publish_saved_subtitle_preferences() {
     invalid.width = 0;
     assert_eq!(adapter.admit_playback(&mut runtime, &mut app, source, invalid),
         Err("The native decoder cannot open this torrent file"));
-    assert!(plx_media::route::external_source(&app.player.session).is_none());
-    assert!(plx_media::route::native_subtitle_preferences(&app.player.session).is_none());
-    assert_eq!(plx_media::route::subtitle_text_appearance(&app.player.session), before);
+    assert!(ott_media::route::external_source(&app.player.session).is_none());
+    assert!(ott_media::route::native_subtitle_preferences(&app.player.session).is_none());
+    assert_eq!(ott_media::route::subtitle_text_appearance(&app.player.session), before);
     assert_eq!(runtime.saved.settings, saved);
     assert!(!runtime.saving);
 }
@@ -1007,7 +1007,7 @@ fn assert_form_redacted(runtime: &Runtime, secret: &str) {
 
 #[test]
 fn torrent_entry_stays_visible_and_unready_open_only_explains_service_setup() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     runtime.page = "providers";
     runtime.companion_adapter = Some(adapter);
@@ -1033,7 +1033,7 @@ fn torrent_entry_stays_visible_and_unready_open_only_explains_service_setup() {
 
 #[test]
 fn explicit_load_is_the_only_form_effect_then_source_choice_reaches_real_search() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     let before = json!(runtime.saved);
@@ -1082,7 +1082,7 @@ fn explicit_load_is_the_only_form_effect_then_source_choice_reaches_real_search(
 
 #[test]
 fn cancel_discards_secret_and_old_form_key_cannot_edit_the_next_form() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     open_form(&mut runtime, &mut app, adapter);
@@ -1102,7 +1102,7 @@ fn cancel_discards_secret_and_old_form_key_cannot_edit_the_next_form() {
 
 #[test]
 fn form_rejects_invalid_endpoint_and_existing_id_without_a_configure_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     open_form(&mut runtime, &mut app, adapter);
@@ -1118,7 +1118,7 @@ fn form_rejects_invalid_endpoint_and_existing_id_without_a_configure_effect() {
 
 #[test]
 fn cancelled_load_cannot_reopen_source_list_from_its_late_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     open_form(&mut runtime, &mut app, adapter);
@@ -1156,7 +1156,7 @@ fn cancelled_load_cannot_reopen_source_list_from_its_late_completion() {
 
 #[test]
 fn generic_navigation_and_suspend_retire_form_credentials_and_editor_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for suspend_first in [false, true] {
         let (mut runtime, mut app, mut adapter) = fixture();
         runtime.saved.settings.insert(SETTINGS_KEY.into(), json!(adapter.applied));
@@ -1185,7 +1185,7 @@ fn generic_navigation_and_suspend_retire_form_credentials_and_editor_epoch() {
 
 #[test]
 fn unavailable_indexer_search_is_explained_and_not_offered_as_enabled_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for available in [false, true] {
         let (mut runtime, app, mut adapter) = fixture();
         let mut caps = adapter.categories.clone().unwrap();
@@ -1204,7 +1204,7 @@ fn unavailable_indexer_search_is_explained_and_not_offered_as_enabled_action() {
 
 #[test]
 fn add_waits_for_successful_source_list_including_empty_list_and_refuses_failed_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, adapter) = fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     runtime.page = "providers";
@@ -1235,7 +1235,7 @@ fn add_waits_for_successful_source_list_including_empty_list_and_refuses_failed_
 
 #[test]
 fn remote_source_mutation_invalidates_ui_inventory_and_retires_older_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for remove in [false, true] {
         for pending_list in [false, true] {
             let (mut runtime, mut app, mut adapter) = fixture();
@@ -1293,7 +1293,7 @@ fn queue_remote_configuration(runtime: &mut Runtime, app: &mut App) -> Invocatio
 
 #[test]
 fn queued_configuration_waits_for_initial_ready_without_losing_its_deadline() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app) = waiting_lifecycle_fixture();
     let invocation = queue_remote_configuration(&mut runtime, &mut app);
     let cancel = runtime.companion_adapter.as_ref().unwrap().pending[0].cancelled.clone();
@@ -1314,7 +1314,7 @@ fn queued_configuration_waits_for_initial_ready_without_losing_its_deadline() {
 
 #[test]
 fn queued_configuration_is_retired_before_stop_or_invalid_config_can_restart_helper() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for invalid in [false, true] {
         let (mut runtime, mut app) = waiting_lifecycle_fixture();
         let invocation = queue_remote_configuration(&mut runtime, &mut app);
@@ -1347,9 +1347,9 @@ fn queued_configuration_is_retired_before_stop_or_invalid_config_can_restart_hel
 
 #[test]
 fn real_missing_helper_failure_completes_waiting_prepare_and_remote_before_timeout() {
-    use plx_base::task::time::Budget;
+    use ott_base::task::time::Budget;
     use std::time::Duration;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for remote in [false, true] {
         let (mut runtime, mut app) = waiting_lifecycle_fixture();
         let invocation = if remote {
@@ -1368,10 +1368,10 @@ fn real_missing_helper_failure_completes_waiting_prepare_and_remote_before_timeo
         let cancel = pending.cancelled.clone();
         // Replace only the fixture's inert transport with the real producer of a
         // missing-binary error. This tests error consumption, not startup racing.
-        let root = plx_base::testscratch::process_dir("torrent-queued-missing-helper").canonicalize().unwrap();
+        let root = ott_base::testscratch::process_dir("torrent-queued-missing-helper").canonicalize().unwrap();
         let config = runtime.companion_adapter.as_ref().unwrap().applied.clone().unwrap();
         runtime.companion = Supervisor::new(root.clone(), root.join("ott-companion"), config);
-        let off = plx_base::task::OffFrame::for_test();
+        let off = ott_base::task::OffFrame::for_test();
         let budget = Budget::start(&off, Duration::from_secs(3));
         while runtime.companion.snapshot().error.is_none() && !budget.expired(&off) {
             budget.wait(&off, Duration::from_millis(5), Duration::from_millis(5), &|| false);
@@ -1394,7 +1394,7 @@ fn real_missing_helper_failure_completes_waiting_prepare_and_remote_before_timeo
             cleanup.wait(&off, Duration::from_millis(5), Duration::from_millis(5), &|| false);
         };
         assert!(clean.is_ok(), "existing supervisor retirement must finish: {clean:?}");
-        plx_base::testscratch::remove_tree(&root);
+        ott_base::testscratch::remove_tree(&root);
         let error = error.expect("real missing-binary validation or worker-unavailable error");
         assert!(matches!(error, "companion_not_installed" | "companion_worker_unavailable"));
         assert!(runtime.now_ms() < deadline, "this must not be the ordinary 40-second timeout");
@@ -1415,7 +1415,7 @@ fn real_missing_helper_failure_completes_waiting_prepare_and_remote_before_timeo
 
 #[test]
 fn queued_remote_is_not_skipped_when_media_retirement_removes_an_earlier_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app) = waiting_lifecycle_fixture();
     let mut mailbox = runtime.companion.ready_mailbox_for_test();
     runtime.page = "torrent-files";
@@ -1479,7 +1479,7 @@ fn generic_file_fixture(provider: &'static str) -> (Box<Runtime>, Box<App>, Stri
 
 #[test]
 fn generic_torrent_file_rows_preserve_sparse_identity_without_invented_metadata() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (runtime, _app, key) = generic_file_fixture("torrent");
     let view = view(&runtime).unwrap();
     let files: Vec<_> = view.rows.iter().filter(|row| row.id.starts_with("torrent.file:")).collect();
@@ -1496,13 +1496,13 @@ fn generic_torrent_file_rows_preserve_sparse_identity_without_invented_metadata(
 
 #[test]
 fn generic_torrent_file_play_routes_once_for_torrent_and_stremio_without_replacing_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for provider in ["torrent", "stremio"] {
         let (mut runtime, mut app, key) = generic_file_fixture(provider);
         let saved = json!(runtime.saved);
         let generation = runtime.play_generation;
         let selected = runtime.selected.clone();
-        let route = plx_media::route::worker_ticket();
+        let route = ott_media::route::worker_ticket();
         super::super::apply_ui_action(&mut runtime, &mut app, OttAction::Play(key.clone()), true, true, false);
         let adapter = runtime.companion_adapter.as_ref().unwrap();
         assert_eq!(adapter.pending.len(), 1);
@@ -1515,7 +1515,7 @@ fn generic_torrent_file_play_routes_once_for_torrent_and_stremio_without_replaci
         assert_eq!(json!(runtime.saved), saved);
         assert_eq!(runtime.play_generation, generation);
         assert_eq!(runtime.selected, selected);
-        assert_eq!(plx_media::route::worker_ticket(), route);
+        assert_eq!(ott_media::route::worker_ticket(), route);
         assert!(!runtime.saving && !adapter.inspecting);
         assert!(super::super::handle_action(&mut runtime, &mut app, OttAction::Play(key)).is_err());
         assert_eq!(runtime.companion_adapter.as_ref().unwrap().pending.len(), 1);
@@ -1524,7 +1524,7 @@ fn generic_torrent_file_play_routes_once_for_torrent_and_stremio_without_replaci
 
 #[test]
 fn generic_torrent_file_play_preserves_legacy_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, key) = generic_file_fixture("torrent");
     super::super::handle_action(&mut runtime, &mut app, OttAction::EditSetting(key)).unwrap();
     assert!(matches!(&runtime.companion_adapter.as_ref().unwrap().pending[0].request,
@@ -1534,7 +1534,7 @@ fn generic_torrent_file_play_preserves_legacy_action() {
 // A separate test frame keeps the legacy App/Runtime fixture out of these cases.
 #[test]
 fn generic_torrent_file_play_preserves_all_file_scope_guards() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..5 {
         let (mut runtime, mut app, mut key) = generic_file_fixture("torrent");
         match case {
@@ -1555,7 +1555,7 @@ fn generic_torrent_file_play_preserves_all_file_scope_guards() {
 
 #[test]
 fn generic_torrent_file_play_cannot_bypass_normal_kiosk_source_replacement_fence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, key) = generic_file_fixture("torrent");
     let origin = json!({"provider":"m3u","profile":"Home","subprofile":null,"sourceAlias":"Local"});
     runtime.saved.settings.insert("nativeKiosk".into(), json!({"version":1,"strict":false,
@@ -1571,7 +1571,7 @@ fn generic_torrent_file_play_cannot_bypass_normal_kiosk_source_replacement_fence
 
 #[test]
 fn generic_torrent_file_play_preserves_the_parental_settings_gate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for legacy in [false, true] {
         let (mut runtime, mut app, key) = generic_file_fixture("torrent");
         runtime.entropy = Some([7; 16]);
@@ -1593,7 +1593,7 @@ fn generic_torrent_file_play_preserves_the_parental_settings_gate() {
 
 #[test]
 fn generic_torrent_favorite_refusal_is_explicit_and_does_not_write_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, mut app, key) = generic_file_fixture("torrent");
     for id in [key, "torznab:1:home:result".into(), "torrent:torznab:1:home:result".into()] {
         let saved = json!(runtime.saved);
@@ -1608,7 +1608,7 @@ fn generic_torrent_favorite_refusal_is_explicit_and_does_not_write_saved() {
 
 #[test]
 fn generic_torrent_select_reply_rejects_wrong_file_identity_before_inspect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for case in 0..5 {
         let (mut runtime, mut app, key) = generic_file_fixture("torrent");
         super::super::handle_action(&mut runtime, &mut app, OttAction::Play(key)).unwrap();
@@ -1634,7 +1634,7 @@ fn generic_torrent_select_reply_rejects_wrong_file_identity_before_inspect() {
 
 #[test]
 fn generic_torrent_select_reply_accepts_exact_file_and_preserves_backend_errors() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for failed in [false, true] {
         let (mut runtime, mut app, key) = generic_file_fixture("torrent");
         super::super::handle_action(&mut runtime, &mut app, OttAction::Play(key)).unwrap();
@@ -1661,7 +1661,7 @@ fn generic_torrent_select_reply_accepts_exact_file_and_preserves_backend_errors(
 
 #[test]
 fn generic_torrent_file_digit_dispatches_the_rendered_choice_once_and_rejects_changed_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for changed in [false, true] {
         let (mut runtime, mut app, _) = generic_file_fixture("torrent");
         let session = runtime.companion_adapter.as_mut().unwrap().session.as_mut().unwrap();
@@ -1669,10 +1669,10 @@ fn generic_torrent_file_digit_dispatches_the_rendered_choice_once_and_rejects_ch
         session.files[1].index = 19;
         runtime.resume_source_work();
         app.running = true;
-        app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+        app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
         bridge::show_page(&mut app.pages, AppArg::Ott);
         for n in 1..=24 {
-            bridge::frame(&mut app.pages, &mut app.bridge, plx_machine::machine::Tick {
+            bridge::frame(&mut app.pages, &mut app.bridge, ott_machine::machine::Tick {
                 ms: n * 16, dt_us: 16_000,
             }, Vec::new());
         }
@@ -1680,7 +1680,7 @@ fn generic_torrent_file_digit_dispatches_the_rendered_choice_once_and_rejects_ch
         assert!(runtime.reply.is_some());
         runtime.publish(&mut app);
         for n in 25..=48 {
-            bridge::frame(&mut app.pages, &mut app.bridge, plx_machine::machine::Tick {
+            bridge::frame(&mut app.pages, &mut app.bridge, ott_machine::machine::Tick {
                 ms: n * 16, dt_us: 16_000,
             }, Vec::new());
         }
@@ -1714,19 +1714,19 @@ fn generic_torrent_file_digit_dispatches_the_rendered_choice_once_and_rejects_ch
 
 #[test]
 fn companion_native_load_requires_its_verified_receipt_and_current_source_scope() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetSubtitleAdmission;
     for mutation in 0..8 {
         let (mut runtime, mut app, mut adapter) = fixture();
         app.running = true;
         runtime.entropy = Some([7; 16]);
         adapter.media_generation = runtime.play_generation;
-        plx_media::route::cancel_play(&mut app.player.session);
-        plx_media::route::reset_player_control_for_test(&app.player.session);
+        ott_media::route::cancel_play(&mut app.player.session);
+        ott_media::route::reset_player_control_for_test(&app.player.session);
         let source = arm_direct_subtitle_admission(&mut adapter, "https://media.invalid:443/receipt.mp4");
         adapter.admit_playback(&mut runtime, &mut app, source.clone(), subtitle_admission_media()).unwrap();
-        let identity = plx_media::route::playback_identity(&app.player.session).unwrap();
-        let ticket = plx_media::route::play_request_ticket();
+        let identity = ott_media::route::playback_identity(&app.player.session).unwrap();
+        let ticket = ott_media::route::play_request_ticket();
         runtime.companion_adapter = Some(adapter);
         assert_eq!(native_start_admission(&mut runtime, &app), Some(Ok(())));
         match mutation {
@@ -1735,7 +1735,7 @@ fn companion_native_load_requires_its_verified_receipt_and_current_source_scope(
             2 => { runtime.play_generation += 1; }
             3 => { runtime.companion_adapter.as_mut().unwrap().cancelled.store(true, Ordering::Relaxed); }
             4 => { runtime.companion_adapter.as_mut().unwrap().direct_source = Some(
-                plx_media::ff::ExternalSource::Http("https://media.invalid:443/replaced.mp4".into())); }
+                ott_media::ff::ExternalSource::Http("https://media.invalid:443/replaced.mp4".into())); }
             5 => { runtime.saved.settings.insert("psOptions".into(), json!(1)); }
             6 => { runtime.companion_adapter.as_mut().unwrap().session = Some(select_session()); }
             _ => { runtime.companion_adapter.as_mut().unwrap().route_ticket = None;
@@ -1749,12 +1749,12 @@ fn companion_native_load_requires_its_verified_receipt_and_current_source_scope(
 
 #[test]
 fn arbitrary_external_video_cannot_acquire_companion_native_load_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetSubtitleAdmission;
     let (mut runtime, mut app, adapter) = fixture();
-    plx_media::route::cancel_play(&mut app.player.session);
-    plx_media::route::request_external_source(&mut app.player.session, &subtitle_admission_media(),
-        plx_media::ff::ExternalSource::Http("https://media.invalid:443/unowned.mp4".into()),
+    ott_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::request_external_source(&mut app.player.session, &subtitle_admission_media(),
+        ott_media::ff::ExternalSource::Http("https://media.invalid:443/unowned.mp4".into()),
         "Fixture", "Video", playback::start_caps()).unwrap();
     runtime.companion_adapter = Some(adapter);
     assert!(native_start_admission(&mut runtime, &app).is_none());
@@ -1762,7 +1762,7 @@ fn arbitrary_external_video_cannot_acquire_companion_native_load_authority() {
 
 #[test]
 fn generic_play_ui_ownership_requires_an_actual_current_adapter_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut runtime, _app, key) = generic_file_fixture("torrent");
     assert!(owns_generic_play(&runtime, &OttAction::Play(key.clone())));
     let stale = format!("torrent.file:999:lease-1:23");

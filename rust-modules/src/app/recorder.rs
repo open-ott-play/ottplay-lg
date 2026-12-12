@@ -31,7 +31,7 @@
 //! stores fetched live during replay and the gate constrained when answers were observed.
 //! Every landing SITE — Home's hubs through `bridge::take_hubs_results`, and
 //! each legacy pump's mailbox take (`metadata` detail/season/alt-sources, `person`, `viewstate`,
-//! `browse`'s four, `search`'s per-source slot) — consumes its mailbox through `plx_machine::landgate`,
+//! `browse`'s four, `search`'s per-source slot) — consumes its mailbox through `ott_machine::landgate`,
 //! which during a replay holds an EARLY arrival until the frame the recording consumed it on. A
 //! LATE arrival is delivered at once and counted, exactly as before: holding cannot manufacture a
 //! result that has not come. An arrival the recording never saw is `extra`; a recorded landing
@@ -63,10 +63,10 @@
 
 use serde_json::{json, Value};
 
-use plx_machine::machine::{Canon, LogicalState, Tick};
-use plx_ui::rec::{DirSink, Header, Readiness, Recording, Writer};
+use ott_machine::machine::{Canon, LogicalState, Tick};
+use ott_ui::rec::{DirSink, Header, Readiness, Recording, Writer};
 #[cfg(test)]
-use plx_ui::rec::RecError;
+use ott_ui::rec::RecError;
 
 /// The coarse boot facts handed to the recorder. `RecordedInit` adds Home's owned initial
 /// contents; other machines still need to join it. This probe contains only protocol constants
@@ -119,7 +119,7 @@ impl LogicalState for AppInit {
 #[cfg(test)]
 struct RecordedInit<'a> {
     app: &'a AppInit,
-    hubs: &'a plx_data::pms::initial::Initial,
+    hubs: &'a ott_data::pms::initial::Initial,
 }
 
 #[cfg(test)]
@@ -129,8 +129,8 @@ impl LogicalState for RecordedInit<'_> {
 }
 
 #[cfg(test)]
-fn initial_header(app: &AppInit, state: &plx_data::pms::PmsState, adapter: &plx_data::pms::PmsAdapter) -> Header {
-    let hubs = plx_data::pms::initial::Initial::capture(state, adapter);
+fn initial_header(app: &AppInit, state: &ott_data::pms::PmsState, adapter: &ott_data::pms::PmsAdapter) -> Header {
+    let hubs = ott_data::pms::initial::Initial::capture(state, adapter);
     let mut header = Header::new(state_fp(), &RecordedInit { app, hubs: &hubs });
     header.init_data = json!({"app": app, "hubs": hubs});
     header
@@ -147,15 +147,15 @@ fn initial_header(app: &AppInit, state: &plx_data::pms::PmsState, adapter: &plx_
 /// Pinned by `the_app_shape_census_is_pinned` below, which does NOT move when a screen lands —
 /// the registry's own pin does that, beside the entry that caused it.
 const APP_SHAPES: &[&str] = &[
-    plx_ui::press::Press::SHAPE,
-    plx_ui::input::STATE_SHAPE,
+    ott_ui::press::Press::SHAPE,
+    ott_ui::input::STATE_SHAPE,
     "TextInputWire{kind:text,text:str,panel:bool,ms:u32,dt_us:u32,source:{Sdl,RemoteFifo,Script,Replay}}",
     "AppFrameV4{route:str,overlay:str,focus:str,tree:u64,session:u64,consent:u64,initial:u64}",
     super::bridge::ConsentMachine::SHAPE,
-    plx_ui::containers::STATE_SHAPE,
-    plx_ui::screen::RETURN_STATE_SHAPE,
-    plx_data::pms::record::SHAPE,
-    plx_data::pms::initial::SHAPE,
+    ott_ui::containers::STATE_SHAPE,
+    ott_ui::screen::RETURN_STATE_SHAPE,
+    ott_data::pms::record::SHAPE,
+    ott_data::pms::initial::SHAPE,
     AppInit::SHAPE,
     super::bootstrap::SHAPE,
     super::bootstrap::ADMISSION_SHAPE,
@@ -213,8 +213,8 @@ pub(crate) fn state_fp() -> u64 {
     shapes.push(RESOLUTION_SHAPE);
     shapes.push("CaptureReadinessV2{before_dispatch:pending:bool,text:bool}");
     shapes.push("MeasurementV1{query:Width(text:bytes,sz:i32,bold:bool)|Cap(sz:i32)|Line(sz:i32),answer:f32bits:u32}");
-    shapes.extend_from_slice(plx_screens::registry::SCREEN_SHAPES);
-    plx_ui::rec::state_fp(&shapes)
+    shapes.extend_from_slice(ott_screens::registry::SCREEN_SHAPES);
+    ott_ui::rec::state_fp(&shapes)
 }
 
 /// The hash of the frame's currently covered logical state (spec §5.4).
@@ -227,7 +227,7 @@ pub(crate) fn state_fp() -> u64 {
 /// the common run tail. Only those u64 values are serialized; this neither adds raw secrets nor
 /// claims all-domain state coverage.
 pub(crate) fn state_hash(
-    press: &plx_ui::press::Press,
+    press: &ott_ui::press::Press,
     route: &str,
     overlay: &str,
     focus: &str,
@@ -262,7 +262,7 @@ pub(crate) struct Replay {
     present_diffs: u64,
     result_diffs: u64,
     /// Landings observed on a frame other than the one the recording observed them on, plus the
-    /// recorded landings this run never produced (`plx_machine::landgate`, §3.3 step 3).
+    /// recorded landings this run never produced (`ott_machine::landgate`, §3.3 step 3).
     land_diffs: u64,
     result_at: usize,
     effect_at: usize,
@@ -310,9 +310,9 @@ enum ResolutionWire {
         activate: Option<(WireKey, u8)>, miss: bool },
 }
 
-fn wire_key(k: plx_machine::machine::FocusKey<u32>) -> WireKey { (k.entry.0, k.elem) }
-fn focus_key(k: WireKey) -> plx_machine::machine::FocusKey<u32> {
-    plx_machine::machine::FocusKey { entry:plx_machine::machine::EntryId(k.0), elem:k.1 }
+fn wire_key(k: ott_machine::machine::FocusKey<u32>) -> WireKey { (k.entry.0, k.elem) }
+fn focus_key(k: WireKey) -> ott_machine::machine::FocusKey<u32> {
+    ott_machine::machine::FocusKey { entry:ott_machine::machine::EntryId(k.0), elem:k.1 }
 }
 fn resolution_hash(value:&impl serde::Serialize)->u64 {
     let mut canon=Canon::new();
@@ -320,9 +320,9 @@ fn resolution_hash(value:&impl serde::Serialize)->u64 {
     canon.finish()
 }
 impl ResolutionWire {
-    fn focus(phase: u8, entry: plx_machine::machine::EntryId, answer: plx_ui::dispatch::FocusAnswer<u32>) -> Self {
-        use plx_ui::{focus::Outcome, screen::{By, EdgeRule}};
-        use plx_machine::{machine::NavOpKind};
+    fn focus(phase: u8, entry: ott_machine::machine::EntryId, answer: ott_ui::dispatch::FocusAnswer<u32>) -> Self {
+        use ott_ui::{focus::Outcome, screen::{By, EdgeRule}};
+        use ott_machine::{machine::NavOpKind};
         let (outcome, from, to, by) = match answer.outcome {
             Outcome::Nothing => (0,None,None,0),
             Outcome::Moved { from, to, by } => (1, from.map(wire_key), Some(wire_key(to)),
@@ -333,9 +333,9 @@ impl ResolutionWire {
         Self::Focus { phase, entry:entry.0, focus:answer.focus.map(wire_key), group:answer.group.map(|g|g.0),
             outcome, from, to, by }
     }
-    fn focus_answer(&self) -> Result<plx_ui::dispatch::FocusAnswer<u32>, &'static str> {
-        use plx_ui::{focus::Outcome, screen::{By, EdgeRule}};
-        use plx_machine::{machine::{NavOpKind, GroupId}};
+    fn focus_answer(&self) -> Result<ott_ui::dispatch::FocusAnswer<u32>, &'static str> {
+        use ott_ui::{focus::Outcome, screen::{By, EdgeRule}};
+        use ott_machine::{machine::{NavOpKind, GroupId}};
         let Self::Focus { phase, entry, focus, group, outcome, from, to, by } = *self else { return Err("wrong resolution family"); };
         if phase > 2 || entry == 0 || [focus,from,to].into_iter().flatten().any(|k| k.0 != entry)
             || (focus.is_none() && group.is_some()) { return Err("invalid focus identity"); }
@@ -354,21 +354,21 @@ impl ResolutionWire {
             },
             _ => return Err("invalid focus outcome"),
         };
-        Ok(plx_ui::dispatch::FocusAnswer { outcome, focus:focus.map(focus_key), group:group.map(GroupId) })
+        Ok(ott_ui::dispatch::FocusAnswer { outcome, focus:focus.map(focus_key), group:group.map(GroupId) })
     }
-    fn hit(phase: u8, entry: Option<plx_machine::machine::EntryId>, answer: plx_ui::hit::Resolution<u32>) -> Self {
-        use plx_ui::screen::Activate;
+    fn hit(phase: u8, entry: Option<ott_machine::machine::EntryId>, answer: ott_ui::hit::Resolution<u32>) -> Self {
+        use ott_ui::screen::Activate;
         Self::Hit { phase, entry:entry.map(|e|e.0), hit:answer.hit.map(wire_key), focus:answer.focus.map(wire_key),
             activate:answer.activate.map(|(k,a)|(wire_key(k),match a { Activate::Press=>0,Activate::Immediate=>1,Activate::Direct=>2 })), miss:answer.miss }
     }
-    fn hit_answer(&self) -> Result<plx_ui::hit::Resolution<u32>, &'static str> {
-        use plx_ui::screen::Activate;
+    fn hit_answer(&self) -> Result<ott_ui::hit::Resolution<u32>, &'static str> {
+        use ott_ui::screen::Activate;
         let Self::Hit { phase,entry,hit,focus,activate,miss } = *self else { return Err("wrong resolution family"); };
         if phase > 2 || entry == Some(0) || [hit,focus,activate.map(|a|a.0)].into_iter().flatten().any(|k|Some(k.0)!=entry)
             || (focus.is_some() && focus!=hit) || activate.is_some_and(|a|Some(a.0)!=hit || a.1>2 || phase!=1)
             || (miss && (phase!=1 || hit.is_some() || focus.is_some() || activate.is_some()))
             || (phase==2 && (focus.is_some() || activate.is_some())) { return Err("invalid hit resolution"); }
-        Ok(plx_ui::hit::Resolution { hit:hit.map(focus_key), focus:focus.map(focus_key), miss,
+        Ok(ott_ui::hit::Resolution { hit:hit.map(focus_key), focus:focus.map(focus_key), miss,
             activate:activate.map(|(k,a)|(focus_key(k), match a { 0=>Activate::Press,1=>Activate::Immediate,_=>Activate::Direct })) })
     }
     fn decode(value: Value) -> Result<Self, &'static str> {
@@ -404,7 +404,7 @@ pub(crate) fn validate_controlled(recording: &Recording, initial: &super::bootst
         || recording.header.blobs {
         return Err("unsupported controlled recording configuration");
     }
-    let mut detail = plx_data::metadata::record::Validator::default();
+    let mut detail = ott_data::metadata::record::Validator::default();
     for (index, frame) in recording.frames.iter().enumerate() {
         if (index == 0 || !frame.inputs.is_empty() || !frame.effects.is_empty() || !frame.results.is_empty())
             && frame.st.is_none() {
@@ -438,24 +438,24 @@ pub(crate) fn validate_controlled(recording: &Recording, initial: &super::bootst
             let envelope: ResultEnvelope = serde_json::from_value(value.clone()).map_err(|_| "invalid result envelope")?;
             let (store, req) = match envelope.payload["kind"].as_str() {
                 Some("content") if initial.content.is_some() => {
-                    let result = plx_data::stores::tape::validate_result(&envelope.payload)?;
+                    let result = ott_data::stores::tape::validate_result(&envelope.payload)?;
                     if envelope.payload["store"] == "metadata" {
                         detail.completion(&envelope.payload["data"])?;
                     }
                     result
                 }
-                Some("hubs") => (plx_data::stores::StoreId::Hubs,
-                    plx_data::pms::record::validate_binding(envelope.payload, initial.primary_client)?),
-                Some("discovery") => (plx_data::stores::StoreId::Browse,
-                    plx_data::browse::record::validate_binding(envelope.payload, initial.primary_client)?),
+                Some("hubs") => (ott_data::stores::StoreId::Hubs,
+                    ott_data::pms::record::validate_binding(envelope.payload, initial.primary_client)?),
+                Some("discovery") => (ott_data::stores::StoreId::Browse,
+                    ott_data::browse::record::validate_binding(envelope.payload, initial.primary_client)?),
                 _ => return Err("unsupported controlled result family"),
             };
             if envelope.f != frame.f || envelope.t != "async" || envelope.req != req
-                || envelope.to != machine_name(plx_machine::machine::MachineId::Store(store.ord())) {
+                || envelope.to != machine_name(ott_machine::machine::MachineId::Store(store.ord())) {
                 return Err("mismatched controlled result address");
             }
             stores.insert(store.ord().0);
-            if store == plx_data::stores::StoreId::Person {
+            if store == ott_data::stores::StoreId::Person {
                 *counts.entry(store.ord().0).or_default() += 1;
             } else { counts.insert(store.ord().0, 1); }
         }
@@ -469,7 +469,7 @@ pub(crate) fn validate_controlled(recording: &Recording, initial: &super::bootst
                 if initial.content.is_none() || effect["from"] != "Cache" || effect["e"] != "App" {
                     return Err("invalid content resource origin");
                 }
-                plx_data::stores::tape::validate_admission(&effect["payload"], initial.primary_client)?;
+                ott_data::stores::tape::validate_admission(&effect["payload"], initial.primary_client)?;
             }
             if effect["e"] == "Request" {
                 if effect["from"] != "Cache" { return Err("invalid admission origin"); }
@@ -496,8 +496,8 @@ pub(crate) fn validate_resolution_recording(recording:&Recording) -> Result<(), 
         let hits:Vec<_>=frame.resolutions.iter().filter_map(|row|match ResolutionWire::decode(row["payload"].clone()).ok()? {
             ResolutionWire::Hit{hit,..}=>Some(hit.map(|k|k.1)), _=>None }).collect();
         let pointer_inputs:Vec<_>=frame.inputs.iter().filter_map(|row|match decode_input(row).ok()?.kind {
-            plx_machine::machine::InputKind::Pointer{hit,..}|plx_machine::machine::InputKind::Click{hit,..}
-                |plx_machine::machine::InputKind::Drag{hit,..}=>Some(hit), _=>None }).collect();
+            ott_machine::machine::InputKind::Pointer{hit,..}|ott_machine::machine::InputKind::Click{hit,..}
+                |ott_machine::machine::InputKind::Drag{hit,..}=>Some(hit), _=>None }).collect();
         // Legacy pointers have no rs rows; current product pages are all Engine pages. Runtime
         // observation accounting still protects generic legacy test doubles.
         if hits!=pointer_inputs { return Err("incoherent pointer truth"); }
@@ -512,7 +512,7 @@ impl Replay {
         // with an unrelated state mismatch. Dedicated counters identify the exact subcategory.
         self.input_diffs += 1;
         let hashes=hashes.map(|(expected,got)|format!(" expected={expected:#018x} got={got:#018x}")).unwrap_or_default();
-        plx_base::eventlog::log(&format!("replay: input diverge f={} resolution_index={index} reason={reason} resolution={}{hashes}",
+        ott_base::eventlog::log(&format!("replay: input diverge f={} resolution_index={index} reason={reason} resolution={}{hashes}",
             self.rec.frames.get(self.at).map_or(self.at as u64,|f|f.f), if focus { "focus" } else { "hit" }));
     }
     fn same(&self) -> bool {
@@ -529,22 +529,22 @@ pub(crate) enum Recplay {
 }
 
 /// Observe the real drain with complete supported effect and result payloads.
-impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
+impl ott_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
     fn resolution_mode(&self) -> Option<bool> {
         if let Self::Replaying(r)=self { Some(r.resolution.mode==ReplayMode::Resolve) } else { None }
     }
     fn resolution_active(&self) -> bool { !matches!(self,Self::Off) }
     fn resolution_error(&mut self, reason: &'static str) { self.refuse(reason); }
-    fn resolve_focus(&mut self, _f:u64, phase:u8, entry:plx_machine::machine::EntryId,
-        actual:Option<plx_ui::dispatch::FocusAnswer<u32>>) -> Option<plx_ui::dispatch::FocusAnswer<u32>> {
+    fn resolve_focus(&mut self, _f:u64, phase:u8, entry:ott_machine::machine::EntryId,
+        actual:Option<ott_ui::dispatch::FocusAnswer<u32>>) -> Option<ott_ui::dispatch::FocusAnswer<u32>> {
         if matches!(self,Self::Off) { return actual; }
         self.resolve_observation((true,phase,Some(entry.0)), actual.map(|a|ResolutionWire::focus(phase,entry,a)))
             .and_then(|v|v.focus_answer().ok())
     }
-    fn resolve_hit(&mut self, _f:u64, kind:plx_ui::hit::PointerKind, entry:Option<plx_machine::machine::EntryId>,
-        actual:Option<plx_ui::hit::Resolution<u32>>) -> Option<plx_ui::hit::Resolution<u32>> {
+    fn resolve_hit(&mut self, _f:u64, kind:ott_ui::hit::PointerKind, entry:Option<ott_machine::machine::EntryId>,
+        actual:Option<ott_ui::hit::Resolution<u32>>) -> Option<ott_ui::hit::Resolution<u32>> {
         if matches!(self,Self::Off) { return actual; }
-        use plx_ui::hit::PointerKind;
+        use ott_ui::hit::PointerKind;
         let phase = match kind { PointerKind::Move=>0, PointerKind::Click=>1, PointerKind::Drag=>2 };
         self.resolve_observation((false,phase,entry.map(|e|e.0)),actual.map(|a|ResolutionWire::hit(phase,entry,a)))
             .and_then(|v|v.hit_answer().ok())
@@ -570,20 +570,20 @@ impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
             Self::Off=>{},
         }
     }
-    fn input(&mut self, _frame: u64, input: &plx_machine::machine::InputEvent<u32>) {
+    fn input(&mut self, _frame: u64, input: &ott_machine::machine::InputEvent<u32>) {
         if matches!(self,Self::Off) { return; }
         match super::bootstrap::effects::input(input) {
             Ok(encoded) => self.input(encoded),
             Err(reason) => self.refuse(reason),
         }
     }
-    fn result(&mut self, _frame: u64, addr: &plx_machine::machine::Addr, msg: &plx_screens::registry::AppMsg) {
+    fn result(&mut self, _frame: u64, addr: &ott_machine::machine::Addr, msg: &ott_screens::registry::AppMsg) {
         if off_tape(msg) { return; }
         if let Self::Replaying(replay) = self {
             let payload = match msg {
-                plx_screens::registry::AppMsg::HubsResult(result) => Some(plx_data::pms::record::encode(result)),
-                plx_screens::registry::AppMsg::Store(plx_data::stores::StoreCmd::Browse(
-                    plx_data::stores::browse::BrowseCmd::Discovery(result))) => Some(plx_data::browse::record::encode(result)),
+                ott_screens::registry::AppMsg::HubsResult(result) => Some(ott_data::pms::record::encode(result)),
+                ott_screens::registry::AppMsg::Store(ott_data::stores::StoreCmd::Browse(
+                    ott_data::stores::browse::BrowseCmd::Discovery(result))) => Some(ott_data::browse::record::encode(result)),
                 _ => None,
             };
             let frame = replay.rec.frames.get(replay.at);
@@ -596,7 +596,7 @@ impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
                 replay.result_diffs += 1;
                 // The payload may be household data. Only the frame, ordinal and finite reason
                 // belong in the shareable event log, never either side's serialized result.
-                plx_base::eventlog::log(&format!("replay: result diverge f={} index={} reason={}",
+                ott_base::eventlog::log(&format!("replay: result diverge f={} index={} reason={}",
                     frame.map_or(replay.at as u64, |f| f.f), replay.result_at,
                     if expected.is_some() { "changed" } else { "extra" }));
             }
@@ -605,9 +605,9 @@ impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
         }
         let Self::Recording(rec) = self else { return };
         let payload = match msg {
-            plx_screens::registry::AppMsg::HubsResult(result) => plx_data::pms::record::encode(result),
-            plx_screens::registry::AppMsg::Store(plx_data::stores::StoreCmd::Browse(
-                plx_data::stores::browse::BrowseCmd::Discovery(result))) => plx_data::browse::record::encode(result),
+            ott_screens::registry::AppMsg::HubsResult(result) => ott_data::pms::record::encode(result),
+            ott_screens::registry::AppMsg::Store(ott_data::stores::StoreCmd::Browse(
+                ott_data::stores::browse::BrowseCmd::Discovery(result))) => ott_data::browse::record::encode(result),
             _ => { self.refuse("unsupported adapter result"); return; },
         };
         let start = std::time::Instant::now();
@@ -615,15 +615,15 @@ impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
         rec.events = true;
         rec.spent_ns += start.elapsed().as_nanos() as u64;
     }
-    fn effect(&mut self, _frame: u64, stamped: &plx_machine::machine::Stamped<super::bridge::AppHost>) {
+    fn effect(&mut self, _frame: u64, stamped: &ott_machine::machine::Stamped<super::bridge::AppHost>) {
         if matches!(self,Self::Off) { return; }
-        use plx_machine::machine::{Delivery, Fx, MachineId};
-        use plx_ui::screen::ScreenEvent;
+        use ott_machine::machine::{Delivery, Fx, MachineId};
+        use ott_ui::screen::ScreenEvent;
         if matches!(&stamped.fx, Fx::Deliver(_, Delivery::Machine(msg)) if off_tape(msg)) { return; }
         // The live producer is disabled during recording/replay, so live UTC
         // cannot enter the canonical Table paint state while a tape is active.
         if matches!(&stamped.fx, Fx::Deliver(MachineId::Instance(_),
-            Delivery::Screen(ScreenEvent::App(plx_screens::registry::AppMsg::OttClock(_))))) { return; }
+            Delivery::Screen(ScreenEvent::App(ott_screens::registry::AppMsg::OttClock(_))))) { return; }
         let name = match &stamped.fx {
             Fx::Nav(_) => "Nav", Fx::Mount(_) => "Mount", Fx::Unmount(_) => "Unmount",
             Fx::Deliver(_, _) => "Deliver", Fx::Timer { .. } => "Timer",
@@ -657,14 +657,14 @@ impl plx_ui::dispatch::Tap<super::bridge::AppHost> for Recplay {
 /// `Bridge::land_session_cache` is skipped and `session_effect` refuses the effect loudly), so a
 /// tape never holds one. Only a test rig that records a live `Bridge::for_test` over an unloaded
 /// cache would emit it, and that tape would carry its process-global `generation`.
-fn off_tape(msg: &plx_screens::registry::AppMsg) -> bool {
-    use plx_session::auth::owner::SessionEvent;
-    matches!(msg, plx_screens::registry::AppMsg::Session(
+fn off_tape(msg: &ott_screens::registry::AppMsg) -> bool {
+    use ott_session::auth::owner::SessionEvent;
+    matches!(msg, ott_screens::registry::AppMsg::Session(
         SessionEvent::CacheObserved(_) | SessionEvent::CacheRefreshed { .. }))
 }
 
-pub(crate) fn machine_name(id: plx_machine::machine::MachineId) -> String {
-    use plx_machine::machine::MachineId;
+pub(crate) fn machine_name(id: ott_machine::machine::MachineId) -> String {
+    use ott_machine::machine::MachineId;
     match id {
         MachineId::Instance(id) => format!("inst:{}", id.0),
         MachineId::Store(id) => format!("store:{}", id.0),
@@ -712,14 +712,14 @@ impl Recplay {
                     .map(|v| v["payload"].clone()).collect(),
             )).unwrap_or_default()
         } else { Default::default() };
-        plx_data::stores::tape::begin(requests, results);
+        ott_data::stores::tape::begin(requests, results);
     }
     pub(crate) fn content_results(&mut self) {
-        for payload in plx_data::stores::tape::take_results() {
-            let (store, req) = match plx_data::stores::tape::validate_result(&payload) {
+        for payload in ott_data::stores::tape::take_results() {
+            let (store, req) = match ott_data::stores::tape::validate_result(&payload) {
                 Ok(v) => v, Err(e) => { self.refuse(e); return; }
             };
-            let to = machine_name(plx_machine::machine::MachineId::Store(store.ord()));
+            let to = machine_name(ott_machine::machine::MachineId::Store(store.ord()));
             match self {
                 Self::Recording(r) => { r.w.result(r.f, &to, req, payload); r.events = true; }
                 Self::Replaying(r) => {
@@ -734,11 +734,11 @@ impl Recplay {
         }
     }
     pub(crate) fn content_end(&mut self) {
-        let (requests, failure) = plx_data::stores::tape::finish();
+        let (requests, failure) = ott_data::stores::tape::finish();
         for request in requests { self.observe_effect("Cache", "App", request); }
         if let Some(reason) = failure { self.refuse(reason); }
     }
-    pub(crate) fn abort_startup(&mut self, gate: &plx_machine::landgate::Gate)
+    pub(crate) fn abort_startup(&mut self, gate: &ott_machine::landgate::Gate)
         -> Result<(), &'static str> {
         gate.disarm();
         match std::mem::replace(self,Self::Off) {
@@ -778,10 +778,10 @@ impl Recplay {
                 if expected.is_none_or(|value| value["from"] != from || value["e"] != name
                     || value["payload"] != reparsed(&payload)) {
                     replay.effect_diffs += 1;
-                    plx_base::eventlog::log(&format!("replay: effect diverge f={} index={}",
+                    ott_base::eventlog::log(&format!("replay: effect diverge f={} index={}",
                         frame.map_or(replay.at as u64, |frame| frame.f), replay.effect_at));
                     if replay.at < 3 {
-                        plx_base::eventlog::log(&format!("replay: effect trace kind={name} from={from} event={} tick_ms={} tick_dt={}",
+                        ott_base::eventlog::log(&format!("replay: effect trace kind={name} from={from} event={} tick_ms={} tick_dt={}",
                             payload.get("delivery").and_then(|v| v.get("event")).and_then(Value::as_str).unwrap_or("none"),
                             payload.pointer("/delivery/body/ms").and_then(Value::as_u64).unwrap_or(0),
                             payload.pointer("/delivery/body/dt_us").and_then(Value::as_u64).unwrap_or(0)));
@@ -814,7 +814,7 @@ impl Recplay {
         match mode {
             super::bootstrap::Preflight::Live => Err("controlled recorder requires an explicit mode"),
             super::bootstrap::Preflight::Record => {
-                let dir = plx_base::paths::runtime_dir().join("plxnative-recordings").join("latest");
+                let dir = ott_base::paths::runtime_dir().join("plxnative-recordings").join("latest");
                 let sink = DirSink::create(&dir).map_err(|_| "cannot create private recording")?;
                 Self::recording_with_sink(initial, Box::new(sink))
             }
@@ -840,7 +840,7 @@ impl Recplay {
             },
         }
     }
-    pub(crate) fn recording_with_sink(initial: &super::bootstrap::Initial, sink: Box<dyn plx_ui::rec::Sink>)
+    pub(crate) fn recording_with_sink(initial: &super::bootstrap::Initial, sink: Box<dyn ott_ui::rec::Sink>)
         -> Result<Self, &'static str> {
         initial.validate()?;
         let mut header = Header::new(state_fp(), initial);
@@ -863,9 +863,9 @@ impl Recplay {
         }
     }
 
-    /// The loop's frame index, published to `plx_machine::landgate` before any landing site runs. One
+    /// The loop's frame index, published to `ott_machine::landgate` before any landing site runs. One
     /// relaxed atomic load when neither trigger is armed.
-    pub(crate) fn begin_frame(&self, gate: &plx_machine::landgate::Gate) {
+    pub(crate) fn begin_frame(&self, gate: &ott_machine::landgate::Gate) {
         match self {
             Recplay::Recording(r) => gate.begin_frame(r.f),
             Recplay::Replaying(r) => gate.begin_frame(
@@ -875,7 +875,7 @@ impl Recplay {
         }
     }
 
-    pub(crate) fn arm_landgate(&self, gate: &plx_machine::landgate::Gate) {
+    pub(crate) fn arm_landgate(&self, gate: &ott_machine::landgate::Gate) {
         match self {
             Recplay::Recording(_) => gate.arm_recording(),
             Recplay::Replaying(r) => gate.arm_sparse_replay(r.rec.land_schedule()),
@@ -905,7 +905,7 @@ impl Recplay {
     /// lookup or best-effort rebinding here. Controlled boot installs the mapping explicitly.
     pub(crate) fn replay_results(
         &self,
-        mut client: impl FnMut(u32) -> Option<&'static plx_plex::plex::Client>,
+        mut client: impl FnMut(u32) -> Option<&'static ott_plex::plex::Client>,
     ) -> Result<Option<super::bridge::AppResults>, &'static str> {
         let Self::Replaying(replay) = self else { return Ok(None) };
         let Some(frame) = replay.rec.frames.get(replay.at) else { return Ok(Some(Vec::new())) };
@@ -915,22 +915,22 @@ impl Recplay {
                 .map_err(|_| "invalid result envelope")?;
             if envelope.payload["kind"] == "content" { continue; }
             let discovery = envelope.payload["kind"] == "discovery";
-            let store = if discovery { plx_data::stores::StoreId::Browse } else { plx_data::stores::StoreId::Hubs };
-            let to = plx_machine::machine::MachineId::Store(store.ord());
+            let store = if discovery { ott_data::stores::StoreId::Browse } else { ott_data::stores::StoreId::Hubs };
+            let to = ott_machine::machine::MachineId::Store(store.ord());
             if envelope.f != frame.f || envelope.t != "async" || envelope.to != machine_name(to) {
                 return Err("unsupported result envelope");
             }
             let msg = if discovery {
-                let result = plx_data::browse::record::decode(envelope.payload, &mut client)?;
+                let result = ott_data::browse::record::decode(envelope.payload, &mut client)?;
                 if result.request_id() != envelope.req { return Err("result request mismatch"); }
-                plx_screens::registry::AppMsg::Store(plx_data::stores::StoreCmd::Browse(
-                    plx_data::stores::browse::BrowseCmd::Discovery(result)))
+                ott_screens::registry::AppMsg::Store(ott_data::stores::StoreCmd::Browse(
+                    ott_data::stores::browse::BrowseCmd::Discovery(result)))
             } else {
-                let result = plx_data::pms::record::decode(envelope.payload, &mut client)?;
+                let result = ott_data::pms::record::decode(envelope.payload, &mut client)?;
                 if result.request_id() != envelope.req { return Err("result request mismatch"); }
-                plx_screens::registry::AppMsg::HubsResult(result)
+                ott_screens::registry::AppMsg::HubsResult(result)
             };
-            out.push((plx_machine::machine::Addr { to, req: plx_machine::machine::RequestId(envelope.req) },
+            out.push((ott_machine::machine::Addr { to, req: ott_machine::machine::RequestId(envelope.req) },
                 msg));
         }
         Ok(Some(out))
@@ -966,7 +966,7 @@ impl Recplay {
                 });
                 if expected_body.as_ref() != Some(&encoded) {
                     replay.input_diffs += 1;
-                    plx_base::eventlog::log(&format!("replay: input diverge f={} input_index={} reason={}",
+                    ott_base::eventlog::log(&format!("replay: input diverge f={} input_index={} reason={}",
                         frame.map_or(replay.at as u64, |frame| frame.f), replay.input_at,
                         if expected.is_some() { "changed" } else { "extra" }));
                 }
@@ -1017,7 +1017,7 @@ impl Recplay {
                     if let Some(rec_bit) = fr.present {
                         if rec_bit != bit {
                             r.present_diffs += 1;
-                            plx_base::eventlog::log(&format!("replay: present f={} recorded={rec_bit} got={bit}", fr.f));
+                            ott_base::eventlog::log(&format!("replay: present f={} recorded={rec_bit} got={bit}", fr.f));
                         }
                     }
                 }
@@ -1031,7 +1031,7 @@ impl Recplay {
     ///
     /// `store_gen` is Stage B's seam: every store's generation now lives on the owning `Bridge`'s
     /// `Stores` aggregate rather than a crate-global compatibility array, so the per-frame land
-    /// scan below reaches it through the caller's closure instead of naming `plx_data::stores::gen`
+    /// scan below reaches it through the caller's closure instead of naming `ott_data::stores::gen`
     /// (deleted — there is no free store left for it to answer for).
     #[cfg(test)]
     pub(crate) fn end_frame(&mut self, hash: &dyn Fn() -> u64) -> bool {
@@ -1044,16 +1044,16 @@ impl Recplay {
     pub(crate) fn end_frame_with(
         &mut self,
         hash: &dyn Fn() -> u64,
-        store_gen: &dyn Fn(plx_data::stores::StoreId) -> u32,
+        store_gen: &dyn Fn(ott_data::stores::StoreId) -> u32,
     ) -> bool {
-        self.end_frame_with_gate(hash, store_gen, plx_machine::landgate::fixture_gate())
+        self.end_frame_with_gate(hash, store_gen, ott_machine::landgate::fixture_gate())
     }
 
     pub(crate) fn end_frame_with_gate(
         &mut self,
         hash: &dyn Fn() -> u64,
-        store_gen: &dyn Fn(plx_data::stores::StoreId) -> u32,
-        gate: &plx_machine::landgate::Gate,
+        store_gen: &dyn Fn(ott_data::stores::StoreId) -> u32,
+        gate: &ott_machine::landgate::Gate,
     ) -> bool {
         match self {
             Recplay::Off => false,
@@ -1065,7 +1065,7 @@ impl Recplay {
                 // a mailbox this frame, whichever of its sites did it. Written before `st`, so a
                 // reader sees the arrival above the state it produced.
                 for (ord, n) in gate.take_frame_lands() {
-                    let gen = plx_data::stores::StoreId::from_ord(ord).map_or(0, store_gen);
+                    let gen = ott_data::stores::StoreId::from_ord(ord).map_or(0, store_gen);
                     r.w.land(r.f, ord.0, gen, n);
                     r.events = true;
                 }
@@ -1074,7 +1074,7 @@ impl Recplay {
                 }
                 if let Err(e) = r.w.flush_frame() {
                     r.failure = Some("recording storage failure");
-                    plx_base::eventlog::log(&format!("rec: write failed, stopping: {e:?}"));
+                    ott_base::eventlog::log(&format!("rec: write failed, stopping: {e:?}"));
                 }
                 r.events = false;
                 r.f += 1;
@@ -1102,7 +1102,7 @@ impl Recplay {
                 // result); `extra` means the recording had none left for that store.
                 for (frame, ord, why) in gate.take_diffs() {
                     r.land_diffs += 1;
-                    plx_base::eventlog::log(&format!("replay: land diverge f={frame} store={ord} reason={}", why.name()));
+                    ott_base::eventlog::log(&format!("replay: land diverge f={frame} store={ord} reason={}", why.name()));
                 }
                 if let Some(fr) = r.rec.frames.get(r.at) {
                     if fr.readiness.is_some() {
@@ -1112,12 +1112,12 @@ impl Recplay {
                     if r.input_at < scripts {
                         let missing = scripts - r.input_at;
                         r.input_diffs += missing as u64;
-                        plx_base::eventlog::log(&format!("replay: input diverge f={} input_index={} reason=missing count={missing}",
+                        ott_base::eventlog::log(&format!("replay: input diverge f={} input_index={} reason=missing count={missing}",
                             fr.f, r.input_at));
                     }
                     for index in r.result_at..fr.results.len() {
                         r.result_diffs += 1;
-                        plx_base::eventlog::log(&format!("replay: result diverge f={} index={} reason=missing", fr.f, index));
+                        ott_base::eventlog::log(&format!("replay: result diverge f={} index={} reason=missing", fr.f, index));
                     }
                     r.effect_diffs += fr.effects.len().saturating_sub(r.effect_at) as u64;
                     if let Some(expected) = fr.st {
@@ -1125,7 +1125,7 @@ impl Recplay {
                         let got = hash();
                         if got != expected {
                             r.diverged += 1;
-                            plx_base::eventlog::log(&format!(
+                            ott_base::eventlog::log(&format!(
                                 "replay: diverge f={} expected={expected:#018x} got={got:#018x} inputs={}",
                                 fr.f,
                                 fr.inputs.len()
@@ -1145,12 +1145,12 @@ impl Recplay {
                     // end: until the recording is exhausted, "not yet" and "never" look alike.
                     for (ord, frame, count) in gate.unmatched_counts() {
                         r.land_diffs += u64::from(count);
-                        plx_base::eventlog::log(&format!(
+                        ott_base::eventlog::log(&format!(
                             "replay: land diverge f={frame} store={ord} reason={}",
-                            plx_machine::landgate::Diff::Missing.name()
+                            ott_machine::landgate::Diff::Missing.name()
                         ));
                     }
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "replay: done frames={} graded={} diverged={} present_diffs={} input_diffs={} result_diffs={} land_diffs={} effect_diffs={} focus_diffs={} hit_diffs={} verdict={}",
                         r.rec.frames.len(),
                         r.graded,
@@ -1183,15 +1183,15 @@ impl Recplay {
         }
     }
 
-    pub(crate) fn finish(self, gate: &plx_machine::landgate::Gate) -> bool {
+    pub(crate) fn finish(self, gate: &ott_machine::landgate::Gate) -> bool {
         let mut failed = self.outcome_failed();
         gate.disarm();
         if let Recplay::Recording(r) = self {
             if r.w.finish().is_err() {
                 failed = true;
-                plx_base::eventlog::log("rec: final storage flush failed");
+                ott_base::eventlog::log("rec: final storage flush failed");
             } else if !failed {
-                plx_base::eventlog::log("rec: finished");
+                ott_base::eventlog::log("rec: finished");
             }
         }
         failed
@@ -1241,8 +1241,8 @@ pub(crate) fn features() -> Vec<String> {
 
 /// Input encodings — the application's half of the codec (spec §5.5); `replay_inputs` hands
 /// these back to the loop, which re-injects them by kind.
-pub(crate) fn decode_input(value:&Value) -> Result<plx_machine::machine::InputEvent<u32>, &'static str> {
-    use plx_machine::machine::{InputEvent,InputKind,Source,Tick};
+pub(crate) fn decode_input(value:&Value) -> Result<ott_machine::machine::InputEvent<u32>, &'static str> {
+    use ott_machine::machine::{InputEvent,InputKind,Source,Tick};
     if value["body"]["kind"].is_null() {
         // Pointer-up already uses the product's synthetic OK-up envelope (sym/wcode zero).
         let tick=Tick { ms:value["ms"].as_u64().and_then(|n|n.try_into().ok()).ok_or("invalid input time")?,
@@ -1291,14 +1291,14 @@ pub(crate) fn enc_token(tok: &str) -> Value {
     json!({"kind": "token", "tok": tok})
 }
 
-pub(crate) fn enc_text(text: &str, panel: bool, at: plx_machine::machine::Tick, source: plx_machine::machine::Source) -> Value {
-    use plx_machine::machine::Source;
+pub(crate) fn enc_text(text: &str, panel: bool, at: ott_machine::machine::Tick, source: ott_machine::machine::Source) -> Value {
+    use ott_machine::machine::Source;
     let source = match source { Source::Sdl => 0, Source::RemoteFifo => 1, Source::Script => 2, Source::Replay => 3 };
     json!({"kind":"text", "text":text, "panel":panel, "ms":at.ms, "dt_us":at.dt_us, "source":source})
 }
 
-pub(crate) fn dec_text(v: &Value) -> Option<Vec<plx_machine::machine::InputEvent<u32>>> {
-    use plx_machine::machine::{Source, Tick};
+pub(crate) fn dec_text(v: &Value) -> Option<Vec<ott_machine::machine::InputEvent<u32>>> {
+    use ott_machine::machine::{Source, Tick};
     if v["kind"].as_str()? != "text" { return None; }
     let source = match v["source"].as_u64()? { 0 => Source::Sdl, 1 => Source::RemoteFifo,
         2 => Source::Script, 3 => Source::Replay, _ => return None };
@@ -1334,28 +1334,28 @@ mod tests {
 
     #[test]
     fn two_bridge_recorders_own_their_landing_lifecycle() {
-        let _serial = plx_base::testlock::serial();
-        plx_machine::landgate::disarm();
+        let _serial = ott_base::testlock::serial();
+        ott_machine::landgate::disarm();
         let initial = super::super::bootstrap::Initial::synthetic_home(
             1, 32517, Some("root".into())).unwrap();
         let first_bridge = super::super::bridge::Bridge::for_test(|| 0);
         let second_bridge = super::super::bridge::Bridge::for_test(|| 0);
         let mut first = Recplay::recording_with_sink(
-            &initial, Box::new(plx_ui::rec::MemSink::default())).unwrap();
+            &initial, Box::new(ott_ui::rec::MemSink::default())).unwrap();
         let mut second = Recplay::recording_with_sink(
-            &initial, Box::new(plx_ui::rec::MemSink::default())).unwrap();
+            &initial, Box::new(ott_ui::rec::MemSink::default())).unwrap();
         first.arm_landgate(first_bridge.landgate());
         second.arm_landgate(second_bridge.landgate());
         first.begin_frame(first_bridge.landgate());
         second.begin_frame(second_bridge.landgate());
-        let browse = plx_data::stores::StoreId::Browse.ord();
+        let browse = ott_data::stores::StoreId::Browse.ord();
         first_bridge.landgate().landed(browse);
         second_bridge.landgate().landed(browse);
 
         assert!(!first.end_frame_with_gate(&|| 0, &|_| 0, first_bridge.landgate()));
         assert_eq!(second_bridge.landgate().take_frame_lands(), vec![(browse, 1)],
             "ending one Bridge must not drain the other owner's StoreId cursor");
-        assert!(plx_machine::landgate::take_frame_lands().is_empty(),
+        assert!(ott_machine::landgate::take_frame_lands().is_empty(),
             "constructing or running an owned recorder must not arm the fixture gate");
 
         assert!(!first.finish(first_bridge.landgate()));
@@ -1376,10 +1376,10 @@ mod tests {
     fn product_pre_resolution_wire_shape_is_refused_before_boot() {
         let mut before=APP_SHAPES.to_vec();
         before.push(super::super::bootstrap::CONTENT_SHAPE);
-        before.extend_from_slice(plx_screens::registry::SCREEN_SHAPES);
-        let old=plx_ui::rec::state_fp(&before);
+        before.extend_from_slice(ott_screens::registry::SCREEN_SHAPES);
+        let old=ott_ui::rec::state_fp(&before);
         assert_ne!(old,state_fp());
-        let manifest=json!({"schema":plx_ui::rec::SCHEMA,"state_fp":old}).to_string();
+        let manifest=json!({"schema":ott_ui::rec::SCHEMA,"state_fp":old}).to_string();
         assert_eq!(Recording::parse(&manifest,&[],state_fp()).err(),Some(RecError::StateShape{theirs:old,ours:state_fp()}));
         eprintln!("product wire fingerprint: {old:#018x} -> {:#018x}",state_fp());
     }
@@ -1391,7 +1391,7 @@ mod tests {
         // Their headers must not be relabelled to bypass the shape boundary.
         // New recordings need their own runtime grades in both replay modes.
         for old in [0x5d89_e27d_602b_772e, 0x6d5e_6c20_4776_7ae7] {
-            let manifest = json!({"schema": plx_ui::rec::SCHEMA, "state_fp": old}).to_string();
+            let manifest = json!({"schema": ott_ui::rec::SCHEMA, "state_fp": old}).to_string();
             assert_ne!(old, state_fp());
             assert_eq!(Recording::parse(&manifest, &[], state_fp()).err(),
                 Some(RecError::StateShape { theirs: old, ours: state_fp() }));
@@ -1400,15 +1400,15 @@ mod tests {
 
     #[test]
     fn decorative_ott_clock_is_off_tape_but_other_screen_messages_are_not() {
-        use plx_machine::machine::{Delivery, Fx, InstanceId, MachineId, Stamped};
-        use plx_screens::registry::AppMsg;
-        use plx_ui::{dispatch::Tap, screen::ScreenEvent};
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{Delivery, Fx, InstanceId, MachineId, Stamped};
+        use ott_screens::registry::AppMsg;
+        use ott_ui::{dispatch::Tap, screen::ScreenEvent};
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
-        let mut rec = Recplay::recording_with_sink(&initial, Box::new(plx_ui::rec::MemSink::default())).unwrap();
+        let mut rec = Recplay::recording_with_sink(&initial, Box::new(ott_ui::rec::MemSink::default())).unwrap();
         let message = |msg| Stamped::<super::super::bridge::AppHost> { from: MachineId::Nav,
             fx: Fx::Deliver(MachineId::Instance(InstanceId(1)), Delivery::Screen(ScreenEvent::App(msg))) };
-        Tap::effect(&mut rec, 0, &message(AppMsg::OttClock(plx_screens::registry::OttClockSample {
+        Tap::effect(&mut rec, 0, &message(AppMsg::OttClock(ott_screens::registry::OttClockSample {
             utc_s: Some(1_730_000_001), label: Some("16:12:20".into()),
         })));
         assert!(rec.failure().is_none());
@@ -1425,10 +1425,10 @@ mod tests {
 
     #[test]
     fn controlled_replay_retains_capture_readiness_when_the_gpu_finishes_earlier() {
-        use plx_ui::dispatch::Tap;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::dispatch::Tap;
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let manifest = Header::new(state_fp(), &initial).to_json().to_string();
         let mut rec = Recplay::recording_with_sink(&initial, Box::new(sink)).unwrap();
@@ -1441,7 +1441,7 @@ mod tests {
             Tap::<Product>::focus(&mut rec, 1, None);
             rec.end_frame(&|| 7);
         }
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let recording = Recording::parse(&manifest,
             &segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(), state_fp()).unwrap();
         for (mode, live, changed_present) in [
@@ -1471,10 +1471,10 @@ mod tests {
     /// not. Replay supplies the recorded schedule whatever the live queue says.
     #[test]
     fn controlled_replay_supplies_recorded_text_readiness() {
-        use plx_ui::dispatch::Tap;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::dispatch::Tap;
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let manifest = Header::new(state_fp(), &initial).to_json().to_string();
         let mut rec = Recplay::recording_with_sink(&initial, Box::new(sink)).unwrap();
@@ -1487,7 +1487,7 @@ mod tests {
             Tap::<Product>::focus(&mut rec, 1, None);
             rec.end_frame(&|| 7);
         }
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let recording = Recording::parse(&manifest,
             &segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(), state_fp()).unwrap();
         for live in [false, true] {
@@ -1507,11 +1507,11 @@ mod tests {
 
     #[test]
     fn capture_readiness_must_be_consumed_exactly_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
         for calls in 0..=2 {
             let recording = Recording { header: Header::new(state_fp(), &initial),
-                frames: vec![plx_ui::rec::Frame { f: 0, readiness: Some(Readiness::default()),
+                frames: vec![ott_ui::rec::Frame { f: 0, readiness: Some(Readiness::default()),
                     st: Some(7), ..Default::default() }], metrics: Default::default(), stopped_at: None };
             let mut replay = replay_for_test(recording, ReplayMode::Targets);
             for _ in 0..calls { replay.capture_readiness(Readiness { snapshot: true, text: true }); }
@@ -1538,9 +1538,9 @@ mod tests {
         let mut recording = Recording {
             header,
             frames: vec![
-                plx_ui::rec::Frame { f: 0, tick: Some(Tick { ms: 0, dt_us: 0 }),
+                ott_ui::rec::Frame { f: 0, tick: Some(Tick { ms: 0, dt_us: 0 }),
                     st: Some(7), focus: Some(None), ..Default::default() },
-                plx_ui::rec::Frame { f: 1, tick: Some(Tick { ms: 16, dt_us: 16_000 }),
+                ott_ui::rec::Frame { f: 1, tick: Some(Tick { ms: 16, dt_us: 16_000 }),
                     readiness: Some(Readiness::default()), present: Some(true), st: Some(7), focus: Some(None),
                     inputs: vec![json!({"f":1,"t":"in","kind":"lifecycle","code":0x105}),
                         json!({"f":1,"t":"in","kind":"lifecycle","code":0x106})],
@@ -1577,11 +1577,11 @@ mod tests {
 
     #[test]
     fn product_none_focus_and_missing_extra_truth_never_false_same() {
-        use plx_ui::dispatch::Tap;
+        use ott_ui::dispatch::Tap;
         // end_frame consumes the process-wide landing diffs even in this geometry-only case.
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,None).unwrap();
-        let record=||Recording {header:Header::new(state_fp(),&initial),frames:vec![plx_ui::rec::Frame {
+        let record=||Recording {header:Header::new(state_fp(),&initial),frames:vec![ott_ui::rec::Frame {
             f:0,focus:Some(None),st:Some(7),..Default::default()}],metrics:Default::default(),stopped_at:None};
         for mode in [ReplayMode::Targets,ReplayMode::Resolve] {
             let mut replay=replay_for_test(record(),mode);
@@ -1624,50 +1624,50 @@ mod tests {
     /// The real product tap with a deliberately changed algorithm answer. Mutation happens at
     /// the resolution boundary, before Dispatcher publishes any effects, not after a frame.
     struct ChangedAnswer<'a> { rec:&'a mut Recplay, focus:bool, hit:bool }
-    impl plx_ui::dispatch::Tap<Product> for ChangedAnswer<'_> {
-        fn resolution_mode(&self)->Option<bool>{ plx_ui::dispatch::Tap::<Product>::resolution_mode(self.rec) }
-        fn resolution_active(&self)->bool{plx_ui::dispatch::Tap::<Product>::resolution_active(self.rec)}
+    impl ott_ui::dispatch::Tap<Product> for ChangedAnswer<'_> {
+        fn resolution_mode(&self)->Option<bool>{ ott_ui::dispatch::Tap::<Product>::resolution_mode(self.rec) }
+        fn resolution_active(&self)->bool{ott_ui::dispatch::Tap::<Product>::resolution_active(self.rec)}
         fn resolution_error(&mut self,e:&'static str){ self.rec.refuse(e); }
-        fn resolve_focus(&mut self,f:u64,p:u8,e:plx_machine::machine::EntryId,mut a:Option<plx_ui::dispatch::FocusAnswer<u32>>)
-            ->Option<plx_ui::dispatch::FocusAnswer<u32>> {
+        fn resolve_focus(&mut self,f:u64,p:u8,e:ott_machine::machine::EntryId,mut a:Option<ott_ui::dispatch::FocusAnswer<u32>>)
+            ->Option<ott_ui::dispatch::FocusAnswer<u32>> {
             if self.focus && p==1 {
-                if let Some(a)=&mut a { a.focus=None; a.group=None; a.outcome=plx_ui::focus::Outcome::Nothing; }
+                if let Some(a)=&mut a { a.focus=None; a.group=None; a.outcome=ott_ui::focus::Outcome::Nothing; }
             }
-            plx_ui::dispatch::Tap::<Product>::resolve_focus(self.rec,f,p,e,a)
+            ott_ui::dispatch::Tap::<Product>::resolve_focus(self.rec,f,p,e,a)
         }
-        fn resolve_hit(&mut self,f:u64,p:plx_ui::hit::PointerKind,e:Option<plx_machine::machine::EntryId>,mut a:Option<plx_ui::hit::Resolution<u32>>)
-            ->Option<plx_ui::hit::Resolution<u32>> {
+        fn resolve_hit(&mut self,f:u64,p:ott_ui::hit::PointerKind,e:Option<ott_machine::machine::EntryId>,mut a:Option<ott_ui::hit::Resolution<u32>>)
+            ->Option<ott_ui::hit::Resolution<u32>> {
             if self.hit { if let Some(a)=&mut a { a.hit=None; a.focus=None; a.activate=None; } }
-            plx_ui::dispatch::Tap::<Product>::resolve_hit(self.rec,f,p,e,a)
+            ott_ui::dispatch::Tap::<Product>::resolve_hit(self.rec,f,p,e,a)
         }
         fn focus_continuation(&mut self,f:u64,e:bool,a:Option<(u32,u32,Option<u32>)>) ->Option<Option<(u32,u32,Option<u32>)>> {
-            plx_ui::dispatch::Tap::<Product>::focus_continuation(self.rec,f,e,a)
+            ott_ui::dispatch::Tap::<Product>::focus_continuation(self.rec,f,e,a)
         }
-        fn focus(&mut self,f:u64,a:Option<(u32,u32,Option<u32>)>){plx_ui::dispatch::Tap::<Product>::focus(self.rec,f,a);}
-        fn input(&mut self,f:u64,e:&plx_machine::machine::InputEvent<u32>){plx_ui::dispatch::Tap::<Product>::input(self.rec,f,e);}
-        fn effect(&mut self,f:u64,e:&plx_machine::machine::Stamped<Product>){plx_ui::dispatch::Tap::<Product>::effect(self.rec,f,e);}
-        fn result(&mut self,f:u64,a:&plx_machine::machine::Addr,m:&plx_screens::registry::AppMsg){plx_ui::dispatch::Tap::<Product>::result(self.rec,f,a,m);}
+        fn focus(&mut self,f:u64,a:Option<(u32,u32,Option<u32>)>){ott_ui::dispatch::Tap::<Product>::focus(self.rec,f,a);}
+        fn input(&mut self,f:u64,e:&ott_machine::machine::InputEvent<u32>){ott_ui::dispatch::Tap::<Product>::input(self.rec,f,e);}
+        fn effect(&mut self,f:u64,e:&ott_machine::machine::Stamped<Product>){ott_ui::dispatch::Tap::<Product>::effect(self.rec,f,e);}
+        fn result(&mut self,f:u64,a:&ott_machine::machine::Addr,m:&ott_screens::registry::AppMsg){ott_ui::dispatch::Tap::<Product>::result(self.rec,f,a,m);}
     }
 
     fn product_settings_run(rec:&mut Recplay, changed_focus:bool, changed_hit:bool) -> Vec<u64> {
         product_settings_run_with_queries(rec,changed_focus,changed_hit,&mut Vec::new())
     }
     fn product_settings_run_with_queries(rec:&mut Recplay, changed_focus:bool, changed_hit:bool,
-        queries:&mut Vec<plx_ui::rec::MetricKey>) -> Vec<u64> {
+        queries:&mut Vec<ott_ui::rec::MetricKey>) -> Vec<u64> {
         let mut trace=Vec::new();
         let states=product_settings_run_with_query_trace(rec,changed_focus,changed_hit,&mut trace);
         queries.extend(trace.into_iter().map(|(key, _)| key));
         states
     }
     fn product_settings_run_with_query_trace(rec:&mut Recplay, changed_focus:bool, changed_hit:bool,
-        queries:&mut Vec<(plx_ui::rec::MetricKey, bool)>) -> Vec<u64> {
-        use plx_ui::{dispatch::Dispatcher};
-        use plx_machine::{machine::{Tick,Key,InputKind}};
+        queries:&mut Vec<(ott_ui::rec::MetricKey, bool)>) -> Vec<u64> {
+        use ott_ui::{dispatch::Dispatcher};
+        use ott_machine::{machine::{Tick,Key,InputKind}};
         use super::super::bridge;
         let mut d=Dispatcher::<Product>::new();
         let mut rig=bridge::Bridge::for_test(||0);
         rec.prepare_resources(&mut rig);
-        bridge::show_page(&mut d,plx_screens::registry::AppArg::Settings(plx_screens::family::SettingsPage::Root));
+        bridge::show_page(&mut d,ott_screens::registry::AppArg::Settings(ott_screens::family::SettingsPage::Root));
         let mut hashes=Vec::new();
         for f in 0..7 {
             let tick=Tick {ms:f*100,dt_us:16000};
@@ -1685,7 +1685,7 @@ mod tests {
             // The host has no rasterizer; exercise its three layout capabilities through
             // the same Bridge split that the real dispatcher and renderer receive.
             {
-                use plx_ui::dispatch::Rig;
+                use ott_ui::dispatch::Rig;
                 let split=rig.split();
                 split.measure.width(c"Settings",28,true);
                 split.measure.cap_h(28);
@@ -1699,9 +1699,9 @@ mod tests {
             // Rendering needs GL. Substitute only that resource: a presented stop for the
             // actual product's selected control. Pointer resolution itself is the real HitMap.
             if let Some(key)=d.focus() {
-                d.input.hit.fill(vec![plx_ui::screen::Stop { key, rect:plx_ui::Rect::FULL,
-                    rest_rect:plx_ui::Rect::FULL,clip:plx_ui::Rect::FULL,
-                    hover:plx_ui::screen::Hover::Focus,activate:plx_ui::screen::Activate::Press }]);
+                d.input.hit.fill(vec![ott_ui::screen::Stop { key, rect:ott_ui::Rect::FULL,
+                    rest_rect:ott_ui::Rect::FULL,clip:ott_ui::Rect::FULL,
+                    hover:ott_ui::screen::Hover::Focus,activate:ott_ui::screen::Activate::Press }]);
                 d.input.hit.swap();
             }
             let hash=d.state_hash();
@@ -1717,13 +1717,13 @@ mod tests {
 
     fn product_settings_recording() -> (Recording,Vec<u64>) {
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,Some("root".into())).unwrap();
-        let sink=plx_ui::rec::MemSink::default();
+        let sink=ott_ui::rec::MemSink::default();
         let segments=sink.segments.clone();
         let manifest=Header::new(state_fp(),&initial).to_json().to_string();
         let mut rec=Recplay::recording_with_sink(&initial,Box::new(sink)).unwrap();
         let expected=product_settings_run(&mut rec,false,false);
         assert_eq!(rec.failure(),None);
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let recording=Recording::parse(&manifest,&segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(),state_fp()).unwrap();
         (recording,expected)
     }
@@ -1734,7 +1734,7 @@ mod tests {
 
     #[test]
     fn product_replay_uses_captured_metrics_and_missing_queries_refuse_same() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let (recording,expected)=product_settings_recording();
         assert!(!recording.metrics.is_empty(),"real product resolution must capture measurements");
         for mode in [ReplayMode::Targets,ReplayMode::Resolve] {
@@ -1761,43 +1761,43 @@ mod tests {
                 }
             }
         }
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     #[test]
     fn product_record_and_resolve_query_order_is_identical() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,Some("root".into())).unwrap();
-        let sink=plx_ui::rec::MemSink::default();
+        let sink=ott_ui::rec::MemSink::default();
         let segments=sink.segments.clone();
         let manifest=Header::new(state_fp(),&initial).to_json().to_string();
         let mut rec=Recplay::recording_with_sink(&initial,Box::new(sink)).unwrap();
         let mut queries=Vec::new();
         let expected=product_settings_run_with_queries(&mut rec,false,false,&mut queries);
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let recording=Recording::parse(&manifest,&segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(),state_fp()).unwrap();
         let mut replay=replay_for_test(recording,ReplayMode::Resolve);
         let mut replay_queries=Vec::new();
         assert_eq!(product_settings_run_with_queries(&mut replay,false,false,&mut replay_queries),expected);
         assert_eq!(replay_queries,queries);
         assert!(!replay.outcome_failed());
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     #[test]
     fn product_controlled_bridge_replay_is_font_free_and_fails_before_attachment() {
-        use plx_ui::dispatch::Rig;
-        let _serial=plx_base::testlock::serial();
+        use ott_ui::dispatch::Rig;
+        let _serial=ott_base::testlock::serial();
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,None).unwrap();
-        let mt=unsafe {plx_base::task::MainThread::assume()};
+        let mt=unsafe {ott_base::task::MainThread::assume()};
         let mut bridge=super::super::bridge::Bridge::controlled_home(||0,&initial,&mt,true);
         bridge.split().measure.width(c"no fonts loaded",28,false);
         assert!(bridge.take_measurements().is_err(),"construction-order violations must latch");
         let mut bridge=super::super::bridge::Bridge::controlled_home(||0,&initial,&mt,true);
         let table=[
-            (plx_ui::rec::MetricKey::Width {text:b"no fonts loaded".to_vec(),sz:28,bold:false},0x80000000),
-            (plx_ui::rec::MetricKey::Cap {sz:28},0x00000001),
-            (plx_ui::rec::MetricKey::Line {sz:28},0x41abcdef),
+            (ott_ui::rec::MetricKey::Width {text:b"no fonts loaded".to_vec(),sz:28,bold:false},0x80000000),
+            (ott_ui::rec::MetricKey::Cap {sz:28},0x00000001),
+            (ott_ui::rec::MetricKey::Line {sz:28},0x41abcdef),
         ].into_iter().collect();
         bridge.prepare_measurements(Some(&table));
         let m=bridge.split().measure;
@@ -1809,20 +1809,20 @@ mod tests {
 
     #[test]
     fn product_recorded_continuations_preserve_cross_group_memory_without_avalanche() {
-        use plx_ui::{dispatch::Dispatcher};
-        use plx_machine::{machine::{Tick,Key}};
+        use ott_ui::{dispatch::Dispatcher};
+        use ott_machine::{machine::{Tick,Key}};
         use super::super::bridge;
-        let _serial=plx_base::testlock::serial();
-        let _session=plx_plex::plex::session::TempSession::new("recorder-cross-group");
+        let _serial=ott_base::testlock::serial();
+        let _session=ott_plex::plex::session::TempSession::new("recorder-cross-group");
         struct ResetSources;
         impl Drop for ResetSources {
-            fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+            fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
         }
         let _reset=ResetSources;
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let sources=[
-            plx_plex::plex::register_for_test("record-a","127.0.0.1",9,"synthetic","record-test"),
-            plx_plex::plex::register_for_test("record-b","127.0.0.1",9,"synthetic","record-test"),
+            ott_plex::plex::register_for_test("record-a","127.0.0.1",9,"synthetic","record-test"),
+            ott_plex::plex::register_for_test("record-b","127.0.0.1",9,"synthetic","record-test"),
         ];
         let run=|rec:&mut Recplay,changed:bool| {
             let mut d=Dispatcher::<Product>::new();
@@ -1832,8 +1832,8 @@ mod tests {
             // Disabled reporting has no first-run answer band. Favorite libraries supplies
             // the same real table/band memory contract without enabling an unavailable feature.
             // Toggle a local draft only; never activate Done or persist library choices.
-            bridge::show_page(&mut d,plx_screens::registry::AppArg::Settings(
-                plx_screens::family::SettingsPage::Favourites));
+            bridge::show_page(&mut d,ott_screens::registry::AppArg::Settings(
+                ott_screens::family::SettingsPage::Favourites));
             let mut states=Vec::new();
             let mut focuses=Vec::new();
             for (f,key) in [None,Some(Key::Down),Some(Key::Ok),Some(Key::Left),
@@ -1856,7 +1856,7 @@ mod tests {
             (states,focuses,rig.measurement_queries())
         };
         let initial=super::super::bootstrap::Initial::synthetic_home(1,32517,Some("root".into())).unwrap();
-        let sink=plx_ui::rec::MemSink::default();
+        let sink=ott_ui::rec::MemSink::default();
         let segments=sink.segments.clone();
         let manifest=Header::new(state_fp(),&initial).to_json().to_string();
         let mut rec=Recplay::recording_with_sink(&initial,Box::new(sink)).unwrap();
@@ -1866,7 +1866,7 @@ mod tests {
         assert_eq!(focuses[2],focuses[4],"return must remember the selected library row");
         assert_eq!(focuses[4],focuses[6],"second round trip");
         assert!(!queries.is_empty(),"real table/band geometry queries the capability");
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let recording=Recording::parse(&manifest,&segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(),state_fp()).unwrap();
         for mode in [ReplayMode::Targets,ReplayMode::Resolve] {
             for changed in [false,true] {
@@ -1880,12 +1880,12 @@ mod tests {
                 assert_eq!(r.same(),mode==ReplayMode::Targets || !changed);
             }
         }
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     #[test]
     fn product_targets_and_resolve_grade_pointwise_and_continue_before_effects() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let (recording,expected)=product_settings_recording();
         validate_resolution_recording(&recording).unwrap();
         assert!(recording.frames.iter().all(|f|f.focus.is_some()));
@@ -1905,12 +1905,12 @@ mod tests {
             assert_eq!(r.resolution.hit_diffs,u64::from(mode==ReplayMode::Resolve && changed_hit));
             assert_eq!(r.same(),mode==ReplayMode::Targets || (!changed_focus && !changed_hit));
         }
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     #[test]
     fn product_resolution_tape_rejects_missing_extra_order_and_impossible_targets() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let (recording,_)=product_settings_recording();
         for mode in [ReplayMode::Targets,ReplayMode::Resolve] {
             for case in 0..9 {
@@ -1953,15 +1953,15 @@ mod tests {
             }
             assert!(validate_resolution_recording(&changed).is_err());
         }
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     #[test]
     fn product_recording_observes_post_drain_focus_including_none() {
-        use plx_ui::dispatch::Tap;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::dispatch::Tap;
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let mut rec = Recplay::recording_with_sink(&initial, Box::new(sink)).unwrap();
         rec.tick(0, 0.0);
@@ -1971,7 +1971,7 @@ mod tests {
         rec.tick(16, 0.016);
         Tap::focus(&mut rec, 2, Some((1, 2, Some(3))));
         rec.end_frame(&|| 8);
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         let rows: Vec<Value> = segments.borrow().iter().flat_map(|s| s.split(|b| *b == b'\n'))
             .filter(|s| !s.is_empty()).map(|s| serde_json::from_slice(s).unwrap()).collect();
         let focus: Vec<_> = rows.iter().filter(|v| v["t"] == "fo").collect();
@@ -1982,24 +1982,24 @@ mod tests {
 
     #[test]
     fn confirmed_erasure_retires_buffered_writer_before_owner_drain() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(17,32517,None).unwrap();
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let writer = Writer::open(Box::new(sink), &Header::new(state_fp(), &initial), 0).unwrap();
         let mut rec = Recplay::Recording(Rec { w:writer, f:0, focus:None, events:false, spent_ns:0, failure:None });
         rec.tick(0, 0.0);
         let mut bridge = super::super::bridge::Bridge::for_test(||0);
-        let mut pages = plx_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
         super::super::run::request_local_erasure(&mut rec, &mut bridge, &mut pages);
         assert!(matches!(rec, Recplay::Off), "confirmed erasure must revoke the writer before queued owner work");
         let bytes = segments.borrow().clone();
         pages.frame_with(&mut bridge, Tick::default(), Vec::new(), Vec::new(), &mut rec, false);
         rec.tick(1, 0.016);
         rec.end_frame(&||0);
-        rec.finish(plx_machine::landgate::fixture_gate());
+        rec.finish(ott_machine::landgate::fixture_gate());
         assert_eq!(*segments.borrow(), bytes, "later frames/shutdown cannot recreate recording bytes");
-        assert_eq!(bridge.auth_read().0.phase, plx_session::auth::Phase::Deleted);
+        assert_eq!(bridge.auth_read().0.phase, ott_session::auth::Phase::Deleted);
     }
 
     #[test]
@@ -2011,11 +2011,11 @@ mod tests {
             }
             fn flush(&mut self) -> std::io::Result<()> { Err(std::io::Error::other("injected final flush failure")) }
         }
-        impl plx_ui::rec::Sink for Disk {
+        impl ott_ui::rec::Sink for Disk {
             fn manifest(&mut self, _: &str) -> std::io::Result<()> { Ok(()) }
             fn segment(&mut self, _: u32) -> std::io::Result<Box<dyn std::io::Write>> { Ok(Box::new(Disk(self.0))) }
         }
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
         for midwrite in [false, true] {
             let writer = Writer::open(Box::new(Disk(midwrite)), &Header::new(state_fp(), &initial), 0).unwrap();
@@ -2024,23 +2024,23 @@ mod tests {
             rec.end_frame(&||0);
             assert_eq!(rec.failure().is_some(), midwrite, "midwrite failure reaches the production frame tail");
             assert!(super::super::finish_recording(
-                &mut rec, plx_machine::landgate::fixture_gate()),
+                &mut rec, ott_machine::landgate::fixture_gate()),
                 "storage error must fail application outcome");
             assert!(matches!(rec, Recplay::Off), "failed writer is still retired");
             let mut rec = Recplay::recording_with_sink(&initial, Box::new(Disk(midwrite))).unwrap();
             rec.tick(0, 0.0);
             let mut bridge = super::super::bridge::Bridge::for_test(||0);
-            let mut pages = plx_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
+            let mut pages = ott_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
             assert!(super::super::run::request_local_erasure(&mut rec,&mut bridge,&mut pages));
             pages.frame_with(&mut bridge, Tick::default(), Vec::new(), Vec::new(), &mut rec, false);
-            assert_eq!(bridge.auth_read().0.phase, plx_session::auth::Phase::Deleted);
+            assert_eq!(bridge.auth_read().0.phase, ott_session::auth::Phase::Deleted);
             assert_eq!(bridge.auth_read().0.delete_leftovers, 1, "retirement failure joins the existing erase ACK");
         }
     }
 
     #[test]
     fn text_records_preserve_commit_boundaries_clock_source_and_panel_observation() {
-        use plx_machine::machine::{Canon, InputEvent, Source, Tick};
+        use ott_machine::machine::{Canon, InputEvent, Source, Tick};
         let digest = |events: &[InputEvent<u32>]| {
             let mut c = Canon::new(); c.seq(events.len());
             for event in events { event.write_with(&mut c, &|elem, c| { c.u32(*elem); }); }
@@ -2068,10 +2068,10 @@ mod tests {
 
     #[test]
     fn direct_and_owned_inputs_share_one_ordered_replay_ledger() {
-        use plx_ui::dispatch::Tap;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::dispatch::Tap;
+        let _serial = ott_base::testlock::serial();
         let initial = super::super::bootstrap::Initial::synthetic_home(1, 32517, None).unwrap();
-        let event = super::super::bridge::script_key(plx_machine::machine::Key::Down,
+        let event = super::super::bridge::script_key(ott_machine::machine::Key::Down,
             Tick { ms: 16, dt_us: 0 }).remove(0);
         let payloads = [enc_token("diag"), super::super::bootstrap::effects::input(&event).unwrap(), enc_token("pat:0")];
         let expected: Vec<_> = payloads.iter().map(|payload| {
@@ -2079,7 +2079,7 @@ mod tests {
         }).collect();
         for order in [vec![0, 1, 2], vec![0, 1], vec![0, 0, 1, 2], vec![2, 1, 0], vec![0, 1, 2, 2]] {
             let mut replay = replay_for_test(Recording { header: Header::new(state_fp(), &initial),
-                frames: vec![plx_ui::rec::Frame { f: 0, inputs: expected.clone(), st: Some(7), ..Default::default() }],
+                frames: vec![ott_ui::rec::Frame { f: 0, inputs: expected.clone(), st: Some(7), ..Default::default() }],
                 metrics: Default::default(), stopped_at: None }, ReplayMode::Resolve);
             for &index in &order {
                 if index == 1 { Tap::input(&mut replay, 0, &event); }
@@ -2100,9 +2100,9 @@ mod tests {
         header.features = features();
         header.triggers = initial.triggers.clone();
         let mut recording = Recording { header, frames: vec![
-            plx_ui::rec::Frame { f: 0, tick: Some(Tick { ms: initial.clock_start, dt_us: 0 }),
+            ott_ui::rec::Frame { f: 0, tick: Some(Tick { ms: initial.clock_start, dt_us: 0 }),
                 st: Some(7), ..Default::default() },
-            plx_ui::rec::Frame { f: 1, tick: Some(Tick { ms: initial.clock_start + 16, dt_us: 16000 }),
+            ott_ui::rec::Frame { f: 1, tick: Some(Tick { ms: initial.clock_start + 16, dt_us: 16000 }),
                 st: Some(7), present: Some(false), readiness: Some(Readiness::default()), ..Default::default() },
         ], metrics: Default::default(), stopped_at: None };
         for token in ["hang-raw:1", "diag", "pat:0"] {
@@ -2118,8 +2118,8 @@ mod tests {
 
     #[test]
     fn replay_rejects_missing_duplicate_changed_and_extra_script_inputs() {
-        use plx_ui::dispatch::Tap;
-        use plx_machine::machine::{Edge, InputEvent, InputKind, Key, Source};
+        use ott_ui::dispatch::Tap;
+        use ott_machine::machine::{Edge, InputEvent, InputKind, Key, Source};
         let event = |key, ms| InputEvent { at:Tick { ms, dt_us:0 }, source:Source::Script,
             kind:InputKind::Key { key, sym:0, wcode:0, edge:Edge::Down, at_edge:false } };
         let expected_events = vec![event(Key::Down, 10), event(Key::Ok, 20)];
@@ -2133,7 +2133,7 @@ mod tests {
             let init = AppInit { route:"home",session:false,servers:0,consent_asked:0,
                 consent_errors:false,consent_usage:false,seed:0 };
             Recplay::Replaying(Replay { resolution:Default::default(), rec:Recording { header:Header::new(state_fp(), &init),
-                frames:vec![plx_ui::rec::Frame { f:0, inputs, st:Some(7), ..Default::default() }],
+                frames:vec![ott_ui::rec::Frame { f:0, inputs, st:Some(7), ..Default::default() }],
                 metrics:Default::default(), stopped_at:None }, at:0,graded:0,diverged:0,
                 present_diffs:0,result_diffs:0,land_diffs:0,result_at:0,effect_at:0,
                 input_at:0,input_diffs:0,effect_diffs:0,started:false,failure:None })
@@ -2162,44 +2162,44 @@ mod tests {
 
     #[test]
     fn recording_header_contains_home_boot_contents_and_hashes_hidden_state() {
-        let _guard = plx_base::testlock::serial();
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-        plx_data::pms::seed_for_test(&mut state, &adapter, 2, plx_data::pms::HubState::Ready);
+        let _guard = ott_base::testlock::serial();
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+        ott_data::pms::seed_for_test(&mut state, &adapter, 2, ott_data::pms::HubState::Ready);
         let app = AppInit { route: "home", session: false, servers: 1, consent_asked: 0,
             consent_errors: false, consent_usage: false, seed: 0 };
         let header = initial_header(&app, &state, &adapter);
         assert_eq!(header.init_data["hubs"]["catalog"]["items"].as_array().unwrap().len(), 2);
         let mut data = header.init_data["hubs"].clone();
-        let original: plx_data::pms::initial::Initial = serde_json::from_value(data.clone()).unwrap();
+        let original: ott_data::pms::initial::Initial = serde_json::from_value(data.clone()).unwrap();
         assert_eq!(RecordedInit { app: &app, hubs: &original }.hash(), header.init_hash);
         data["sources"][0]["retry_n"] = json!(123);
-        let changed: plx_data::pms::initial::Initial = serde_json::from_value(data).unwrap();
+        let changed: ott_data::pms::initial::Initial = serde_json::from_value(data).unwrap();
         assert_ne!(RecordedInit { app: &app, hubs: &changed }.hash(), header.init_hash);
     }
 
     #[test]
     fn replay_grades_result_payloads_addresses_order_and_missing_or_extra_arrivals() {
-        use plx_ui::dispatch::Tap;
-        use plx_machine::machine::{Addr, MachineId, RequestId};
-        use plx_screens::registry::AppMsg;
-        let _guard = plx_base::testlock::serial();
-        let mut state = plx_data::pms::PmsState::default();
-        let adapter = std::sync::Arc::new(plx_data::pms::PmsAdapter::default());
-        plx_data::pms::seed_for_test(&mut state, &adapter, 1, plx_data::pms::HubState::Ready);
-        plx_data::pms::queue_test_landing(&state, &adapter, Some(2));
-        plx_data::pms::queue_test_landing(&state, &adapter, Some(3));
-        let results = plx_data::pms::take_landings(&adapter);
-        let addr = Addr { to: MachineId::Store(plx_data::stores::StoreId::Hubs.ord()), req: RequestId(results[0].request_id()) };
+        use ott_ui::dispatch::Tap;
+        use ott_machine::machine::{Addr, MachineId, RequestId};
+        use ott_screens::registry::AppMsg;
+        let _guard = ott_base::testlock::serial();
+        let mut state = ott_data::pms::PmsState::default();
+        let adapter = std::sync::Arc::new(ott_data::pms::PmsAdapter::default());
+        ott_data::pms::seed_for_test(&mut state, &adapter, 1, ott_data::pms::HubState::Ready);
+        ott_data::pms::queue_test_landing(&state, &adapter, Some(2));
+        ott_data::pms::queue_test_landing(&state, &adapter, Some(3));
+        let results = ott_data::pms::take_landings(&adapter);
+        let addr = Addr { to: MachineId::Store(ott_data::stores::StoreId::Hubs.ord()), req: RequestId(results[0].request_id()) };
         let expected: Vec<_> = results.iter().map(|r| json!({ "f": 0, "t": "async",
-            "to": machine_name(addr.to), "req": addr.req.0, "payload": plx_data::pms::record::encode(r) })).collect();
+            "to": machine_name(addr.to), "req": addr.req.0, "payload": ott_data::pms::record::encode(r) })).collect();
         let boot = |expected: Vec<Value>| {
             let init = AppInit { route: "home", session: false, servers: 1, consent_asked: 0,
                 consent_errors: false, consent_usage: false, seed: 0 };
             Recplay::Replaying(Replay {
                 resolution:Default::default(),
                 rec: Recording { header: Header::new(state_fp(), &init),
-                    frames: vec![plx_ui::rec::Frame { f: 0, results: expected, st: Some(7), ..Default::default() }],
+                    frames: vec![ott_ui::rec::Frame { f: 0, results: expected, st: Some(7), ..Default::default() }],
                     metrics: Default::default(), stopped_at: None },
                 at: 0, graded: 0, diverged: 0, present_diffs: 0, result_diffs: 0, land_diffs: 0,
                 result_at: 0, effect_at: 0, input_at: 0, input_diffs: 0,
@@ -2213,7 +2213,7 @@ mod tests {
         for ((got_addr, msg), expected) in decoded.iter().zip(&expected) {
             assert_eq!(*got_addr, addr);
             let AppMsg::HubsResult(result) = msg else { unreachable!() };
-            assert_eq!(plx_data::pms::record::encode(result), expected["payload"]);
+            assert_eq!(ott_data::pms::record::encode(result), expected["payload"]);
         }
         for (key, value) in [("f", json!(1)), ("t", json!("in")), ("to", json!("store:4")),
             ("req", json!(addr.req.0 + 1)), ("unknown", json!(true)), ("payload", json!({}))] {
@@ -2234,7 +2234,7 @@ mod tests {
             assert_eq!(r.same(), count == 0);
         }
         for wrong in [Addr { req: RequestId(addr.req.0 + 1), ..addr },
-            Addr { to: MachineId::Store(plx_data::stores::StoreId::Search.ord()), ..addr }] {
+            Addr { to: MachineId::Store(ott_data::stores::StoreId::Search.ord()), ..addr }] {
             let mut replay = boot(vec![expected[0].clone()]);
             replay.result(99, &wrong, &AppMsg::HubsResult(results[0].clone()));
             replay.end_frame(&|| 7);
@@ -2248,7 +2248,7 @@ mod tests {
         if let Recplay::Replaying(r) = &mut replay {
             let mut later = expected[1].clone();
             later["f"] = json!(1);
-            r.rec.frames.push(plx_ui::rec::Frame {
+            r.rec.frames.push(ott_ui::rec::Frame {
                 f: 1, results: vec![later], st: Some(7), ..Default::default()
             });
         }
@@ -2263,32 +2263,32 @@ mod tests {
 
     #[test]
     fn the_application_bridge_records_its_real_drain_and_lifecycle() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         struct Cleanup;
         impl Drop for Cleanup {
             fn drop(&mut self) {
-                plx_plex::plex::reset_servers_for_test();
+                ott_plex::plex::reset_servers_for_test();
             }
         }
-        plx_plex::plex::reset_servers_for_test();
-        let own = plx_plex::plex::register_for_test(
+        ott_plex::plex::reset_servers_for_test();
+        let own = ott_plex::plex::register_for_test(
             "recorder-owned", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test(
+        let shared = ott_plex::plex::register_for_test(
             "recorder-shared", "127.0.0.1", 10, "synthetic", "fixture");
-        plx_plex::plex::set_current(own);
+        ott_plex::plex::set_current(own);
         let _cleanup = Cleanup;
         let mut rig = super::super::bridge::Bridge::for_test(|| 0);
         rig.seed_registered_browse_for_test([own, shared]);
         assert!(!rig.browse_directory().sections().is_empty(),
             "a Bridge Hubs landing fixture requires its retained Browse bootstrap");
-        rig.seed_hubs_for_directory_test(own, 1, plx_data::pms::HubState::Ready);
+        rig.seed_hubs_for_directory_test(own, 1, ott_data::pms::HubState::Ready);
         let init = AppInit { route: "home", session: false, servers: 1, consent_asked: 0,
             consent_errors: false, consent_usage: false, seed: 0 };
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let writer = Writer::open(Box::new(sink), &Header::new(state_fp(), &init), 0).unwrap();
         let mut rec = Recplay::Recording(Rec { w: writer, f: 0, focus: None, events: false, spent_ns: 0, failure: None });
-        let mut d = plx_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
+        let mut d = ott_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
         rec.tick(0, 0.016);
         let request = rig.queue_hubs_landing_for_test(Some(3));
         super::super::bridge::show_page(&mut d, super::super::AppArg::Home);
@@ -2303,7 +2303,7 @@ mod tests {
         assert_eq!(results.len(), 1);
         assert_eq!(results[0]["req"], request);
         assert_eq!(results[0]["to"], "store:1");
-        let decoded = plx_data::pms::record::decode(results[0]["payload"].clone(), |_| None).unwrap();
+        let decoded = ott_data::pms::record::decode(results[0]["payload"].clone(), |_| None).unwrap();
         assert_eq!(decoded.request_id(), request);
         assert_eq!(results[0]["payload"]["build"]["shelves"][0]["items"].as_array().unwrap().len(), 3);
         for event in ["mount", "enter"] {
@@ -2316,7 +2316,7 @@ mod tests {
         // restore full initial conditions or grade a whole scenario's state fingerprint.
         let mut replay = Recplay::Replaying(Replay {
             resolution:Default::default(),
-            rec: Recording { header: Header::new(state_fp(), &init), frames: vec![plx_ui::rec::Frame {
+            rec: Recording { header: Header::new(state_fp(), &init), frames: vec![ott_ui::rec::Frame {
                 f: 0, results: results.into_iter().cloned().collect(), ..Default::default()
             }], metrics: Default::default(), stopped_at: None },
             at: 0, graded: 0, diverged: 0, present_diffs: 0, result_diffs: 0, land_diffs: 0,
@@ -2459,22 +2459,22 @@ mod tests {
         // ControlledHomeInitV7 carries SessionInitV6 and HomeEffectsV2, including
         // addressed origin cancellation. Re-enumerated all 12 app declarations;
         // the preceding collection-total census was 0x68eb_d05d_f046_ba72.
-        assert_eq!(plx_ui::rec::state_fp(APP_SHAPES), 0x689f_7bff_c6c6_5f0b);
+        assert_eq!(ott_ui::rec::state_fp(APP_SHAPES), 0x689f_7bff_c6c6_5f0b);
     }
 
     /// The gate at the REAL hubs landing site, through the recording the driver loads: a result
     /// the worker produced before its recorded frame is not observed until that frame, and the
-    /// verdict says so. Without `plx_machine::landgate` this is the flow-12 defect measured 2026-09-10 —
+    /// verdict says so. Without `ott_machine::landgate` this is the flow-12 defect measured 2026-09-10 —
     /// the recording's one `async` record on frame 1, every replay observing it on frame 0, and
     /// 927 of 928 frames diverging because a spring started a frame early never re-converges.
     #[test]
     fn a_hubs_landing_is_delivered_on_its_recorded_frame_during_replay() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut rig = super::super::bridge::Bridge::for_test(|| 0);
-        rig.seed_hubs_for_test(1, plx_data::pms::HubState::Ready);
+        rig.seed_hubs_for_test(1, ott_data::pms::HubState::Ready);
         let _ = rig.take_hubs_results_for_test();
         // a recording in which Hubs landed on FRAME 2 and nowhere else
-        let manifest = format!(r#"{{"schema": {}, "state_fp": {}}}"#, plx_ui::rec::SCHEMA, state_fp());
+        let manifest = format!(r#"{{"schema": {}, "state_fp": {}}}"#, ott_ui::rec::SCHEMA, state_fp());
         let seg = b"{\"f\":0,\"t\":\"tick\",\"ms\":0,\"dt_us\":16000}\n                    {\"f\":1,\"t\":\"tick\",\"ms\":16,\"dt_us\":16000}\n                    {\"f\":2,\"t\":\"tick\",\"ms\":32,\"dt_us\":16000}\n                    {\"f\":2,\"t\":\"land\",\"ord\":1,\"gen\":3,\"n\":1}\n";
         let rec = Recording::parse(&manifest, &[seg.as_slice()], state_fp()).unwrap();
         assert_eq!(rec.land_schedule(), std::collections::BTreeMap::from([(1,vec![(2,1)])]));
@@ -2497,9 +2497,9 @@ mod tests {
     /// only ever DELAY an arrival — it can neither invent one nor hide one.
     #[test]
     fn a_hubs_landing_the_recording_never_saw_is_delivered_at_once_and_counted() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut rig = super::super::bridge::Bridge::for_test(|| 0);
-        rig.seed_hubs_for_test(1, plx_data::pms::HubState::Ready);
+        rig.seed_hubs_for_test(1, ott_data::pms::HubState::Ready);
         let _ = rig.take_hubs_results_for_test();
         rig.landgate().arm_replay(vec![]);
         rig.queue_hubs_landing_for_test(Some(4));
@@ -2507,7 +2507,7 @@ mod tests {
         assert_eq!(rig.take_hubs_results_for_test().len(), 1);
         assert_eq!(
             rig.landgate().take_diffs(),
-            vec![(5, plx_data::stores::StoreId::Hubs.ord().0, plx_machine::landgate::Diff::Extra)]
+            vec![(5, ott_data::stores::StoreId::Hubs.ord().0, ott_machine::landgate::Diff::Extra)]
         );
     }
 
@@ -2531,15 +2531,15 @@ mod tests {
             0x8af1_d09e_bbb1_1d47, 0x76d4_1ddb_e172_6b88, 0x702b_f9f7_e7c8_fe57,
             0x7252_4cf7_ed8d_97a3, 0x5ba4_34ad_d5db_5bdf, 0xe61b_6d55_f442_8637,
             0x1006_0b14_b43f_5f57, 0x19e7_c63b_e018_e61f, 0x489b_bd48_8180_e355] {
-            let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, plx_ui::rec::SCHEMA);
-            assert_eq!(plx_ui::rec::Recording::parse(&manifest, &[], state_fp()).err(),
-                Some(plx_ui::rec::RecError::StateShape { theirs: old, ours: state_fp() }));
+            let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, ott_ui::rec::SCHEMA);
+            assert_eq!(ott_ui::rec::Recording::parse(&manifest, &[], state_fp()).err(),
+                Some(ott_ui::rec::RecError::StateShape { theirs: old, ours: state_fp() }));
         }
     }
 
     #[test]
     fn the_state_hash_moves_with_the_focus_line_and_the_press() {
-        let mut press = plx_ui::press::Press::new();
+        let mut press = ott_ui::press::Press::new();
         let a = state_hash(&press, "home", "", "focus route=home sel=0", 0, 0, 0, 0);
         let b = state_hash(&press, "home", "", "focus route=home sel=1", 0, 0, 0, 0);
         assert_ne!(a, b);
@@ -2554,7 +2554,7 @@ mod tests {
     /// did not, and come back `verdict=SAME`.
     #[test]
     fn the_state_hash_moves_with_the_container_tree() {
-        let press = plx_ui::press::Press::new();
+        let press = ott_ui::press::Press::new();
         let a = state_hash(&press, "home", " overlay=settings", "focus route=home", 0x11, 0, 0, 0);
         let b = state_hash(&press, "home", " overlay=settings", "focus route=home", 0x12, 0, 0, 0);
         assert_ne!(a, b, "the same page and focus over a different tree is a different state");
@@ -2562,7 +2562,7 @@ mod tests {
 
     #[test]
     fn the_state_hash_moves_with_the_physical_consent_owner() {
-        let press = plx_ui::press::Press::new();
+        let press = ott_ui::press::Press::new();
         let denied = state_hash(&press, "home", "", "focus route=home", 0, 0, 0x11, 0);
         let allowed = state_hash(&press, "home", "", "focus route=home", 0, 0, 0x12, 0);
         assert_ne!(
@@ -2573,12 +2573,12 @@ mod tests {
 
     fn record_session_frame(bridge: &super::super::bridge::Bridge) -> Recording {
         struct CaptureManifest {
-            sink: plx_ui::rec::MemSink,
+            sink: ott_ui::rec::MemSink,
             manifest: std::rc::Rc<std::cell::RefCell<String>>,
         }
-        impl plx_ui::rec::Sink for CaptureManifest {
+        impl ott_ui::rec::Sink for CaptureManifest {
             fn segment(&mut self, index: u32) -> std::io::Result<Box<dyn std::io::Write>> {
-                plx_ui::rec::Sink::segment(&mut self.sink, index)
+                ott_ui::rec::Sink::segment(&mut self.sink, index)
             }
             fn manifest(&mut self, text: &str) -> std::io::Result<()> {
                 *self.manifest.borrow_mut() = text.to_owned();
@@ -2589,13 +2589,13 @@ mod tests {
             consent_errors: false, consent_usage: false, seed: 0 };
         let header = Header::new(state_fp(), &init);
         let manifest = std::rc::Rc::new(std::cell::RefCell::new(String::new()));
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let writer = Writer::open(Box::new(CaptureManifest { sink, manifest: manifest.clone() }), &header, 0).unwrap();
         let mut rec = Recplay::Recording(Rec { w: writer, f: 0, focus: None, events: false, spent_ns: 0, failure: None });
         rec.tick(0, 0.016);
         if let Recplay::Recording(r)=&mut rec { r.events=true; } // force a state grade; this unit exercises no input delivery
-        let press = plx_ui::press::Press::new();
+        let press = ott_ui::press::Press::new();
         assert!(!super::super::run::recorder_end_frame(
             &mut rec, bridge, &press, "home", "", "fixed synthetic focus", 17,
         ));
@@ -2605,25 +2605,25 @@ mod tests {
         parsed
     }
 
-    fn session_command(bridge: &mut super::super::bridge::Bridge, command: plx_session::auth::SessionCmd) {
-        let mut d = plx_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
+    fn session_command(bridge: &mut super::super::bridge::Bridge, command: ott_session::auth::SessionCmd) {
+        let mut d = ott_ui::dispatch::Dispatcher::<super::super::bridge::AppHost>::new();
         super::super::bridge::execute_session_command(&mut d, command);
-        d.frame_with(bridge, Tick::default(), Vec::new(), Vec::new(), &mut plx_ui::dispatch::NoTap, false);
+        d.frame_with(bridge, Tick::default(), Vec::new(), Vec::new(), &mut ott_ui::dispatch::NoTap, false);
     }
 
     #[test]
     fn session_discriminates_product_hash_with_all_other_terms_equal() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let base = super::super::bridge::Bridge::for_test(|| 0);
         let mut other = super::super::bridge::Bridge::for_test(|| 0);
         let initial = base.session_subhash();
         let hash = record_session_frame(&base).frames[0].st.unwrap();
         assert_eq!(initial, other.session_subhash());
         assert_eq!(hash, record_session_frame(&other).frames[0].st.unwrap());
-        session_command(&mut other, plx_session::auth::SessionCmd::DismissPinError);
+        session_command(&mut other, ott_session::auth::SessionCmd::DismissPinError);
         assert_eq!(initial, other.session_subhash(), "no-op Session command retains cached hash");
         assert_eq!(hash, record_session_frame(&other).frames[0].st.unwrap());
-        session_command(&mut other, plx_session::auth::SessionCmd::NoteDeleteLeftovers(1));
+        session_command(&mut other, ott_session::auth::SessionCmd::NoteDeleteLeftovers(1));
         assert_ne!(initial, other.session_subhash(), "real owner transition changes logical Session");
         assert_ne!(hash, record_session_frame(&other).frames[0].st.unwrap(),
             "same press/route/overlay/focus/tree cannot hide a changed Session");
@@ -2631,21 +2631,21 @@ mod tests {
 
     #[test]
     fn session_recorded_hash_is_graded_through_the_same_run_tail() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let base = super::super::bridge::Bridge::for_test(|| 0);
         let mut other = super::super::bridge::Bridge::for_test(|| 0);
         for changed in [false, true] {
-            if changed { session_command(&mut other, plx_session::auth::SessionCmd::NoteDeleteLeftovers(1)); }
+            if changed { session_command(&mut other, ott_session::auth::SessionCmd::NoteDeleteLeftovers(1)); }
             let mut replay = Recplay::Replaying(Replay {
                 resolution:Default::default(),
                 rec: record_session_frame(&base), at: 0, graded: 0, diverged: 0,
                 present_diffs: 0, result_diffs: 0, land_diffs: 0, result_at: 0, effect_at: 0,
                 input_at: 0, input_diffs: 0, effect_diffs: 0, started: false, failure: None,
             });
-            let press = plx_ui::press::Press::new();
-            assert_eq!(plx_ui::dispatch::Tap::<Product>::focus_continuation(
+            let press = ott_ui::press::Press::new();
+            assert_eq!(ott_ui::dispatch::Tap::<Product>::focus_continuation(
                 &mut replay, 0, true, None), Some(None));
-            plx_ui::dispatch::Tap::<Product>::focus(&mut replay, 0, None);
+            ott_ui::dispatch::Tap::<Product>::focus(&mut replay, 0, None);
             assert!(super::super::run::recorder_end_frame(
                 &mut replay, &other, &press, "home", "", "fixed synthetic focus", 17,
             ));
@@ -2661,7 +2661,7 @@ mod tests {
         // The pre-consent anchors have no SessionInit::plaintext or persisted plaintext_consent.
         // Their state census must differ before bootstrap tries to decode those initial fields.
         let old = 0x4224_5ccc_f16a_aba4;
-        let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, plx_ui::rec::SCHEMA);
+        let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, ott_ui::rec::SCHEMA);
         assert_eq!(Recording::parse(&manifest, &[], state_fp()).err(),
             Some(RecError::StateShape { theirs: old, ours: state_fp() }));
     }
@@ -2672,42 +2672,42 @@ mod tests {
         // `child_count`; they are history, so they keep the record they were computed with.
         const PRE_CHILD_COUNT_RECORD_SHAPE: &str = "HubsResultV1{gen:u32,seq:u32,sid:u16,client:Option<u32>,token_gen:u32,build:Option<{cw:[{last_viewed_at:i64,m:PmsMovie}],shelves:[{title:str,hub_id:str,key:str,items:[PmsMovie]}]}>};PmsMovie{sid:u16,sec:i64,title:str,year:i32,rating:str,dur_ns:i64,part:str,thumb:str,still:str,art:str,summary:str,rk:str,vcodec:str,acodec:str,blur:[[f32bits;3];4],has_blur:bool,kind:i32,resume_ms:i64,show_rk:str,season_index:i32,show_title:str,ep_index:i32,unwatched:bool,watched:bool,aired:str}";
         let mut pre_settings = APP_SHAPES.to_vec();
-        let record = pre_settings.iter().position(|shape| *shape == plx_data::pms::record::SHAPE).unwrap();
+        let record = pre_settings.iter().position(|shape| *shape == ott_data::pms::record::SHAPE).unwrap();
         pre_settings[record] = PRE_CHILD_COUNT_RECORD_SHAPE;
         // ...and under the hubs initial state before a hub row carried its total.
         const PRE_TOTAL_INITIAL_SHAPE: &str = "HubsInitialV1{version:u32,generation:u32,next_request:u32,seen:u64,seen_facts:u32,sections_generation:u32,catalog_generation:u32,sources:[{sid:u16,client:Option<u32>,token_gen:u32,handle:str,state:u32,fetching:bool,seq:u32,retry_bits:u32,retry_n:u32,last:Option<SourceBuild>}],catalog:{items:[PmsMovie],hubs:[{title:str,hub_id:str,key:str,source:str,start:u64,len:u64}],heroes:[{idx:u64,source:str}]}}";
-        let initial = pre_settings.iter().position(|shape| *shape == plx_data::pms::initial::SHAPE).unwrap();
+        let initial = pre_settings.iter().position(|shape| *shape == ott_data::pms::initial::SHAPE).unwrap();
         pre_settings[initial] = PRE_TOTAL_INITIAL_SHAPE;
         pre_settings[APP_SHAPES.len() - 1] = "HomeAdmissionV1{frame:u64,ordered_request:Home|Discovery,epoch:u32,sid:u16,client:u32,token_gen:u32,admitted:bool}";
         pre_settings[APP_SHAPES.len() - 2] = super::super::bootstrap::PRE_SETTINGS_SHAPE;
-        assert_eq!(plx_ui::rec::state_fp(&pre_settings), 0x9f03_9e4f_2ff6_4d19,
+        assert_eq!(ott_ui::rec::state_fp(&pre_settings), 0x9f03_9e4f_2ff6_4d19,
             "retain the pre-typed-Settings census");
         let mut pre_consent = pre_settings;
         pre_consent.remove(4);
         pre_consent[3] =
             "AppFrameV3{route:str,overlay:str,focus:str,tree:u64,session:u64,initial:u64}";
-        assert_eq!(plx_ui::rec::state_fp(&pre_consent), 0xc3a2_f751_52f6_b9eb,
+        assert_eq!(ott_ui::rec::state_fp(&pre_consent), 0xc3a2_f751_52f6_b9eb,
             "retain the pre-physical-Consent census");
-        assert_eq!(plx_ui::rec::state_fp(&pre_consent[..pre_consent.len()-1]), 0xcadd_9035_05e4_2375,
+        assert_eq!(ott_ui::rec::state_fp(&pre_consent[..pre_consent.len()-1]), 0xcadd_9035_05e4_2375,
             "retain the controlled-init predecessor without synchronous admission");
         let mut old_app = pre_consent[..pre_consent.len()-2].to_vec();
         old_app[3] = "AppFrameV2{route:str,overlay:str,focus:str,tree:u64,session:u64}";
-        assert_eq!(plx_ui::rec::state_fp(&old_app),0x0881_e546_9753_6ca0,
+        assert_eq!(ott_ui::rec::state_fp(&old_app),0x0881_e546_9753_6ca0,
             "retain the Session-only predecessor census");
         old_app[3] = "AppFrame{route:str,overlay:str,focus:str,tree:u64}";
-        assert_eq!(plx_ui::rec::state_fp(&old_app), 0x79dc_9274_0550_1805,
+        assert_eq!(ott_ui::rec::state_fp(&old_app), 0x79dc_9274_0550_1805,
             "retain the predecessor app census pin, not a rewritten recording");
-        old_app.extend_from_slice(plx_screens::registry::SCREEN_SHAPES);
-        let old = plx_ui::rec::state_fp(&old_app);
+        old_app.extend_from_slice(ott_screens::registry::SCREEN_SHAPES);
+        let old = ott_ui::rec::state_fp(&old_app);
         assert_ne!(old, state_fp());
-        let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, plx_ui::rec::SCHEMA);
+        let manifest = format!(r#"{{"schema": {}, "state_fp": {old}}}"#, ott_ui::rec::SCHEMA);
         assert_eq!(Recording::parse(&manifest, &[], state_fp()).err(),
             Some(RecError::StateShape { theirs: old, ours: state_fp() }));
     }
 
     #[test]
     fn identical_unsupported_effect_markers_cannot_be_same() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let bridge = super::super::bridge::Bridge::for_test(|| 0);
         let mut recording = record_session_frame(&bridge);
         let payload = json!({"unsupported":"unsupported Home screen delivery"});
@@ -2725,16 +2725,16 @@ mod tests {
 
     #[test]
     fn unsupported_codec_stops_the_actual_writer() {
-        use plx_ui::dispatch::Tap;
-        use plx_machine::machine::{Fx, MachineId, NavOp, Stamped};
+        use ott_ui::dispatch::Tap;
+        use ott_machine::machine::{Fx, MachineId, NavOp, Stamped};
         let init = AppInit { route:"home",session:false,servers:0,consent_asked:0,
             consent_errors:false,consent_usage:false,seed:0 };
-        let sink = plx_ui::rec::MemSink::default();
+        let sink = ott_ui::rec::MemSink::default();
         let segments = sink.segments.clone();
         let writer = Writer::open(Box::new(sink), &Header::new(state_fp(), &init), 0).unwrap();
         let mut rec = Recplay::Recording(Rec { w:writer,f:0,focus:None,events:false,spent_ns:0,failure:None });
         Tap::effect(&mut rec, 0, &Stamped { from:MachineId::Nav,
-            fx:Fx::Nav(NavOp::Root(plx_screens::registry::AppArg::Search)) });
+            fx:Fx::Nav(NavOp::Root(ott_screens::registry::AppArg::Search)) });
         assert!(rec.failure().is_some());
         let Recplay::Recording(rec) = &rec else { unreachable!() };
         assert!(rec.w.stopped());
@@ -2754,8 +2754,8 @@ mod fixture_preflight_tests {
         // Exact pre-origin bootstrap descriptor from I5a90/C355fa. Derive the
         // predecessor from declarations, not a guessed final pin or edited fixture.
         const PRE_ORIGIN_BOOTSTRAP: &str = "ControlledHomeInitV6{locale:capturedSessionPreference_systemEnUS24,version:u32,session:SessionInitV5,consent:Consent,home:HubsInitialV1,clock_start:u32,entropy:Captured(Option<[u8;16]>)|Seeded(u32),primary_client:u32,automated:bool,settings:Option<root|privacy|legal>,triggers:[str]};HomeEffectsV1{from:MachineId,kind:Fx,payload:complete_supported_payload};OwnedInputV1{ms:u32,dt_us:u32,source:Source,body:InputKind};DiscoveryResultV1{epoch:u32,source:u32,sid:u16,client:u32,token_gen:u32,name:str,what:Sections|Counts}";
-        assert_eq!(plx_screens::registry::SCREEN_SHAPES.iter().copied()
-            .filter(|shape| *shape == plx_screens::login::SHAPE).count(), 1);
+        assert_eq!(ott_screens::registry::SCREEN_SHAPES.iter().copied()
+            .filter(|shape| *shape == ott_screens::login::SHAPE).count(), 1);
         let fingerprint = |bootstrap: &'static str, include_login: bool| {
             let mut shapes = APP_SHAPES.to_vec();
             let at = shapes.iter().position(|shape| *shape == super::super::bootstrap::SHAPE)
@@ -2765,15 +2765,15 @@ mod fixture_preflight_tests {
             shapes.push(RESOLUTION_SHAPE);
             shapes.push("CaptureReadinessV2{before_dispatch:pending:bool,text:bool}");
             shapes.push("MeasurementV1{query:Width(text:bytes,sz:i32,bold:bool)|Cap(sz:i32)|Line(sz:i32),answer:f32bits:u32}");
-            for &shape in plx_screens::registry::SCREEN_SHAPES {
-                if include_login || shape != plx_screens::login::SHAPE { shapes.push(shape); }
+            for &shape in ott_screens::registry::SCREEN_SHAPES {
+                if include_login || shape != ott_screens::login::SHAPE { shapes.push(shape); }
             }
-            plx_ui::rec::state_fp(&shapes)
+            ott_ui::rec::state_fp(&shapes)
         };
         let current = state_fp();
         assert_eq!(fingerprint(super::super::bootstrap::SHAPE, true), current,
             "keep this predecessor reconstruction aligned with the product census");
-        let manifest = |shape| json!({"schema": plx_ui::rec::SCHEMA, "state_fp": shape,
+        let manifest = |shape| json!({"schema": ott_ui::rec::SCHEMA, "state_fp": shape,
             "init": {"data": {"not_a_bootstrap": true}}}).to_string();
         let malformed_segment: &[u8] = b"not a recording record\n";
         for (case, old) in [

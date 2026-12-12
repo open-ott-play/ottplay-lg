@@ -7,7 +7,7 @@
 use super::*;
 use crate::fixture::{FixtureHost, FixtureMeasure};
 use crate::screen::{At, Dir, Focusable, Step};
-use plx_machine::machine::{Cx, EntryId, FocusKey, FontScale, GroupId, Host, InputOwner, TypographyMeasure, UiMode};
+use ott_machine::machine::{Cx, EntryId, FocusKey, FontScale, GroupId, Host, InputOwner, TypographyMeasure, UiMode};
 
 struct ClassicHost;
 impl Host for ClassicHost {
@@ -88,7 +88,7 @@ fn assert_generic_geometry(table: &TableView, frame: Rect) {
 
 #[test]
 fn large_classic_page_avoids_legacy_scans_and_matches_general_layout() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     const N: usize = 10_049;
     let frame = Rect::new(80.0, 120.0, 1080.0, 810.0);
     let mut table = uniform(N, frame);
@@ -186,7 +186,7 @@ fn large_classic_page_avoids_legacy_scans_and_matches_general_layout() {
 
 #[test]
 fn same_length_mutations_invalidate_cached_uniformity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let frame = Rect::new(20.0, 40.0, 900.0, 800.0);
     let mut table = uniform(257, frame);
     warm(&table, frame);
@@ -224,7 +224,7 @@ fn same_length_mutations_invalidate_cached_uniformity() {
 
 #[test]
 fn section_move_default_and_measure_changes_do_not_reuse_stale_geometry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let frame = Rect::new(80.0, 100.0, 1080.0, 810.0);
     let mut table = uniform(137, frame);
     warm(&table, frame);
@@ -257,7 +257,7 @@ fn section_move_default_and_measure_changes_do_not_reuse_stale_geometry() {
     assert_ne!(moved.layout_rev(), edited_layout, "a second older collection cannot inherit the first collection's stamp");
     assert_eq!(moved.catalogue_max_digits(), 7);
     let motion = |table: &TableView| {
-        let mut canon = plx_machine::machine::Canon::new();
+        let mut canon = ott_machine::machine::Canon::new();
         table.write_motion(&mut canon);
         canon.finish()
     };
@@ -285,7 +285,7 @@ fn section_move_default_and_measure_changes_do_not_reuse_stale_geometry() {
 
 #[test]
 fn variable_and_modern_tables_keep_general_layout_and_bulk_enumeration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let frame = Rect::new(40.0, 50.0, 1000.0, 400.0);
     let mut table = uniform(137, frame);
     table.set_classic(false);
@@ -315,7 +315,7 @@ fn variable_and_modern_tables_keep_general_layout_and_bulk_enumeration() {
 
 #[test]
 fn non_exact_float_geometry_falls_back_to_the_general_walk() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let frame = Rect::new(0.0, 0.0, 900.0, 800.0);
     let table = uniform(257, frame);
     warm(&table, frame);

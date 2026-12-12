@@ -8,8 +8,8 @@
 //! The rig is one server registered at a port nothing listens on, whose sources have not been
 //! discovered: the first step the entry runs asks for the first source's sections.
 
-use plx_data::stores::StoreWork;
-use plx_plex::plex::ServerId;
+use ott_data::stores::StoreWork;
+use ott_plex::plex::ServerId;
 
 use super::test_support::{frame, tick};
 use super::*;
@@ -19,16 +19,16 @@ use super::*;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_base::task::drain_workers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// One server registered at a port nothing listens on, as the current server.
 fn one_server() -> ServerId {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("discovery-drain", "127.0.0.1", 9, "t", "cid");
-    assert!(plx_plex::plex::set_current(sid));
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("discovery-drain", "127.0.0.1", 9, "t", "cid");
+    assert!(ott_plex::plex::set_current(sid));
     sid
 }
 
@@ -36,7 +36,7 @@ fn one_server() -> ServerId {
 fn deliver_discovery_work(bridge: &mut Bridge) {
     let parts = CxParts { tick: tick(0), press: Default::default(), focus: Default::default(),
         owner: InputOwner::Entry(EntryId(0)) };
-    let mut present = plx_machine::present::Present::default();
+    let mut present = ott_machine::present::Present::default();
     let mut out = Vec::new();
     let to = MachineId::Store(StoreId::Browse.ord());
     let mut fx = Effects::new(&mut out, to, &mut present);
@@ -56,7 +56,7 @@ fn assert_refused_in_the_same_call(bridge: &Bridge, entry: &str) {
 /// The Bridge's own entry (`activate_server_owned`, `boot.rs`, goes through it).
 #[test]
 fn browse_discover_pump_starts_the_read_its_step_emitted_in_the_same_call() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
     let mut bridge = Bridge::for_test(|| 0);
@@ -69,7 +69,7 @@ fn browse_discover_pump_starts_the_read_its_step_emitted_in_the_same_call() {
 /// The live `StoreWork::BrowseDiscovery` arm of a Bridge that records nothing.
 #[test]
 fn the_live_discovery_arm_starts_the_read_its_step_emitted_in_the_same_call() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
     let mut bridge = Bridge::for_test(|| 0);
@@ -84,7 +84,7 @@ fn the_live_discovery_arm_starts_the_read_its_step_emitted_in_the_same_call() {
 /// would start the job and hide a `frame_ingest` that did not).
 #[test]
 fn a_frame_on_a_screen_that_asks_for_no_discovery_starts_the_read_its_ingest_emitted() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
     let mut d = Dispatcher::<AppHost>::new();
@@ -105,7 +105,7 @@ fn a_frame_on_a_screen_that_asks_for_no_discovery_starts_the_read_its_ingest_emi
 /// The same frame on Onboard, whose Tick also asks for the discovery pass through the live arm.
 #[test]
 fn an_onboard_frame_starts_the_read_its_step_emitted_in_the_same_call() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
     let mut d = Dispatcher::<AppHost>::new();
@@ -120,10 +120,10 @@ fn an_onboard_frame_starts_the_read_its_step_emitted_in_the_same_call() {
 /// when the arm returns (the job is admitted inside the arm, never left on the outbox).
 #[test]
 fn the_controlled_discovery_arm_records_a_refused_launch_as_not_admitted() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     one_server();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     let mut bridge = Bridge::controlled_home(|| 0, &initial, &mt, false);
     crate::app::adapters::stores::with_refused_hubs_launches_for_test(|| {

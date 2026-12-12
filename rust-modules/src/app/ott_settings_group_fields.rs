@@ -1,7 +1,7 @@
 //! Grouped settings expose existing typed candidates; this module never publishes a draft.
 use super::super::*;
-use plx_appkit::classic_settings::{ArrowFunction, ListPosition, Seek13Duration};
-use plx_appkit::player_hud::model::PermanentClock;
+use ott_appkit::classic_settings::{ArrowFunction, ListPosition, Seek13Duration};
+use ott_appkit::player_hud::model::PermanentClock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
@@ -109,7 +109,7 @@ pub(super) fn value(runtime: &Runtime, key: &str) -> Option<Value> {
 }
 
 pub(super) fn title(key: &str) -> &'static str {
-    if let Some(role) = plx_ui::palette::Role::find(key) { return role.title(); }
+    if let Some(role) = ott_ui::palette::Role::find(key) { return role.title(); }
     match key {
         "uiFontScale" => "Interface text scale (%)",
         "sleepTimeout" => "Sleep timer",

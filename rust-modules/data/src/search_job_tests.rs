@@ -8,14 +8,14 @@ use super::test_support::*;
 use super::*;
 use crate::stores::search::{SearchCmd, SearchStore};
 use crate::stores::StoreJob;
-use plx_machine::job::Port;
+use ott_machine::job::Port;
 
 /// Io whose every call panics: the transport blew up under the worker.
 struct Panics;
 
 impl tail::Io for Panics {
-    fn listing(&mut self, _: plx_plex::plex::SearchKind, _: plx_plex::plex::PageReq)
-        -> Option<plx_plex::plex::MediaContainer> {
+    fn listing(&mut self, _: ott_plex::plex::SearchKind, _: ott_plex::plex::PageReq)
+        -> Option<ott_plex::plex::MediaContainer> {
         panic!("the transport blew up")
     }
     fn hubs(&mut self, _: usize) -> Option<Projection> {
@@ -77,7 +77,7 @@ fn a_slot_without_a_client_emits_nothing_and_lands_as_a_failure() {
     let none = ClientKeys::default();
 
     pump_with_optional_directory(&mut owner.state, &owner.adapter, 0.3, None,
-        plx_machine::landgate::fixture_gate(), &none);
+        ott_machine::landgate::fixture_gate(), &none);
     assert!(owner.state.jobs.is_empty(), "no client, no request");
     assert!(owner.adapter.mailbox(0).has_mail(), "the failure is posted through the mailbox");
 

@@ -1,12 +1,12 @@
 //! The Watchlist page's tests: every shipped sentence fits its slot in every shipped language, the
 //! caption and mark vocabulary, what a press and a hold ask for, the removal landing, the read-out
 //! selection, the ground's fallback chain, key stability and the Tier 2 card conformance run.
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_data::watchlist::model::TileState;
-use plx_machine::machine::Measure;
-use plx_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
-use plx_ui::fit::HEADROOM;
-use plx_ui::theme;
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_data::watchlist::model::TileState;
+use ott_machine::machine::Measure;
+use ott_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
+use ott_ui::fit::HEADROOM;
+use ott_ui::theme;
 
 use super::cards_harness::{copy, tile, tile_in, tiles, Harness};
 use super::caption;
@@ -27,8 +27,8 @@ const UNPLAYABLE: [TileState; 5] = [
 ];
 
 /// The details line the default Under posters policy words for `row` (empty: no line).
-fn default_caption(row: &plx_data::watchlist::model::WatchRow, state: TileState) -> String {
-    caption::label(row, state, &plx_ui::caption_policy::CaptionPolicy::DEFAULT, &Default::default())
+fn default_caption(row: &ott_data::watchlist::model::WatchRow, state: TileState) -> String {
+    caption::label(row, state, &ott_ui::caption_policy::CaptionPolicy::DEFAULT, &Default::default())
         .caption.map(|c| c.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
@@ -42,7 +42,7 @@ fn screen(n: usize) -> WatchlistScreen {
 /// own advances at CAPTION.
 #[test]
 fn every_state_sentence_fits_the_focus_caption_in_every_language() {
-    let budget = (2.0 * plx_ui::cards::GRID_STYLE.w + 2.0 * plx_ui::cards::GRID_STYLE.gap) * HEADROOM;
+    let budget = (2.0 * ott_ui::cards::GRID_STYLE.w + 2.0 * ott_ui::cards::GRID_STYLE.gap) * HEADROOM;
     let mut over = Vec::new();
     for language in LANGUAGES {
         let _guard = language_on_this_thread_for_test(language);
@@ -63,13 +63,13 @@ fn every_state_sentence_fits_the_focus_caption_in_every_language() {
 /// **The verdicts, the page title and the pill text fit their slots in every language.**
 #[test]
 fn the_verdicts_title_and_pill_fit_in_every_language() {
-    let column = plx_ui::consts::SAFE.w * HEADROOM;
+    let column = ott_ui::consts::SAFE.w * HEADROOM;
     let mut over = Vec::new();
     for language in LANGUAGES {
         let _guard = language_on_this_thread_for_test(language);
         // The verdicts are measured in the face `draw_readout` paints them in (`verdict_face`: bold
         // TITLE), not in a stand-in.
-        let (verdict_sz, verdict_bold, _) = plx_ui::widgets::StatusOverlay::verdict_face(plx_ui::widgets::StatusKind::Failed);
+        let (verdict_sz, verdict_bold, _) = ott_ui::widgets::StatusOverlay::verdict_face(ott_ui::widgets::StatusKind::Failed);
         let mut lines: Vec<(&str, String, i32, bool)> = vec![
             ("title", msg::watchlist_page_title().into(), theme::size::BODY, false),
         ];
@@ -110,7 +110,7 @@ fn captions_carry_the_state_sentence_with_the_month_date() {
 /// **One mark per tile, and the no-server wash is quieter under focus** (TileStates board).
 #[test]
 fn marks_and_washes_follow_the_state() {
-    use plx_ui::icons::Icon;
+    use ott_ui::icons::Icon;
     assert_eq!(marks::mark(TileState::ComingSoon), Some(Icon::Clock));
     assert_eq!(marks::mark(TileState::ComingSoonMatched), Some(Icon::Clock));
     assert_eq!(marks::mark(TileState::ServerOffline), Some(Icon::ServerSlash));
@@ -150,8 +150,8 @@ fn a_press_opens_the_copy_or_the_catalog() {
 }
 
 /// The Watchlist requests a step queued, oldest first.
-fn requests(fx: Vec<plx_machine::machine::Stamped<super::cards_harness::WatchHost>>) -> Vec<WatchlistOut> {
-    use plx_machine::machine::Fx;
+fn requests(fx: Vec<ott_machine::machine::Stamped<super::cards_harness::WatchHost>>) -> Vec<WatchlistOut> {
+    use ott_machine::machine::Fx;
     fx.into_iter()
         .filter_map(|e| match e.fx {
             Fx::App(crate::registry::AppFx::Watchlist(out)) => Some(out),
@@ -164,7 +164,7 @@ fn requests(fx: Vec<plx_machine::machine::Stamped<super::cards_harness::WatchHos
 #[test]
 fn the_pill_opens_the_options() {
     let mut h = Harness::new(tiles(3));
-    let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::Activate(PILL_ELEM));
+    let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::Activate(PILL_ELEM));
     assert_eq!(requests(fx), vec![WatchlistOut::OpenOptions]);
 }
 
@@ -172,7 +172,7 @@ fn the_pill_opens_the_options() {
 #[test]
 fn a_strip_press_is_a_tab_request() {
     use crate::registry::HomeTab;
-    use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_SEARCH, TAB_KEY_WATCHLIST};
+    use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_SEARCH, TAB_KEY_WATCHLIST};
     let mut h = Harness::new(tiles(3));
     for (key, want) in [
         (TAB_KEY_HOME, vec![WatchlistOut::Tab(HomeTab::Home)]),
@@ -180,7 +180,7 @@ fn a_strip_press_is_a_tab_request() {
         (TAB_KEY_CHIP, vec![WatchlistOut::Account]),
         (TAB_KEY_WATCHLIST, vec![]),
     ] {
-        let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::Activate(key));
+        let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::Activate(key));
         assert_eq!(requests(fx), want, "{key:#x}");
     }
 }
@@ -192,9 +192,9 @@ fn a_strip_press_is_a_tab_request() {
 #[test]
 fn a_committed_press_on_the_strip_is_a_tab_request() {
     use crate::registry::HomeTab;
-    use plx_machine::machine::PressId;
-    use plx_ui::screen::By;
-    use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
+    use ott_machine::machine::PressId;
+    use ott_ui::screen::By;
+    use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
     let mut h = Harness::new(tiles(3));
     for (key, want) in [
         (TAB_KEY_HOME, vec![WatchlistOut::Tab(HomeTab::Home)]),
@@ -205,23 +205,23 @@ fn a_committed_press_on_the_strip_is_a_tab_request() {
         (TAB_KEY_WATCHLIST, vec![]),
     ] {
         h.focus_elem(key, By::Dir);
-        let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::PressCommit(PressId(1)));
+        let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::PressCommit(PressId(1)));
         assert_eq!(requests(fx), want, "{key:#x}");
     }
     // A tile's commit is still the tile's, once: the card path, not the focus fallback as well.
     h.focus_index(0);
-    let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::PressCommit(PressId(2)));
+    let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::PressCommit(PressId(2)));
     let pushes = fx.iter().filter(|e| matches!(&e.fx,
-        plx_machine::machine::Fx::App(crate::registry::AppFx::Content(crate::registry::ContentReq::Push(_))))).count();
+        ott_machine::machine::Fx::App(crate::registry::AppFx::Content(crate::registry::ContentReq::Push(_))))).count();
     assert_eq!((pushes, requests(fx)), (1, vec![]), "the matched tile opens its Detail once, and nothing else");
 }
 
 /// **BACK leaves the page as a request** (the application takes it to Home), not a content pop.
 #[test]
 fn back_is_a_request() {
-    use plx_machine::machine::{Edge, InputEvent, InputKind, Key, Source, Tick};
+    use ott_machine::machine::{Edge, InputEvent, InputKind, Key, Source, Tick};
     let mut h = Harness::new(tiles(3));
-    let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::Input(InputEvent {
+    let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::Input(InputEvent {
         at: Tick { ms: 0, dt_us: 0 },
         source: Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
@@ -286,7 +286,7 @@ fn the_ground_falls_back_from_blur_to_flat() {
 /// **A removal lands: the survivors stay, and focus is on a title that is still on the list.**
 #[test]
 fn removing_the_focused_title_leaves_focus_on_a_neighbour() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::cards::conformance::{CardHarness, Landing};
     let mut h = Harness::new(tiles(6));
     h.focus_index(2);
     let removed = h.focused().unwrap();
@@ -302,16 +302,16 @@ fn removing_the_focused_title_leaves_focus_on_a_neighbour() {
 #[test]
 fn the_control_is_one_rect_for_paint_focus_and_anchor() {
     use super::header;
-    use plx_ui::screen::{At, Focusable};
+    use ott_ui::screen::{At, Focusable};
     let h = Harness::new(tiles(3));
     let cx = h.cx();
     let focus = Focusable::<super::cards_harness::WatchHost>::place(&h.screen, &PILL_ELEM, &cx, At::Drawn)
         .expect("the control is a focus stop")
         .rect;
-    let row = header::Row::new(&plx_ui::fixture::FixtureMeasure, &h.screen.options().summary(), None);
+    let row = header::Row::new(&ott_ui::fixture::FixtureMeasure, &h.screen.options().summary(), None);
     assert_eq!(focus, row.plate(), "the focus rect is the drawn plate");
-    assert_eq!(h.screen.pill_rect(&plx_ui::fixture::FixtureMeasure), row.pill(), "the menu grows out of the focused pill");
-    assert_eq!(focus.x + focus.w, 1771.0 + plx_ui::page_header::OVERHANG, "text on the right text edge, the plate overhangs");
+    assert_eq!(h.screen.pill_rect(&ott_ui::fixture::FixtureMeasure), row.pill(), "the menu grows out of the focused pill");
+    assert_eq!(focus.x + focus.w, 1771.0 + ott_ui::page_header::OVERHANG, "text on the right text edge, the plate overhangs");
     assert_eq!((focus.y, focus.h), (148.0, 56.0));
 }
 
@@ -324,12 +324,12 @@ fn the_control_is_one_rect_for_paint_focus_and_anchor() {
 fn the_open_menus_pill_is_lit_by_the_lift_and_left_out_of_the_page() {
     use super::cards_harness::{WatchHost, ENTRY};
     use super::menu::WatchlistMenuScreen;
-    use plx_machine::machine::{EntryId, FocusKey};
-    use plx_ui::screen::{By, Screen};
+    use ott_machine::machine::{EntryId, FocusKey};
+    use ott_ui::screen::{By, Screen};
     let mut h = Harness::new(tiles(3));
     h.focus_elem(PILL_ELEM, By::Dir);
     h.run(60); // the row's motion brings the focused pill up
-    let pill = h.screen.pill_rect(&plx_ui::fixture::FixtureMeasure);
+    let pill = h.screen.pill_rect(&ott_ui::fixture::FixtureMeasure);
     let arg = crate::registry::WatchlistMenuArg {
         host: ENTRY,
         options: WatchlistOptionsState::default(),
@@ -338,8 +338,8 @@ fn the_open_menus_pill_is_lit_by_the_lift_and_left_out_of_the_page() {
     let menu = WatchlistMenuScreen::new(EntryId(ENTRY.0 + 1), arg);
     let key = FocusKey { entry: ENTRY, elem: PILL_ELEM };
     assert_eq!(Screen::<WatchHost>::opener(&menu), Some((ENTRY, Some(key))), "the menu's opener is the page's pill");
-    let inside = |r: &plx_ui::Rect| r.cx() > pill.x && r.cx() < pill.x + pill.w && r.cy() > pill.y && r.cy() < pill.y + pill.h;
-    let label_in_pill = |log: &[(u64, plx_ui::Rect)]| log.iter().filter(|(tag, r)| *tag == 100 && inside(r)).count();
+    let inside = |r: &ott_ui::Rect| r.cx() > pill.x && r.cx() < pill.x + pill.w && r.cy() > pill.y && r.cy() < pill.y + pill.h;
+    let label_in_pill = |log: &[(u64, ott_ui::Rect)]| log.iter().filter(|(tag, r)| *tag == 100 && inside(r)).count();
     assert!(label_in_pill(&h.draw_census(None)) > 0, "premise: the page draws the pill's label");
     let lifted = h.draw_census(Some(key));
     assert_eq!(label_in_pill(&lifted), 0, "a lifted pill is not drawn by the page");
@@ -350,7 +350,7 @@ fn the_open_menus_pill_is_lit_by_the_lift_and_left_out_of_the_page() {
     assert!(plates.len() == 1 && (plates[0].x - pill.x).abs() < 0.5 && (plates[0].w - pill.w).abs() < 0.5 && (plates[0].h - pill.h).abs() < 0.5,
         "the lift paints one accent pill at the focused extent {pill:?}: {plates:?}");
     assert!(runs.iter().any(|run| run.text.contains("Sort") && inside(&run.at)), "and its label: {runs:?}");
-    assert!(runs.iter().all(|run| run.ink.iter().zip(plx_ui::ACCENT_INK).all(|(a, b)| (a - b).abs() < 0.01)),
+    assert!(runs.iter().all(|run| run.ink.iter().zip(ott_ui::ACCENT_INK).all(|(a, b)| (a - b).abs() < 0.01)),
         "every run of the face in the focused ink: {runs:?}");
     // a card is not the pill: the lift for a tile paints no accent pill
     h.focus_index(0);
@@ -368,14 +368,14 @@ fn the_open_menus_pill_is_lit_by_the_lift_and_left_out_of_the_page() {
 fn the_menu_surface_is_glass_and_rows_and_draws_no_pill_of_its_own() {
     use super::cards_harness::{WatchHost, ENTRY};
     use super::menu::WatchlistMenuScreen;
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Cx, Edge, Effects, EntryId, FocusKey, FocusRead, InputEvent, InputKind, InputOwner, Key, Machine, PressRead, Tick,
     };
-    use plx_ui::screen::{DrawFrame, Screen, ScreenEvent};
+    use ott_ui::screen::{DrawFrame, Screen, ScreenEvent};
     use std::{cell::RefCell, rc::Rc};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = Harness::new(tiles(3));
-    let pill = h.screen.pill_rect(&plx_ui::fixture::FixtureMeasure);
+    let pill = h.screen.pill_rect(&ott_ui::fixture::FixtureMeasure);
     let arg = crate::registry::WatchlistMenuArg {
         host: ENTRY,
         options: WatchlistOptionsState::default(),
@@ -385,41 +385,41 @@ fn the_menu_surface_is_glass_and_rows_and_draws_no_pill_of_its_own() {
     let mut menu = WatchlistMenuScreen::new(entry, arg);
     let mut ms = 0;
     let step = |menu: &mut WatchlistMenuScreen, ev: ScreenEvent<WatchHost>, ms: u32| {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let cx = Cx {
             views: (),
             tick: Tick { ms, dt_us: 16_667 },
-            measure: &plx_ui::fixture::FixtureMeasure,
+            measure: &ott_ui::fixture::FixtureMeasure,
             press: PressRead::default(),
             focus: FocusRead::default(),
             owner: InputOwner::Entry(entry),
         };
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(10)), &mut present);
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(10)), &mut present);
         Machine::<WatchHost>::step(menu, &ev, &cx, &mut fx);
     };
-    let draw = |menu: &mut WatchlistMenuScreen| -> Vec<(String, plx_ui::Rect)> {
-        let sources = Rc::new(RefCell::new(plx_gfx::gfx::backdrop::Sources::default()));
+    let draw = |menu: &mut WatchlistMenuScreen| -> Vec<(String, ott_ui::Rect)> {
+        let sources = Rc::new(RefCell::new(ott_gfx::gfx::backdrop::Sources::default()));
         let cx = Cx {
             views: (),
             tick: Tick { ms: 0, dt_us: 16_667 },
-            measure: &plx_ui::fixture::FixtureMeasure,
+            measure: &ott_ui::fixture::FixtureMeasure,
             press: PressRead::default(),
             focus: FocusRead { current: Some(FocusKey { entry, elem: 0 }), ..Default::default() },
             owner: InputOwner::Entry(entry),
         };
-        plx_ui::draw_census::capture_text(|| {
-            let _discovery = plx_ui::frame::backdrop::discover(sources.clone());
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::recording());
+        ott_ui::draw_census::capture_text(|| {
+            let _discovery = ott_ui::frame::backdrop::discover(sources.clone());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::recording());
             Screen::<WatchHost>::draw(menu, &mut f);
         })
     };
-    let pill_label = plx_platform::i18n::msg::watchlist_page_sort_filter();
+    let pill_label = ott_platform::i18n::msg::watchlist_page_sort_filter();
     step(&mut menu, ScreenEvent::Mount, ms);
     let back = InputEvent {
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
         at: Tick::default(),
-        source: plx_machine::machine::Source::Sdl,
+        source: ott_machine::machine::Source::Sdl,
     };
     for frame in 0..100 {
         if frame == 40 { step(&mut menu, ScreenEvent::Input(back.clone()), ms); }
@@ -434,7 +434,7 @@ fn the_menu_surface_is_glass_and_rows_and_draws_no_pill_of_its_own() {
 /// page can paint it.
 #[test]
 fn a_removed_tile_is_a_ghost_the_page_can_paint() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::cards::conformance::{CardHarness, Landing};
     let mut h = Harness::new(tiles(12));
     h.focus_index(2);
     assert!(h.screen.ghost_probe().0.is_empty());
@@ -454,7 +454,7 @@ fn a_removed_tile_is_a_ghost_the_page_can_paint() {
 /// paints none) fails here.
 #[test]
 fn a_removed_tile_is_drawn_while_it_fades() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::cards::conformance::{CardHarness, Landing};
     let mut h = Harness::new(tiles(12));
     h.focus_index(2);
     h.landing(Landing::RemoveFocused).unwrap();
@@ -471,8 +471,8 @@ fn a_removed_tile_is_drawn_while_it_fades() {
 /// on the OK frame.
 #[test]
 fn the_menu_lift_carries_a_removed_tile_ghost_above_the_dim() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::screen::Screen;
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::screen::Screen;
     type H = super::cards_harness::WatchHost;
     let mut h = Harness::new(tiles(12));
     h.focus_index(2);
@@ -494,7 +494,7 @@ fn the_menu_lift_carries_a_removed_tile_ghost_above_the_dim() {
 /// a cell past the rows is a skeleton that opens nothing.
 #[test]
 fn cells_past_the_loaded_tail_are_reserved_skeletons() {
-    use plx_ui::cards::CardSource;
+    use ott_ui::cards::CardSource;
     type H = super::cards_harness::WatchHost;
     let mut s = screen(100);
     s.input(WatchlistIn::List(ListState::Ready { total: 250 }));
@@ -516,9 +516,9 @@ fn cells_past_the_loaded_tail_are_reserved_skeletons() {
 /// position's row lands, focus moves to the title now in the cell it was on.
 #[test]
 fn a_reserved_cell_keeps_its_place_when_its_row_lands() {
-    use plx_ui::cards::conformance::{CardHarness, Nb};
-    use plx_ui::cards::CardSource;
-    use plx_ui::screen::{By, Dir};
+    use ott_ui::cards::conformance::{CardHarness, Nb};
+    use ott_ui::cards::CardSource;
+    use ott_ui::screen::{By, Dir};
     type H = super::cards_harness::WatchHost;
     let mut h = Harness::new(tiles(100));
     h.screen.input(WatchlistIn::List(ListState::Ready { total: 250 }));
@@ -574,7 +574,7 @@ fn the_page_clears_the_frame_under_a_flat_ground() {
 /// poster through one, and draws the skeleton when none is reachable.
 #[test]
 fn an_unmatched_title_gets_discover_art_only_through_a_reachable_server() {
-    let sid = plx_plex::plex::ServerId::from_raw(3);
+    let sid = ott_plex::plex::ServerId::from_raw(3);
     let mut unmatched = tile_in(0, TileState::ComingSoon);
     unmatched.row.thumb = "https://image.example/poster.jpg".into();
     let mut s = WatchlistScreen::new(vec![unmatched], WatchlistOptionsState::default());
@@ -606,7 +606,7 @@ fn a_failed_first_read_offers_try_again() {
     h.screen.input(WatchlistIn::List(ListState::Failed));
     assert_eq!(h.screen.readout(), Some(Readout::Unreachable));
     assert!(Readout::Unreachable.retries());
-    let (fx, _) = h.step_fx(plx_ui::screen::ScreenEvent::Activate(super::page::RETRY_ELEM));
+    let (fx, _) = h.step_fx(ott_ui::screen::ScreenEvent::Activate(super::page::RETRY_ELEM));
     assert_eq!(requests(fx), vec![WatchlistOut::Retry]);
 }
 
@@ -648,8 +648,8 @@ fn the_count_is_all_or_shown_of_total_and_absent_off_the_landed_list() {
 /// the tiles begin to move, so the number and the grid change together.
 #[test]
 fn a_remove_lowers_the_count_when_the_landing_starts() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::containers::modal::{set_veil, CLOSING_GONE};
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::containers::modal::{set_veil, CLOSING_GONE};
     let mut h = Harness::new(tiles(12));
     h.focus_index(2);
     assert_eq!(h.screen.count(), Some(Count::All(12)));
@@ -682,8 +682,8 @@ fn a_remove_lowers_the_count_when_the_landing_starts() {
 /// pre-Remove colours, and afterwards eases to the title that took the removed one's place.
 #[test]
 fn a_remove_holds_the_wash_target_until_the_landing_ends() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::containers::modal::set_veil;
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::containers::modal::set_veil;
     set_veil(0.0);
     let mut rows = tiles(12);
     for (i, t) in rows.iter_mut().enumerate() {
@@ -720,9 +720,9 @@ fn a_remove_holds_the_wash_target_until_the_landing_ends() {
 /// other ground keeps `AmbientWash::K`.
 #[test]
 fn the_ease_after_a_remove_is_about_half_the_ordinary_one() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::containers::modal::set_veil;
-    use plx_ui::widgets::PageGround;
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::containers::modal::set_veil;
+    use ott_ui::widgets::PageGround;
     set_veil(0.0);
     let mut rows = tiles(12);
     for (i, t) in rows.iter_mut().enumerate() {
@@ -786,8 +786,8 @@ fn the_ease_after_a_remove_is_about_half_the_ordinary_one() {
 /// it, so the count follows on the frame after, with the first step.
 #[test]
 fn an_unveiled_remove_lowers_the_count_with_its_first_step() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::containers::modal::set_veil;
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::containers::modal::set_veil;
     set_veil(0.0);
     let mut h = Harness::new(tiles(12));
     h.focus_index(2);
@@ -811,12 +811,12 @@ fn the_shape_follows_the_write_order() {
 /// the only frame anything moves on.
 #[test]
 fn a_remove_changes_nothing_on_the_grid_until_the_landing_starts() {
-    use plx_ui::cards::conformance::CardHarness;
-    use plx_ui::containers::modal::{set_veil, CLOSING_GONE};
+    use ott_ui::cards::conformance::CardHarness;
+    use ott_ui::containers::modal::{set_veil, CLOSING_GONE};
     let mut h = Harness::new(tiles(14));
     h.focus_index(2);
     h.run(60);
-    let before: Vec<(u32, plx_ui::Rect, f32)> =
+    let before: Vec<(u32, ott_ui::Rect, f32)> =
         h.cards().into_iter().map(|e| (e, h.drawn_rect(e, 1.0).unwrap(), h.scale(e).unwrap())).collect();
     let removed = h.focused().unwrap();
     // every word the frame draws and where: the focus caption (title and year line) among them
@@ -914,8 +914,8 @@ fn coloured(n: usize, bare: &[usize]) -> Vec<super::page::WatchTile> {
 /// after it, and eases to the new title once its colours arrive. Neutral is for a page that never had a key.
 #[test]
 fn a_remove_never_passes_the_wash_through_neutral() {
-    use plx_ui::cards::conformance::{CardHarness, Landing};
-    use plx_ui::containers::modal::set_veil;
+    use ott_ui::cards::conformance::{CardHarness, Landing};
+    use ott_ui::containers::modal::set_veil;
     set_veil(0.0);
     let flat = [theme::SURFACE_APP; 4];
     let mut h = Harness::new(coloured(12, &[3]));
@@ -944,8 +944,8 @@ fn a_remove_never_passes_the_wash_through_neutral() {
 /// as another title, one whose colours are not loaded. The wash follows the focused ELEMENT, not that index.
 #[test]
 fn a_filter_never_passes_the_wash_through_neutral_or_another_title() {
-    use plx_machine::machine::{EntryId, FocusKey};
-    use plx_ui::containers::modal::set_veil;
+    use ott_machine::machine::{EntryId, FocusKey};
+    use ott_ui::containers::modal::set_veil;
     set_veil(0.0);
     let flat = [theme::SURFACE_APP; 4];
     let mut h = Harness::new(coloured(9, &[]));
@@ -975,7 +975,7 @@ fn a_filter_never_passes_the_wash_through_neutral_or_another_title() {
 /// One row down: the first scrolled rest of the grid (a whole pitch, since a focused row rests at the
 /// first row's y), where the header has scrolled off.
 fn row_pitch() -> f32 {
-    plx_ui::consts::CARD_H + plx_ui::cards::LABEL_BAND_COLLAPSED + plx_ui::consts::UNDER_LABEL_AIR
+    ott_ui::consts::CARD_H + ott_ui::cards::LABEL_BAND_COLLAPSED + ott_ui::consts::UNDER_LABEL_AIR
 }
 
 /// **The grid is the Library's**: six 250 x 375 posters from x 96, 285 apart (the last column ends on
@@ -983,7 +983,7 @@ fn row_pitch() -> f32 {
 /// the next row a poster and the collapsed caption band (40 px of air) lower.
 #[test]
 fn the_grid_is_the_librarys_six_columns_at_pitch_285_from_y_244() {
-    use plx_ui::cards::conformance::CardHarness;
+    use ott_ui::cards::conformance::CardHarness;
     let h = Harness::new(tiles(8));
     let cards = h.cards();
     let rect = |i: usize| h.drawn_rect(cards[i], 1.0).expect("a drawn stop");
@@ -995,14 +995,14 @@ fn the_grid_is_the_librarys_six_columns_at_pitch_285_from_y_244() {
     }
     assert!((rect(5).x + rect(5).w - 1771.0).abs() < 0.01, "the last column ends on the row's right text edge");
     let second = rect(6);
-    assert_eq!((second.x, second.y), (96.0, 244.0 + 375.0 + plx_ui::cards::LABEL_BAND_COLLAPSED + plx_ui::consts::UNDER_LABEL_AIR));
+    assert_eq!((second.x, second.y), (96.0, 244.0 + 375.0 + ott_ui::cards::LABEL_BAND_COLLAPSED + ott_ui::consts::UNDER_LABEL_AIR));
 }
 
 /// **A scrolled page tucks the top chrome**, as the Library does: untucked at rest, fully tucked
 /// once the header has scrolled off. (It leaves no capsule behind: the next test.)
 #[test]
 fn the_top_chrome_tucks_once_the_header_has_scrolled_off() {
-    use plx_ui::screen::Screen;
+    use ott_ui::screen::Screen;
     let mut h = Harness::new(tiles(24));
     assert_eq!(Screen::<super::cards_harness::WatchHost>::chrome_tuck(&h.screen), 0.0, "at rest nothing is tucked");
     h.screen.jump_scroll(row_pitch());
@@ -1016,7 +1016,7 @@ fn the_top_chrome_tucks_once_the_header_has_scrolled_off() {
 /// UNFOCUSED poster of the row, whose cell carries no focus pop.
 #[test]
 fn a_focused_row_below_the_first_rests_with_its_posters_at_244() {
-    use plx_ui::cards::conformance::CardHarness;
+    use ott_ui::cards::conformance::CardHarness;
     let mut h = Harness::new(tiles(40));
     let cards = h.cards();
     let at = |h: &Harness, i: usize| h.drawn_rect(cards[i], 1.0).expect("a drawn stop");
@@ -1038,7 +1038,7 @@ fn a_focused_row_below_the_first_rests_with_its_posters_at_244() {
     h.run(300);
     let y = at(&h, last * 6).y;
     assert!(y > first_row_y + 0.5, "the last row of the list sits lower than the line, the end clamps: {y}");
-    assert!(y + plx_ui::consts::CARD_H <= plx_ui::consts::SCR_H - plx_ui::consts::MARGIN_Y + 0.5, "and it is whole above the foot margin: {y}");
+    assert!(y + ott_ui::consts::CARD_H <= ott_ui::consts::SCR_H - ott_ui::consts::MARGIN_Y + 0.5, "and it is whole above the foot margin: {y}");
     assert!(h.screen.scroll() < last as f32 * row_pitch(), "the end holds the scroll below the unclamped rest: {}", h.screen.scroll());
 }
 
@@ -1046,23 +1046,23 @@ fn a_focused_row_below_the_first_rests_with_its_posters_at_244() {
 /// restate: the chrome tucks and the 72 px fade of the ground takes the top edge, but no capsule
 /// (live glass at the board's x 96, y 54, 64 tall) and no "Watchlist 24" text stand over the rows.
 /// The Library draws the capsule only where its header names 2+ libraries; this page names none, so
-/// the one predicate (`plx_ui::scroll_chrome::capsule_shown`) says no here too.
+/// the one predicate (`ott_ui::scroll_chrome::capsule_shown`) says no here too.
 #[test]
 fn a_scrolled_watchlist_draws_the_top_fade_and_no_capsule() {
-    use plx_ui::scroll_capsule;
-    let _g = plx_base::testlock::serial();
+    use ott_ui::scroll_capsule;
+    let _g = ott_base::testlock::serial();
     let mut h = Harness::new(tiles(24));
     h.screen.jump_scroll(row_pitch());
     let paints = h.draw_paints();
-    let fade = |p: &std::rc::Rc<plx_gfx::gfx::backdrop::Paint>| {
+    let fade = |p: &std::rc::Rc<ott_gfx::gfx::backdrop::Paint>| {
         let r = p.placed();
-        p.kind() == "rect" && r[0] == 0.0 && r[2] == plx_ui::consts::SCR_W && r[3] == scroll_capsule::FADE_STEP && r[1] < scroll_capsule::FADE_H
+        p.kind() == "rect" && r[0] == 0.0 && r[2] == ott_ui::consts::SCR_W && r[3] == scroll_capsule::FADE_STEP && r[1] < scroll_capsule::FADE_H
     };
     assert_eq!(paints.iter().filter(|p| fade(p)).count(), (scroll_capsule::FADE_H / scroll_capsule::FADE_STEP) as usize,
         "the tucked page's top fade stays (its strips down to FADE_H, no deeper: no capsule): {} paints", paints.len());
     let capsule = paints.iter().filter(|p| p.kind() == "glass" && p.placed()[0] == scroll_capsule::X && p.placed()[1] == scroll_capsule::Y).count();
     assert_eq!(capsule, 0, "no capsule glass at the board's x 96, y 54");
-    let in_capsule_band = |r: &plx_ui::Rect| r.y >= scroll_capsule::Y - 1.0 && r.y + r.h <= scroll_capsule::Y + scroll_capsule::H + 1.0;
+    let in_capsule_band = |r: &ott_ui::Rect| r.y >= scroll_capsule::Y - 1.0 && r.y + r.h <= scroll_capsule::Y + scroll_capsule::H + 1.0;
     let texts = h.draw_texts();
     assert!(!texts.iter().any(|(t, r)| in_capsule_band(r) && (t == msg::watchlist_page_title() || t == "24")),
         "and no name or count in the capsule's band: {texts:?}");
@@ -1070,12 +1070,12 @@ fn a_scrolled_watchlist_draws_the_top_fade_and_no_capsule() {
 
 /// **No scrolled rest shows the header under the chrome.** Walking down to the second row rests the
 /// page a whole row down (the row at the first row's y, 244): the header row leaves with the top
-/// chrome on the handoff's clock (`plx_ui::scroll_chrome`), so by that first rest it has gone and the
+/// chrome on the handoff's clock (`ott_ui::scroll_chrome`), so by that first rest it has gone and the
 /// strip has tucked. Frame by frame it only ever fades out on the way down (monotone, in several
 /// frames, not cut), and it is the chrome's own alpha: the two are one value.
 #[test]
 fn a_scrolled_rest_leaves_no_header_under_the_chrome() {
-    use plx_ui::screen::Screen;
+    use ott_ui::screen::Screen;
     let mut h = Harness::new(tiles(24));
     assert_eq!(h.screen.head_alpha(), 1.0);
     h.focus_index(6);
@@ -1101,14 +1101,14 @@ fn a_scrolled_rest_leaves_no_header_under_the_chrome() {
 /// profile chip painted over the page title ("D ist"; design review F3, the Watchlist's up-move).
 /// On every frame the title is drawn at all (`head_alpha`, the alpha the row's draw wears, above 2%)
 /// its text box must not meet the profile chip as the chrome pass draws it that frame (the resting
-/// [`plx_ui::widgets::CHIP_FRAME`] lifted by the tuck, as `NavPresentation::chrome_rect` does) while
+/// [`ott_ui::widgets::CHIP_FRAME`] lifted by the tuck, as `NavPresentation::chrome_rect` does) while
 /// the chip is drawn; and the title arrives over more than a pop and is whole once the page is home.
 /// (The text census gives the title's place; the alpha is read from the page because the host
 /// harness's recording painter keeps no alpha: `draw_runs` without a discovery pass segfaults.)
 #[test]
 fn the_returning_chrome_never_draws_over_the_header_row_still_arriving() {
-    use plx_ui::screen::{chrome_lift, Screen};
-    let _g = plx_base::testlock::serial();
+    use ott_ui::screen::{chrome_lift, Screen};
+    let _g = ott_base::testlock::serial();
     let mut h = Harness::new(tiles(24));
     h.focus_index(6);
     h.run(240);
@@ -1120,8 +1120,8 @@ fn the_returning_chrome_never_draws_over_the_header_row_still_arriving() {
     for n in 0..120 {
         h.run(1);
         let tuck = tuck(&h);
-        let chip = plx_ui::widgets::CHIP_FRAME;
-        let chip = plx_ui::Rect { y: chip.y - chrome_lift(tuck), ..chip };
+        let chip = ott_ui::widgets::CHIP_FRAME;
+        let chip = ott_ui::Rect { y: chip.y - chrome_lift(tuck), ..chip };
         if tuck < 0.98 { chip_drawn += 1; }
         let alpha = h.screen.head_alpha();
         if alpha > 0.02 && alpha < 0.98 { arriving += 1; }
@@ -1141,7 +1141,7 @@ fn the_returning_chrome_never_draws_over_the_header_row_still_arriving() {
 /// **The header row is built once per key, not once per question.** The page asks for the row in its
 /// focus questions, its placement, its motion and its paint, many times a frame; it is built when
 /// the options, the narrowed count or the locale change and held otherwise, by the one rule the
-/// Library's and the Recommended page's rows are held by (`plx_ui::page_header::SharedRow`). A list
+/// Library's and the Recommended page's rows are held by (`ott_ui::page_header::SharedRow`). A list
 /// that grows or shrinks unfiltered changes nothing the row draws, so it builds nothing.
 #[test]
 fn the_header_row_is_built_once_per_key_not_once_per_question() {

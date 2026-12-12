@@ -2,7 +2,7 @@
 //! This consumes the existing playback identity and confirmed-start observation;
 //! it does not invent a live EPG successor or an independent playback clock.
 use super::*;
-use plx_data::metadata::{NowPlaying, OttNowPlaying};
+use ott_data::metadata::{NowPlaying, OttNowPlaying};
 
 fn same(left: &NowPlaying, right: &NowPlaying) -> bool {
     left.title == right.title
@@ -28,14 +28,14 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) -> bool {
     let Some(archive) = playing.archive.as_ref() else { return false; };
     let programme = archive.programme();
     let interval = archive.interval();
-    let observed_duration = plx_media::player::duration_ns().max(0) / 1_000_000;
+    let observed_duration = ott_media::player::duration_ns().max(0) / 1_000_000;
     let duration = if observed_duration > 0 { observed_duration } else {
         interval.end.checked_sub(interval.start).and_then(|seconds| seconds.checked_mul(1000))
             .filter(|milliseconds| *milliseconds > 0).unwrap_or(0)
     };
     let projection = OttNowPlaying {
         live: None,
-        archive: Some(plx_data::metadata::OttArchivePlaying {
+        archive: Some(ott_data::metadata::OttArchivePlaying {
             start_s: interval.start, end_s: interval.end,
         }),
         collection_label: playing.entry.title.clone(),
@@ -64,7 +64,7 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) -> bool {
     };
     runtime.programme_leaf = None;
     if !app.bridge.metadata_view().now_playing().is_some_and(|old| same(old, &now)) {
-        app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
+        app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
     }
     runtime.programme_metadata_generation = Some(app.bridge.metadata_mut().gen());
     true

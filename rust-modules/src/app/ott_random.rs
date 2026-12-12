@@ -36,7 +36,7 @@ pub(super) fn context(runtime: &Runtime, rows: &[OttRow]) -> Option<String> {
         favorites.then_some(&runtime.saved.favorites),
         favorites.then_some(&runtime.saved.profiles),
     ]);
-    Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
+    Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(&value).ok()?))
 }
 
 // A bounded rejection sampler avoids modulo bias. SplitMix64 is a local stream

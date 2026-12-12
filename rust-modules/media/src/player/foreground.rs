@@ -15,7 +15,7 @@ use super::lifecycle::{
     Flight, ForegroundClock, ForegroundEffect, ForegroundEvent, ForegroundInput, ForegroundLifecycle,
     ForegroundLoadStart, ForegroundLoadStatus, PrepareAnswer,
 };
-use plx_machine::machine::Handled;
+use ott_machine::machine::Handled;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ForegroundActivation {
@@ -179,7 +179,7 @@ pub fn drive_foreground<A: ForegroundActuator>(
     actuator: &mut A,
 ) -> ForegroundActivation {
     // The restoring Load's window create is a step of the foreground cycle (`window::CycleScope`).
-    let _cycle = plx_telemetry::telemetry::window::CycleScope::enter();
+    let _cycle = ott_telemetry::telemetry::window::CycleScope::enter();
     let run = run_foreground(lifecycle, ps, actuator, ForegroundEvent::Input(input));
     match run.handled {
         Handled::No => ForegroundActivation::Ordinary,
@@ -201,7 +201,7 @@ pub fn poll_foreground_flight<A: ForegroundActuator>(
 ) -> ForegroundActivation {
     // A restore whose Load waited for a flight starts it here, frames after `foreground_done`;
     // its exported-window create is still the foreground cycle's.
-    let _cycle = plx_telemetry::telemetry::window::CycleScope::enter();
+    let _cycle = ott_telemetry::telemetry::window::CycleScope::enter();
     let Some((flight, id)) = lifecycle.pending_flight() else {
         return ForegroundActivation::Handled;
     };

@@ -20,13 +20,13 @@ fn pinned_error() -> (App, QueuePin) {
             .encode()
             .unwrap(),
     );
-    plx_media::route::refuse_for_test(
+    ott_media::route::refuse_for_test(
         &mut app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     assert_eq!(
-        plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Error
+        ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Error
     );
     assert!(
         transient::kiosk_queue(app.ott.as_ref().unwrap(), &app).is_err(),
@@ -55,7 +55,7 @@ fn read_status(app: &mut App) -> Value {
 
 #[test]
 fn kiosk_status_reports_current_plex_error_health_without_recapturing_or_retrying() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, pin) = pinned_error();
     let runtime = app.ott.as_ref().unwrap();
@@ -66,7 +66,7 @@ fn kiosk_status_reports_current_plex_error_health_without_recapturing_or_retryin
     let before_saved = saved_value(&app);
     let before_queue = queue_value(&app);
     let before_saving = runtime.saving;
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
 
     let reply = read_status(&mut app);
 
@@ -88,7 +88,7 @@ fn kiosk_status_reports_current_plex_error_health_without_recapturing_or_retryin
     assert_eq!(runtime.saving, before_saving);
     assert!(runtime.resolver_next.is_none());
     assert!(runtime.play_target.is_none());
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
     assert_eq!(
         runtime.playing.as_ref().unwrap().identity.as_ref(),
         Some(&pin.current_identity)
@@ -98,18 +98,18 @@ fn kiosk_status_reports_current_plex_error_health_without_recapturing_or_retryin
 
 fn assert_unavailable(app: &mut App) {
     let before_saved = saved_value(app);
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     assert!(transient::kiosk_queue(app.ott.as_ref().unwrap(), app).is_err());
     let reply = read_status(app);
     assert_eq!(reply["status"], "rejected");
     assert!(reply["data"]["media"].is_null());
     assert_eq!(saved_value(app), before_saved);
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
 }
 
 #[test]
 fn kiosk_error_status_rejects_an_explicitly_stopped_plex_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, _) = pinned_error();
     let runtime = app.ott.as_mut().unwrap();
@@ -124,7 +124,7 @@ fn kiosk_error_status_rejects_an_explicitly_stopped_plex_queue() {
 
 #[test]
 fn kiosk_error_status_rejects_a_replaced_plex_profile_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, _) = pinned_error();
     app.ott.as_mut().unwrap().saved.profiles.profiles.iter_mut()
@@ -136,7 +136,7 @@ fn kiosk_error_status_rejects_a_replaced_plex_profile_source() {
 
 #[test]
 fn kiosk_error_status_requires_the_exact_persisted_queue_order() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, mut pin) = pinned_error();
     pin.entries.reverse();
@@ -149,7 +149,7 @@ fn kiosk_error_status_requires_the_exact_persisted_queue_order() {
 
 #[test]
 fn kiosk_error_status_rejects_an_incomplete_accepted_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, _) = pinned_error();
     app.ott.as_mut().unwrap().catalog_complete = false;

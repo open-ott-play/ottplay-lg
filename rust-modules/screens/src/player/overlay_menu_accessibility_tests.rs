@@ -12,7 +12,7 @@ fn offer(fixture: &mut Fixture, action: Action) {
 
 #[test]
 fn accessibility_actions_use_the_same_pending_request_and_refusal_path() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for action in [Action::Chapters, Action::FromBeginning, Action::GoToDetail] {
         let mut f = Fixture::new(); offer(&mut f, action);
         let out = f.step(ScreenEvent::Activate(action.key()), ENTRY);
@@ -33,7 +33,7 @@ fn accessibility_actions_use_the_same_pending_request_and_refusal_path() {
 
 #[test]
 fn stale_accessibility_activation_cannot_borrow_a_new_source_or_removed_capability() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for action in [Action::Chapters, Action::FromBeginning, Action::GoToDetail] {
         for refusal in 0..3 {
             let mut f = Fixture::new(); offer(&mut f, action);
@@ -41,8 +41,8 @@ fn stale_accessibility_activation_cannot_borrow_a_new_source_or_removed_capabili
             let owner = if refusal == 2 { EntryId(99) } else { ENTRY };
             match refusal {
                 0 => f.offer.as_mut().unwrap().actions = Caps::default(),
-                1 => plx_media::route::install_plex_playback_for_test(&mut f.ps,
-                    plx_plex::plex::ServerId::from_raw(0), "replacement"),
+                1 => ott_media::route::install_plex_playback_for_test(&mut f.ps,
+                    ott_plex::plex::ServerId::from_raw(0), "replacement"),
                 _ => {},
             }
             let out = f.step(ScreenEvent::Activate(action.key()), owner);

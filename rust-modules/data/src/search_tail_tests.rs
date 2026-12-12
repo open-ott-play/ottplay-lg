@@ -2,7 +2,7 @@
 
 use super::tail::{Io, Lane, TvMap};
 use super::*;
-use plx_plex::plex::{MediaContainer, Metadata, PageReq, SearchKind, SearchResult, Tag};
+use ott_plex::plex::{MediaContainer, Metadata, PageReq, SearchKind, SearchResult, Tag};
 
 fn sid() -> ServerId { ServerId::from_raw(0) }
 

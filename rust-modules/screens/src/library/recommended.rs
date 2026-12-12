@@ -24,28 +24,28 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use plx_data::browse::section_hubs::Shelf as HubShelf;
-use plx_data::browse::SecKind;
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_machine::machine::{
+use ott_data::browse::section_hubs::Shelf as HubShelf;
+use ott_data::browse::SecKind;
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind,
     InstanceId, Key, LogicalState, Machine, MachineId,
 };
-use plx_machine::present::Provenance;
-use plx_ui::cards::{self as ui_cards, CardSource, RowStyle, SectionFrame, Tile};
-use plx_ui::consts::{CARD_DY, CARD_H, K_SCROLL, MARGIN_X, MARGIN_Y, SCR_H, SCR_W, TITLE_DY, UNDER_LABEL_AIR};
-use plx_ui::frame::Budget;
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_ui::cards::{self as ui_cards, CardSource, RowStyle, SectionFrame, Tile};
+use ott_ui::consts::{CARD_DY, CARD_H, K_SCROLL, MARGIN_X, MARGIN_Y, SCR_H, SCR_W, TITLE_DY, UNDER_LABEL_AIR};
+use ott_ui::frame::Budget;
+use ott_ui::screen::{
     At, DrawFrame, ElemKind, Enter, FocusTarget, Focusable,
     GroupSpec, Link, Placed, RenderStrategy, Screen, ScreenEvent, Step, Dir, By,
 };
-use plx_ui::page_regions::{Arrival, BackStep, PageRegions};
-use plx_ui::page_header::{HeaderFocus, HeaderRow, PageHeader, PageHeaderSpec, Slot};
-use plx_ui::breadcrumb::Crumb;
-use plx_ui::widgets::Art;
-use plx_ui::xfade::Xfade;
-use plx_ui::{on_axis, Env, Rect, Spring, View};
+use ott_ui::page_regions::{Arrival, BackStep, PageRegions};
+use ott_ui::page_header::{HeaderFocus, HeaderRow, PageHeader, PageHeaderSpec, Slot};
+use ott_ui::breadcrumb::Crumb;
+use ott_ui::widgets::Art;
+use ott_ui::xfade::Xfade;
+use ott_ui::{on_axis, Env, Rect, Spring, View};
 
 use super::identity::{KeyRegion, KeyRegistry};
 use super::row_group;
@@ -56,16 +56,16 @@ use crate::registry::{
 };
 
 /// Where the page's title stands: the same top the library's header row has.
-const CONTENT_TOP: f32 = plx_ui::page_header::TOP;
+const CONTENT_TOP: f32 = ott_ui::page_header::TOP;
 /// The run's start under [`CONTENT_TOP`]: the first shelf's HEADING (drawn [`TITLE_DY`] above its
 /// row's origin) starts on the grid's content line, y 244 (`page_header::BLOCK_H` under the header
 /// row's top), clear of the title row's 148..204 and the air under it; the origin, and the cards
 /// under it, follow the heading.
-const HEAD_H: f32 = plx_ui::page_header::BLOCK_H + TITLE_DY;
+const HEAD_H: f32 = ott_ui::page_header::BLOCK_H + TITLE_DY;
 /// Rows PageUp / PageDown move focus by.
 const PAGE_ROWS: usize = 2;
 /// The strip group the page's first row links up to (the shared top bar).
-const STRIP: GroupId = plx_ui::containers::tabs::STRIP;
+const STRIP: GroupId = ott_ui::containers::tabs::STRIP;
 
 /// The crumb's root link ("Movies"): the page's one control above the rows, a fixed element and
 /// group of its own (the same element the Collections page's crumb root has on the library page).
@@ -125,7 +125,7 @@ struct Basis {
     query: u32,
     /// The window's cards, each as the identity its key was minted from (an empty `rk` is a
     /// placeholder). Empty for a row the store gave its cards up to.
-    items: Vec<(plx_plex::plex::ServerId, String)>,
+    items: Vec<(ott_plex::plex::ServerId, String)>,
 }
 
 impl Basis {
@@ -176,7 +176,7 @@ pub struct RecommendedScreen {
     section: Option<LibrarySectionIdentity>,
     epoch: Option<u32>,
     query: Option<u32>,
-    shelf_publication: Option<(plx_data::browse::section_hubs::HubsId, u64)>,
+    shelf_publication: Option<(ott_data::browse::section_hubs::HubsId, u64)>,
     /// The rows stacked for the live pitches and for the pitches the springs are heading to.
     /// Derived from `shelves` and refilled by every `relayout`; not canon.
     pub(super) run: ShelfRun,
@@ -189,9 +189,9 @@ pub struct RecommendedScreen {
     pub(super) initial: bool,
     readout: Readout,
     live: bool,
-    ground: plx_ui::widgets::PageGround,
+    ground: ott_ui::widgets::PageGround,
     ground_seeded: bool,
-    /// **The shelves' arrival** (`plx_ui::xfade`, the cross-fade the Library's `page_fade` and
+    /// **The shelves' arrival** (`ott_ui::xfade`, the cross-fade the Library's `page_fade` and
     /// Search's results are on): a page opened before its first publication has nothing on screen
     /// to dissolve, so it is mounted dark ([`Xfade::mount`]) and the rows that land fade in. A page
     /// whose hubs were already published never mounts it: its arrival is the route dip's. Draws
@@ -202,14 +202,14 @@ pub struct RecommendedScreen {
     sweep_down: bool,
     /// The crumb row's pills (the focus capsule, the selection plate under "Recommended") and its
     /// focus pop: the shared `PageHeader` motion, held by the page that wears the row.
-    header_capsules: plx_ui::widgets::TabStrip,
-    header_pop: plx_ui::widgets::CtlPop<1>,
+    header_capsules: ott_ui::widgets::TabStrip,
+    header_pop: ott_ui::widgets::CtlPop<1>,
     /// The crumb row itself, held by the one rule every header row is held by
-    /// (`plx_ui::page_header::SharedRow`): built when the library's name, the kind or the locale
+    /// (`ott_ui::page_header::SharedRow`): built when the library's name, the kind or the locale
     /// changes, not per question. Derived from the store's directory; not canon.
-    header_row: plx_ui::page_header::SharedRow<HeaderRow>,
+    header_row: ott_ui::page_header::SharedRow<HeaderRow>,
     /// The standing "Hold OK for options" hint over a card. Paint-only.
-    hold_hint: plx_ui::hold_hint::HoldHint,
+    hold_hint: ott_ui::hold_hint::HoldHint,
     /// The page was remounted over a memory (`restore`): its keys are the memory's, so no row can
     /// be taken to hold keys the registry has. The next build registers every row again.
     rows_stale: bool,
@@ -266,7 +266,7 @@ impl ShelfRun {
     }
 
     pub(super) fn pitch(&self, index: usize) -> f32 {
-        self.pitches.get(index).copied().unwrap_or(plx_ui::consts::ROW_PITCH)
+        self.pitches.get(index).copied().unwrap_or(ott_ui::consts::ROW_PITCH)
     }
 
     pub(super) fn height(&self) -> f32 { self.tops.last().copied().unwrap_or(0.0) }
@@ -301,7 +301,7 @@ fn hub_cards(entry: EntryId, landscape: bool) -> ui_cards::Shelf {
 
 /// The panel the rows' cards are placed and hit-tested in: everything under the top bar.
 fn content_clip() -> Rect {
-    Rect::new(0.0, plx_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - plx_ui::widgets::TOP_BAR_BOTTOM)
+    Rect::new(0.0, ott_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - ott_ui::widgets::TOP_BAR_BOTTOM)
 }
 
 fn row_on_screen(origin: f32, pitch: f32) -> bool {
@@ -335,8 +335,8 @@ pub(super) fn focused_row(rows: &[Row], elem: u32, last_place: Option<(GroupId, 
 /// Is the row run final? `Fetching` (the first answer is still inside its bounded first-paint
 /// window) and `Staged` (an answer held until the page may move) both mean the rows are about to
 /// change. A publication with no identity has no section behind it and nothing to wait for.
-fn settled(hubs: plx_data::stores::browse::HubsView<'_>) -> bool {
-    hubs.id().is_none() || hubs.publication() == plx_data::browse::section_hubs::Publication::Committed
+fn settled(hubs: ott_data::stores::browse::HubsView<'_>) -> bool {
+    hubs.id().is_none() || hubs.publication() == ott_data::browse::section_hubs::Publication::Committed
 }
 
 // ---- construction, sync -----------------------------------------------------------------------
@@ -349,10 +349,10 @@ impl RecommendedScreen {
             run: ShelfRun::default(), target_run: ShelfRun::default(),
             scroll: Spring::at(0.0), scroll_target: 0.0, restore_scroll: None, viewports: Vec::new(),
             initial: true, readout: Readout::Loading, live: true,
-            ground: plx_ui::widgets::PageGround::new(), ground_seeded: false, fade: Xfade::new(), sweep_down: true,
-            header_capsules: plx_ui::widgets::TabStrip::new(), header_pop: plx_ui::widgets::CtlPop::new(),
-            header_row: plx_ui::page_header::SharedRow::new(),
-            hold_hint: plx_ui::hold_hint::HoldHint::new(),
+            ground: ott_ui::widgets::PageGround::new(), ground_seeded: false, fade: Xfade::new(), sweep_down: true,
+            header_capsules: ott_ui::widgets::TabStrip::new(), header_pop: ott_ui::widgets::CtlPop::new(),
+            header_row: ott_ui::page_header::SharedRow::new(),
+            hold_hint: ott_ui::hold_hint::HoldHint::new(),
             hold_sent: None, rows_stale: false,
             #[cfg(test)] shelf_visits: std::cell::Cell::new(0),
         }
@@ -559,7 +559,7 @@ impl RecommendedScreen {
         self.scroll_target = self.scroll_target.clamp(0.0, max_scroll(&self.target_run));
     }
 
-    /// **This page's column** (`plx_ui::page_regions`): the crumb's root as the header, then one
+    /// **This page's column** (`ott_ui::page_regions`): the crumb's root as the header, then one
     /// continuous document, a linked heading being its own block directly above its cards, so Up
     /// from a card reaches the heading and Down returns to the remembered card. The page seats its
     /// first row on arrival and BACK pops to the Library; it does not walk the header.
@@ -650,7 +650,7 @@ impl RecommendedScreen {
     // ---- reads ------------------------------------------------------------------------------
 
     /// The card focus stands on, if it is a published item.
-    pub fn focused_item<'a, H: LibraryLike>(&self, focus: Option<FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a plx_data::pms::PmsMovie> {
+    pub fn focused_item<'a, H: LibraryLike>(&self, focus: Option<FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a ott_data::pms::PmsMovie> {
         let key = focus.filter(|key| key.entry == self.entry)?;
         let (row, col) = self.cell_of(key.elem)?;
         H::section_hubs(cx).shelves().get(row)?.items.get(col)
@@ -680,7 +680,7 @@ impl RecommendedScreen {
         let region = match elem {
             Some(elem) if self.shelves.iter().any(|row| row.heading_elem() == Some(elem)) => "heading",
             Some(CRUMB_ELEM) => "crumb",
-            Some(elem) if elem >= plx_ui::dispatch::STRIP_BASE => "strip",
+            Some(elem) if elem >= ott_ui::dispatch::STRIP_BASE => "strip",
             Some(_) => "library",
             None => "none",
         };
@@ -730,14 +730,14 @@ impl RecommendedScreen {
 
     /// The two screen-specific answers the hold hint needs (`ui::hold_hint`, "Adopting it"): the
     /// CARD focus rests on, one whose hold opens an item menu, and whether it has arrived.
-    fn hint_input<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> plx_ui::hold_hint::HintInput {
-        let none = plx_ui::hold_hint::HintInput::default();
+    fn hint_input<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> ott_ui::hold_hint::HintInput {
+        let none = ott_ui::hold_hint::HintInput::default();
         if !self.hold_hint.wants_input(cx.press.held_ms.is_some()) { return none; }
         let Some(key) = cx.focus.current.filter(|key| key.entry == self.entry) else { return none };
         if self.focused_item(Some(key), cx).is_none_or(|item| !crate::registry::item_has_menu(item)) { return none; }
         let Some(drawn) = <Self as Focusable<H>>::place(self, &key.elem, cx, At::Drawn) else { return none };
         let still = (self.scroll.pos - self.scroll_target).abs() < 0.5 && self.scroll.vel.abs() < 0.5;
-        plx_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
+        ott_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
     }
 
     // ---- events -----------------------------------------------------------------------------
@@ -758,7 +758,7 @@ impl RecommendedScreen {
     /// an image hides them and keeps the dip's picture standing for half a second.
     fn shelves_on<H: LibraryLike>(&mut self, ev: &ScreenEvent<H>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         let hubs = H::section_hubs(cx);
-        let unseen = self.fade.is_arriving() || plx_ui::containers::transition::page_image_held();
+        let unseen = self.fade.is_arriving() || ott_ui::containers::transition::page_image_held();
         let focus = cx.focus.current.filter(|key| key.entry == self.entry).map(|key| key.elem);
         let ticking = matches!(ev, ScreenEvent::Tick(_));
         let mut asks = Vec::new();
@@ -844,7 +844,7 @@ impl RecommendedScreen {
             }
         } else if let Some(top) = self.header(cx).focus(self.entry, CRUMB_GROUP, (self.scroll.pos, self.scroll_target), content_clip()).reveal(key.elem) {
             self.scroll_target = top;
-        } else if key.elem >= plx_ui::dispatch::STRIP_BASE {
+        } else if key.elem >= ott_ui::dispatch::STRIP_BASE {
             self.scroll_target = 0.0;
         }
         self.relayout(Some(key));
@@ -867,13 +867,13 @@ impl RecommendedScreen {
             let from_deck = self.from_deck(elem, cx);
             let req = if held {
                 LibraryReq::ItemMenu { sid: item.sid, rk: item.rk.clone(), from_deck }
-            } else if from_deck && plx_media::route::deck_press().press_plays() {
-                LibraryReq::Play { sid: item.sid, rk: item.rk.clone(), resume_ns: plx_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000) }
+            } else if from_deck && ott_media::route::deck_press().press_plays() {
+                LibraryReq::Play { sid: item.sid, rk: item.rk.clone(), resume_ns: ott_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000) }
             } else { LibraryReq::Detail { sid: item.sid, rk: item.rk.clone(), from_deck } };
             fx.push(Fx::App(AppFx::Library(req)));
             return Handled::Yes;
         }
-        use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
+        use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
         use crate::registry::HomeTab;
         let req = match elem {
             TAB_KEY_HOME => Some(LibraryReq::Tab(HomeTab::Home)),
@@ -916,8 +916,8 @@ impl RecommendedScreen {
                     self.sweep_down = true;
                 }
                 fx.push(Fx::Deliver(MachineId::Instance(self.instance), Delivery::Screen(
-                    ScreenEvent::Input(plx_machine::machine::InputEvent {
-                        at: cx.tick, source: plx_machine::machine::Source::Script,
+                    ScreenEvent::Input(ott_machine::machine::InputEvent {
+                        at: cx.tick, source: ott_machine::machine::Source::Script,
                         kind: InputKind::Key { key: if self.sweep_down { Key::Down } else { Key::Up },
                             sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
                     }))));
@@ -958,7 +958,7 @@ impl RecommendedScreen {
                         .or_else(|| (!self.ground_seeded).then(|| H::section_hubs(cx).shelves().first()
                             .and_then(|shelf| shelf.items.first()).filter(|item| item.has_blur).map(|item| item.blur)).flatten());
                     self.ground_seeded |= colours.is_some();
-                    self.ground.key(colours, plx_ui::widgets::PageGround::CARD_W, dt);
+                    self.ground.key(colours, ott_ui::widgets::PageGround::CARD_W, dt);
                     self.header(cx).step(self.entry, focused, &mut self.header_capsules, &mut self.header_pop, dt);
                     // A row at exact rest is a fixed point of its tick, so a page of hundreds of
                     // them costs a lookup each, not a spring step.
@@ -1014,7 +1014,7 @@ impl RecommendedScreen {
                     return Handled::Yes;
                 }
                 if let InputKind::Key { sym, wcode, edge: Edge::Down, .. } = input.kind {
-                    if let Some(dir) = plx_ui::consts::page_dir(sym, wcode) {
+                    if let Some(dir) = ott_ui::consts::page_dir(sym, wcode) {
                         return self.page(dir, cx, fx);
                     }
                 }
@@ -1084,10 +1084,10 @@ impl RecommendedScreen {
     }
 
     /// The linked heading of row `index`, over the published hub's own title.
-    fn heading_widget<'a, H: LibraryLike>(&self, index: usize, cx: &Cx<'a, H>) -> Option<plx_ui::linked_heading::LinkedHeading<'a>> {
+    fn heading_widget<'a, H: LibraryLike>(&self, index: usize, cx: &Cx<'a, H>) -> Option<ott_ui::linked_heading::LinkedHeading<'a>> {
         self.shelves.get(index)?.heading?;
         let shelf = H::section_hubs(cx).shelves().get(index)?;
-        Some(plx_ui::linked_heading::LinkedHeading::heading(&shelf.title, "").total(shelf.total)
+        Some(ott_ui::linked_heading::LinkedHeading::heading(&shelf.title, "").total(shelf.total)
             .bounded(SCR_W - 2.0 * MARGIN_X))
     }
 
@@ -1112,10 +1112,10 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
                 shelf_y(&self.target_run, index, self.scroll_target) + CARD_DY, SCR_W - 2.0 * MARGIN_X, row_style(row).h), ElemKind::Card);
             if let Some((group, elem)) = row.heading {
                 if let Some(rect) = self.heading_rect(index, cx, At::SpringTarget) {
-                    out.push(plx_ui::linked_heading::group_spec(group, rect));
+                    out.push(ott_ui::linked_heading::group_spec(group, rect));
                 }
                 // DOWN from the heading returns to the card this row remembered.
-                shelf.seat = plx_ui::linked_heading::shelf_seat(&cx.focus, elem, row.group, shelf.seat);
+                shelf.seat = ott_ui::linked_heading::shelf_seat(&cx.focus, elem, row.group, shelf.seat);
             }
             out.push(shelf);
         }
@@ -1129,7 +1129,7 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
     }
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, cx: &Cx<'_, H>) -> Step<u32> {
         if key.elem == CRUMB_ELEM { return self.header_focus(&self.header(cx)).neighbour(key, dir); }
-        plx_ui::page_regions::row_neighbour(self.entry, &self.row_elems(self.group_of(&key.elem, cx)), key, dir)
+        ott_ui::page_regions::row_neighbour(self.entry, &self.row_elems(self.group_of(&key.elem, cx)), key, dir)
     }
     fn place(&self, elem: &u32, cx: &Cx<'_, H>, at: At) -> Option<Placed> {
         let rect = if *elem == CRUMB_ELEM {
@@ -1150,7 +1150,7 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
             if let Some(elem) = elems.get(index.min(elems.len().saturating_sub(1))) { return self.key(*elem); }
         }
         self.first_group().and_then(|group| self.row_elems(Some(group)).first().copied()).map(|elem| self.key(elem))
-            .unwrap_or_else(|| self.key(plx_ui::dispatch::STRIP_BASE))
+            .unwrap_or_else(|| self.key(ott_ui::dispatch::STRIP_BASE))
     }
     fn seat(&self, group: GroupId, from: Placed, cx: &Cx<'_, H>) -> FocusKey<u32> {
         if group == CRUMB_GROUP { return self.header_focus(&self.header(cx)).seat(from); }
@@ -1158,7 +1158,7 @@ impl<H: LibraryLike> Focusable<H> for RecommendedScreen {
         let elem = elems.iter().filter_map(|elem| self.place(elem, cx, At::SpringTarget)
             .map(|placed| (*elem, (placed.rect.cx() - from.rect.cx()).abs())))
             .min_by(|a, b| a.1.total_cmp(&b.1)).map(|(elem, _)| elem)
-            .unwrap_or(plx_ui::dispatch::STRIP_BASE);
+            .unwrap_or(ott_ui::dispatch::STRIP_BASE);
         self.key(elem)
     }
 }
@@ -1176,7 +1176,7 @@ impl RecommendedScreen {
 
     /// The painter the rows (their headings and their cards) and the Empty status caption are drawn
     /// through: the page's alpha under the shelves' own dissolve.
-    fn shelf_painter<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>) -> plx_ui::Painter {
+    fn shelf_painter<H: LibraryLike>(&self, f: &DrawFrame<'_, '_, H>) -> ott_ui::Painter {
         f.painter.alpha(f.page_alpha * self.fade.alpha())
     }
 
@@ -1189,7 +1189,7 @@ impl RecommendedScreen {
         self.header_row.get(self.header_key(cx), || {
             let crumb = Crumb::new(
                 super::collections_page::root_label(Self::library_title(cx), self.kind),
-                plx_platform::i18n::msg::library_header_recommended());
+                ott_platform::i18n::msg::library_header_recommended());
             let page = PageHeader::new(PageHeaderSpec { crumb: Some(crumb), ..Default::default() }, &[], cx.measure);
             let layout = page.layout(SCR_W, cx.measure);
             let root = layout.items.iter().position(|item| item.slot == Slot::CrumbRoot).unwrap_or(0);
@@ -1202,7 +1202,7 @@ impl RecommendedScreen {
     fn header_key<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> u64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (std::ptr::from_ref(plx_platform::i18n::current()) as usize).hash(&mut h);
+        (std::ptr::from_ref(ott_platform::i18n::current()) as usize).hash(&mut h);
         Self::library_title(cx).hash(&mut h);
         matches!(self.kind, SecKind::Movie).hash(&mut h);
         h.finish()
@@ -1225,17 +1225,17 @@ impl RecommendedScreen {
     }
 
     fn draw_page<H: LibraryLike>(&mut self, f: &mut DrawFrame<'_, '_, H>) {
-        plx_ui::profile::phase("rc.clear", || {
+        ott_ui::profile::phase("rc.clear", || {
             {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         });
-        plx_ui::profile::phase("rc.ground", || self.ground.draw(f.painter.alpha(f.page_alpha), Rect::FULL));
+        ott_ui::profile::phase("rc.ground", || self.ground.draw(f.painter.alpha(f.page_alpha), Rect::FULL));
         let p = self.shelf_painter(f);
         let env = Env::inert();
         self.draw_title(f);
-        plx_ui::profile::phase("rc.rows", || {
+        ott_ui::profile::phase("rc.rows", || {
             for index in self.shelf_window() {
                 #[cfg(test)] self.shelf_visits.set(self.shelf_visits.get() + 1);
                 let Some(row) = self.shelves.get(index) else { continue };
@@ -1254,13 +1254,13 @@ impl RecommendedScreen {
         });
         match self.readout {
             Readout::Loading => {
-                plx_ui::placeholder::note(f.painter, plx_ui::placeholder::Reason::LibrarySpinner, "");
-                plx_ui::widgets::Spinner::new(SCR_W * 0.5, SCR_H * 0.52, 26.0).phase(f.cx.tick.ms).draw(&env, f.painter.alpha(f.page_alpha));
+                ott_ui::placeholder::note(f.painter, ott_ui::placeholder::Reason::LibrarySpinner, "");
+                ott_ui::widgets::Spinner::new(SCR_W * 0.5, SCR_H * 0.52, 26.0).phase(f.cx.tick.ms).draw(&env, f.painter.alpha(f.page_alpha));
             }
             Readout::Empty => {
-                let caption = std::ffi::CString::new(plx_platform::i18n::msg::recommended_page_empty()).unwrap_or_default();
-                let frame = Rect::new(MARGIN_X, CONTENT_TOP + plx_ui::page_header::BLOCK_H, SCR_W - 2.0 * MARGIN_X, SCR_H - (CONTENT_TOP + plx_ui::page_header::BLOCK_H) - MARGIN_Y);
-                plx_ui::widgets::StatusOverlay::new(frame, &caption, plx_ui::widgets::StatusKind::Empty)
+                let caption = std::ffi::CString::new(ott_platform::i18n::msg::recommended_page_empty()).unwrap_or_default();
+                let frame = Rect::new(MARGIN_X, CONTENT_TOP + ott_ui::page_header::BLOCK_H, SCR_W - 2.0 * MARGIN_X, SCR_H - (CONTENT_TOP + ott_ui::page_header::BLOCK_H) - MARGIN_Y);
+                ott_ui::widgets::StatusOverlay::new(frame, &caption, ott_ui::widgets::StatusKind::Empty)
                     .phase(f.cx.tick.ms).draw_measured(&env, p, f.cx.measure);
             }
             Readout::Rows => {}
@@ -1301,10 +1301,10 @@ impl RecommendedScreen {
 }
 
 impl<H: LibraryLike> Screen<H> for RecommendedScreen {
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let item = self.focused_item(focus, cx)?;
         let placed = focus.zip(at).and_then(|(key, at)| Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
     fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<FocusKey<u32>>) {
         RecommendedScreen::redraw_focused::<H>(self, f, focus)
@@ -1323,7 +1323,7 @@ impl<H: LibraryLike> Screen<H> for RecommendedScreen {
         // The column: bar, crumb, then the rows (a linked heading above its cards).
         self.with_regions(|regions| regions.links(out));
     }
-    fn holds_arrival(&self, dir: plx_ui::screen::Dir) -> bool {
+    fn holds_arrival(&self, dir: ott_ui::screen::Dir) -> bool {
         self.with_regions(|regions| regions.holds(dir))
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> { Some(self) }
@@ -1374,16 +1374,16 @@ pub(super) struct HubSrc<'a> {
     pub(super) elems: &'a [u32],
     /// `None` while the page still names a hub the store has not published (a frame between a
     /// store change and the next `sync`): its cards draw nothing.
-    pub(super) shelf: Option<&'a plx_data::browse::section_hubs::Shelf>,
+    pub(super) shelf: Option<&'a ott_data::browse::section_hubs::Shelf>,
     /// Focus is near the row's trailing edge on a visible row: only then does the row ask for more.
     pub(super) paging: bool,
 }
 
 impl HubSrc<'_> {
-    fn item(&self, i: usize) -> Option<&plx_data::pms::PmsMovie> { self.shelf?.items.get(i) }
+    fn item(&self, i: usize) -> Option<&ott_data::pms::PmsMovie> { self.shelf?.items.get(i) }
 }
 
-impl<H: plx_machine::machine::Host<Elem = u32>> CardSource<H> for HubSrc<'_> {
+impl<H: ott_machine::machine::Host<Elem = u32>> CardSource<H> for HubSrc<'_> {
     fn len(&self) -> usize { self.elems.len() }
     /// The card's place in the hub's listing (`positions` can skip what the window drops).
     fn global(&self, i: usize) -> usize {
@@ -1412,16 +1412,16 @@ impl<H: plx_machine::machine::Host<Elem = u32>> CardSource<H> for HubSrc<'_> {
     }
     /// A landscape row's episode still carries its show line, and the Continue Watching deck its
     /// play mark when a press plays.
-    fn overlay(&self, p: plx_ui::Painter, i: usize, tile: &Tile, measure: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, p: ott_ui::Painter, i: usize, tile: &Tile, measure: &dyn ott_machine::machine::Measure) {
         let (Some(shelf), Some(item)) = (self.shelf, self.item(i)) else { return };
         if shelf.landscape {
-            plx_ui::widgets::still_overlay(p, &tile_facts::of(item), tile.rect, tile.radius,
-                shelf.is_continue && plx_media::route::deck_press().press_plays(), measure);
+            ott_ui::widgets::still_overlay(p, &tile_facts::of(item), tile.rect, tile.radius,
+                shelf.is_continue && ott_media::route::deck_press().press_plays(), measure);
         }
     }
 }
 
-pub(super) fn shelf_label(shelf: &plx_data::browse::section_hubs::Shelf, col: usize) -> ui_cards::TileLabel {
+pub(super) fn shelf_label(shelf: &ott_data::browse::section_hubs::Shelf, col: usize) -> ui_cards::TileLabel {
     let Some(item) = shelf.items.get(col) else { return ui_cards::TileLabel::default() };
     if shelf.landscape { return crate::registry::captions::still_label(item, shelf.is_continue, ""); }
     crate::registry::captions::shelf_label(&crate::registry::captions::policy(), item, shelf.is_continue)

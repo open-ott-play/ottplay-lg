@@ -28,33 +28,33 @@ mod identity_tests;
 #[cfg(test)]
 mod placeholder_tests;
 
-use plx_data::metadata::{Detail, Extra, Spot};
+use ott_data::metadata::{Detail, Extra, Spot};
 use crate::registry::{key_cap, unlive_excess, EvictOrder, PlayIntent};
-use plx_plex::plex::ServerId;
-use plx_data::stores::metadata::MetadataCmd;
-use plx_data::stores::viewstate::ViewStateCmd;
-use plx_data::stores::{StoreCmd, StoreId};
-use plx_ui::hstack::{Flow, Item};
-use plx_ui::cards as ui_cards;
-use plx_ui::cards::{SectionFrame, Shelf};
-use plx_ui::frame::Budget;
-use plx_ui::hero_logo::{HeroLogo, LogoRung};
-use plx_ui::label::HAlign;
-use plx_machine::machine::{
+use ott_plex::plex::ServerId;
+use ott_data::stores::metadata::MetadataCmd;
+use ott_data::stores::viewstate::ViewStateCmd;
+use ott_data::stores::{StoreCmd, StoreId};
+use ott_ui::hstack::{Flow, Item};
+use ott_ui::cards as ui_cards;
+use ott_ui::cards::{SectionFrame, Shelf};
+use ott_ui::frame::Budget;
+use ott_ui::hero_logo::{HeroLogo, LogoRung};
+use ott_ui::label::HAlign;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key,
     Leave, LogicalState, Machine, Tick,
 };
-use plx_machine::present::{PresentEvent, Provenance};
-use plx_ui::text_lift::{lifted, TextLift, TEXT_LIFT_SCALE, TOP_CENTRE};
-use plx_ui::screen::{
+use ott_machine::present::{PresentEvent, Provenance};
+use ott_ui::text_lift::{lifted, TextLift, TEXT_LIFT_SCALE, TOP_CENTRE};
+use ott_ui::screen::{
     Activate, At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusSource, Focusable,
     GroupKind, GroupSpec, HitSource, Hover, Placed, RenderStrategy, Screen, ScreenEvent, Seat,
     Step, Stop,
 };
-use plx_ui::widgets::{
+use ott_ui::widgets::{
     AmbientWash, Button, CircleButton, ControlGround, ControlPalette, CtlPop, PosterMark, TabStrip,
 };
-use plx_ui::{hero_alpha, theme, Env, Painter, Rect, Spring, View};
+use ott_ui::{hero_alpha, theme, Env, Painter, Rect, Spring, View};
 use std::borrow::Cow;
 use std::cell::Cell;
 
@@ -78,7 +78,7 @@ const TAB_EP_GAP: f32 = theme::space::MD;
 /// draw, because the direction of this ramp is the whole rule and both wrong directions shipped to
 /// the panel once each.
 fn compact_title_alpha(scroll: f32, first_top: f32, hero_visible: f32) -> f32 {
-    let hide_at = (first_top - plx_ui::detail_layout::TOP_MARGIN).max(0.0);
+    let hide_at = (first_top - ott_ui::detail_layout::TOP_MARGIN).max(0.0);
     let travelled = ((scroll - hide_at) / COMPACT_TITLE_FADE).clamp(0.0, 1.0);
     ((1.0 - hero_visible) * (1.0 - travelled)).clamp(0.0, 1.0)
 }
@@ -88,7 +88,7 @@ const HERO_FADE: f32 = 400.0;
 /// travel. Half the hero's own fade: the title is chrome the page has already handed over, so it
 /// should be gone by the time the block above it is properly on its way.
 const COMPACT_TITLE_FADE: f32 = 200.0;
-const K_SCROLL: f32 = plx_ui::consts::K_SCROLL;
+const K_SCROLL: f32 = ott_ui::consts::K_SCROLL;
 const K_STRIP_SCROLL: f32 = 240.0;
 
 /// The page scroll counts as in place for the season pill's hold hint when it is within this many
@@ -222,7 +222,7 @@ pub struct DetailScreen {
     preview_base_scrim: f32,
     /// 0 = full hero position/size, 1 = fully collapsed to the top-left compact spot while a
     /// trailer plays in the background. A geometric transform, so it is a critically-damped
-    /// [`Spring`] rather than the linear [`ease`] the alpha scalars above use — `plx_machine::idle` sees it
+    /// [`Spring`] rather than the linear [`ease`] the alpha scalars above use — `ott_machine::idle` sees it
     /// for free through `Spring::step`'s own `note_spring` call.
     preview_logo: Spring,
     /// The `preview_cache_rk()` this hero already autoplayed a trailer to COMPLETION for, this
@@ -313,10 +313,10 @@ pub struct DetailScreen {
     ctl_pop: CtlPop<{ hero::MAX_CTLS }>,
     disc_unfurl: [Spring; hero::DISCS],
     /// The bookmark disc: what the app last said of the title's membership, the flip toward its
-    /// face ([`plx_appkit::watchlist_disc::flip_frame`]) and a pending press, all the shared
-    /// [`plx_appkit::watchlist_disc::Disc`]'s. Render and input state only (never hashed): the
+    /// face ([`ott_appkit::watchlist_disc::flip_frame`]) and a pending press, all the shared
+    /// [`ott_appkit::watchlist_disc::Disc`]'s. Render and input state only (never hashed): the
     /// Watchlist store owns the truth, this page keeps no copy of the list.
-    watchlist: plx_appkit::watchlist_disc::Disc,
+    watchlist: ott_appkit::watchlist_disc::Disc,
     /// The loaded item's catalog id (movie or show guid, decoded once), mirrored for the app's feed.
     watchlist_hex: Option<[u8; 12]>,
     season_metrics: season::Metrics,
@@ -335,12 +335,12 @@ pub struct DetailScreen {
     /// fallback used only before/if `metadata::current()` has a `Detail` for this item (see
     /// [`selected`](Self::selected)'s callers); it is never re-read from the catalog afterward, so
     /// a hub republish while this page is open does not change what it reports.
-    selected: Option<plx_data::pms::PmsMovie>,
+    selected: Option<ott_data::pms::PmsMovie>,
     /// Skeleton spinner clock, in ms — cached each tick from [`spin_phase`](Self::spin_phase)'s
     /// `advance`. Render-only, never hashed.
     spin_ms: f32,
     /// The underlying clock for [`spin_ms`](Self::spin_ms) (`motion::Phase`, phase 12 D4).
-    spin_phase: plx_machine::motion::Phase,
+    spin_phase: ott_machine::motion::Phase,
     /// Vertical section geometry for this frame. Synopsis height and the episode strip's
     /// `block_h` are O(text) and used to be re-asked from every `place` in `record_stops`.
     /// Cleared at the start of `tick` so a present reuses one walk; missed when
@@ -355,20 +355,20 @@ pub struct DetailScreen {
     /// walks the page up to three times: backdrop discovery, blur sources, visible). Never hashed.
     layout_pinned: Cell<bool>,
     /// Cached answer to every metadata read `spot()` needs, refreshed only where a real
-    /// [`plx_data::metadata::MetadataView`] is in hand (`tick`, `draw`, end of `sync_keys`). See
+    /// [`ott_data::metadata::MetadataView`] is in hand (`tick`, `draw`, end of `sync_keys`). See
     /// Opus decision D7: `memory_at` runs with no store in reach at all, so this is the only way
     /// it can answer without constructing a throwaway empty owner. Derived, not logical state —
     /// deliberately absent from [`SHAPE`].
     spot_facts: SpotFacts,
     /// The standing "Hold OK for options" hint over a Related or Collection card, an episode's still
-    /// or the season pill (`plx_ui::hold_hint`: one `HoldHint`, the surface carried per frame; once per install
+    /// or the season pill (`ott_ui::hold_hint`: one `HoldHint`, the surface carried per frame; once per install
     /// per surface). Paint-only: not hashed,
     /// not in [`SHAPE`].
-    hold_hint: plx_ui::hold_hint::HoldHint,
+    hold_hint: ott_ui::hold_hint::HoldHint,
 }
 
 /// Snapshot of every metadata-dependent read [`DetailScreen::spot`] needs, taken while a real
-/// [`plx_data::metadata::MetadataView`] is in hand. See Opus decision D7.
+/// [`ott_data::metadata::MetadataView`] is in hand. See Opus decision D7.
 #[derive(Clone, Default, PartialEq)]
 pub struct SpotFacts {
     detail: bool,
@@ -383,14 +383,14 @@ pub struct SpotFacts {
 
 impl SpotFacts {
     #[cfg(test)]
-    fn of(screen: &DetailScreen, meta: plx_data::metadata::MetadataView<'_>) -> SpotFacts {
+    fn of(screen: &DetailScreen, meta: ott_data::metadata::MetadataView<'_>) -> SpotFacts {
         let mut facts = SpotFacts::default();
         facts.refresh(screen, meta);
         facts
     }
 
     /// In place, so the per-frame refresh allocates nothing once the position list has its room.
-    fn refresh(&mut self, screen: &DetailScreen, meta: plx_data::metadata::MetadataView<'_>) {
+    fn refresh(&mut self, screen: &DetailScreen, meta: ott_data::metadata::MetadataView<'_>) {
         let d = screen.detail(meta);
         self.detail = d.is_some();
         self.tracks = screen.tracks_available(meta);
@@ -413,7 +413,7 @@ impl SpotFacts {
 #[derive(Clone, Copy)]
 struct LayoutCache {
     stamp: LayoutStamp,
-    chain: plx_ui::detail_layout::HeroChain,
+    chain: ott_ui::detail_layout::HeroChain,
     content_top: f32,
     top: [f32; section::SLOTS],
     block: [f32; section::SLOTS],
@@ -431,7 +431,7 @@ thread_local! {
 /// Cheap identity of the values [`LayoutCache`] was measured from. `current()` (via
 /// `MetadataView`) hands out a `&'a` borrow of one field in the owner's `MetadataState`, so
 /// pointer equality on `Detail` cannot see a replacement or an in-place `episodes =` from
-/// [`plx_data::metadata::pump_season`].
+/// [`ott_data::metadata::pump_season`].
 ///
 /// `content_hash` carries the actual episode/summary/hero-episode TEXT rather than a summed
 /// length: two different seasons with the same episode count and the same *aggregate*
@@ -462,7 +462,7 @@ impl LayoutStamp {
         use std::hash::{Hash, Hasher};
         let hero = hero::hero_episode(d);
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
-        let paged = d.episodes.len() > plx_data::metadata::EPISODE_PAGE;
+        let paged = d.episodes.len() > ott_data::metadata::EPISODE_PAGE;
         if !paged {
             for (_, e) in d.episodes.iter_loaded() {
                 e.title.hash(&mut hasher);
@@ -526,19 +526,19 @@ impl DetailScreen {
 
     /// The membership the bookmark disc wears: On draws the filled face, Off and Unknown the outline
     /// (the PUT is idempotent, so an unknown membership offers Add). A change flips the disc.
-    pub fn set_watchlist(&mut self, membership: plx_data::catalog::Membership) {
+    pub fn set_watchlist(&mut self, membership: ott_data::catalog::Membership) {
         // When the disc snaps and when it animates is its own rule (`watchlist_disc::Disc::set`).
         if self.watchlist.set(membership) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
     /// The membership the disc currently wears.
-    pub fn watchlist(&self) -> plx_data::catalog::Membership {
+    pub fn watchlist(&self) -> ott_data::catalog::Membership {
         self.watchlist.membership()
     }
 
-    pub fn new(entry: EntryId, sid: ServerId, rk: String, hubs: plx_data::pms::HubsView<'_>) -> Self {
+    pub fn new(entry: EntryId, sid: ServerId, rk: String, hubs: ott_data::pms::HubsView<'_>) -> Self {
         let selected = hubs.find(sid, &rk).cloned();
         let mut ground = AmbientWash::flat(theme::SURFACE_APP);
         if let Some(m) = selected.as_ref().filter(|m| m.has_blur) {
@@ -594,28 +594,28 @@ impl DetailScreen {
             season_pop: CtlPop::new(),
             ctl_pop: CtlPop::new(),
             disc_unfurl: [Spring::at(0.0); hero::DISCS],
-            watchlist: plx_appkit::watchlist_disc::Disc::new(plx_data::catalog::Membership::Unknown),
+            watchlist: ott_appkit::watchlist_disc::Disc::new(ott_data::catalog::Membership::Unknown),
             watchlist_hex: None,
             season_metrics: season::Metrics::new(),
             about_rows: about::Rows::new(),
             ground,
             selected,
             spin_ms: 0.0,
-            spin_phase: plx_machine::motion::Phase::default(),
+            spin_phase: ott_machine::motion::Phase::default(),
             layout: Cell::new(None),
             layout_pinned: Cell::new(false),
             spot_facts: SpotFacts::default(),
-            hold_hint: plx_ui::hold_hint::HoldHint::new(),
+            hold_hint: ott_ui::hold_hint::HoldHint::new(),
         }
     }
 
-    fn refresh_spot_facts(&mut self, meta: plx_data::metadata::MetadataView<'_>) {
+    fn refresh_spot_facts(&mut self, meta: ott_data::metadata::MetadataView<'_>) {
         let mut facts = std::mem::take(&mut self.spot_facts);
         facts.refresh(self, meta);
         self.spot_facts = facts;
     }
 
-    pub fn restore_memory(&mut self, memory: &DetailMemory, meta: plx_data::metadata::MetadataView<'_>) {
+    pub fn restore_memory(&mut self, memory: &DetailMemory, meta: ott_data::metadata::MetadataView<'_>) {
         // A covered live body may have interned a landing after the request snapshot. Never
         // rewind its registry/counter: those integers still belong to the identities it minted.
         for saved in &memory.keys {
@@ -668,7 +668,7 @@ impl DetailScreen {
         self.engine_key(located.local_key()?)
     }
 
-    fn sync_keys(&mut self, meta: plx_data::metadata::MetadataView<'_>) {
+    fn sync_keys(&mut self, meta: ott_data::metadata::MetadataView<'_>) {
         self.layout.set(None);
         let pending_key = self.pending_season.and_then(season::elem).and_then(|local| self.engine_key(local));
         let mut identities = Vec::new();
@@ -720,7 +720,7 @@ impl DetailScreen {
             let elem = *interned.entry(identity.clone()).or_insert_with(|| {
                 let elem = self.next_elem;
                 self.next_elem = elem.checked_add(1).expect("detail element-key space exhausted");
-                assert!(self.next_elem < plx_ui::dispatch::STRIP_BASE, "detail keys must not overlap chrome");
+                assert!(self.next_elem < ott_ui::dispatch::STRIP_BASE, "detail keys must not overlap chrome");
                 self.keys.push(DetailKey { identity, elem });
                 elem
             });
@@ -767,7 +767,7 @@ impl DetailScreen {
     }
 
     /// The keys the input engine holds for this entry: its focus and every group's remembered one.
-    fn held_keys<H: plx_machine::machine::Host<Elem = u32>>(cx: &Cx<'_, H>) -> Vec<u32> {
+    fn held_keys<H: ott_machine::machine::Host<Elem = u32>>(cx: &Cx<'_, H>) -> Vec<u32> {
         cx.focus.current.iter().map(|key| key.elem).chain(cx.focus.remembered.iter().map(|(_, elem)| *elem)).collect()
     }
 
@@ -784,7 +784,7 @@ impl DetailScreen {
     /// held, clamped to the shelf's new length (an episode: the nearest loaded one, on the same
     /// row). `None` for any other element, and for a shelf that is now empty or gone, which fall
     /// to the page's own fallback.
-    fn shelf_recovery(&self, elem: u32, meta: plx_data::metadata::MetadataView<'_>) -> Option<u32> {
+    fn shelf_recovery(&self, elem: u32, meta: ott_data::metadata::MetadataView<'_>) -> Option<u32> {
         let d = self.detail(meta)?;
         let local = match Self::locate_local(*self.gone.get(&elem)?, false)? {
             Located::Related(i) => related::elem(ui_cards::clamp_slot(i, d.related.len())?),
@@ -797,11 +797,11 @@ impl DetailScreen {
         self.engine_key(local)
     }
 
-    pub fn restore(&mut self, spot: &Spot, meta: plx_data::metadata::MetadataView<'_>) {
+    pub fn restore(&mut self, spot: &Spot, meta: ott_data::metadata::MetadataView<'_>) {
         self.restore_episode(spot, None, meta);
     }
 
-    pub fn restore_episode(&mut self, spot: &Spot, episode: Option<&str>, meta: plx_data::metadata::MetadataView<'_>) {
+    pub fn restore_episode(&mut self, spot: &Spot, episode: Option<&str>, meta: ott_data::metadata::MetadataView<'_>) {
         self.sync_keys(meta);
         self.return_pending = false;
         self.restore_intent = Some(RestoreIntent {
@@ -838,7 +838,7 @@ impl DetailScreen {
             ep_text,
             // Engine-owned remembered group cursors ride ReturnState separately. These fields stay
             // for legacy focusprobe/trail serialization only and are not a second authority.
-            saved_col: [0; plx_data::metadata::SPOT_SECTION_SLOTS],
+            saved_col: [0; ott_data::metadata::SPOT_SECTION_SLOTS],
             season: facts.season,
         }
     }
@@ -846,7 +846,7 @@ impl DetailScreen {
     pub fn focused_episode(
         &self,
         focus: Option<FocusKey<u32>>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> Option<(String, PosterMark)> {
         if meta.season_loading() {
             return None;
@@ -862,7 +862,7 @@ impl DetailScreen {
     pub fn focused_season(
         &self,
         focus: Option<FocusKey<u32>>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> Option<(String, String, i64, PosterMark)> {
         if meta.season_loading() {
             return None;
@@ -878,8 +878,8 @@ impl DetailScreen {
     pub fn focused_related<'a>(
         &self,
         focus: Option<FocusKey<u32>>,
-        meta: plx_data::metadata::MetadataView<'a>,
-    ) -> Option<&'a plx_data::pms::PmsMovie> {
+        meta: ott_data::metadata::MetadataView<'a>,
+    ) -> Option<&'a ott_data::pms::PmsMovie> {
         let key = focus.filter(|k| k.entry == self.entry)?.elem;
         let d = self.detail(meta)?;
         match self.locate(key, meta)? {
@@ -972,17 +972,17 @@ impl DetailScreen {
         cards::Cards::new(which, d, key_by_local, local_by_key)
     }
 
-    fn detail<'a>(&self, meta: plx_data::metadata::MetadataView<'a>) -> Option<&'a Detail> {
+    fn detail<'a>(&self, meta: ott_data::metadata::MetadataView<'a>) -> Option<&'a Detail> {
         meta.current().filter(|d| {
-            plx_plex::plex::same_item((d.sid, d.rk.as_str()), (self.sid, self.rk.as_str()))
+            ott_plex::plex::same_item((d.sid, d.rk.as_str()), (self.sid, self.rk.as_str()))
         })
     }
 
-    fn selected(&self) -> Option<&plx_data::pms::PmsMovie> {
+    fn selected(&self) -> Option<&ott_data::pms::PmsMovie> {
         self.selected.as_ref()
     }
 
-    fn hero_chain(&self, measure: &dyn plx_machine::machine::Measure, meta: plx_data::metadata::MetadataView<'_>) -> plx_ui::detail_layout::HeroChain {
+    fn hero_chain(&self, measure: &dyn ott_machine::machine::Measure, meta: ott_data::metadata::MetadataView<'_>) -> ott_ui::detail_layout::HeroChain {
         if let Some(d) = self.detail(meta) {
             return self.ensure_layout(d, measure).chain;
         }
@@ -992,13 +992,13 @@ impl DetailScreen {
     fn compute_hero_chain(
         &self,
         d: Option<&Detail>,
-        measure: &dyn plx_machine::machine::Measure,
-    ) -> plx_ui::detail_layout::HeroChain {
+        measure: &dyn ott_machine::machine::Measure,
+    ) -> ott_ui::detail_layout::HeroChain {
         let (lead, synopsis) = hero_blurb(d, self.selected());
-        let synopsis_h = plx_ui::hero_synopsis(&synopsis, &lead)
+        let synopsis_h = ott_ui::hero_synopsis(&synopsis, &lead)
             .with_measure(measure)
-            .measure_h(plx_ui::detail_layout::HERO_TEXT_W);
-        plx_ui::detail_layout::hero_chain(
+            .measure_h(ott_ui::detail_layout::HERO_TEXT_W);
+        ott_ui::detail_layout::hero_chain(
             synopsis_h,
             d.is_some_and(|detail| !detail.ratings.is_empty()),
             measure,
@@ -1007,7 +1007,7 @@ impl DetailScreen {
 
     /// Pin [`layout`](Self::layout) for one walk ([`LayoutPin`]). Validates first, so a pinned
     /// read can never serve geometry measured from an item the walk is not drawing.
-    fn pin_layout(&self, meta: plx_data::metadata::MetadataView<'_>, measure: &dyn plx_machine::machine::Measure) -> LayoutPin<'_> {
+    fn pin_layout(&self, meta: ott_data::metadata::MetadataView<'_>, measure: &dyn ott_machine::machine::Measure) -> LayoutPin<'_> {
         let was = self.layout_pinned.get();
         if !was {
             if let Some(d) = self.detail(meta) {
@@ -1018,7 +1018,7 @@ impl DetailScreen {
         LayoutPin { screen: self, was }
     }
 
-    fn ensure_layout(&self, d: &Detail, measure: &dyn plx_machine::machine::Measure) -> LayoutCache {
+    fn ensure_layout(&self, d: &Detail, measure: &dyn ott_machine::machine::Measure) -> LayoutCache {
         if self.layout_pinned.get() {
             if let Some(c) = self.layout.get() {
                 return c;
@@ -1043,7 +1043,7 @@ impl DetailScreen {
     fn section_block_h(
         section: i32,
         d: &Detail,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) -> f32 {
         match section {
             1 => season::ROW_H,
@@ -1093,7 +1093,7 @@ impl DetailScreen {
     fn section_gap(section: i32, next: Option<i32>) -> f32 {
         match section {
             1 if next == Some(2) => TAB_EP_GAP,
-            3 | 4 | 6 | 7 => plx_ui::consts::UNDER_LABEL_AIR,
+            3 | 4 | 6 | 7 => ott_ui::consts::UNDER_LABEL_AIR,
             _ => SECTION_GAP,
         }
     }
@@ -1101,7 +1101,7 @@ impl DetailScreen {
     fn build_layout(
         &self,
         d: &Detail,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
         stamp: LayoutStamp,
     ) -> LayoutCache {
         let chain = self.compute_hero_chain(Some(d), measure);
@@ -1135,7 +1135,7 @@ impl DetailScreen {
         }
     }
 
-    fn content_top(&self, measure: &dyn plx_machine::machine::Measure, meta: plx_data::metadata::MetadataView<'_>) -> f32 {
+    fn content_top(&self, measure: &dyn ott_machine::machine::Measure, meta: ott_data::metadata::MetadataView<'_>) -> f32 {
         if let Some(d) = self.detail(meta) {
             self.ensure_layout(d, measure).content_top
         } else {
@@ -1179,7 +1179,7 @@ impl DetailScreen {
 
     /// Where a section sits THIS FRAME — the settled flow plus whatever the shelves above it are
     /// still holding open.
-    fn section_top(&self, section: i32, d: &Detail, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn section_top(&self, section: i32, d: &Detail, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.section_top_settled(section, d, measure) + self.band_lift(d, Some(section))
     }
 
@@ -1219,7 +1219,7 @@ impl DetailScreen {
         &self,
         section: i32,
         d: &Detail,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) -> f32 {
         let c = self.ensure_layout(d, measure);
         let si = section as usize;
@@ -1236,7 +1236,7 @@ impl DetailScreen {
         &self,
         section: i32,
         d: &Detail,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
         at: At,
     ) -> f32 {
         match at {
@@ -1245,7 +1245,7 @@ impl DetailScreen {
         }
     }
 
-    fn block_h(&self, section: i32, d: &Detail, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn block_h(&self, section: i32, d: &Detail, measure: &dyn ott_machine::machine::Measure) -> f32 {
         let c = self.ensure_layout(d, measure);
         let si = section as usize;
         if (1..section::SLOTS).contains(&si) && c.seen & (1 << si) != 0 {
@@ -1254,7 +1254,7 @@ impl DetailScreen {
         Self::section_block_h(section, d, measure) + self.band_open(section)
     }
 
-    fn locate(&self, elem: u32, meta: plx_data::metadata::MetadataView<'_>) -> Option<Located> {
+    fn locate(&self, elem: u32, meta: ott_data::metadata::MetadataView<'_>) -> Option<Located> {
         self.locate_with(elem, self.detail(meta).is_some(), self.tracks_available(meta))
     }
 
@@ -1303,7 +1303,7 @@ impl DetailScreen {
         about::locate(elem, tracks).map(Located::About)
     }
 
-    fn focused_index(&self, focus: Option<FocusKey<u32>>, group: GroupId, meta: plx_data::metadata::MetadataView<'_>) -> Option<usize> {
+    fn focused_index(&self, focus: Option<FocusKey<u32>>, group: GroupId, meta: ott_data::metadata::MetadataView<'_>) -> Option<usize> {
         let key = focus.filter(|k| k.entry == self.entry)?;
         let located = self.locate(key.elem, meta)?;
         (located.group() == group).then(|| located.index())
@@ -1312,7 +1312,7 @@ impl DetailScreen {
     fn focused_episode_index(
         &self,
         focus: Option<FocusKey<u32>>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> Option<(usize, episodes::Row)> {
         match focus
             .filter(|k| k.entry == self.entry)
@@ -1363,13 +1363,13 @@ impl DetailScreen {
     }
 
     /// Whether the restore under way waits for a Related window to open.
-    fn restore_related_pending(&self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn restore_related_pending(&self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         self.restore_intent.as_ref().zip(self.detail(meta)).is_some_and(|(intent, d)| Self::related_pending(d, intent))
     }
 
     /// The Related card a restore onto the tail seats on once its window is open, for a page whose
     /// focus the engine still holds on a card the fresh window may not contain.
-    fn related_restore_elem(&self, meta: plx_data::metadata::MetadataView<'_>) -> Option<u32> {
+    fn related_restore_elem(&self, meta: ott_data::metadata::MetadataView<'_>) -> Option<u32> {
         let intent = self.restore_intent.as_ref()?;
         let d = self.detail(meta)?;
         let position = intent.spot.tail_position()?;
@@ -1377,7 +1377,7 @@ impl DetailScreen {
         self.engine_key(related::elem(Self::related_nearest(d, position))?)
     }
 
-    fn restore_focus(&self, meta: plx_data::metadata::MetadataView<'_>) -> Option<u32> {
+    fn restore_focus(&self, meta: ott_data::metadata::MetadataView<'_>) -> Option<u32> {
         if self.return_pending { return None; }
         let intent = self.restore_intent.as_ref()?;
         let d = self.detail(meta)?;
@@ -1465,9 +1465,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                 EdgeRule::Stop,
             ],
             extent: Rect::new(
-                plx_ui::consts::MARGIN_X,
+                ott_ui::consts::MARGIN_X,
                 hero_y - self.scroll_target,
-                hero_last.x + hero_last.w - plx_ui::consts::MARGIN_X,
+                hero_last.x + hero_last.w - ott_ui::consts::MARGIN_X,
                 hero::CD,
             ),
             len: hero_n,
@@ -1486,9 +1486,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     reachable: AxisMask::BOTH,
                     edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                     extent: Rect::new(
-                        plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::MARGIN_X,
                         top,
-                        plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                         season::ROW_H,
                     ),
                     len: d.seasons.len(),
@@ -1504,9 +1504,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     reachable: AxisMask::BOTH,
                     edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                     extent: Rect::new(
-                        plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::MARGIN_X,
                         top,
-                        plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                         self.block_h(2, d, measure),
                     ),
                     len: d.episodes.len() * 2,
@@ -1519,9 +1519,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     reachable: AxisMask::BOTH,
                     edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                     extent: Rect::new(
-                        plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::MARGIN_X,
                         top,
-                        plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                         self.block_h(6, d, measure),
                     ),
                     len: extras::len(d),
@@ -1534,9 +1534,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     reachable: AxisMask::BOTH,
                     edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                     extent: Rect::new(
-                        plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::MARGIN_X,
                         top,
-                        plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                         self.block_h(3, d, measure),
                     ),
                     len: d.related.len(),
@@ -1545,12 +1545,12 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                 7 => {
                     if let Some(c) = d.collection.as_ref() {
                         let heading = collection::heading_rect(c, top, 0.0, false, measure);
-                        out.push(plx_ui::linked_heading::group_spec(collection::HEADING_GROUP, heading));
+                        out.push(ott_ui::linked_heading::group_spec(collection::HEADING_GROUP, heading));
                     }
                     out.push(GroupSpec {
                         id: collection::COLLECTION_GROUP,
                         kind: GroupKind::Row { wrap: false },
-                        seat: plx_ui::linked_heading::shelf_seat(
+                        seat: ott_ui::linked_heading::shelf_seat(
                             &cx.focus,
                             collection::HEADING_ELEM,
                             collection::COLLECTION_GROUP,
@@ -1559,9 +1559,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                         reachable: AxisMask::BOTH,
                         edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                         extent: Rect::new(
-                            plx_ui::consts::MARGIN_X,
+                            ott_ui::consts::MARGIN_X,
                             top + related::LABEL_H,
-                            plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                            ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                             self.block_h(7, d, measure) - related::LABEL_H,
                         ),
                         len: collection::len(d),
@@ -1575,9 +1575,9 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     reachable: AxisMask::BOTH,
                     edge: [EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop],
                     extent: Rect::new(
-                        plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::MARGIN_X,
                         top,
-                        plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                        ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                         self.block_h(4, d, measure),
                     ),
                     len: d.credits_len(),
@@ -1597,10 +1597,10 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                             EdgeRule::Stop,
                         ],
                         extent: Rect::new(
-                            plx_ui::consts::MARGIN_X,
+                            ott_ui::consts::MARGIN_X,
                             top,
-                            plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
-                            plx_ui::consts::SCR_H - plx_ui::detail_layout::TOP_MARGIN,
+                            ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
+                            ott_ui::consts::SCR_H - ott_ui::detail_layout::TOP_MARGIN,
                         ),
                         len: 1 + usize::from(tracks),
                         elem: ElemKind::Control,
@@ -1708,7 +1708,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     hero::hero_btn_rect_at(set, i, self.hero_chain(measure, meta).btn_y - vertical, widths);
                 (
                     base.scaled(self.ctl_pop.scale(i)),
-                    base.scaled(plx_ui::widgets::CTRL_FOCUS_SCALE),
+                    base.scaled(ott_ui::widgets::CTRL_FOCUS_SCALE),
                     Some(i as u32),
                 )
             }
@@ -1720,7 +1720,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                 )?;
                 (
                     base.scaled(self.season_pop.scale(0)),
-                    base.scaled(plx_ui::widgets::CTRL_FOCUS_SCALE),
+                    base.scaled(ott_ui::widgets::CTRL_FOCUS_SCALE),
                     Some(i as u32),
                 )
             }
@@ -1740,7 +1740,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
                     lifted(base, TOP_CENTRE, self.episode_lift(i).scale())
                 };
                 let rest = if row == episodes::Row::Still {
-                    base.scaled(plx_ui::theme::EP_CARD_FOCUS_SCALE)
+                    base.scaled(ott_ui::theme::EP_CARD_FOCUS_SCALE)
                 } else {
                     // Like the still's, the rest rect is the fully-lifted size, so focus-geometry
                     // distances are measured against a stable size, not one mid-animation.
@@ -1910,7 +1910,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
             let n = d.map(|d| d.episodes.len()).unwrap_or(0);
             let i = ui_cards::column_near_x(
                 from.rect.cx(),
-                plx_ui::consts::MARGIN_X,
+                ott_ui::consts::MARGIN_X,
                 episodes::W + episodes::GAP,
                 episodes::W,
                 self.episode_scroll.pos,
@@ -1962,7 +1962,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Focusable<H> for DetailScre
 }
 
 impl DetailScreen {
-    fn valid(&self, located: Located, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn valid(&self, located: Located, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         let d = self.detail(meta);
         match located {
             // A control other than Play is never valid while full-trailer mode has narrowed the
@@ -1989,8 +1989,8 @@ impl DetailScreen {
 /// (reached through a collection's members) the episodes of its own number under its show
 /// ([`Detail::parent_rk`], not `show_rk`, which is the grandparent key and empty for a season),
 /// anything else the one item.
-fn hero_mark_scope(d: &Detail) -> plx_data::viewstate::Scope {
-    use plx_data::viewstate::Scope;
+fn hero_mark_scope(d: &Detail) -> ott_data::viewstate::Scope {
+    use ott_data::viewstate::Scope;
     if d.is_show {
         Scope::Show
     } else if d.kind == "season" && !d.parent_rk.is_empty() {
@@ -2247,7 +2247,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Machine<H> for DetailScreen
                     self.return_pending = false;
                     self.free = true;
                     let max = self.max_scroll(meta, cx.measure);
-                    let to = self.scroll_target - dy * plx_ui::consts::ROW_PITCH;
+                    let to = self.scroll_target - dy * ott_ui::consts::ROW_PITCH;
                     self.scroll_target = if dy > 0.0 { to.max(0.0) } else { to.min(max.max(self.scroll_target)) };
                     fx.invalidate(Provenance::Input);
                     return Handled::Yes;
@@ -2318,7 +2318,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Machine<H> for DetailScreen
                         edge: Edge::Down,
                         ..
                     }
-                ) && plx_media::player::preview::view().picture
+                ) && ott_media::player::preview::view().picture
                     && cx.focus.current.filter(|k| k.entry == self.entry).and_then(|k| self.locate(k.elem, meta)).is_some_and(|located| matches!(located, Located::Hero(_)))
                 {
                     // UP fades ALL of this page's chrome to zero — the action row included —
@@ -2441,7 +2441,7 @@ impl DetailScreen {
     fn start_reconciliation<H: crate::registry::MetadataLike>(
         &mut self,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
         // T2: record the generation that already exists BEFORE this request is admitted (the
         // queued `RequestDetail` below is only admitted later, when the drain reaches it). Any
@@ -2460,7 +2460,7 @@ impl DetailScreen {
     /// Record a server obligation the sender has already backed (`Requested`) or that must wait
     /// for this page to own the Metadata slot again (`Deferred`). The one place the phase is set
     /// from outside, by `DetailReconcile`.
-    fn owe_refresh(&mut self, refresh: DetailRefreshPhase, meta: plx_data::metadata::MetadataView<'_>) {
+    fn owe_refresh(&mut self, refresh: DetailRefreshPhase, meta: ott_data::metadata::MetadataView<'_>) {
         match refresh {
             DetailRefreshPhase::None => {}
             DetailRefreshPhase::Deferred => self.refresh = DetailRefreshPhase::Deferred,
@@ -2476,7 +2476,7 @@ impl DetailScreen {
         }
     }
 
-    fn restore_target_matches(&self, located: Located, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn restore_target_matches(&self, located: Located, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         self.restore_focus(meta).and_then(|elem| self.locate(elem, meta)) == Some(located)
     }
 }
@@ -2489,12 +2489,12 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
     }
 
     /// The Related / collection shelf card only; a season tab or an episode is not a catalog item.
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let item = self.focused_related(focus, <H as crate::registry::MetadataLike>::metadata(cx))?;
         let placed = focus.zip(at).and_then(|(key, at)| Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         DetailScreen::redraw_focused::<H>(self, f, focus)
     }
     fn glides(&self) -> bool { true }
@@ -2519,13 +2519,13 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
         self.refresh_spot_facts(meta);
         let measure = f.cx.measure;
         let _layout = self.pin_layout(meta, measure);
-        let preview = plx_media::player::preview::view();
+        let preview = ott_media::player::preview::view();
         if preview_punch_through(preview.picture) {
-            plx_gfx::gfx::frame_clear_through();
+            ott_gfx::gfx::frame_clear_through();
         } else {
             {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         }
         let p = f.painter;
@@ -2553,7 +2553,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
             let below_hero = p.alpha(self.preview_chrome);
             for &section in &sections[1..n] {
                 let top = self.section_top(section, d, measure) - self.scroll.pos;
-                if top > plx_ui::consts::SCR_H || top + self.block_h(section, d, measure) < 0.0 {
+                if top > ott_ui::consts::SCR_H || top + self.block_h(section, d, measure) < 0.0 {
                     continue;
                 }
                 match section {
@@ -2591,14 +2591,14 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
                             meta,
                         );
                         if meta.season_loading() {
-                            plx_ui::placeholder::note(below_hero, plx_ui::placeholder::Reason::SeasonSpinner, &self.rk);
-                            plx_ui::widgets::Spinner::new(
-                                plx_ui::consts::SCR_W * 0.5,
+                            ott_ui::placeholder::note(below_hero, ott_ui::placeholder::Reason::SeasonSpinner, &self.rk);
+                            ott_ui::widgets::Spinner::new(
+                                ott_ui::consts::SCR_W * 0.5,
                                 top + episodes::H * 0.5,
                                 26.0,
                             )
                             .phase(self.spin_ms as u32)
-                            .tint(plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+                            .tint(ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
                             .draw(&Env::inert(), below_hero);
                         }
                     }
@@ -2664,14 +2664,14 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
                 }
             }
         } else if meta.detail_loading() {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::DetailSpinner, &self.rk);
-            plx_ui::widgets::Spinner::new(
-                plx_ui::consts::SCR_W * 0.5,
-                (self.content_top(measure, meta) + plx_ui::consts::SCR_H) * 0.5 - self.scroll.pos,
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::DetailSpinner, &self.rk);
+            ott_ui::widgets::Spinner::new(
+                ott_ui::consts::SCR_W * 0.5,
+                (self.content_top(measure, meta) + ott_ui::consts::SCR_H) * 0.5 - self.scroll.pos,
                 26.0,
             )
             .phase(self.spin_ms as u32)
-            .tint(plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+            .tint(ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .draw(&Env::inert(), p);
         }
 
@@ -2685,7 +2685,7 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
                 .or_else(|| self.selected().map(|m| m.title.as_str()))
                 .unwrap_or_default(),
             self.preview_extra(meta).map(|e| e.title.as_str()).unwrap_or_default(),
-            plx_media::player::preview::paused(),
+            ott_media::player::preview::paused(),
             measure,
         );
 
@@ -2712,8 +2712,8 @@ impl<H: ContentLike + crate::registry::MetadataLike> Screen<H> for DetailScreen 
     /// The collection shelf's heading door: UP from any member reaches the heading, DOWN from it
     /// returns to the member the shelf remembered. Inert while the page has no collection shelf —
     /// a link to a group that was not declared resolves nothing.
-    fn links(&self, out: &mut Vec<plx_ui::screen::Link>) {
-        out.extend(plx_ui::linked_heading::links(
+    fn links(&self, out: &mut Vec<ott_ui::screen::Link>) {
+        out.extend(ott_ui::linked_heading::links(
             collection::HEADING_GROUP,
             collection::COLLECTION_GROUP,
         ));
@@ -2758,7 +2758,7 @@ impl DetailScreen {
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn return_waiting_for_test(&self) -> bool {
-        self.return_waiting(plx_data::stores::metadata::MetadataStore::default().view())
+        self.return_waiting(ott_data::stores::metadata::MetadataStore::default().view())
     }
 
     fn art_identity(&self, d: Option<&Detail>) -> (ServerId, String, String) {
@@ -2788,41 +2788,41 @@ impl DetailScreen {
         &self,
         p: Painter,
         d: Option<&Detail>,
-        measure: &dyn plx_machine::machine::Measure,
-        preview: plx_media::player::preview::View,
-        meta: plx_data::metadata::MetadataView<'_>,
+        measure: &dyn ott_machine::machine::Measure,
+        preview: ott_media::player::preview::View,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
-        let sf = (self.scroll.pos / (self.content_top(measure, meta) - plx_ui::detail_layout::TOP_MARGIN))
+        let sf = (self.scroll.pos / (self.content_top(measure, meta) - ott_ui::detail_layout::TOP_MARGIN))
             .clamp(0.0, 1.0);
         let art_alpha = (1.0 - sf) * self.preview_art;
         let (sid, _, path) = self.art_identity(d);
         let (texture, width, height) = if art_alpha > 0.01 {
-            plx_ui::widgets::resolve_tex_wh_on(sid.raw(), &path, 1920, 1080, 0)
+            ott_ui::widgets::resolve_tex_wh_on(sid.raw(), &path, 1920, 1080, 0)
         } else {
             (0, 0.0, 0.0)
         };
         // The backdrop is DRAWN only when its alpha is visible (`art_alpha`), and a path with no
         // texture behind it is art that has not arrived: the bare wash is the placeholder.
         if backdrop_pending(art_alpha, texture, &path) {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::DetailBackdrop, &path);
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::DetailBackdrop, &path);
         }
         let ground_flat = self
             .ground
-            .is_flat(plx_ui::palette::color(plx_ui::palette::Role::Background, theme::SURFACE_APP), AmbientWash::FLAT_EPS);
-        let art = plx_ui::widgets::WashArt {
+            .is_flat(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::SURFACE_APP), AmbientWash::FLAT_EPS);
+        let art = ott_ui::widgets::WashArt {
             tex: texture,
             rect: Rect::FULL.cover(width, height),
-            uv: plx_gfx::gfx::UV_FULL,
+            uv: ott_gfx::gfx::UV_FULL,
             tint: theme::with_a(theme::dim(theme::TINT_WHITE, 1.0 - sf * 0.55), art_alpha),
         };
         let visible = hero_alpha(self.scroll.pos, HERO_FADE);
         // The atmospheric ramp: nothing above the scrim's top, one straight stop to its foot.
         let ramp = (visible > 0.01).then(|| {
-            let y0 = plx_ui::widgets::HERO_BASE_SCRIM_Y0;
-            let foot = plx_ui::detail_layout::base_scrim_a(plx_ui::consts::SCR_H, visible)
+            let y0 = ott_ui::widgets::HERO_BASE_SCRIM_Y0;
+            let foot = ott_ui::detail_layout::base_scrim_a(ott_ui::consts::SCR_H, visible)
                 * self.preview_base_scrim;
-            let h = plx_ui::consts::SCR_H;
-            plx_ui::widgets::WashRamp { ink: plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(1.0)), stops: [(y0, 0.0), (h, foot), (h, foot)] }
+            let h = ott_ui::consts::SCR_H;
+            ott_ui::widgets::WashRamp { ink: ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(1.0)), stops: [(y0, 0.0), (h, foot), (h, foot)] }
         });
         // The still dissolves over its ground while the page scrolls, so where the ground is drawn
         // the ground, the still and the ramp are one pass (`AmbientWash::draw_ground`).
@@ -2837,23 +2837,23 @@ impl DetailScreen {
         if let Some(ramp) = ramp.filter(|_| !ramp_in_ground) {
             let y0 = ramp.stops[0].0;
             p.rect(
-                Rect::new(0.0, y0, plx_ui::consts::SCR_W, plx_ui::consts::SCR_H - y0),
+                Rect::new(0.0, y0, ott_ui::consts::SCR_W, ott_ui::consts::SCR_H - y0),
                 0.0,
-                plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(0.0)),
-                plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(ramp.stops[1].1)),
+                ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(0.0)),
+                ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(ramp.stops[1].1)),
                 0.0,
             );
         }
         if visible > 0.01 {
-            plx_ui::widgets::hero_scrim(
+            ott_ui::widgets::hero_scrim(
                 p,
                 visible * self.preview_field,
                 d.is_some_and(hero::has_people),
             );
         }
         if self.scroll.pos > 0.0 && preview.picture {
-            let a = (self.scroll.pos / plx_media::player::preview::COVER_SCROLL).clamp(0.0, 1.0);
-            let cover = theme::with_a(plx_ui::palette::color(plx_ui::palette::Role::Background, theme::PLANE_COVER), a);
+            let a = (self.scroll.pos / ott_media::player::preview::COVER_SCROLL).clamp(0.0, 1.0);
+            let cover = theme::with_a(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::PLANE_COVER), a);
             p.rect(Rect::FULL, 0.0, cover, cover, 0.0);
         }
     }
@@ -2861,7 +2861,7 @@ impl DetailScreen {
     fn draw_hero<H: ContentLike + crate::registry::MetadataLike>(&self, p: Painter, cx: &Cx<'_, H>, d: Option<&Detail>, nav_page_alpha: f32) {
         let meta = H::metadata(cx);
         let measure = cx.measure;
-        use plx_ui::detail_layout::{HERO_TEXT_W, TITLE_BOTTOM};
+        use ott_ui::detail_layout::{HERO_TEXT_W, TITLE_BOTTOM};
 
         let (_, rk, _) = self.art_identity(d);
         let title = d
@@ -2869,8 +2869,8 @@ impl DetailScreen {
             .or_else(|| self.selected().map(|m| m.title.as_str()))
             .unwrap_or_else(|| {
                 // No item has landed: the hero's title IS the "Loading" message (counted at the draw).
-                plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::DetailTitle, &self.rk);
-                plx_platform::i18n::msg::browse_library_loading()
+                ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::DetailTitle, &self.rk);
+                ott_platform::i18n::msg::browse_library_loading()
             });
         let chrome = p.alpha(self.preview_chrome);
         // NOT `self.preview_chrome * self.preview_synopsis`: synopsis_target already tracks
@@ -2884,14 +2884,14 @@ impl DetailScreen {
         // live 0..1 progress (see `preview_tick`). `LogoRung::lerp` keeps `HeroLogo::fit`'s
         // constant-area solve continuous across the whole travel instead of snapping partway
         // through it (`ui/hero_logo.rs`'s own module doc: sizing is area-based, not a height clamp).
-        let hero_band = plx_ui::hero_logo::band_h(LogoRung::Hero);
-        let compact_band = plx_ui::hero_logo::band_h(LogoRung::Compact);
+        let hero_band = ott_ui::hero_logo::band_h(LogoRung::Hero);
+        let compact_band = ott_ui::hero_logo::band_h(LogoRung::Compact);
         let t = self.preview_logo.pos;
         let lerp = |a: f32, b: f32| a + (b - a) * t;
         let band = Rect::new(
-            lerp(plx_ui::consts::MARGIN_X, plx_ui::detail_layout::PREVIEW_LOGO_X),
-            lerp(TITLE_BOTTOM - hero_band, plx_ui::detail_layout::PREVIEW_LOGO_Y),
-            lerp(HERO_TEXT_W, plx_ui::detail_layout::PREVIEW_LOGO_MAX_W),
+            lerp(ott_ui::consts::MARGIN_X, ott_ui::detail_layout::PREVIEW_LOGO_X),
+            lerp(TITLE_BOTTOM - hero_band, ott_ui::detail_layout::PREVIEW_LOGO_Y),
+            lerp(HERO_TEXT_W, ott_ui::detail_layout::PREVIEW_LOGO_MAX_W),
             lerp(hero_band, compact_band),
         );
         // The pinned corner spot (`t` near 1) sits well inside the below-hero flow's own reach:
@@ -2902,7 +2902,7 @@ impl DetailScreen {
         // `draw_backdrop`'s `sf` already computes, so it is fully gone by the time the flow starts
         // and back once scrolled to the top — and only while shrunk (`t`), so a normal hero (no
         // preview) is untouched.
-        let hero_extent = (self.content_top(measure, meta) - plx_ui::detail_layout::TOP_MARGIN).max(1.0);
+        let hero_extent = (self.content_top(measure, meta) - ott_ui::detail_layout::TOP_MARGIN).max(1.0);
         let logo_alpha = p.alpha(
             self.preview_chrome * preview_logo_scroll_alpha(self.scroll.pos, hero_extent, t),
         );
@@ -2910,7 +2910,7 @@ impl DetailScreen {
             .draw(logo_alpha, band, cx.measure);
 
         let (lead, synopsis) = hero_blurb(d, self.selected());
-        let synopsis_view = plx_ui::hero_synopsis(&synopsis, &lead).with_measure(measure);
+        let synopsis_view = ott_ui::hero_synopsis(&synopsis, &lead).with_measure(measure);
         let chain = self.hero_chain(measure, meta);
         // Two gates, and the difference is the whole behaviour. `prose` recedes the moment a
         // picture is up: the identity line and the rating marks are how you decide whether to
@@ -2926,7 +2926,7 @@ impl DetailScreen {
         if !synopsis.is_empty() {
             synopsis_view.draw(
                 synopsis_alpha,
-                Rect::new(plx_ui::consts::MARGIN_X, chain.syn_y, HERO_TEXT_W, 0.0),
+                Rect::new(ott_ui::consts::MARGIN_X, chain.syn_y, HERO_TEXT_W, 0.0),
             );
         }
         if let Some(d) = d {
@@ -2948,14 +2948,14 @@ impl DetailScreen {
         // as well keeps it honest if the two ever disagree for a frame.
         self.trailer_ctl.draw_hint(
             chrome,
-            trailer::hint_cy(plx_ui::detail_layout::PREVIEW_LOGO_Y, compact_band),
+            trailer::hint_cy(ott_ui::detail_layout::PREVIEW_LOGO_Y, compact_band),
             measure,
         );
     }
 
-    fn draw_identity_line(&self, p: Painter, d: &Detail, y: f32, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_identity_line(&self, p: Painter, d: &Detail, y: f32, measure: &dyn ott_machine::machine::Measure) {
         let ordinal = (d.kind == "episode" && d.season > 0 && d.index > 0)
-            .then(|| plx_ui::fmt::episode_ordinal(d.season, d.index))
+            .then(|| ott_ui::fmt::episode_ordinal(d.season, d.index))
             .unwrap_or_default();
         let mut parts: Vec<&str> = Vec::new();
         if d.kind == "episode" {
@@ -2966,7 +2966,7 @@ impl DetailScreen {
                 parts.push(&ordinal);
             }
         } else {
-            parts.push(if d.is_show { plx_platform::i18n::msg::browse_kind_tv_show() } else { plx_platform::i18n::msg::browse_kind_movie() });
+            parts.push(if d.is_show { ott_platform::i18n::msg::browse_kind_tv_show() } else { ott_platform::i18n::msg::browse_kind_movie() });
             parts.extend(d.genres.iter().take(2).map(String::as_str));
         }
         if !d.rating.is_empty() {
@@ -2974,31 +2974,31 @@ impl DetailScreen {
         }
         // One flow: the dotted run, then the resolution badge and the chips, `XS` apart; the run
         // keeps `SM` from the first badge (an empty run is absent: no room and no gap).
-        let run_w = plx_ui::widgets::dotted_run(
+        let run_w = ott_ui::widgets::dotted_run(
             p,
             &parts,
-            plx_ui::consts::MARGIN_X,
+            ott_ui::consts::MARGIN_X,
             y,
             theme::size::BODY,
-            plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
             theme::space::SM,
         );
-        let mut flow = Flow::new(plx_ui::consts::MARGIN_X, theme::space::XS);
+        let mut flow = Flow::new(ott_ui::consts::MARGIN_X, theme::space::XS);
         flow.push(if run_w > 0.0 { Item::new(run_w).after(theme::space::SM) } else { Item::absent() });
-        let (top, base) = plx_ui::typography::text_cap_band(theme::size::BODY, 0);
+        let (top, base) = ott_ui::typography::text_cap_band(theme::size::BODY, 0);
         let cy = y + (top + base) * 0.5;
-        if let Some(res) = plx_ui::fmt::resolution(&d.video_resolution, d.width, d.height) {
+        if let Some(res) = ott_ui::fmt::resolution(&d.video_resolution, d.width, d.height) {
             flow.place(|x| {
-                Item::new(plx_ui::widgets::badge(p, x, cy, &res, None, plx_ui::widgets::BadgeStyle::Filled, measure))
+                Item::new(ott_ui::widgets::badge(p, x, cy, &res, None, ott_ui::widgets::BadgeStyle::Filled, measure))
             });
         }
         for (present, label) in [
-            (!d.subs.is_empty(), plx_platform::i18n::msg::widgets_badge_cc()),
-            (d.subs.iter().any(|s| s.sdh), plx_platform::i18n::msg::widgets_badge_sdh()),
-            (d.audio.iter().any(|s| s.ad), plx_platform::i18n::msg::widgets_badge_ad()),
+            (!d.subs.is_empty(), ott_platform::i18n::msg::widgets_badge_cc()),
+            (d.subs.iter().any(|s| s.sdh), ott_platform::i18n::msg::widgets_badge_sdh()),
+            (d.audio.iter().any(|s| s.ad), ott_platform::i18n::msg::widgets_badge_ad()),
         ] {
             if present {
-                flow.place(|x| Item::new(plx_ui::widgets::keyline_chip(p, x, cy, label, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), measure)));
+                flow.place(|x| Item::new(ott_ui::widgets::keyline_chip(p, x, cy, label, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), measure)));
             }
         }
     }
@@ -3008,37 +3008,37 @@ impl DetailScreen {
         p: Painter,
         d: &Detail,
         y: f32,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
-        let (top, base) = plx_ui::typography::text_cap_band(theme::size::LABEL, 1);
+        let (top, base) = ott_ui::typography::text_cap_band(theme::size::LABEL, 1);
         let cy = y + (top + base) * 0.5;
         // The groups are measured lazily, one at a time, and the row stops at the first that does
         // not fit: a later, smaller group never jumps the queue, and no group past the break is
         // ever measured (a replay holds only the widths the recording asked for), so this does not
         // go through `HStack::fit`, which needs every width up front.
-        let mut flow = Flow::new(plx_ui::consts::MARGIN_X, plx_ui::widgets::RATING_GROUP_GAP);
+        let mut flow = Flow::new(ott_ui::consts::MARGIN_X, ott_ui::widgets::RATING_GROUP_GAP);
         let mut i = 0;
         while i < d.ratings.len() {
             let provider = d.ratings[i].art.provider();
             let end = i + d.ratings[i..].partition_point(|r| r.art.provider() == provider);
             let scores: Vec<String> = d.ratings[i..end]
                 .iter()
-                .map(|r| plx_ui::fmt::rating_score(rating_scale(r.art), r.value))
+                .map(|r| ott_ui::fmt::rating_score(rating_scale(r.art), r.value))
                 .collect();
-            let cells: Vec<plx_ui::widgets::RatingCell<'_>> = d.ratings[i..end]
+            let cells: Vec<ott_ui::widgets::RatingCell<'_>> = d.ratings[i..end]
                 .iter()
                 .zip(scores.iter())
-                .map(|(r, score)| plx_ui::widgets::RatingCell {
+                .map(|(r, score)| ott_ui::widgets::RatingCell {
                     mark: rating_mark(r.art),
                     value: score,
-                    suffix: plx_ui::fmt::rating_suffix(rating_scale(r.art)),
+                    suffix: ott_ui::fmt::rating_suffix(rating_scale(r.art)),
                 })
                 .collect();
-            let width = plx_ui::widgets::rating_group_w(provider, &cells, measure);
-            if flow.next_x() + width > plx_ui::consts::SCR_W - plx_ui::consts::MARGIN_X {
+            let width = ott_ui::widgets::rating_group_w(provider, &cells, measure);
+            if flow.next_x() + width > ott_ui::consts::SCR_W - ott_ui::consts::MARGIN_X {
                 break;
             }
-            flow.place(|x| Item::new(plx_ui::widgets::rating_group(p, x, cy, provider, &cells, measure)));
+            flow.place(|x| Item::new(ott_ui::widgets::rating_group(p, x, cy, provider, &cells, measure)));
             i = end;
         }
     }
@@ -3061,12 +3061,12 @@ impl DetailScreen {
         let (controls, n) = hero::hero_ctls(set);
         let last = hero::hero_btn_rect_at(set, n.saturating_sub(1), y, widths);
         let row = [
-            plx_ui::consts::MARGIN_X,
+            ott_ui::consts::MARGIN_X,
             y - self.scroll.pos,
-            last.x + last.w - plx_ui::consts::MARGIN_X,
+            last.x + last.w - ott_ui::consts::MARGIN_X,
             hero::CD,
         ];
-        let picture = plx_media::player::preview::view().picture;
+        let picture = ott_media::player::preview::view().picture;
         // A text-recording pass (the transition's prewarm, or a headless sweep) drew no pixels
         // under this row, so a read-back there would sample some other page's ground.
         let may_read = !picture
@@ -3075,7 +3075,7 @@ impl DetailScreen {
         let palette = if picture {
             ControlPalette::default()
         } else {
-            plx_gfx::gfx::sample_control_ground(row, may_read)
+            ott_gfx::gfx::sample_control_ground(row, may_read)
                 .map(ControlPalette::ambient)
                 .unwrap_or_default()
         };
@@ -3094,7 +3094,7 @@ impl DetailScreen {
                     theme::size::BODY,
                     rect,
                 )
-                .icon(plx_ui::icons::Icon::Play)
+                .icon(ott_ui::icons::Icon::Play)
                 .focus_mix(fill)
                 .palette(palette)
                 .ground(ground)
@@ -3111,12 +3111,12 @@ impl DetailScreen {
                 }
                 ctl => {
                     let icon = match ctl {
-                        hero::HeroCtl::Restart => plx_ui::icons::Icon::Restart,
-                        hero::HeroCtl::Trailer => plx_ui::icons::Icon::Trailer,
-                        hero::HeroCtl::MarkWatched => plx_ui::icons::Icon::Check,
-                        hero::HeroCtl::MarkUnwatched => plx_ui::icons::Icon::Minus,
+                        hero::HeroCtl::Restart => ott_ui::icons::Icon::Restart,
+                        hero::HeroCtl::Trailer => ott_ui::icons::Icon::Trailer,
+                        hero::HeroCtl::MarkWatched => ott_ui::icons::Icon::Check,
+                        hero::HeroCtl::MarkUnwatched => ott_ui::icons::Icon::Minus,
                         // At either rest the plain face; only a flip in flight layers the fill.
-                        hero::HeroCtl::Watchlist => plx_appkit::watchlist_disc::paint(self.watchlist.pos()).0,
+                        hero::HeroCtl::Watchlist => ott_appkit::watchlist_disc::paint(self.watchlist.pos()).0,
                         hero::HeroCtl::Version => hero::VERSION_ICON,
                         _ => unreachable!(),
                     };
@@ -3131,7 +3131,7 @@ impl DetailScreen {
                         button = button.label(label.as_ptr(), self.disc_unfurl[slot].pos);
                     }
                     if ctl == hero::HeroCtl::Watchlist {
-                        if let Some(frame) = plx_appkit::watchlist_disc::paint(self.watchlist.pos()).1 {
+                        if let Some(frame) = ott_appkit::watchlist_disc::paint(self.watchlist.pos()).1 {
                             button = button.icon_fill(hero::face_icon(hero::Face::Filled), frame.fill, frame.ribbon_dy);
                         }
                     }
@@ -3141,7 +3141,7 @@ impl DetailScreen {
         }
     }
 
-    fn draw_compact_title(&self, p: Painter, d: &Detail, hero_visible: f32, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_compact_title(&self, p: Painter, d: &Detail, hero_visible: f32, measure: &dyn ott_machine::machine::Measure) {
         if hero_visible >= 0.99 {
             return;
         }
@@ -3163,15 +3163,15 @@ impl DetailScreen {
         if alpha <= 0.01 {
             return;
         }
-        let band = plx_ui::hero_logo::band_h(LogoRung::Compact);
+        let band = ott_ui::hero_logo::band_h(LogoRung::Compact);
         HeroLogo::new(d.sid.raw(), &d.rk, &d.title, LogoRung::Compact)
             .align(HAlign::Center)
             .draw(
                 p.alpha(alpha),
                 Rect::new(
-                    plx_ui::consts::MARGIN_X,
-                    plx_ui::detail_layout::COMPACT_TITLE_BOT - band,
-                    plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                    ott_ui::consts::MARGIN_X,
+                    ott_ui::detail_layout::COMPACT_TITLE_BOT - band,
+                    ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                     band,
                 ),
                 measure,
@@ -3285,7 +3285,7 @@ fn play_resume_ns(from_start: bool, resume_ms: i64, duration_ms: i64) -> i64 {
     if from_start {
         0
     } else {
-        plx_data::metadata::resume_ns(resume_ms, duration_ms)
+        ott_data::metadata::resume_ns(resume_ms, duration_ms)
     }
 }
 
@@ -3326,12 +3326,12 @@ mod may_sample_control_ground_tests {
 
 fn hero_blurb<'a>(
     d: Option<&'a Detail>,
-    row: Option<&'a plx_data::pms::PmsMovie>,
+    row: Option<&'a ott_data::pms::PmsMovie>,
 ) -> (String, String) {
     if let Some(d) = d {
         if d.is_show {
             if let Some(ep) = hero::hero_episode(d) {
-                let kicker = plx_ui::fmt::episode_kicker(ep.season, ep.index, &ep.title);
+                let kicker = ott_ui::fmt::episode_kicker(ep.season, ep.index, &ep.title);
                 let lead = if kicker.is_empty() { kicker } else { format!("{kicker}: ") };
                 return (lead, ep.summary.clone());
             }
@@ -3347,9 +3347,9 @@ fn hero_blurb<'a>(
 /// The units a provider quotes its score in. `ui::fmt` formats a score from its SCALE alone, so the
 /// screen, which knows the provider, says which: IMDb is out of ten, every other badge a percentage.
 /// Exhaustive on purpose — a provider added to `RatingArt` has to choose its units here.
-fn rating_scale(art: plx_data::metadata::RatingArt) -> plx_ui::fmt::RatingScale {
-    use plx_data::metadata::RatingArt as A;
-    use plx_ui::fmt::RatingScale;
+fn rating_scale(art: ott_data::metadata::RatingArt) -> ott_ui::fmt::RatingScale {
+    use ott_data::metadata::RatingArt as A;
+    use ott_ui::fmt::RatingScale;
     match art {
         A::Imdb => RatingScale::OutOfTen,
         A::TomatoFresh
@@ -3364,8 +3364,8 @@ fn rating_scale(art: plx_data::metadata::RatingArt) -> plx_ui::fmt::RatingScale 
 #[cfg(test)]
 mod rating_scale_tests {
     use super::rating_scale;
-    use plx_data::metadata::RatingArt;
-    use plx_ui::fmt::rating_score;
+    use ott_data::metadata::RatingArt;
+    use ott_ui::fmt::rating_score;
 
     /// PMS normalises every provider onto 0–10; the badge puts the number back into the units its
     /// provider actually publishes, or a 9.1 tomato reads as a 9.1% score.
@@ -3380,7 +3380,7 @@ mod rating_scale_tests {
     }
 }
 
-fn rating_mark(art: plx_data::metadata::RatingArt) -> &'static [plx_ui::widgets::MarkLayer] {
+fn rating_mark(art: ott_data::metadata::RatingArt) -> &'static [ott_ui::widgets::MarkLayer] {
     crate::registry::captions::rating_mark(art)
 }
 
@@ -3532,7 +3532,7 @@ impl LogicalState for DetailScreen {
 }
 
 impl DetailScreen {
-    fn reveal_focus(&mut self, focus: Option<FocusKey<u32>>, measure: &dyn plx_machine::machine::Measure, meta: plx_data::metadata::MetadataView<'_>) {
+    fn reveal_focus(&mut self, focus: Option<FocusKey<u32>>, measure: &dyn ott_machine::machine::Measure, meta: ott_data::metadata::MetadataView<'_>) {
         if self.return_waiting(meta) { return; }
         let Some(located) = focus.filter(|key| key.entry == self.entry).and_then(|key| self.locate(key.elem, meta)) else { return };
         let Some(detail) = self.detail(meta) else { return };
@@ -3542,7 +3542,7 @@ impl DetailScreen {
     /// **The pointer's sideways glide over the page** (`InputKind::Pan`): the section drawn at
     /// screen `y` moves by `dx` px if it is a row (Related, a collection, Extras, Cast or the
     /// episode strip).
-    fn pan_row(&mut self, dx: f32, y: f32, meta: plx_data::metadata::MetadataView<'_>, measure: &dyn plx_machine::machine::Measure) {
+    fn pan_row(&mut self, dx: f32, y: f32, meta: ott_data::metadata::MetadataView<'_>, measure: &dyn ott_machine::machine::Measure) {
         use section::SectionId;
         let Some(d) = self.detail(meta) else { return };
         let (sections, n) = self.sections(Some(d));
@@ -3566,7 +3566,7 @@ impl DetailScreen {
             shelf.glide(dx, len);
         } else if sec == SectionId::Episode.raw() {
             let len = d.episodes.len();
-            let viewport = plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X;
+            let viewport = ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X;
             let max = (len as f32 * (episodes::W + episodes::GAP) - episodes::GAP - viewport).max(0.0);
             self.episode_scroll.jump((self.episode_scroll.pos + dx).clamp(0.0, max));
             self.episode_free = true;
@@ -3575,7 +3575,7 @@ impl DetailScreen {
 
     /// The furthest the page scrolls: the scroll the last section's reveal takes (what a key can
     /// reach, and the end of a wheel's travel).
-    fn max_scroll(&self, meta: plx_data::metadata::MetadataView<'_>, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn max_scroll(&self, meta: ott_data::metadata::MetadataView<'_>, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.detail(meta).map_or(0.0, |d| {
             let (sections, n) = self.sections(Some(d));
             if n == 0 { 0.0 } else { self.reveal_target(sections[n - 1], d, measure) }
@@ -3592,7 +3592,7 @@ impl DetailScreen {
     /// the season pills for as long as an episode held focus (issue #679). This way the logo is
     /// fully shown while an episode is chosen, and moving between the strip and the episodes moves
     /// nothing.
-    fn reveal_target(&self, section: i32, d: &Detail, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn reveal_target(&self, section: i32, d: &Detail, measure: &dyn ott_machine::machine::Measure) -> f32 {
         if section == 0 { return 0.0 }
         let (sections, n) = self.sections(Some(d));
         let anchor = match sections[..n].iter().position(|&s| s == section) {
@@ -3600,10 +3600,10 @@ impl DetailScreen {
                 && at > 0 && sections[at - 1] == section::SectionId::Season.raw() => sections[at - 1],
             _ => section,
         };
-        (self.section_top_settled(anchor, d, measure) - plx_ui::detail_layout::TOP_MARGIN).max(0.0)
+        (self.section_top_settled(anchor, d, measure) - ott_ui::detail_layout::TOP_MARGIN).max(0.0)
     }
 
-    fn return_waiting(&self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn return_waiting(&self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         self.return_pending && self.restore_intent.as_ref().is_some_and(|intent| {
             self.refresh != DetailRefreshPhase::None || self.detail(meta).is_none()
                 || season::restore_step(self.detail(meta), intent.spot.season,
@@ -3614,7 +3614,7 @@ impl DetailScreen {
 
     fn pump_restore<H: crate::registry::MetadataLike>(
         &mut self,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
         fx: &mut Effects<'_, H>,
     ) {
         // Consume terminal reconciliation even after directional input cancelled restoration.
@@ -3675,7 +3675,7 @@ impl DetailScreen {
     /// per window identity and again on the [`ui_cards::Retry`] ladder while it has not opened. The
     /// ask never gives up and focus stays held on the saved card's place meanwhile; a key press ends
     /// the restore (`FocusMoved`), and the answer that the position is gone ends the wait.
-    fn pump_seek<H: crate::registry::MetadataLike>(&mut self, meta: plx_data::metadata::MetadataView<'_>, now: u32, fx: &mut Effects<'_, H>) {
+    fn pump_seek<H: crate::registry::MetadataLike>(&mut self, meta: ott_data::metadata::MetadataView<'_>, now: u32, fx: &mut Effects<'_, H>) {
         let Some(d) = self.detail(meta) else { return };
         let Some(intent) = self.restore_intent.as_mut() else { return };
         if !Self::related_pending(d, intent) { return; }
@@ -3699,16 +3699,16 @@ impl DetailScreen {
     /// when it changes, and again once a second while a page in it is still missing.
     fn want_episodes<H: ContentLike>(&mut self, d: &Detail, target: f32, focus: Option<usize>, now: u32, fx: &mut Effects<'_, H>) {
         let len = d.episodes.len();
-        if len <= plx_data::metadata::EPISODE_PAGE {
+        if len <= ott_data::metadata::EPISODE_PAGE {
             return;
         }
         let pos = self.episode_scroll.pos;
         let (from, to) = if target >= pos { (pos, target) } else { (target, pos) };
         let (mut lo, mut hi) = (episodes::visible(from, len, 0).start, episodes::visible(to, len, 0).end);
         if target > pos + 1.0 {
-            hi = (hi + plx_data::metadata::EPISODE_PAGE).min(len);
+            hi = (hi + ott_data::metadata::EPISODE_PAGE).min(len);
         } else if target < pos - 1.0 {
-            lo = lo.saturating_sub(plx_data::metadata::EPISODE_PAGE);
+            lo = lo.saturating_sub(ott_data::metadata::EPISODE_PAGE);
         }
         let restore = self
             .restore_intent
@@ -3826,12 +3826,12 @@ impl DetailScreen {
         };
         // The bookmark disc's flip, and the identity the app's feed reads. Decorative: it moves
         // no layout, so it never holds a page image.
-        self.watchlist_hex = self.detail(meta).and_then(|d| plx_plex::plex::catalog_hex_of_guid(&d.guid));
+        self.watchlist_hex = self.detail(meta).and_then(|d| ott_plex::plex::catalog_hex_of_guid(&d.guid));
         let watchlist_moving = self.watchlist.step(dt);
         for (i, spring) in self.disc_unfurl.iter_mut().enumerate() {
             spring.step(
                 f32::from(disc == Some(i)),
-                plx_ui::widgets::K_DISC_UNFURL,
+                ott_ui::widgets::K_DISC_UNFURL,
                 dt,
             );
         }
@@ -3863,12 +3863,12 @@ impl DetailScreen {
                     d.episodes.len(),
                     episodes::W,
                     episodes::GAP,
-                    plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X,
+                    ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X,
                 );
                 // A target more than two screens away (a restore onto episode 700) is seated, not
                 // flown to: the spring would sweep every cell between, and the strip would ask for
                 // every page on the way.
-                if (target - self.episode_scroll.pos).abs() > 2.0 * plx_ui::consts::SCR_W {
+                if (target - self.episode_scroll.pos).abs() > 2.0 * ott_ui::consts::SCR_W {
                     self.episode_scroll.jump(target);
                 }
                 self.episode_scroll.step(target, K_STRIP_SCROLL, dt);
@@ -3914,7 +3914,7 @@ impl DetailScreen {
             // fixed by the explicit `note` below, with no change to the number itself.
             // The helper is the add plus the Motion note. It stays a raw f32 so the hashed
             // sequence does not drift. See `ui/dwell.rs`.
-            plx_ui::dwell::accumulate(&mut self.season_settle, dt, &mut |event| {
+            ott_ui::dwell::accumulate(&mut self.season_settle, dt, &mut |event| {
                 fx.note(event);
             });
             if self.season_settle >= season::SETTLE_S {
@@ -3965,9 +3965,9 @@ impl DetailScreen {
         &self,
         cx: &Cx<'_, H>,
         focused: Option<Located>,
-    ) -> plx_ui::hold_hint::HintInput {
-        use plx_ui::hold_hint::Surface;
-        let none = plx_ui::hold_hint::HintInput::default();
+    ) -> ott_ui::hold_hint::HintInput {
+        use ott_ui::hold_hint::Surface;
+        let none = ott_ui::hold_hint::HintInput::default();
         let ok_held = cx.press.held_ms.is_some();
         let Some(key) = cx.focus.current.filter(|k| k.entry == self.entry && self.preview_chrome >= 0.99) else {
             return none;
@@ -3985,7 +3985,7 @@ impl DetailScreen {
                 }
                 let Some(drawn) = <Self as Focusable<H>>::place(self, &key.elem, cx, At::Drawn) else { return none };
                 let still = (self.scroll.pos - self.scroll_target).abs() < 0.5 && self.scroll.vel.abs() < 0.5;
-                plx_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
+                ott_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
             }
             // A held OK on an episode's still opens the episode's item menu, so the hold shows its
             // progress like the other openers. The text stop is no card (a held OK there does
@@ -4003,7 +4003,7 @@ impl DetailScreen {
                 }
                 let Some(drawn) = <Self as Focusable<H>>::place(self, &key.elem, cx, At::Drawn) else { return none };
                 let still = (self.scroll.pos - self.scroll_target).abs() < 0.5 && self.scroll.vel.abs() < 0.5;
-                plx_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
+                ott_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
             }
             // A held OK on a season tab opens the season's item menu (`PressHold`), so the pill
             // teaches the same gesture, on its own surface and its own, shorter dwell. The dwell
@@ -4020,8 +4020,8 @@ impl DetailScreen {
                 }
                 let menu = self.focused_season(Some(key), <H as crate::registry::MetadataLike>::metadata(cx)).is_some();
                 let ready = menu && (self.scroll.pos - self.scroll_target).abs() < PILL_PAGE_PX;
-                let settled = !plx_machine::motion::phase_clocks_held();
-                plx_ui::hold_hint::HintInput::new(Some(key.elem), settled, cx.press.held_ms)
+                let settled = !ott_machine::motion::phase_clocks_held();
+                ott_ui::hold_hint::HintInput::new(Some(key.elem), settled, cx.press.held_ms)
                     .surface(Surface::SeasonPill)
                     .ready(ready)
             }
@@ -4035,16 +4035,16 @@ impl DetailScreen {
         dt: f32,
         focused: Option<Located>,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
         let hero = matches!(focused, Some(Located::Hero(_)));
-        let view = plx_media::player::preview::view();
-        let scrolled_off = self.scroll.pos >= plx_media::player::preview::COVER_SCROLL;
+        let view = ott_media::player::preview::view();
+        let scrolled_off = self.scroll.pos >= ott_media::player::preview::COVER_SCROLL;
         // "Is the viewer still actively engaged with this hero" — shared by the abandon trigger,
         // `can_dwell` and the natural-completion check below, which all used to repeat this same
         // two-term condition independently (eng review, `docs/trailer-ux-plan.md` §8.2 issue 2A).
         let hero_active = hero && !scrolled_off;
-        if plx_media::player::preview::occupies() && !hero_active && !self.preview_promoted {
+        if ott_media::player::preview::occupies() && !hero_active && !self.preview_promoted {
             self.preview_dwell = 0.0;
             self.content(fx, ContentReq::PreviewStop);
         }
@@ -4066,19 +4066,19 @@ impl DetailScreen {
             }
         }
         self.preview_had_picture = view.picture;
-        let blocked = plx_media::player::preview::blocked(self.sid, &self.preview_cache_rk(meta));
+        let blocked = ott_media::player::preview::blocked(self.sid, &self.preview_cache_rk(meta));
         let already_played = preview_already_played(self.preview_played_for.as_deref(), &self.preview_cache_rk(meta));
         let can_dwell = hero_active
             && !self.preview_promoted
             && !view.playing
-            && !plx_media::player::preview::occupies()
+            && !ott_media::player::preview::occupies()
             && !already_played
             && !blocked;
         if can_dwell {
-            plx_ui::dwell::accumulate(&mut self.preview_dwell, dt, &mut |event| {
+            ott_ui::dwell::accumulate(&mut self.preview_dwell, dt, &mut |event| {
                 fx.note(event);
             });
-            if self.preview_dwell >= plx_media::player::preview::DWELL_S {
+            if self.preview_dwell >= ott_media::player::preview::DWELL_S {
                 self.preview_dwell = 0.0;
                 self.request_preview(fx, meta);
             }
@@ -4104,7 +4104,7 @@ impl DetailScreen {
         // hand back a commit target on any given tick, which reaches `player::preview::seek`
         // through `ContentReq::PreviewSeek` — never `route::request_seek`'s user-intent
         // bookkeeping, per the watch-state promise `player/preview.rs`'s module doc restates.
-        if let Some(target_ns) = self.trailer_ctl.step_scrub_hold(now, plx_media::player::duration_ns()) {
+        if let Some(target_ns) = self.trailer_ctl.step_scrub_hold(now, ott_media::player::duration_ns()) {
             self.content(fx, ContentReq::PreviewSeek(target_ns));
         }
         if let Some(target_ns) = self.trailer_ctl.step_tap_commit(now) {
@@ -4117,7 +4117,7 @@ impl DetailScreen {
             now,
             dt,
             full_trailer,
-            plx_media::player::preview::paused(),
+            ott_media::player::preview::paused(),
             trailer::hint_shown(view.picture, self.preview_promoted, hero_active),
         ) {
             fx.note(PresentEvent::Motion);
@@ -4134,10 +4134,10 @@ impl DetailScreen {
         // Collapsed to the top-left compact spot for the whole time a picture is up (background
         // AND full-trailer alike — full-trailer fades the logo's alpha via `chrome`, from wherever
         // this transform already left it, rather than animating it back toward the hero position
-        // while also fading). `Spring::step` reports its own motion to `plx_machine::idle` — no `fx.note`
+        // while also fading). `Spring::step` reports its own motion to `ott_machine::idle` — no `fx.note`
         // needed here, unlike the linear `ease()` scalars above.
         self.preview_logo
-            .step(f32::from(view.picture), plx_ui::consts::K_SCALE, dt);
+            .step(f32::from(view.picture), ott_ui::consts::K_SCALE, dt);
         if !view.picture {
             self.preview_promoted = false;
             // A refused/failed seek (or the item swapping under a live gesture) can drop the
@@ -4151,7 +4151,7 @@ impl DetailScreen {
     /// `request_preview` (what to actually start) and `preview_cache_rk` (what key the started
     /// session's facts get recorded under) must agree on, or the negative-fact cache writes under
     /// one rk and reads under another and never actually blocks a known-bad trailer.
-    fn preview_extra<'a>(&self, meta: plx_data::metadata::MetadataView<'a>) -> Option<&'a Extra> {
+    fn preview_extra<'a>(&self, meta: ott_data::metadata::MetadataView<'a>) -> Option<&'a Extra> {
         self.detail(meta).and_then(|d| d.trailer()).filter(|e| e.playable())
     }
 
@@ -4161,11 +4161,11 @@ impl DetailScreen {
     /// which fires before any extra-specific session exists). `preview_tick`'s dwell gate must
     /// check `blocked` against this, not `self.rk` unconditionally, or a refused trailer's cache
     /// entry is written under a key nothing ever looks up again.
-    fn preview_cache_rk(&self, meta: plx_data::metadata::MetadataView<'_>) -> String {
+    fn preview_cache_rk(&self, meta: ott_data::metadata::MetadataView<'_>) -> String {
         self.preview_extra(meta).map(|e| e.rk.clone()).unwrap_or_else(|| self.rk.clone())
     }
 
-    fn request_preview<H: ContentLike>(&mut self, fx: &mut Effects<'_, H>, meta: plx_data::metadata::MetadataView<'_>) {
+    fn request_preview<H: ContentLike>(&mut self, fx: &mut Effects<'_, H>, meta: ott_data::metadata::MetadataView<'_>) {
         self.preview_started_for = Some(self.preview_cache_rk(meta));
         let extra = self.preview_extra(meta);
         let (rk, part, vcodec, acodec, title) = match extra {
@@ -4184,7 +4184,7 @@ impl DetailScreen {
                 // Normalized the same way every other play path in this file resolves the
                 // server (mod.rs's hero/related/extras presses): `item_sid` falls back to the
                 // browsed surface whenever `self.sid` is still `ServerId::UNSET`.
-                sid: plx_media::route::item_sid(self.sid),
+                sid: ott_media::route::item_sid(self.sid),
                 rk,
                 part,
                 vcodec,
@@ -4202,11 +4202,11 @@ impl DetailScreen {
     /// and lets the eased `preview_chrome` alpha (set from this same predicate in `preview_tick`)
     /// fade the row, so a control losing focus does not also lose its paint on the same frame.
     /// Computed fresh rather than cached: reading
-    /// `plx_media::player::preview::view()` live means a frame where `preview_promoted` is still true
+    /// `ott_media::player::preview::view()` live means a frame where `preview_promoted` is still true
     /// but the machine has already dropped `picture` (EOS/failure) self-corrects immediately,
     /// rather than depending on `preview_tick` having already cleared the flag this same frame.
     fn full_trailer(&self) -> bool {
-        self.preview_promoted && plx_media::player::preview::view().picture
+        self.preview_promoted && ott_media::player::preview::view().picture
     }
 
     /// Un-promotes full-trailer mode if it was active — shared by the BACK and DOWN key arms and
@@ -4221,7 +4221,7 @@ impl DetailScreen {
         // out: background autoplay has no control that could ever start it again, so leaving the
         // pause behind would strand a frozen picture under the restored chrome.
         self.trailer_ctl.dismiss();
-        if plx_media::player::preview::paused() {
+        if ott_media::player::preview::paused() {
             self.content(fx, ContentReq::PreviewTransport(Some(true)));
         }
         fx.invalidate(Provenance::Input);
@@ -4253,8 +4253,8 @@ impl DetailScreen {
                 Edge::Down => self.trailer_ctl.scrub_fresh(
                     fwd,
                     now,
-                    plx_media::player::duration_ns(),
-                    plx_media::player::playpos_ns(),
+                    ott_media::player::duration_ns(),
+                    ott_media::player::playpos_ns(),
                 ),
                 Edge::Repeat => {
                     self.trailer_ctl.scrub_repeat(now);
@@ -4300,7 +4300,7 @@ impl DetailScreen {
     /// page rather than leaving it. A second BACK press, with no preview left to collapse, falls
     /// through to the ordinary `ContentReq::Back` navigation below. Returns whether it fired.
     fn collapse_background_preview<H: ContentLike>(&mut self, fx: &mut Effects<'_, H>) -> bool {
-        if !plx_media::player::preview::view().picture {
+        if !ott_media::player::preview::view().picture {
             return false;
         }
         self.preview_dwell = 0.0;
@@ -4308,7 +4308,7 @@ impl DetailScreen {
         true
     }
 
-    fn hero_set(&self, meta: plx_data::metadata::MetadataView<'_>) -> hero::HeroSet {
+    fn hero_set(&self, meta: ott_data::metadata::MetadataView<'_>) -> hero::HeroSet {
         let (restart, mark) = self
             .detail(meta)
             .map(|d| {
@@ -4329,7 +4329,7 @@ impl DetailScreen {
             trailer: false,
             alt: self.alt_available(meta),
             mark,
-            watchlist: self.detail(meta).is_some_and(|d| plx_plex::plex::catalog_hex_of_guid(&d.guid).is_some()),
+            watchlist: self.detail(meta).is_some_and(|d| ott_plex::plex::catalog_hex_of_guid(&d.guid).is_some()),
         }
     }
 
@@ -4342,14 +4342,14 @@ impl DetailScreen {
     /// thing to keep in step with the same landing, and the failure mode of that (a hero row with
     /// four controls' worth of geometry and three drawn) is exactly the class of bug this
     /// publication exists to remove.
-    pub fn alt_available(&self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    pub fn alt_available(&self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         meta.alt_available(self.sid, &self.rk)
     }
 
     /// **Is there a file for the *Track information* sheet to describe?** — the Languages column's
     /// press gate, and the page's own answer about the page's own item.
     ///
-    /// The RULE is the data's ([`plx_data::metadata::Detail::has_own_file`], which explains why it is
+    /// The RULE is the data's ([`ott_data::metadata::Detail::has_own_file`], which explains why it is
     /// `part` and not `is_show`); what this adds is WHOSE item it is applied to. [`Self::detail`] FILTERS the
     /// store landing by this page's `(sid, rk)`, where the panel's own `is_available()` read
     /// `metadata::current()` unfiltered — so a Detail page whose fetch had not landed yet answered
@@ -4361,11 +4361,11 @@ impl DetailScreen {
     /// still false. The column does not appear or vanish with the answer — it is always the third
     /// of four — so a press that arrives early is refused rather than landing on a control that has
     /// moved.
-    pub fn tracks_available(&self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
-        self.detail(meta).is_some_and(plx_data::metadata::Detail::has_own_file)
+    pub fn tracks_available(&self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
+        self.detail(meta).is_some_and(ott_data::metadata::Detail::has_own_file)
     }
 
-    fn named_show(&self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn named_show(&self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         self.detail(meta).is_some_and(hero::watch_names_show)
     }
 
@@ -4462,7 +4462,7 @@ impl DetailScreen {
         ctl: hero::HeroCtl,
         cx: &Cx<'_, H>,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
         let measure = cx.measure;
         match ctl {
@@ -4480,13 +4480,13 @@ impl DetailScreen {
                 let Some(d) = self.detail(meta) else { return };
                 let Some((extra, title)) = hero::trailer_play(d) else { return };
                 let play = PlayIntent::Item {
-                    sid: plx_media::route::item_sid(d.sid),
+                    sid: ott_media::route::item_sid(d.sid),
                     rk: extra.rk.clone(),
                     part: extra.part.clone(),
                     vcodec: extra.vcodec.clone(),
                     acodec: extra.acodec.clone(),
                     title: title.to_string(),
-                    context: plx_data::metadata::TRAILER_CONTEXT.into(),
+                    context: ott_data::metadata::TRAILER_CONTEXT.into(),
                     version: None,
                 };
                 self.content(fx, ContentReq::Play { play, resume_ns: 0 });
@@ -4539,9 +4539,9 @@ impl DetailScreen {
                             // wherever held
                             scope: hero_mark_scope(d),
                             write: if ctl == hero::HeroCtl::MarkWatched {
-                                plx_data::viewstate::Write::Watched
+                                ott_data::viewstate::Write::Watched
                             } else {
-                                plx_data::viewstate::Write::Unwatched
+                                ott_data::viewstate::Write::Unwatched
                             },
                             guid: d.guid.clone(),
                         }),
@@ -4556,9 +4556,9 @@ impl DetailScreen {
     fn play_hero<H: ContentLike>(
         &mut self,
         from_start: bool,
-        version: Option<plx_plex::plex::MediaId>,
+        version: Option<ott_plex::plex::MediaId>,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> bool {
         let Some(d) = self.detail(meta) else { return false };
         if d.is_show {
@@ -4576,7 +4576,7 @@ impl DetailScreen {
         } else {
             let play = self.selected().map_or_else(
                 || PlayIntent::Item {
-                    sid: plx_media::route::item_sid(d.sid),
+                    sid: ott_media::route::item_sid(d.sid),
                     rk: d.rk.clone(),
                     part: d.part.clone(),
                     vcodec: d.vcodec.clone(),
@@ -4597,9 +4597,9 @@ impl DetailScreen {
         &mut self,
         index: usize,
         from_start: bool,
-        version: Option<plx_plex::plex::MediaId>,
+        version: Option<ott_plex::plex::MediaId>,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> bool {
         if meta.season_loading() {
             return false;
@@ -4610,10 +4610,10 @@ impl DetailScreen {
 
     fn play_episode_value<H: ContentLike>(
         &mut self,
-        episode: Option<&plx_data::metadata::Episode>,
+        episode: Option<&ott_data::metadata::Episode>,
         d: &Detail,
         from_start: bool,
-        version: Option<plx_plex::plex::MediaId>,
+        version: Option<ott_plex::plex::MediaId>,
         fx: &mut Effects<'_, H>,
     ) -> bool {
         let Some(ep) = episode else { return false };
@@ -4630,9 +4630,9 @@ impl DetailScreen {
         } else {
             ep.title.clone()
         };
-        let context = plx_ui::fmt::episode_context(&d.title, ep.season, ep.index);
+        let context = ott_ui::fmt::episode_context(&d.title, ep.season, ep.index);
         let resume_ns = play_resume_ns(from_start, ep.resume_ms, ep.dur_ms);
-        let now_playing = plx_data::metadata::NowPlaying {
+        let now_playing = ott_data::metadata::NowPlaying {
             ott: None,
             is_episode: true,
             is_real_episode: true,
@@ -4656,7 +4656,7 @@ impl DetailScreen {
             StoreCmd::Metadata(MetadataCmd::SetNowPlaying(Some(now_playing))),
         )));
         let play = PlayIntent::Item {
-            sid: plx_media::route::item_sid(sid),
+            sid: ott_media::route::item_sid(sid),
             rk: play_rk,
             part,
             vcodec,
@@ -4676,13 +4676,13 @@ impl DetailScreen {
 }
 
 /// The episode a show page's hero Play plays: the one it is resuming, else the season's first.
-fn hero_episode_played(d: &Detail) -> Option<&plx_data::metadata::Episode> {
+fn hero_episode_played(d: &Detail) -> Option<&ott_data::metadata::Episode> {
     hero::hero_episode(d).or_else(|| d.episodes.first())
 }
 
 /// The versions the hero's Play chooses among, for its Play Version disc and panel: the page's
 /// own movie or episode, or on a show page the episode its Play plays.
-pub(crate) fn hero_versions(d: &Detail) -> &[plx_data::pms::MediaVersion] {
+pub(crate) fn hero_versions(d: &Detail) -> &[ott_data::pms::MediaVersion] {
     if d.is_show {
         hero_episode_played(d).map_or(&[], |ep| ep.versions.as_slice())
     } else {
@@ -4691,7 +4691,7 @@ pub(crate) fn hero_versions(d: &Detail) -> &[plx_data::pms::MediaVersion] {
 }
 
 /// A presented preview must leave the framebuffer transparent. The player route punches this
-/// hole from the loop; this page stays mounted, so an opaque [`plx_gfx::gfx::frame_clear`] is a
+/// hole from the loop; this page stays mounted, so an opaque [`ott_gfx::gfx::frame_clear`] is a
 /// full-screen sheet over the plane (sound, no picture).
 fn preview_punch_through(picture: bool) -> bool {
     picture
@@ -4721,8 +4721,8 @@ mod preview_plane_tests {
     #[test]
     fn the_players_preview_field_is_the_scrims_preview_field() {
         assert_eq!(
-            plx_media::player::preview::PREVIEW_FIELD.to_bits(),
-            plx_ui::landing_hero::PREVIEW_FIELD.to_bits(),
+            ott_media::player::preview::PREVIEW_FIELD.to_bits(),
+            ott_ui::landing_hero::PREVIEW_FIELD.to_bits(),
         );
     }
 
@@ -4770,7 +4770,7 @@ mod preview_plane_tests {
 #[cfg(test)]
 mod hero_mark_scope_tests {
     use super::{hero_mark_scope, Detail};
-    use plx_data::viewstate::Scope;
+    use ott_data::viewstate::Scope;
 
     /// A season opened as its own page (a collection's member) marks the episodes of that season
     /// under its show; before, the hero sent `Leaf` and only the season row itself changed.

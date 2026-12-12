@@ -3,7 +3,7 @@
 //!
 //! This is a THIRD service, beside the PMS `Client` (raw socket, local, `library.rs`) and the
 //! plex.tv account API (`account.rs`). It shares the account API's transport and identity headers
-//! exactly — same [`plx_net::net`] libcurl HTTPS (DNS + TLS, which the raw PMS socket has neither of),
+//! exactly — same [`ott_net::net`] libcurl HTTPS (DNS + TLS, which the raw PMS socket has neither of),
 //! same `X-Plex-*` header set — so it is written as an `impl AccountClient` block here rather than
 //! as a fourth client type, the same way `library.rs`/`hubs.rs` add `impl Client` blocks to the PMS
 //! client. Every call is **blocking**; run it on a worker thread.
@@ -48,7 +48,7 @@
 //! the reason it gave is still the whole design constraint rather than an objection that has been
 //! withdrawn: those `Metadata` rows are **Discover** items, so their `ratingKey` is a plex.tv guid
 //! and their `thumb` an `image.tmdb.org` URL, and nothing in them opens a local detail page by
-//! itself. What made it shippable is `plx_ui::filmography` — a screen that says which credits
+//! itself. What made it shippable is `ott_ui::filmography` — a screen that says which credits
 //! you actually hold, by joining each row's `guid` against the `/media` answers the person page
 //! already has, and presses through to a detail page on exactly those. A row with no server behind
 //! it is a provider fact and draws no chevron.
@@ -164,13 +164,13 @@ impl AccountClient {
         // conservative direction — a page that keeps asking is recoverable, a page that has decided
         // the person has no career is not.
         let Some(groups) = env.media_container.credit_group else {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "person: credits guid={guid} — 200 with no CreditGroup container; treating as a \
                  failure, not an empty career"
             ));
             return None;
         };
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "person: credits groups={} rows={}",
             groups.len(),
             groups.iter().map(|g| g.credits.len()).sum::<usize>()
@@ -357,9 +357,9 @@ mod tests {
     /// The resolver is read per call under test (`account::discover_resolved`), so this cannot
     /// leak into `watchlist`'s real-host test or any other thread.
     fn with_triggers<R>(armed: &[(&str, &str)], f: impl FnOnce() -> R) -> R {
-        plx_base::devtrig::with_private_triggers(|| {
+        ott_base::devtrig::with_private_triggers(|| {
             for (name, content) in armed {
-                std::fs::write(plx_base::devtrig::path(name), content).unwrap();
+                std::fs::write(ott_base::devtrig::path(name), content).unwrap();
             }
             f()
         })
@@ -369,7 +369,7 @@ mod tests {
     /// on it, as the Watchlist already does. Both used to be spelled on the real host.
     #[test]
     fn person_urls_are_built_on_the_armed_stand_in() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         with_triggers(&[("discover", "http://127.0.0.1:41999")], || {
@@ -383,7 +383,7 @@ mod tests {
     /// explicit `discover` trigger still wins.
     #[test]
     fn a_redirected_plex_tv_carries_the_person_routes_with_it() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         with_triggers(&[("plextv", "http://127.0.0.1:41998")], || {
@@ -417,7 +417,7 @@ mod tests {
     /// method again turns this red, which the URL-helper tests above cannot do.
     #[test]
     fn the_person_reads_hand_the_transport_a_url_on_the_armed_stand_in() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         let client = AccountClient::new("synthetic-client", None);
@@ -443,7 +443,7 @@ mod tests {
     /// boot. The decision itself (fail closed) is stated at `account::permit_read`.
     #[test]
     fn a_refused_person_read_is_reported_before_and_sends_nothing() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         let client = AccountClient::new("synthetic-client", None);
@@ -464,7 +464,7 @@ mod tests {
     /// libcurl if the gate were wrong.
     #[test]
     fn a_dev_token_boot_never_reaches_the_real_provider() {
-        if !plx_base::devtrig::ENABLED {
+        if !ott_base::devtrig::ENABLED {
             return;
         }
         let url = person_profile_url("5d77682aeb5d26001f1de4b0");

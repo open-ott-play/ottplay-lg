@@ -19,7 +19,7 @@
 #
 # Phase 4 rule (D3 rewrite, phase 12):
 #   mutators — a screen (ui/, screens/) or the loop (app/) never calls a data module's MUTATOR directly
-#              (`plx_data::browse::set_cur(`, `plx_data::search::set_query(`, …): every mutation is a
+#              (`ott_data::browse::set_cur(`, `ott_data::search::set_query(`, …): every mutation is a
 #              `StoreCmd` applied through the owner's run/step method (e.g. `Bridge::<store>_run`)
 #              (spec §14, the (caller, mutator) allowlist — `docs/stores-as-machines.md`). PRODUCTION lines only:
 #              a `#[cfg(test)] mod` seeds a store however it likes. The player side joins in phase
@@ -74,7 +74,7 @@
 #              returns on the one ordered FIFO, not on a side queue with its own timing.
 #
 # Phase 8 rule (§14, §6.2):
-#   nav      — a screen under rust-modules/screens/src/ never calls `plx_ui::nav::` (`crate::ui::nav::` before the ui split; any
+#   nav      — a screen under rust-modules/screens/src/ never calls `ott_ui::nav::` (`crate::ui::nav::` before the ui split; any
 #              function) live; it reads `DrawFrame::{page_alpha,chrome_alpha,view_tab,
 #              blur_amount,nav_page_alpha}`, populated once per frame by `app/bridge.rs`'s
 #              `Rig::navigation_presentation`. `ui/`'s CONTAINERS (popover.rs, glassload.rs,
@@ -95,7 +95,7 @@
 #              page instead of failing to build. Zero, with no allowlist: there is no such thing as
 #              a legitimate second one.
 #   sibling  — a file under `screens/<a>/` or `screens/<a>.rs` never names `crate::<b>`
-#              (in the `plx_screens` crate, `crate::screens::<b>` before Split 13) for a different `<b>` (§2.1, §0 criterion 2): a screen talks to the shared
+#              (in the `ott_screens` crate, `crate::screens::<b>` before Split 13) for a different `<b>` (§2.1, §0 criterion 2): a screen talks to the shared
 #              vocabulary (`crate::registry`, which the gate allows by name) and to the
 #              container, never to its neighbours — reaching into a sibling is what makes a screen
 #              impossible to mount, test or delete on its own. Existing violations are
@@ -127,8 +127,8 @@ SRC=rust-modules/src
 # below them and stays as it is, UNLESS the files it policed there were moved out: `machine` came
 # from ui/, so the rules that read `ui/` read $SRC_MACHINE too, and `ui` is $SRC_UI now (docs/module-layers.md, Split 6). `platform` is the layer that held
 # `tv/` and `storage/`, and the rules that name a moved module by path (`crate::tv::window::`,
-# `crate::storage::`) now spell it `plx_platform::`. `gfx` held `text.rs`, the one file the textmeasure
-# rule exempts, and the rule's pattern now accepts `plx_gfx::text::`. `net` held the loopback fixtures
+# `crate::storage::`) now spell it `ott_platform::`. `gfx` held `text.rs`, the one file the textmeasure
+# rule exempts, and the rule's pattern now accepts `ott_gfx::text::`. `net` held the loopback fixtures
 # the `threads` gate skips as test code; they are `cfg(any(test, feature = "test-support"))` now,
 # which it accepts.
 SRC_BASE=rust-modules/base/src
@@ -164,7 +164,7 @@ grep_code() {
 # cheap alternation of just those prefixes keeps the few hundred candidate lines, and each rule
 # filters that list with its real pattern. The verdict and the output are unchanged, but the
 # prefix alternation must stay a NECESSARY part of every owner pattern, never a loose sample.
-OWNER_PREFIX='(crate|plx_data)::(browse|viewstate|person|search|pms|metadata)::|stores::(browse|viewstate|person|search|hubs|metadata)::'
+OWNER_PREFIX='(crate|ott_data)::(browse|viewstate|person|search|pms|metadata)::|stores::(browse|viewstate|person|search|hubs|metadata)::'
 OWNER_LINES="$(grep -HrnE --include='*.rs' "$OWNER_PREFIX" "$SRC" "$SRC_DATA" "$SRC_APPKIT" "$SRC_SCREENS" 2>/dev/null || true)"
 grep_code_owner() {
   printf '%s\n' "$OWNER_LINES" | grep -E -- "$1" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true
@@ -485,7 +485,7 @@ browse_owner_matches=$({
     'BrowseState|BrowseAdapter|BrowseStore' "$SRC_DATA/browse/view.rs"
   owner_declarations "$browse_store_facades" 'ACTIVE|LEGACY_ADAPTER|BOOTSTRAP_AVAILABLE' \
     'BrowseState|BrowseAdapter|BrowseStore' "$SRC_DATA/stores/browse.rs"
-  grep_code_owner "((crate|plx_data)::browse|(crate|plx_data)::stores::browse|stores::browse)::($browse_facades|$browse_store_facades)\("
+  grep_code_owner "((crate|ott_data)::browse|(crate|ott_data)::stores::browse|stores::browse)::($browse_facades|$browse_store_facades)\("
 } | sort -u)
 if [ -z "$browse_owner_matches" ]; then
   ok "browse-owner: zero global state, selectors, adapters, and free facades"
@@ -503,7 +503,7 @@ viewstate_owner_matches=$({
   owner_declarations "$viewstate_facades" "$viewstate_selectors" \
     'ViewStateState|ViewStateAdapter|ViewStateStore|Req|Completion|Done' \
     "$SRC_DATA/viewstate.rs" "$SRC_DATA/stores/viewstate.rs"
-  grep_code_owner "((crate|plx_data)::viewstate|(crate|plx_data)::stores::viewstate|stores::viewstate)::($viewstate_facades)\("
+  grep_code_owner "((crate|ott_data)::viewstate|(crate|ott_data)::stores::viewstate|stores::viewstate)::($viewstate_facades)\("
 } | sort -u)
 if [ -z "$viewstate_owner_matches" ]; then
   ok "viewstate-owner: zero global storage, transport, selectors, and free facades"
@@ -522,7 +522,7 @@ person_owner_matches=$({
   owner_declarations "$person_facades" "$person_selectors" \
     'PersonState|PersonAdapter|PersonStore|Person|Fetch|Mail|Landing' \
     "$SRC_DATA/person.rs" "$SRC_DATA/stores/person.rs"
-  grep_code_owner "((crate|plx_data)::person|(crate|plx_data)::stores::person|stores::person)::($person_facades)\("
+  grep_code_owner "((crate|ott_data)::person|(crate|ott_data)::stores::person|stores::person)::($person_facades)\("
 } | sort -u)
 if [ -z "$person_owner_matches" ]; then
   ok "person-owner: zero global storage, transport, selectors, and free facades"
@@ -548,7 +548,7 @@ search_owner_matches=$({
   owner_declarations "$search_facades" "$search_selectors" \
     'SearchState|SearchAdapter|SearchStore|Fetch|Projection|Shelf' \
     "$SRC_DATA/search.rs" "$SRC_DATA/stores/search.rs"
-  grep_code_owner "((crate|plx_data)::search|(crate|plx_data)::stores::search|stores::search)::($search_facades)\("
+  grep_code_owner "((crate|ott_data)::search|(crate|ott_data)::stores::search|stores::search)::($search_facades)\("
 } | sort -u)
 if [ -z "$search_owner_matches" ]; then
   ok "search-owner: zero global storage, transport, selectors, and free facades"
@@ -574,7 +574,7 @@ hubs_owner_matches=$({
   owner_declarations "$hubs_facades" "$hubs_selectors" \
     'PmsState|PmsAdapter|HubsStore|Landing|Src|SourceBuild' \
     "$SRC_DATA/pms.rs" "$SRC_DATA/pms/initial.rs" "$SRC_DATA/stores/hubs.rs"
-  grep_code_owner "((crate|plx_data)::pms|(crate|plx_data)::stores::hubs|stores::hubs)::($hubs_facades)\("
+  grep_code_owner "((crate|ott_data)::pms|(crate|ott_data)::stores::hubs|stores::hubs)::($hubs_facades)\("
 } | sort -u)
 if [ -z "$hubs_owner_matches" ]; then
   ok "hubs-owner: zero global storage, transport, selectors, and free facades"
@@ -599,7 +599,7 @@ metadata_owner_matches=$({
   owner_declarations "$metadata_facades" "$metadata_selectors" \
     'MetadataState|MetadataAdapter|MetadataStore|Tracker' \
     "$SRC_DATA/metadata.rs" "$SRC_DATA/stores/metadata.rs"
-  grep_code_owner "((crate|plx_data)::metadata|(crate|plx_data)::stores::metadata|stores::metadata)::($metadata_facades)\("
+  grep_code_owner "((crate|ott_data)::metadata|(crate|ott_data)::stores::metadata|stores::metadata)::($metadata_facades)\("
 } | sort -u)
 if [ -z "$metadata_owner_matches" ]; then
   ok "metadata-owner: zero global storage, transport, selectors, and free facades"
@@ -660,7 +660,7 @@ if [ -n "$(grep_code '\bEffect::' "$SRC" "$SRC_BASE" "$SRC_MACHINE" "$SRC_PLATFO
 # **`screens/` joined this list in phase 5b and that was not cosmetic.** The gate's own rule is
 # "a SCREEN never calls a data module's mutator directly", and until 5b every screen lived under
 # `ui/`, so scanning `ui/` and `app/` scanned every screen there was. The migration moves screens
-# to `rust-modules/src/screens/` (now the `plx_screens` crate, `rust-modules/screens/src/`) one family at a time — so from the moment the first one landed,
+# to `rust-modules/src/screens/` (now the `ott_screens` crate, `rust-modules/screens/src/`) one family at a time — so from the moment the first one landed,
 # the gate was silently blind to exactly the code it exists to police, and a migrated screen could
 # call `browse::apply_pins(` with the gate still reporting green. It is the same shape as the hole
 # the comment below records (cutting at the FIRST test module and leaving ~700 lines unscanned):
@@ -689,7 +689,7 @@ while IFS= read -r f; do
   done < <(awk '
     skip>0 { n=gsub(/\{/,"{"); m=gsub(/\}/,"}"); depth+=n-m; if (depth<=0) skip=0; prev=$0; next }
     prev=="#[cfg(test)]" && /^mod / { skip=1; depth=gsub(/\{/,"{")-gsub(/\}/,"}"); if (depth<=0) skip=0; prev=$0; next }
-    { print NR":"$0; prev=$0 }' "$f" | sed -E 's/(crate::ui|plx_ui)::[a-z_]+::[a-z_]+\(/UI_CALL(/g' | grep -E "$MUTATORS" | grep -vE '^[0-9]+:[[:space:]]*//' | grep -v 'stores::' || true)
+    { print NR":"$0; prev=$0 }' "$f" | sed -E 's/(crate::ui|ott_ui)::[a-z_]+::[a-z_]+\(/UI_CALL(/g' | grep -E "$MUTATORS" | grep -vE '^[0-9]+:[[:space:]]*//' | grep -v 'stores::' || true)
 # ...over the files that name a mutator at all. The per-file pass only subtracts (a `#[cfg(test)] mod`
 # block, a masked `crate::ui::…::…(`, a `stores::` line), so this prefilter is a superset of the files
 # that can produce a hit.
@@ -750,12 +750,12 @@ for entry in "${MUT_FNS_TABLE[@]}"; do
 done
 if [ "$vis_bad" -eq 0 ]; then ok "mutators-visibility"; else fail "mutators-visibility: $vis_bad fn(s) still crate-visible"; fi
 
-gate nav '(crate::ui|plx_ui)::nav::' "$SRC_SCREENS"
+gate nav '(crate::ui|ott_ui)::nav::' "$SRC_SCREENS"
 
-# cards: a screen's card shelves and grids come from `plx_ui::cards::{Shelf, Grid}` (the
+# cards: a screen's card shelves and grids come from `ott_ui::cards::{Shelf, Grid}` (the
 # shared-card-sections plan, layer L1), which own the pop, press, stops, restore and paging a
 # hand-assembled strip forgets. The L0 modules `card_row` and `poster_grid` are `pub(crate)`, so a
-# screen cannot NAME them at all; what it can reach is what `plx_ui::cards` re-exports, and this
+# screen cannot NAME them at all; what it can reach is what `ott_ui::cards` re-exports, and this
 # gate is the backstop on that surface. `screens/` may not use, in non-test code: the tile
 # painters `cards::{paint_visible, draw_tile, draw_focused}` (qualified through any alias, or
 # imported by name from `cards::{..}`) should one be re-exported or added there, the L0 types
@@ -763,7 +763,7 @@ gate nav '(crate::ui|plx_ui)::nav::' "$SRC_SCREENS"
 # thread-local `press::scale()`; and `AvatarRow`, the circular-avatar row painter, is the profile
 # picker's alone (`profiles.rs`) — the scoping is in the gate, not an allowlist row, because it is
 # a permanent fact about one screen and not a migration. The geometry and label helpers
-# `plx_ui::cards` also re-exports (`tile_rect`, `under_band`, `poster_label`, ...) are what a
+# `ott_ui::cards` also re-exports (`tile_rect`, `under_band`, `poster_label`, ...) are what a
 # screen's own layout reads and are deliberately not gated. Whole test files are skipped; the
 # allowlist (empty) is the screens that still assemble their own, one line per file, and only
 # SHRINKS.
@@ -781,7 +781,7 @@ while IFS= read -r line; do
   if is_wholly_test "$p" || [ "$p" = "$SRC_SCREENS/profiles.rs" ]; then continue; fi
   echo "    $line"; cards_bad=$((cards_bad+1))
 done < <(grep_code '\bAvatarRow\b' "$SRC_SCREENS")
-if [ "$cards_bad" -eq 0 ]; then ok "cards"; else fail "cards: $cards_bad line(s) outside ci/allow/cards.txt (or AvatarRow outside profiles.rs) — draw card sections with plx_ui::cards::Shelf / Grid"; fi
+if [ "$cards_bad" -eq 0 ]; then ok "cards"; else fail "cards: $cards_bad line(s) outside ci/allow/cards.txt (or AvatarRow outside profiles.rs) — draw card sections with ott_ui::cards::Shelf / Grid"; fi
 
 # layer: a SCREEN never names the application. §2.1's table says `screens/` may name `ui/`,
 # `stores/`, `plex/` and `player/` and never `app/`, and until phase 10 that half of the rule was
@@ -801,7 +801,7 @@ gate sessionwrite 'session::load\(' "$SRC_SCREENS" "$SRC_UI" "$SRC_MACHINE" "$SR
 # `crate::{gfx,text,paths,task}`). A ui-owned sweep that needs the app's removal rule takes it as an
 # injected `fn` (`ui::rec::erase_owned_artifacts`). Zero, no allowlist. The wider table is not a
 # grep yet: ui/ still names other application modules, mostly from tests and dev instruments.
-gate uistorage '(crate|super|plx_platform)::storage::' "$SRC_UI" "$SRC_MACHINE"
+gate uistorage '(crate|super|ott_platform)::storage::' "$SRC_UI" "$SRC_MACHINE"
 
 # legacypage: the word itself, anywhere under src — a doc that still describes the type is as much
 # a hit as a declaration, which is the point (nothing compiles the prose either).
@@ -849,7 +849,7 @@ else fail "sibling: $sib_bad file(s) name a sibling screen (use crate::registry)
 # only finished for as long as nothing re-introduces the shape.
 # ============================================================================================
 
-# textmeasure (phase 12, D4 — ZERO now, was an allowlist): crate::text::(text_width|elide|cap_h) (`plx_gfx::text::` since the gfx split)
+# textmeasure (phase 12, D4 — ZERO now, was an allowlist): crate::text::(text_width|elide|cap_h) (`ott_gfx::text::` since the gfx split)
 # outside the three files that own the raw primitives (`gfx/src/text.rs`, `ui/text_view.rs`,
 # `ui/text_buffer.rs` — the TextView component built directly on them) and the BODY of an
 # `impl … Measure for …` block. That second exemption is structural, not a path: `Measure`
@@ -877,10 +877,10 @@ while IFS= read -r f; do
   done < <(awk '
     skip>0 { n=gsub(/\{/,"{"); m=gsub(/\}/,"}"); depth+=n-m; if (depth<=0) skip=0; next }
     /impl[ \t].*Measure.*[ \t]for[ \t]/ { skip=1; depth=gsub(/\{/,"{")-gsub(/\}/,"}"); if (depth<=0) skip=0; next }
-    { print NR":"$0 }' "$f" | grep -E '(crate|plx_gfx)::text::(text_width|elide|cap_h)\(' | grep -vE '^[0-9]+:[[:space:]]*//' || true)
+    { print NR":"$0 }' "$f" | grep -E '(crate|ott_gfx)::text::(text_width|elide|cap_h)\(' | grep -vE '^[0-9]+:[[:space:]]*//' || true)
 # ...over the files that spell a raw measurement call at all: the `awk` below only DROPS the body of
 # an `impl … Measure for …` block, so a file with no raw call has nothing for it to find.
-done < <(grep -rlE --include='*.rs' '(crate|plx_gfx)::text::(text_width|elide|cap_h)\(' "$SRC" "$SRC_GFX" "$SRC_UI" "$SRC_APPKIT" "$SRC_SCREENS" 2>/dev/null | sort)
+done < <(grep -rlE --include='*.rs' '(crate|ott_gfx)::text::(text_width|elide|cap_h)\(' "$SRC" "$SRC_GFX" "$SRC_UI" "$SRC_APPKIT" "$SRC_SCREENS" 2>/dev/null | sort)
 if [ "$tm_bad" -eq 0 ]; then ok "textmeasure"; else fail "textmeasure: $tm_bad line(s) outside the Measure seam"; fi
 
 # dt (phase 12, D4 — ZERO now, was an allowlist): idle::dt() (deleted from machine/src/idle.rs entirely —
@@ -921,7 +921,7 @@ gate_zero hittest 'pointer_focus\(|\b(failure_quality|icon|scrub)_hit\(' "$SRC/a
 # frame: the three privileged OS-primitive calls, ZERO-TOLERANCE outside `app/run.rs` (D4) — no
 # allowlist file, because there is exactly one legitimate home once D1 lands: `app/run.rs` is the
 # frame loop, and `app/bridge.rs`'s `Rig` impl delegates to `run::rig_opaque_route`/
-# `rig_clear_opaque_region` (a one-line pass-through) rather than naming `plx_platform::tv::window::` itself,
+# `rig_clear_opaque_region` (a one-line pass-through) rather than naming `ott_platform::tv::window::` itself,
 # which is what keeps this gate's text out of bridge.rs without splitting the `impl Rig<AppHost>
 # for Bridge` block (a trait's impl for a type is one syntactic unit; it carries two dozen other
 # methods beside these three). A self-test that spells two of the three call shapes as STRING
@@ -932,7 +932,7 @@ gate_zero hittest 'pointer_focus\(|\b(failure_quality|icon|scrub)_hit\(' "$SRC/a
 # double-quote-depth tracking `tmppath` below uses), rather than exempting files by name: an
 # actual call typed outside a string still fails this gate. `// `-prefixed comment lines (`app/run.rs` keeps one, describing where a call
 # used to live) are stripped the same way `grep_code` above does for every other rule.
-frame_pat='(crate|plx_platform)::tv::window::(pump_bus|opaque_route|clear_opaque_region)\('
+frame_pat='(crate|ott_platform)::tv::window::(pump_bus|opaque_route|clear_opaque_region)\('
 frame_bad=0
 while IFS= read -r f; do
   [ "$f" = "$SRC/app/run.rs" ] && continue
@@ -1399,7 +1399,7 @@ src = sys.argv[1]
 roots = sys.argv[1:]
 exempt_files = {os.path.join(src, "dev.rs")}
 needle = "/tmp/plxnative-"
-log_names = {"log", "crate::eventlog::log", "plx_base::eventlog::log", "log!"}
+log_names = {"log", "crate::eventlog::log", "ott_base::eventlog::log", "log!"}
 
 def scan(path, text):
     hits = []

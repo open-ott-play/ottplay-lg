@@ -32,7 +32,7 @@
 //! library, collection and settings packages compile against. [`band_h`] sizes the band;
 //! [`caption_lines`] words the lines in the given locale, with the catalog's plurals.
 
-use plx_platform::i18n::LocaleContext;
+use ott_platform::i18n::LocaleContext;
 
 /// Band height with nothing to show.
 pub const BAND_NONE: f32 = 0.0;
@@ -220,7 +220,7 @@ fn episode_line(f: &CaptionFacts, cx: &LocaleContext) -> Option<String> {
 /// its season count (or, once it is in progress, its unwatched new episodes), a started item the time
 /// it has left, anything else year and length ([`identity_line`] answers when there is none).
 fn year_length(f: &CaptionFacts, cx: &LocaleContext) -> Option<String> {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     if f.season.is_some() {
         return identity_line(f, cx);
     }
@@ -272,7 +272,7 @@ fn year_length(f: &CaptionFacts, cx: &LocaleContext) -> Option<String> {
 /// keeps the rule that a band the setting opens is never open over nothing. It is the last rung, so
 /// it is read only by a tile with no year, address, title or size at all (an owner call, kept).
 fn identity_line(f: &CaptionFacts, cx: &LocaleContext) -> Option<String> {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     if let Some(sub) = f.subtype.as_deref() {
         return Some(match f.child_count {
             Some(n) => crate::fmt::collection_count_in(cx, Some(sub), i64::from(n)),
@@ -334,7 +334,7 @@ mod tests {
     #[test]
     fn lines_follow_the_policy_and_fall_back_to_identity_for_missing_facts() {
         let facts = CaptionFacts { title: Some("Heat".into()), year: Some(1995), genre: Some("Crime".into()), ..Default::default() };
-        let l = plx_platform::i18n::current();
+        let l = ott_platform::i18n::current();
         let p = CaptionPolicy { title: true, details: DetailsKind::Genre };
         assert_eq!(caption_lines(&p, &facts, l), [Some("Heat".into()), Some("Crime".into())]);
         // no stream facts: the line is the item's identity (its year), never an open band over nothing

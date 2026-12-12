@@ -199,7 +199,7 @@ fn unowned_media_cannot_impersonate_loopback_capability() {
 fn runtime() -> Runtime {
     let mut runtime = Runtime::unloaded(Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
-    let worker = plx_base::task::OffFrame::for_test();
+    let worker = ott_base::task::OffFrame::for_test();
     runtime.clock_sample = Some(ClockSample::capture(&worker).unwrap());
     runtime.loaded = true;
     runtime
@@ -237,7 +237,7 @@ fn deliver(runtime: &mut Runtime, payload: Result<Payload, &'static str>) {
 #[cfg(feature = "hostsim")]
 #[test]
 fn real_view_publishes_full_metadata_and_source_choice_without_starting_a_session() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-categories";
     deliver(
@@ -300,7 +300,7 @@ fn real_view_publishes_full_metadata_and_source_choice_without_starting_a_sessio
 #[cfg(feature = "hostsim")]
 #[test]
 fn completion_retires_loading_row_keys_before_a_new_movie_can_be_selected() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-movies";
     let old = key(runtime.companion_adapter.as_ref().unwrap(), "movie", 0);
@@ -330,7 +330,7 @@ fn completion_retires_loading_row_keys_before_a_new_movie_can_be_selected() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn cancel_and_changed_configuration_discard_already_queued_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-streams";
     let expires = runtime.now_ms().saturating_add(UI_TIMEOUT);
@@ -380,7 +380,7 @@ fn cancel_and_changed_configuration_discard_already_queued_completion() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn visible_torrent_back_returns_to_stremio_sources_and_preserves_choice_candidates() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "torrent-files";
     let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -409,7 +409,7 @@ fn visible_torrent_back_returns_to_stremio_sources_and_preserves_choice_candidat
 #[cfg(feature = "hostsim")]
 #[test]
 fn back_from_sources_resets_retry_to_the_visible_catalog_and_fences_pager_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-streams";
     let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -435,7 +435,7 @@ fn back_from_sources_resets_retry_to_the_visible_catalog_and_fences_pager_action
 #[cfg(feature = "hostsim")]
 #[test]
 fn repeated_page_removes_more_and_expiry_remains_cancellable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-movies";
     for offset in [0, 1] {
@@ -478,7 +478,7 @@ fn repeated_page_removes_more_and_expiry_remains_cancellable() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn unrelated_torrent_playback_is_not_cancelled_by_stremio_settings_commit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "torrent-files";
     let mut adapter = runtime.companion_adapter.take().unwrap();
@@ -498,7 +498,7 @@ fn unrelated_torrent_playback_is_not_cancelled_by_stremio_settings_commit() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn settings_commit_cancels_initial_create_before_any_session_reply_exists() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "torrent-files";
     let deadline = runtime.now_ms().saturating_add(UI_TIMEOUT);
@@ -534,7 +534,7 @@ fn settings_commit_cancels_initial_create_before_any_session_reply_exists() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn service_settings_refresh_returns_without_starting_metadata_in_the_wrong_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "torrent-settings";
     let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -573,7 +573,7 @@ fn explicitly_selected_local_media_and_public_paths_keep_the_common_media_policy
 #[cfg(feature = "hostsim")]
 #[test]
 fn addon_poster_cannot_enter_the_companion_control_namespace() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-movies";
     let bytes=br#"{"metas":[{"id":"tt123","name":"Fixture","poster":"http://127.0.0.1:8793/companion/private/v1/plugins"}]}"#;
@@ -605,7 +605,7 @@ fn addon_poster_cannot_enter_the_companion_control_namespace() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn expired_direct_inspection_does_not_leave_opening_video_on_the_stremio_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.loaded = false;
     runtime.page = "stremio-streams";
@@ -615,13 +615,13 @@ fn expired_direct_inspection_does_not_leave_opening_video_on_the_stremio_page() 
     struct RouteReset;
     impl Drop for RouteReset {
         fn drop(&mut self) {
-            let mut idle = plx_media::route::PlaybackSession::IDLE;
-            plx_media::route::cancel_play(&mut idle);
+            let mut idle = ott_media::route::PlaybackSession::IDLE;
+            ott_media::route::cancel_play(&mut idle);
         }
     }
     let _route_reset = RouteReset;
-    plx_media::route::cancel_play(&mut app.player.session);
-    assert!(!plx_media::route::play_pending());
+    ott_media::route::cancel_play(&mut app.player.session);
+    assert!(!ott_media::route::play_pending());
     let deadline = runtime.now_ms();
     let generation = runtime.play_generation;
     let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -631,7 +631,7 @@ fn expired_direct_inspection_does_not_leave_opening_video_on_the_stremio_page() 
     // direct source this fixture describes a torrent start on the wrong page.
     adapter.direct_source = Some(ExternalSource::Http(
         "https://media.example.invalid/film.mp4".into()));
-    adapter.route_ticket = Some(plx_media::route::worker_ticket());
+    adapter.route_ticket = Some(ott_media::route::worker_ticket());
     adapter.media_deadline = deadline.saturating_add(120_000);
     adapter.inspecting = true;
     super::super::tick(&mut runtime, &mut app);
@@ -722,7 +722,7 @@ fn builtin_runtime()->Runtime {
 #[cfg(feature="hostsim")]
 #[test]
 fn builtin_and_addon_categories_share_real_view_and_back_preserves_builtin_pager() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=builtin_runtime();runtime.page="stremio-categories";
     let mut http=Http::new(&[MANIFEST,BUILTIN_GENRES]);
     let payload=perform(&mut http,&builtin_config(),&Operation::Catalogs).unwrap();
@@ -748,7 +748,7 @@ fn builtin_and_addon_categories_share_real_view_and_back_preserves_builtin_pager
 #[cfg(feature="hostsim")]
 #[test]
 fn leaving_metadata_for_another_provider_cancels_old_deadline_without_changing_its_status() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=builtin_runtime();runtime.page="stremio-movies";
     let mut adapter=runtime.companion_adapter.take().unwrap();
     let generation=adapter.generation;let old_cancel=adapter.cancelled.clone();
@@ -766,7 +766,7 @@ fn leaving_metadata_for_another_provider_cancels_old_deadline_without_changing_i
 #[cfg(feature="hostsim")]
 #[test]
 fn builtin_service_change_discards_reply_from_the_old_authority() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=builtin_runtime();runtime.page="stremio-movies";
     let mut adapter=runtime.companion_adapter.take().unwrap();
     let generation=adapter.generation;let expires=runtime.now_ms().saturating_add(UI_TIMEOUT);
@@ -783,7 +783,7 @@ fn builtin_service_change_discards_reply_from_the_old_authority() {
 #[cfg(feature="hostsim")]
 #[test]
 fn metadata_only_installation_explains_that_a_stream_source_must_be_added() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=builtin_runtime();runtime.page="stremio-movies";
     let mut config=builtin_config();config.addons.clear();
     runtime.saved.settings.insert(KEY.into(),config.to_value());
@@ -803,7 +803,7 @@ fn metadata_only_installation_explains_that_a_stream_source_must_be_added() {
 #[cfg(feature="hostsim")]
 #[test]
 fn changed_settings_before_tick_reject_metadata_without_touching_the_worker() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=runtime();runtime.page="stremio-movies";
     let mut changed=config();changed.language="fr-FR".into();
     runtime.saved.settings.insert(KEY.into(),changed.to_value());
@@ -819,7 +819,7 @@ fn changed_settings_before_tick_reject_metadata_without_touching_the_worker() {
 #[cfg(feature="hostsim")]
 #[test]
 fn reused_addon_id_does_not_authorize_an_old_url_even_after_settings_are_observed() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=runtime();runtime.page="stremio-movies";
     let mut changed=config();changed.addons[0].manifest_url="https://replacement.example.invalid/manifest.json".into();
     runtime.saved.settings.insert(KEY.into(),changed.to_value());
@@ -836,7 +836,7 @@ fn reused_addon_id_does_not_authorize_an_old_url_even_after_settings_are_observe
 #[cfg(feature="hostsim")]
 #[test]
 fn cached_source_click_after_settings_changed_cannot_begin_media() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=runtime();runtime.page="stremio-streams";
     let adapter=runtime.companion_adapter.as_mut().unwrap();
     adapter.stremio.candidates=streams::parse(STREAMS,"Fixture").unwrap().candidates;
@@ -853,7 +853,7 @@ fn cached_source_click_after_settings_changed_cannot_begin_media() {
 #[cfg(feature="hostsim")]
 #[test]
 fn source_action_queued_before_show_providers_cannot_start_media_on_another_page() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=runtime();runtime.page="stremio-streams";
     let adapter=runtime.companion_adapter.as_mut().unwrap();
     adapter.stremio.candidates=streams::parse(STREAMS,"Fixture").unwrap().candidates;
@@ -870,7 +870,7 @@ fn source_action_queued_before_show_providers_cannot_start_media_on_another_page
 #[cfg(feature="hostsim")]
 #[test]
 fn settings_input_queued_before_leaving_screen_cannot_change_the_saved_service() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let mut runtime=runtime();runtime.page="stremio-settings";
     let saved=runtime.saved.settings.clone();
     let stale=OttAction::SubmitSetting {session:0,key:key(runtime.companion_adapter.as_ref().unwrap(),"catalog-service",0),
@@ -885,7 +885,7 @@ fn settings_input_queued_before_leaving_screen_cannot_change_the_saved_service()
 #[cfg(feature = "hostsim")]
 #[test]
 fn stremio_settings_returns_to_the_opening_page_with_back_or_the_visible_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let mut app = crate::app::run::lifecycle_regression_tests::app();
     for parent in ["settings", "stremio-categories", "stremio-movies", "stremio-streams"] {
@@ -905,7 +905,7 @@ fn stremio_settings_returns_to_the_opening_page_with_back_or_the_visible_row() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn stremio_settings_keeps_the_settings_parent_but_retires_source_results_on_config_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (parent, expected) in [("settings", "settings"), ("stremio-streams", "stremio-categories")] {
         let mut runtime = runtime();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
@@ -925,7 +925,7 @@ fn stremio_settings_keeps_the_settings_parent_but_retires_source_results_on_conf
 #[cfg(feature = "hostsim")]
 #[test]
 fn stremio_settings_drops_parent_after_switching_source_or_leaving_the_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for leave_page in [false, true] {
         let mut runtime = runtime();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
@@ -1011,7 +1011,7 @@ fn assert_second_movie_metadata_retry(runtime: &Runtime, builtin: bool) -> OttAc
 #[cfg(feature = "hostsim")]
 #[test]
 fn new_movie_lookup_launch_failure_retries_metadata_instead_of_old_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for builtin in [false, true] {
         let (mut runtime, mut app) = change_movie_after_playback_choice(builtin);
         let retry = assert_second_movie_metadata_retry(&runtime, builtin);
@@ -1024,7 +1024,7 @@ fn new_movie_lookup_launch_failure_retries_metadata_instead_of_old_playback() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn new_movie_lookup_error_and_timeout_keep_the_new_metadata_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for builtin in [false, true] {
         for timeout in [false, true] {
             let (mut runtime, mut app) = change_movie_after_playback_choice(builtin);
@@ -1057,7 +1057,7 @@ fn new_movie_lookup_error_and_timeout_keep_the_new_metadata_retry() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn same_movie_playback_retry_preserves_the_selected_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "torrent-files";
     let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -1087,7 +1087,7 @@ fn same_movie_playback_retry_preserves_the_selected_source() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn new_movie_save_refusal_retries_its_metadata_after_saving_finishes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for builtin in [false, true] {
         let (mut runtime, mut app, movie) = movie_after_playback_choice(builtin);
         runtime.saving = true;
@@ -1125,7 +1125,7 @@ fn new_movie_save_refusal_retries_its_metadata_after_saving_finishes() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn new_movie_configuration_refusal_cannot_retry_the_previous_playback_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for builtin in [false, true] {
         for changed_catalog in [false, true] {
             let (mut runtime, mut app, movie) = movie_after_playback_choice(builtin);
@@ -1181,7 +1181,7 @@ fn malformed_stream_entries_do_not_count_as_unsupported_features() {
 #[cfg(feature = "hostsim")]
 #[test]
 fn stream_status_distinguishes_invalid_sources_features_empty_and_failed_replies() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let response = |status, body: Vec<u8>| Ok(Response { status, body });
     for (reply, expected, count) in [
         (response(200, br#"{"streams":[null]}"#.to_vec()),
@@ -1217,7 +1217,7 @@ fn stream_status_distinguishes_invalid_sources_features_empty_and_failed_replies
 #[cfg(feature = "hostsim")]
 #[test]
 fn stream_only_source_explains_missing_catalog_without_losing_stream_capability() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-categories";
     let bytes = br#"{"id":"fixture.stream","name":"Streams","types":["movie"],"resources":["stream"],"catalogs":[]}"#;
@@ -1236,7 +1236,7 @@ fn stream_only_source_explains_missing_catalog_without_losing_stream_capability(
 #[cfg(feature = "hostsim")]
 #[test]
 fn a_search_only_catalog_is_usable_and_does_not_get_missing_catalog_guidance() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.page = "stremio-categories";
     let bytes = br#"{"id":"fixture.search","name":"Search","types":["movie"],"resources":["catalog"],"catalogs":[{"id":"search","type":"movie","extra":[{"name":"search","isRequired":true}]}]}"#;

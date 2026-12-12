@@ -1,6 +1,6 @@
 //! Actual deferred-release ingress; no decoder/network worker is launched.
 use super::*;
-use plx_media::{player, route};
+use ott_media::{player, route};
 
 struct DeferredOwner(Box<App>);
 impl Drop for DeferredOwner {
@@ -11,8 +11,8 @@ impl Drop for DeferredOwner {
         route::reset_player_control_for_test(&self.0.player.session);
     }
 }
-fn info() -> plx_media::ff::inspect::MediaInfo {
-    plx_media::ff::inspect::MediaInfo { tracks:Default::default(), resolved_source:None,
+fn info() -> ott_media::ff::inspect::MediaInfo {
+    ott_media::ff::inspect::MediaInfo { tracks:Default::default(), resolved_source:None,
         hls_playback:None, video_codec:"h264".into(), audio_codec:"aac".into(),
         width:1280, height:720, fps:24.0, duration_ns:60_000_000_000,
         audio_channels:2, audio_sample_rate:48_000, audio_bit_depth:16, dovi:Default::default() }
@@ -41,8 +41,8 @@ fn external(app: &mut App) {
     runtime.provider = profile.kind;
     runtime.catalog.entries = vec![entry.clone()];
     route::request_external_source(&mut app.player.session, &info(),
-        plx_media::ff::ExternalSource::Http("https://owned.invalid/video.mp4".into()),
-        "Fixture", "Documentary", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Http("https://owned.invalid/video.mp4".into()),
+        "Fixture", "Documentary", ott_platform::devcaps::assumed_shared()).unwrap();
     let owner = playing(profile, entry, app);
     app.ott.as_mut().unwrap().playing = Some(owner);
 }
@@ -56,7 +56,7 @@ fn defer(app: &mut App) {
 
 #[test]
 fn owned_external_deferred_start_revalidates_current_source_before_native_release() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, _) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -71,7 +71,7 @@ fn owned_external_deferred_start_revalidates_current_source_before_native_releas
 
 #[test]
 fn owned_external_deferred_start_refuses_metadata_source_and_owner_changes_without_load() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     for change in ["metadata", "source", "cancel", "duplicate", "receipt", "quit"] {
         let (app, _, _) = foreground_home();
@@ -87,7 +87,7 @@ fn owned_external_deferred_start_refuses_metadata_source_and_owner_changes_witho
             "quit" => app.running = false,
             "duplicate" => runtime.catalog.entries.push(runtime.catalog.entries[0].clone()),
             "receipt" => runtime.playing.as_mut().unwrap().source = Some(
-                plx_media::ff::ExternalSource::Http("https://changed.invalid/video.mp4".into())),
+                ott_media::ff::ExternalSource::Http("https://changed.invalid/video.mp4".into())),
             _ => unreachable!(),
         }
         crate::app::run::publish_playback_frame(app, false);
@@ -98,7 +98,7 @@ fn owned_external_deferred_start_refuses_metadata_source_and_owner_changes_witho
 
 #[test]
 fn owned_external_deferred_start_observes_policy_and_pin_expiry_after_original_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, mut now) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -131,7 +131,7 @@ fn owned_external_deferred_start_observes_policy_and_pin_expiry_after_original_a
 
 #[test]
 fn owned_plex_final_start_uses_its_saved_profile_without_a_classic_fallback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (mut app, sid, _) = foreground_home();
     let runtime = app.ott.as_mut().unwrap();
@@ -160,7 +160,7 @@ fn owned_plex_final_start_uses_its_saved_profile_without_a_classic_fallback() {
 
 #[test]
 fn owned_mixed_favorite_final_start_keeps_the_bound_target_and_rejects_retired_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, _) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -175,9 +175,9 @@ fn owned_mixed_favorite_final_start_keeps_the_bound_target_and_rejects_retired_f
     runtime.saved.profiles.active_profile = Some(active.id);
     let entry = runtime.playing.as_ref().unwrap().entry.clone();
     let favorite = Favorite { title:entry.title.clone(),
-        origin:plx_data::ott::favorites::Origin { provider:"m3u".into(), profile:target.name.clone(),
+        origin:ott_data::ott::favorites::Origin { provider:"m3u".into(), profile:target.name.clone(),
             subprofile:None, source_alias:target.source_alias.clone() },
-        locator:plx_data::ott::favorites::Locator::ChannelName {
+        locator:ott_data::ott::favorites::Locator::ChannelName {
             name:entry.title, group:Some(entry.category),
         },
     };
@@ -194,7 +194,7 @@ fn owned_mixed_favorite_final_start_keeps_the_bound_target_and_rejects_retired_f
 
 #[test]
 fn owned_external_deferred_start_rechecks_a_newly_enabled_channel_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, _) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -214,7 +214,7 @@ fn owned_external_deferred_start_rechecks_a_newly_enabled_channel_policy() {
 
 #[test]
 fn owned_deferred_denial_releases_its_lease_once_without_canceling_a_newer_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, _) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -246,7 +246,7 @@ fn owned_deferred_denial_releases_its_lease_once_without_canceling_a_newer_selec
 
 #[test]
 fn owned_deferred_start_refuses_a_required_lease_that_has_already_retired() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     let (app, _, _) = foreground_home();
     let mut rig = DeferredOwner(Box::new(app));
@@ -262,7 +262,7 @@ fn owned_deferred_start_refuses_a_required_lease_that_has_already_retired() {
 
 #[test]
 fn owned_local_deferred_start_keeps_its_real_root_grant_and_denies_revocation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     use crate::app::ott_runtime::tests::local_integration as local_fixture;
     let (_directory, app, root) = local_fixture::setup();
@@ -283,9 +283,9 @@ fn owned_local_deferred_start_keeps_its_real_root_grant_and_denies_revocation() 
 
 #[test]
 fn owned_plex_final_start_rechecks_configured_transient_profile_and_origin_even_with_pin_disabled() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
-    use crate::app::ott_plex_queue as queue;
+    use crate::app::plex_queue as queue;
     for change in ["profile", "origin", "token"] {
         let (app, sid, _) = foreground_home();
         let mut rig = DeferredOwner(Box::new(app));
@@ -294,8 +294,8 @@ fn owned_plex_final_start_rechecks_configured_transient_profile_and_origin_even_
         let profile = ProviderProfile { id:"configured-queue".into(), name:"Fixture".into(),
             kind:ProviderKind::Plex, source:"foreign-parental".into(),
             source_alias:"Fixture".into(), enabled:true };
-        let authority = Arc::new(crate::app::ott_plex_prepare::CapturedAuthority::capture(
-            plx_plex::plex::client_for(sid).unwrap()).unwrap());
+        let authority = Arc::new(crate::app::plex_prepare::CapturedAuthority::capture(
+            ott_plex::plex::client_for(sid).unwrap()).unwrap());
         let prepared = queue::prepare(&[queue::DecimalId::parse("1").unwrap()],
             &[queue::PlexRecord { id:"1".into(), title:"Fixture".into(),
                 kind:queue::RecordKind::Movie, playable:true }]).unwrap();

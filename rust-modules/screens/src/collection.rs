@@ -8,7 +8,7 @@
 //! Detail, so Parent is the title of the entry BENEATH this one on the navigation stack, which the
 //! container reports ([`CollectionLike::back_to`], from `Host::views_over`) and this screen neither
 //! names nor is told by its opener; with no entry beneath (BACK leaves) it draws no caption.
-//! The page is a `plx_ui::cards::Stack` of three sections (`Sec`): the head (drawn here, one focus
+//! The page is a `ott_ui::cards::Stack` of three sections (`Sec`): the head (drawn here, one focus
 //! element when the summary truncates), the member grid (this screen supplies its `CardSource`) and
 //! the status read-outs. The stack owns the layout, the one scroll, the groups and their seats,
 //! placement, focus recovery, the paging request and the item-menu opener redraw; `Page` is the
@@ -16,25 +16,25 @@
 
 use std::ffi::CString;
 
-use plx_data::collection::{Collection, CollectionOrder, CollectionStatus, CollectionTarget, PAGE_SIZE};
-use plx_plex::plex::collections::CollectionRef;
-use plx_data::pms::PmsMovie;
-use plx_data::stores::collection::CollectionCmd;
-use plx_ui::cards::{self as ui_cards, TileLabel};
-use plx_ui::cards::{CardEvent, CardSource, GridSpec, Kind, SectionSpec, Stack, StackEvent, StackPage, Tile};
-use plx_ui::consts::*;
-use plx_ui::label::{Label, VAlign};
-use plx_machine::machine::{Canon, Cx, Edge, Effects, EntryId, GroupId, Handled, Host, InputEvent,
+use ott_data::collection::{Collection, CollectionOrder, CollectionStatus, CollectionTarget, PAGE_SIZE};
+use ott_plex::plex::collections::CollectionRef;
+use ott_data::pms::PmsMovie;
+use ott_data::stores::collection::CollectionCmd;
+use ott_ui::cards::{self as ui_cards, TileLabel};
+use ott_ui::cards::{CardEvent, CardSource, GridSpec, Kind, SectionSpec, Stack, StackEvent, StackPage, Tile};
+use ott_ui::consts::*;
+use ott_ui::label::{Label, VAlign};
+use ott_machine::machine::{Canon, Cx, Edge, Effects, EntryId, GroupId, Handled, Host, InputEvent,
     InputKind, Key, Leave, LogicalState, Machine, Measure, Tick};
-use plx_machine::present::Provenance;
-use plx_ui::screen::{At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind,
+use ott_machine::present::Provenance;
+use ott_ui::screen::{At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind,
     FocusSource, Focusable, GroupKind, GroupSpec, HitSource, Link,
     RenderStrategy, Screen, ScreenEvent, Seat};
-use plx_ui::route_screen::{self, CRUMB_BAND, CRUMB_RISE};
-use plx_ui::text_view::TextView;
-use plx_ui::theme;
-use plx_ui::widgets::{self, Art, PageGround, StatusKind, StatusOverlay};
-use plx_ui::{Env, Painter, Rect};
+use ott_ui::route_screen::{self, CRUMB_BAND, CRUMB_RISE};
+use ott_ui::text_view::TextView;
+use ott_ui::theme;
+use ott_ui::widgets::{self, Art, PageGround, StatusKind, StatusOverlay};
+use ott_ui::{Env, Painter, Rect};
 
 use super::registry::{merged_ranges, row_neighbourhood, tile_facts, AppFx, CardKeys, CardPageMemory, CollectionLike, ContentArg,
     ContentLike, ContentPanel, ContentReq, PageMemory};
@@ -56,8 +56,8 @@ const FIRST_CARD_ELEM: u32 = 0x1000;
 /// `0x4000_0000`, and below the container's strip (`dispatch::STRIP_BASE`). Member keys count up
 /// from `FIRST_CARD_ELEM`; `Page::project` fails loudly before they could reach the base.
 const HOLE_ELEM_BASE: u32 = 0x5000_0000;
-const _: () = assert!(HOLE_ELEM_BASE >= plx_ui::geom::NAMESPACE_FLOOR);
-const _: () = assert!(HOLE_ELEM_BASE as u64 + 0x3fff_ffff < plx_ui::dispatch::STRIP_BASE as u64);
+const _: () = assert!(HOLE_ELEM_BASE >= ott_ui::geom::NAMESPACE_FLOOR);
+const _: () = assert!(HOLE_ELEM_BASE as u64 + 0x3fff_ffff < ott_ui::dispatch::STRIP_BASE as u64);
 const _: () = assert!(HOLE_ELEM_BASE > super::registry::ALERT + 0x100);
 
 fn hole_elem(index: usize) -> u32 { HOLE_ELEM_BASE + index.min(0x3fff_ffff) as u32 }
@@ -111,8 +111,8 @@ const GRID_TOP: f32 = 520.0;
 /// height:475`), its copy centred in it.
 const STATUS_FRAME: Rect = Rect { x: MARGIN_X, y: 460.0, w: SCR_W - 2.0 * MARGIN_X, h: 475.0 };
 
-fn summary_view<'a>(summary: &'a str, measure: &'a dyn plx_machine::machine::Measure) -> TextView<'a> {
-    TextView::new(summary, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_READING))
+fn summary_view<'a>(summary: &'a str, measure: &'a dyn ott_machine::machine::Measure) -> TextView<'a> {
+    TextView::new(summary, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_READING))
         .with_measure(measure)
         .leading(SUMMARY_LEAD)
         .max_lines(SUMMARY_LINES)
@@ -136,9 +136,9 @@ type MetaKey = (i64, bool, Option<String>);
 /// server stated one.
 fn order_note(collection: &Collection) -> &'static str {
     match collection.order {
-        Some(CollectionOrder::Release) => plx_platform::i18n::msg::browse_collection_order_release(),
-        Some(CollectionOrder::Title) => plx_platform::i18n::msg::browse_collection_order_title(),
-        Some(CollectionOrder::Custom) => plx_platform::i18n::msg::browse_collection_order_custom(),
+        Some(CollectionOrder::Release) => ott_platform::i18n::msg::browse_collection_order_release(),
+        Some(CollectionOrder::Title) => ott_platform::i18n::msg::browse_collection_order_title(),
+        Some(CollectionOrder::Custom) => ott_platform::i18n::msg::browse_collection_order_custom(),
         None => "",
     }
 }
@@ -154,16 +154,16 @@ fn head_alpha(scroll: f32) -> f32 {
 /// tile's caption uses: `fmt::collection_count`), or the kind alone ([`meta_key`]).
 fn meta_line(collection: &Collection) -> CString {
     match meta_key(collection) {
-        (_, true, _) => plx_platform::i18n::msg::browse_collection_kind_c().to_owned(),
-        (count, false, _) => CString::new(plx_platform::i18n::msg::browse_collection_meta(&plx_ui::fmt::collection_count(collection.subtype.as_deref(), count)))
+        (_, true, _) => ott_platform::i18n::msg::browse_collection_kind_c().to_owned(),
+        (count, false, _) => CString::new(ott_platform::i18n::msg::browse_collection_meta(&ott_ui::fmt::collection_count(collection.subtype.as_deref(), count)))
             .unwrap_or_default(),
     }
 }
 
 pub fn member_label(item: &PmsMovie) -> String {
     match item.kind {
-        2 if item.season_index > 0 => plx_platform::i18n::msg::browse_collection_season_mark(item.season_index as i64),
-        3 => plx_ui::fmt::episode_address(item.season_index as i64, item.ep_index as i64),
+        2 if item.season_index > 0 => ott_platform::i18n::msg::browse_collection_season_mark(item.season_index as i64),
+        3 => ott_ui::fmt::episode_address(item.season_index as i64, item.ep_index as i64),
         _ => String::new(),
     }
 }
@@ -174,7 +174,7 @@ pub fn member_label(item: &PmsMovie) -> String {
 /// stays), so its caption does not say it twice: where the setting would fall back to the address it
 /// names the show instead (`CaptionFacts::address_on_art`).
 fn member_caption(item: &PmsMovie) -> TileLabel {
-    let facts = plx_ui::caption_policy::CaptionFacts {
+    let facts = ott_ui::caption_policy::CaptionFacts {
         address_on_art: item.kind == 3 || (item.kind == 2 && item.season_index > 0),
         ..tile_facts::caption_facts(item)
     };
@@ -342,7 +342,7 @@ struct Page {
     /// content change moves it; the item count does not); `StoreChanged` always re-syncs.
     synced: Option<u64>,
     /// The header summary's focus lift ([`Self::summary_marked`]). Presentation, not logical state.
-    summary_lift: plx_ui::text_lift::TextLift,
+    summary_lift: ott_ui::text_lift::TextLift,
 }
 
 pub struct CollectionScreen {
@@ -379,13 +379,13 @@ impl Page {
     }
 
     /// [`Self::sync`] for the store's content as of `revision`.
-    fn sync_to(&mut self, collection: &Collection, revision: u64, measure: &dyn plx_machine::machine::Measure) {
+    fn sync_to(&mut self, collection: &Collection, revision: u64, measure: &dyn ott_machine::machine::Measure) {
         self.synced = Some(revision);
         self.sync(collection, measure);
         self.proj.revision = Some(revision);
     }
 
-    fn sync(&mut self, collection: &Collection, measure: &dyn plx_machine::machine::Measure) {
+    fn sync(&mut self, collection: &Collection, measure: &dyn ott_machine::machine::Measure) {
         if self.id.rk.is_empty() && !collection.id.rk.is_empty() { self.id.rk = collection.id.rk.clone(); }
         self.project(collection, None);
         self.counts = (collection.total, collection.kept_counts(), collection.generation());
@@ -527,7 +527,7 @@ impl Page {
     }
 
     fn draw_header(&self, p: Painter, collection: &Collection, focused: bool, back_to: Option<&str>,
-        measure: &dyn plx_machine::machine::Measure, scroll: f32) {
+        measure: &dyn ott_machine::machine::Measure, scroll: f32) {
         let dy = -scroll;
         let alpha = head_alpha(scroll);
         if alpha <= 0.0 { return; }
@@ -540,7 +540,7 @@ impl Page {
         if collection.header_ready() && collection.thumb.is_empty() {
             // No artwork of its own (an empty collection has no composite either): the neutral
             // tile the Library grid draws for the same collection — its mark and its name.
-            plx_ui::collection_tile::draw(p, art, art, theme::CARD_RING_RAD, name);
+            ott_ui::collection_tile::draw(p, art, art, theme::CARD_RING_RAD, name);
         } else {
             // The name is set over the baked fan only when the thumb IS the server's composite.
             let fan_name = tile_facts::is_composite_thumb(&collection.thumb).then_some(name.as_str());
@@ -549,11 +549,11 @@ impl Page {
                 fan_name, theme::CARD_RING_RAD, false, 1.0, 0.0);
         }
         if collection.status == CollectionStatus::Ready {
-            ui_cards::draw_heading(p, plx_ui::fmt::collection_noun(collection.subtype.as_deref()), order_note(collection),
+            ui_cards::draw_heading(p, ott_ui::fmt::collection_noun(collection.subtype.as_deref()), order_note(collection),
                 MARGIN_X, ITEMS_HEADING_Y + dy, SCR_W - 2.0 * MARGIN_X, measure);
         }
         let title = measure.fit_line(name, TEXT_W, theme::size::DISPLAY, true);
-        Label::new(title.as_ptr(), theme::size::DISPLAY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY)).bold()
+        Label::new(title.as_ptr(), theme::size::DISPLAY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY)).bold()
             .v(VAlign::CapTop).draw(p, Rect::new(COL_X, HEADER_TOP + dy, TEXT_W, 0.0));
         let (meta_y, summary_y) = CollectionScreen::header_ys(measure);
         let (meta_y, summary_y) = (meta_y + dy, summary_y + dy);
@@ -562,15 +562,15 @@ impl Page {
             built = meta_line(collection);
             &built
         };
-        Label::new(meta.as_ptr(), theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+        Label::new(meta.as_ptr(), theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .v(VAlign::CapTop).draw(p, Rect::new(COL_X, meta_y, TEXT_W, 0.0));
         if collection.summary.is_empty() { return; }
         let view = summary_view(&collection.summary, measure);
         let h = view.measure_h(TEXT_W);
         let plate = Rect::new(COL_X - theme::space::SM, summary_y - theme::space::SM,
             TEXT_W + 2.0 * theme::space::SM, h + 2.0 * theme::space::SM);
-        plx_ui::text_lift::draw_focused(p, plate, widgets::TEXT_BLOCK_HL_RAD, &self.summary_lift,
-            plx_ui::text_lift::CENTRE, |p| {
+        ott_ui::text_lift::draw_focused(p, plate, widgets::TEXT_BLOCK_HL_RAD, &self.summary_lift,
+            ott_ui::text_lift::CENTRE, |p| {
                 view.draw(p, Rect::new(COL_X, summary_y, TEXT_W, h));
                 if self.summary_more {
                     view.draw_more(p, COL_X, summary_y, TEXT_W, h, self.summary_marked(focused));
@@ -633,7 +633,7 @@ impl<H: ContentLike + CollectionLike> StackPage<H> for Page {
 
     /// The members are posters: the grid's focused band follows the Under posters setting, as the
     /// Library's does, and `Members::label` words the caption it holds.
-    fn caption_policy(&self, k: Sec) -> Option<plx_ui::caption_policy::CaptionPolicy> {
+    fn caption_policy(&self, k: Sec) -> Option<ott_ui::caption_policy::CaptionPolicy> {
         (k == Sec::Items).then(crate::registry::captions::policy)
     }
 
@@ -687,7 +687,7 @@ impl<H: ContentLike + CollectionLike> StackPage<H> for Page {
     }
 }
 
-plx_ui::focusable_via_view!(CollectionScreen, H: [ContentLike + CollectionLike], view);
+ott_ui::focusable_via_view!(CollectionScreen, H: [ContentLike + CollectionLike], view);
 
 impl CollectionScreen {
     pub const SHAPE: &'static str = "CollectionScreen{entry:u32,sid:u32,rk:String,sec:i64,tag:i64,name:String,header_marked:bool,return_pending:bool,next_elem:u32,card_keys:[{sid:u32,rk:String,elem:u32}],stack:Stack{scroll:{pos:f32,vel:f32},target:f32,sections:[Grid{bands,pop}]}}";
@@ -706,7 +706,7 @@ impl CollectionScreen {
                 return_pending: false, focus_elem: None, restore_elem: None,
                 focus_index: None, restore_index: None, restore_counts: None, counts: (0, Vec::new(), 0),
                 sent_window: None, want_end: 0, summary_more: false, links_c: Vec::new(), synced: None,
-                summary_lift: plx_ui::text_lift::TextLift::new() },
+                summary_lift: ott_ui::text_lift::TextLift::new() },
             // A page that leaves focus (a menu over it, a pointer gone) rests at the top.
             stack: Stack::new(entry).hold_hint().home_when_unfocused(true),
             teardown_closed: false, ground: PageGround::new(), ground_seeded: false,
@@ -725,9 +725,9 @@ impl CollectionScreen {
     }
 
     fn request_store<H: ContentLike + CollectionLike>(&mut self, want: usize, fx: &mut Effects<'_, H>) {
-        fx.push(plx_machine::machine::Fx::App(AppFx::Store(
-            plx_data::stores::StoreId::Collection,
-            plx_data::stores::StoreCmd::Collection(CollectionCmd::Open { target: self.target(want) }),
+        fx.push(ott_machine::machine::Fx::App(AppFx::Store(
+            ott_data::stores::StoreId::Collection,
+            ott_data::stores::StoreCmd::Collection(CollectionCmd::Open { target: self.target(want) }),
         )));
     }
 
@@ -794,9 +794,9 @@ impl CollectionScreen {
         if self.page.sent_window.as_ref() == Some(&window) { return; }
         let (wanted, focus, restore) = window.clone();
         self.page.sent_window = Some(window);
-        fx.push(plx_machine::machine::Fx::App(AppFx::Store(
-            plx_data::stores::StoreId::Collection,
-            plx_data::stores::StoreCmd::Collection(CollectionCmd::Window { wanted, focus, restore }),
+        fx.push(ott_machine::machine::Fx::App(AppFx::Store(
+            ott_data::stores::StoreId::Collection,
+            ott_data::stores::StoreCmd::Collection(CollectionCmd::Window { wanted, focus, restore }),
         )));
     }
 
@@ -810,7 +810,7 @@ impl CollectionScreen {
         self.page.restore_elem = memory.focus_elem;
     }
 
-    fn memory(&self, focus: Option<plx_machine::machine::FocusKey<u32>>) -> CardPageMemory {
+    fn memory(&self, focus: Option<ott_machine::machine::FocusKey<u32>>) -> CardPageMemory {
         // The member holding focus when the page is left: its key and index are saved, so a return
         // can wait for it and the keys prune never drops it.
         let elem = focus.filter(|key| key.entry == self.entry()).map(|key| key.elem)
@@ -842,8 +842,8 @@ impl CollectionScreen {
     }
 
     #[cfg(test)]
-    fn key_at(&self, collection: &Collection, index: usize) -> plx_machine::machine::FocusKey<u32> {
-        plx_machine::machine::FocusKey { entry: self.entry(),
+    fn key_at(&self, collection: &Collection, index: usize) -> ott_machine::machine::FocusKey<u32> {
+        ott_machine::machine::FocusKey { entry: self.entry(),
             elem: self.elem_at(collection, index).unwrap_or(HEADER_ELEM) }
     }
 
@@ -852,7 +852,7 @@ impl CollectionScreen {
     /// The header text column's two anchors — the meta line's and the summary's cap tops — shared
     /// by [`Self::draw_header`] and [`Self::header_text_bottom`] so the read-out's glyph ceiling
     /// is the drawn header, not a copy of its arithmetic.
-    fn header_ys(_measure: &dyn plx_machine::machine::Measure) -> (f32, f32) {
+    fn header_ys(_measure: &dyn ott_machine::machine::Measure) -> (f32, f32) {
         (HEADER_TOP + META_DY, HEADER_TOP + SUMMARY_DY)
     }
 
@@ -865,7 +865,7 @@ impl CollectionScreen {
     /// The lowest y the header's text column paints — the meta line, or the summary block under
     /// it. A failed page keeps its header live above the read-out, as the Library keeps its tab
     /// strip, so this is the read-out's `glyph_ceiling`.
-    fn header_text_bottom(collection: &Collection, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn header_text_bottom(collection: &Collection, measure: &dyn ott_machine::machine::Measure) -> f32 {
         let (meta_y, summary_y) = Self::header_ys(measure);
         if collection.summary.is_empty() { return meta_y + measure.line_h(theme::size::LABEL); }
         summary_y + summary_view(&collection.summary, measure).measure_h(TEXT_W)
@@ -879,17 +879,17 @@ impl CollectionScreen {
     /// `ui/CLAUDE.md` rule 4) — Home's and the Library's untyped "can't reach" verdict, so their
     /// glyph too — with its glyph shrunk under the live header rather than drawn over it.
     fn status_overlay<'a>(collection: Option<&Collection>, tick: u32,
-        measure: &dyn plx_machine::machine::Measure) -> StatusOverlay<'a> {
+        measure: &dyn ott_machine::machine::Measure) -> StatusOverlay<'a> {
         match collection.map(|c| c.status).unwrap_or(CollectionStatus::Loading) {
             // placeholder-exempt: builds the value only; counted where drawn (StatusOverlay::draw_geometry, Working)
-            CollectionStatus::Loading => StatusOverlay::new(Self::status_frame(), plx_platform::i18n::msg::browse_collection_loading_c(), StatusKind::Working).phase(tick),
-            CollectionStatus::Empty => StatusOverlay::new(Self::status_frame(), plx_platform::i18n::msg::browse_collection_empty_c(), StatusKind::Empty),
-            CollectionStatus::Unavailable => StatusOverlay::new(Rect::FULL, plx_platform::i18n::msg::browse_collection_unavailable_c(), StatusKind::Failed)
-                .page(plx_ui::icons::Icon::PersonBadgeXmark)
-                .reason(plx_platform::i18n::msg::browse_collection_unavailable_reason_c()),
+            CollectionStatus::Loading => StatusOverlay::new(Self::status_frame(), ott_platform::i18n::msg::browse_collection_loading_c(), StatusKind::Working).phase(tick),
+            CollectionStatus::Empty => StatusOverlay::new(Self::status_frame(), ott_platform::i18n::msg::browse_collection_empty_c(), StatusKind::Empty),
+            CollectionStatus::Unavailable => StatusOverlay::new(Rect::FULL, ott_platform::i18n::msg::browse_collection_unavailable_c(), StatusKind::Failed)
+                .page(ott_ui::icons::Icon::PersonBadgeXmark)
+                .reason(ott_platform::i18n::msg::browse_collection_unavailable_reason_c()),
             CollectionStatus::Failed => {
-                let overlay = StatusOverlay::new(Rect::FULL, plx_platform::i18n::msg::browse_home_failed_c(), StatusKind::Failed)
-                    .page(plx_ui::icons::Icon::ServerBadgeMinus).action(plx_platform::i18n::msg::browse_action_retry_c());
+                let overlay = StatusOverlay::new(Rect::FULL, ott_platform::i18n::msg::browse_home_failed_c(), StatusKind::Failed)
+                    .page(ott_ui::icons::Icon::ServerBadgeMinus).action(ott_platform::i18n::msg::browse_action_retry_c());
                 match collection {
                     Some(c) => overlay.glyph_ceiling(Self::header_text_bottom(c, measure)),
                     None => overlay,
@@ -904,7 +904,7 @@ impl CollectionScreen {
     fn activate_header<H: ContentLike + CollectionLike>(&mut self, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         self.page.header_marked = true;
         if self.collection(cx).is_some() && self.page.summary_more {
-            fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Panel(
+            fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Panel(
                 ContentPanel::CollectionAbout))));
             fx.invalidate(Provenance::Input);
         }
@@ -943,7 +943,7 @@ impl CollectionScreen {
     }
 
     pub fn focused_item<'a, H: CollectionLike>(&self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a PmsMovie> {
+        focus: Option<ott_machine::machine::FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a PmsMovie> {
         let collection = self.collection(cx)?;
         let index = focus.filter(|key| key.entry == self.entry())
             .and_then(|key| self.item_index(collection, key.elem))?;
@@ -957,7 +957,7 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
         // The content index is current before the stack reads it for this event.
         match ev {
             ScreenEvent::Tick(_) => self.resync(cx),
-            ScreenEvent::StoreChanged(ord, _) if *ord == plx_data::stores::StoreId::Collection.ord() => {
+            ScreenEvent::StoreChanged(ord, _) if *ord == ott_data::stores::StoreId::Collection.ord() => {
                 if let Some(collection) = self.collection(cx) {
                     self.plan(cx);
                     self.page.sync_to(collection, H::collection(cx).revision(), cx.measure);
@@ -990,9 +990,9 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
             ScreenEvent::Enter(_) | ScreenEvent::Uncover => {
                 self.request_store(self.entry_want(), fx);
                 if let Some((total, counts, generation)) = self.page.restore_counts.take() {
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Store(
-                        plx_data::stores::StoreId::Collection,
-                        plx_data::stores::StoreCmd::Collection(CollectionCmd::Restore { total, counts, generation }),
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Store(
+                        ott_data::stores::StoreId::Collection,
+                        ott_data::stores::StoreCmd::Collection(CollectionCmd::Restore { total, counts, generation }),
                     )));
                 }
                 fx.invalidate(Provenance::Nav); Handled::Yes
@@ -1012,9 +1012,9 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
             }
             ScreenEvent::PressCommit(_) => {
                 if let Some(CardEvent::Activate(elem)) = card {
-                    let key = plx_machine::machine::FocusKey { entry: self.entry(), elem };
+                    let key = ott_machine::machine::FocusKey { entry: self.entry(), elem };
                     if let Some(item) = self.focused_item(Some(key), cx) {
-                        fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(
+                        fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(
                             ContentArg::Detail { sid: item.sid, rk: item.rk.clone() }))));
                     }
                 }
@@ -1022,12 +1022,12 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
             }
             ScreenEvent::PressHold(_) => {
                 if matches!(card, Some(CardEvent::Hold(_))) {
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::ItemMenu)));
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::ItemMenu)));
                     Handled::Yes
                 } else { Handled::No }
             }
             ScreenEvent::Input(InputEvent { kind: InputKind::Key { key: Key::Back, edge: Edge::Down, .. }, .. }) => {
-                fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Back))); Handled::Yes
+                fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Back))); Handled::Yes
             }
             ScreenEvent::Input(InputEvent { kind: InputKind::Key { key, edge: Edge::Down, .. }, .. })
                 if matches!(key, Key::Up | Key::Down | Key::Left | Key::Right) => {
@@ -1036,7 +1036,7 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
             ScreenEvent::Input(InputEvent { kind: InputKind::Click { .. }, .. }) => {
                 self.page.return_pending = false; Handled::No
             }
-            ScreenEvent::StoreChanged(ord, _) if *ord == plx_data::stores::StoreId::Collection.ord() => {
+            ScreenEvent::StoreChanged(ord, _) if *ord == ott_data::stores::StoreId::Collection.ord() => {
                 if self.page.return_pending {
                     let settled = cx.focus.current.filter(|key| key.entry == self.entry())
                         .is_some_and(|key| self.collection(cx).is_some_and(|c| !self.page.awaiting_restore(c, key.elem)));
@@ -1047,8 +1047,8 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
             ScreenEvent::WillLeave(Leave::ForGood) | ScreenEvent::Unmount => {
                 if self.collection(cx).is_some() && !self.teardown_closed {
                     self.teardown_closed = true;
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Store(plx_data::stores::StoreId::Collection,
-                        plx_data::stores::StoreCmd::Collection(CollectionCmd::Close))));
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Store(ott_data::stores::StoreId::Collection,
+                        ott_data::stores::StoreCmd::Collection(CollectionCmd::Close))));
                 }
                 Handled::Yes
             }
@@ -1058,12 +1058,12 @@ impl<H: ContentLike + CollectionLike> Machine<H> for CollectionScreen {
 }
 
 impl<H: ContentLike + CollectionLike> Screen<H> for CollectionScreen {
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let item = self.focused_item(focus, cx)?;
         let placed = focus.zip(at).and_then(|(key, at)| Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         self.stack.view(&self.page).redraw_focused(f, focus);
     }
     fn glides(&self) -> bool { true }
@@ -1072,7 +1072,7 @@ impl<H: ContentLike + CollectionLike> Screen<H> for CollectionScreen {
     fn crumb(&self, cx: &Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         H::back_to(cx).map(|name| std::borrow::Cow::Owned(name.into_owned()))
     }
-    fn prepare(&mut self, _budget: &mut plx_ui::frame::Budget, _cx: &Cx<'_, H>) {}
+    fn prepare(&mut self, _budget: &mut ott_ui::frame::Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         self.ground.draw(p, Rect::FULL);
@@ -1082,7 +1082,7 @@ impl<H: ContentLike + CollectionLike> Screen<H> for CollectionScreen {
     fn focus_source(&self) -> FocusSource { FocusSource::Engine }
     fn hit_source(&self) -> HitSource { HitSource::Engine }
     fn links(&self, out: &mut Vec<Link>) { out.extend(self.page.links_c.iter().copied()); }
-    fn memory_at(&self, focus: Option<plx_machine::machine::FocusKey<u32>>) -> PageMemory {
+    fn memory_at(&self, focus: Option<ott_machine::machine::FocusKey<u32>>) -> PageMemory {
         PageMemory::Collection(self.memory(focus))
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> { Some(self) }
@@ -1092,9 +1092,9 @@ impl<H: ContentLike + CollectionLike> Screen<H> for CollectionScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_ui::screen::Step;
-    use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead};
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_ui::screen::Step;
+    use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead};
 
     pub(super) struct CollectionHost;
     impl Host for CollectionHost {
@@ -1102,15 +1102,15 @@ mod tests {
         type Fx = AppFx;
         type Msg = super::super::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_data::collection::CollectionView<'a>;
+        type Views<'a> = ott_data::collection::CollectionView<'a>;
         type Init = super::super::family::NoInit;
         type Memory = PageMemory;
     }
     /// What this host's container reports as the title of the page beneath the screen: a catalog
     /// string, as every title it reports is (a frame's text is graded against the catalog).
-    pub(super) fn parent() -> &'static str { plx_platform::i18n::msg::browse_chrome_home() }
+    pub(super) fn parent() -> &'static str { ott_platform::i18n::msg::browse_chrome_home() }
     impl CollectionLike for CollectionHost {
-        fn collection<'a>(cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> { cx.views }
+        fn collection<'a>(cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> { cx.views }
         fn back_to<'a>(_cx: &Cx<'a, Self>) -> Option<std::borrow::Cow<'a, str>> { Some(std::borrow::Cow::Borrowed(parent())) }
     }
 
@@ -1121,28 +1121,28 @@ mod tests {
         type Fx = AppFx;
         type Msg = super::super::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_data::collection::CollectionView<'a>;
+        type Views<'a> = ott_data::collection::CollectionView<'a>;
         type Init = super::super::family::NoInit;
         type Memory = PageMemory;
     }
     impl CollectionLike for RootedHost {
-        fn collection<'a>(cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> { cx.views }
+        fn collection<'a>(cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> { cx.views }
     }
 
     pub(super) fn item(rk: &str) -> PmsMovie { PmsMovie { rk: rk.into(), title: rk.into(), ..Default::default() } }
     pub(super) fn set() -> CollectionRef {
-        CollectionRef { sid: plx_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 7, name: "Set".into() }
+        CollectionRef { sid: ott_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 7, name: "Set".into() }
     }
-    fn seeded() -> (plx_data::stores::collection::CollectionStore, CollectionScreen) {
-        let mut store = plx_data::stores::collection::CollectionStore::default();
-        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &plx_plex::plex::ClientKeys::default());
+    fn seeded() -> (ott_data::stores::collection::CollectionStore, CollectionScreen) {
+        let mut store = ott_data::stores::collection::CollectionStore::default();
+        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &ott_plex::plex::ClientKeys::default());
         store.install_for_test(vec![item("a"), item("b"), item("c")], CollectionStatus::Ready);
         let mut screen = CollectionScreen::new(EntryId(9), set());
         screen.page.sync(store.view().current().unwrap(), &FixtureMeasure);
         step(&mut screen, ScreenEvent::Tick(Tick { ms: 16, dt_us: 16_667 }), &cx(store.view(), None));
         (store, screen)
     }
-    pub(super) fn cx<'a>(view: plx_data::collection::CollectionView<'a>, focus: Option<plx_machine::machine::FocusKey<u32>>) -> Cx<'a, CollectionHost> {
+    pub(super) fn cx<'a>(view: ott_data::collection::CollectionView<'a>, focus: Option<ott_machine::machine::FocusKey<u32>>) -> Cx<'a, CollectionHost> {
         Cx { views: view, tick: Tick::default(), measure: &FixtureMeasure,
             press: PressRead::default(), focus: FocusRead { current: focus, ..Default::default() },
             owner: InputOwner::Entry(EntryId(9)) }
@@ -1151,7 +1151,7 @@ mod tests {
     #[test]
     fn season_and_episode_projection_uses_persistent_labels_and_the_policys_caption() {
         use crate::registry::captions::TEST_UNDER_POSTERS;
-        use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+        use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
         let season = PmsMovie { kind: 2, season_index: 3, title: "Season 3".into(), ..Default::default() };
         assert_eq!(member_label(&season), "SEASON 3");
         let episode = PmsMovie { kind: 3, season_index: 3, ep_index: 4, title: "The Answer".into(),
@@ -1174,18 +1174,18 @@ mod tests {
     }
 
     pub(super) fn step(screen: &mut CollectionScreen, ev: ScreenEvent<CollectionHost>,
-        cx: &Cx<'_, CollectionHost>) -> Vec<plx_machine::machine::Stamped<CollectionHost>> {
-        let mut present = plx_machine::present::Present::new();
+        cx: &Cx<'_, CollectionHost>) -> Vec<ott_machine::machine::Stamped<CollectionHost>> {
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(&mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(9)), &mut present);
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(9)), &mut present);
         Machine::<CollectionHost>::step(screen, &ev, cx, &mut fx);
         drop(fx);
         out
     }
 
-    fn opens_summary(out: &[plx_machine::machine::Stamped<CollectionHost>]) -> bool {
-        out.iter().any(|e| matches!(e.fx, plx_machine::machine::Fx::App(AppFx::Content(
+    fn opens_summary(out: &[ott_machine::machine::Stamped<CollectionHost>]) -> bool {
+        out.iter().any(|e| matches!(e.fx, ott_machine::machine::Fx::App(AppFx::Content(
             ContentReq::Panel(ContentPanel::CollectionAbout)))))
     }
 
@@ -1222,13 +1222,13 @@ mod tests {
         let (mut store, mut screen) = seeded();
         store.edit_for_test(|c| c.more = true);
         let key = screen.key_at(store.view().current().unwrap(), 2);
-        let ticking = |screen: &mut CollectionScreen, store: &plx_data::stores::collection::CollectionStore| {
+        let ticking = |screen: &mut CollectionScreen, store: &ott_data::stores::collection::CollectionStore| {
             step(screen, ScreenEvent::FocusMoved { from: None, to: key, by: By::Dir }, &cx(store.view(), Some(key)));
             step(screen, ScreenEvent::Tick(Tick { ms: 16, dt_us: 16_667 }), &cx(store.view(), Some(key)))
         };
         let out = ticking(&mut screen, &store);
         let want = out.iter().find_map(|e| match &e.fx {
-            plx_machine::machine::Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Collection(
+            ott_machine::machine::Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Collection(
                 CollectionCmd::Window { wanted, focus, .. }))) => Some((wanted.end, *focus)),
             _ => None,
         });
@@ -1239,8 +1239,8 @@ mod tests {
         let mut done = CollectionScreen::new(EntryId(9), set());
         done.page.sync(store.view().current().unwrap(), &FixtureMeasure);
         let out = ticking(&mut done, &store);
-        assert!(!out.iter().any(|e| matches!(e.fx, plx_machine::machine::Fx::App(AppFx::Store(
-            _, plx_data::stores::StoreCmd::Collection(CollectionCmd::Open { .. }))))),
+        assert!(!out.iter().any(|e| matches!(e.fx, ott_machine::machine::Fx::App(AppFx::Store(
+            _, ott_data::stores::StoreCmd::Collection(CollectionCmd::Open { .. }))))),
             "a fully loaded collection asks to open nothing further");
     }
 
@@ -1248,8 +1248,8 @@ mod tests {
     fn a_member_ok_pushes_its_detail_page() {
         let (store, mut screen) = seeded();
         let key = screen.key_at(store.view().current().unwrap(), 1);
-        let out = step(&mut screen, ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &cx(store.view(), Some(key)));
-        assert!(out.iter().any(|e| matches!(&e.fx, plx_machine::machine::Fx::App(AppFx::Content(
+        let out = step(&mut screen, ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &cx(store.view(), Some(key)));
+        assert!(out.iter().any(|e| matches!(&e.fx, ott_machine::machine::Fx::App(AppFx::Content(
             ContentReq::Push(ContentArg::Detail { rk, .. }))) if rk == "b")));
     }
 
@@ -1257,9 +1257,9 @@ mod tests {
     /// (a 1.5 s dwell on a settled member), and no page self-teaches again this run.
     #[test]
     fn the_hold_hint_stands_on_a_resting_member_once_per_install() {
-        let _g = plx_base::testlock::serial();
-        plx_ui::hold_hint::reset_learned_for_test();
-        plx_ui::hold_hint::reset_shown_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_ui::hold_hint::reset_learned_for_test();
+        ott_ui::hold_hint::reset_shown_for_test();
         let (store, mut screen) = seeded();
         let c = store.view().current().unwrap();
         let (a, b) = (screen.key_at(c, 0), screen.key_at(c, 1));
@@ -1275,13 +1275,13 @@ mod tests {
         // The negatives come BEFORE the first stand: once it has stood the run's latch is spent
         // and nothing could stand whatever the wiring.
         // a menu open over the page: focus is the menu's, not this page's
-        let menu = plx_machine::machine::FocusKey { entry: EntryId(77), elem: 0 };
+        let menu = ott_machine::machine::FocusKey { entry: EntryId(77), elem: 0 };
         rest(&mut screen, menu, 3.0);
-        assert!(!screen.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never while a menu is open");
+        assert!(!screen.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never while a menu is open");
         // nor on the header, which is not a card
-        let header = plx_machine::machine::FocusKey { entry: EntryId(9), elem: HEADER_ELEM };
+        let header = ott_machine::machine::FocusKey { entry: EntryId(9), elem: HEADER_ELEM };
         rest(&mut screen, header, 3.0);
-        assert!(!screen.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never on a non-card focus");
+        assert!(!screen.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never on a non-card focus");
         rest(&mut screen, a, 3.6);
         assert!(screen.stack.hint_visible(), "after the dwell, on a settled member");
         rest(&mut screen, menu, 1.0);
@@ -1302,21 +1302,21 @@ mod tests {
 
     impl CollectionScreen {
         /// Member `key`'s live pop (no press), judged with `focus` as the engine's focus.
-        fn scale_of(&self, store: &plx_data::stores::collection::CollectionStore,
-            focus: Option<plx_machine::machine::FocusKey<u32>>, key: plx_machine::machine::FocusKey<u32>) -> f32 {
+        fn scale_of(&self, store: &ott_data::stores::collection::CollectionStore,
+            focus: Option<ott_machine::machine::FocusKey<u32>>, key: ott_machine::machine::FocusKey<u32>) -> f32 {
             self.stack.view(&self.page).scale_of(&cx(store.view(), focus), &key.elem).unwrap()
         }
 
         /// Member `index`'s cell as the grid places it with nothing focused.
-        fn rest_cell(&self, store: &plx_data::stores::collection::CollectionStore, index: usize) -> Rect {
+        fn rest_cell(&self, store: &ott_data::stores::collection::CollectionStore, index: usize) -> Rect {
             let c = store.view().current().unwrap();
             let key = self.key_at(c, index);
             Focusable::<CollectionHost>::place(self, &key.elem, &cx(store.view(), None), At::Drawn).unwrap().rect
         }
     }
 
-    fn tick_at(screen: &mut CollectionScreen, store: &plx_data::stores::collection::CollectionStore,
-        focus: Option<plx_machine::machine::FocusKey<u32>>, ms: u32) {
+    fn tick_at(screen: &mut CollectionScreen, store: &ott_data::stores::collection::CollectionStore,
+        focus: Option<ott_machine::machine::FocusKey<u32>>, ms: u32) {
         step(screen, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }), &cx(store.view(), focus));
     }
 
@@ -1330,7 +1330,7 @@ mod tests {
         let (store, mut screen) = seeded();
         let c = store.view().current().unwrap();
         let (a, b) = (screen.key_at(c, 0), screen.key_at(c, 1));
-        let full = plx_ui::cards::GRID_STYLE.focus_scale;
+        let full = ott_ui::cards::GRID_STYLE.focus_scale;
         // A landing adopts its first focus at full scale.
         tick_at(&mut screen, &store, Some(a), 16);
         assert_eq!(screen.scale_of(&store, Some(a), a), full, "a seated focus is adopted whole");
@@ -1355,8 +1355,8 @@ mod tests {
         let (store, mut screen) = seeded();
         let c = store.view().current().unwrap();
         let (a, b) = (screen.key_at(c, 0), screen.key_at(c, 1));
-        let full = plx_ui::cards::GRID_STYLE.focus_scale;
-        let menu = plx_machine::machine::FocusKey { entry: EntryId(77), elem: 0 };
+        let full = ott_ui::cards::GRID_STYLE.focus_scale;
+        let menu = ott_machine::machine::FocusKey { entry: EntryId(77), elem: 0 };
         tick_at(&mut screen, &store, Some(a), 0);
         step(&mut screen, ScreenEvent::FocusMoved { from: Some(a), to: b, by: By::Pointer }, &cx(store.view(), Some(b)));
         for n in 0..120 { tick_at(&mut screen, &store, Some(b), 16 + n * 16); }
@@ -1381,7 +1381,7 @@ mod tests {
         let (store, mut screen) = seeded();
         let c = store.view().current().unwrap();
         let (a, b) = (screen.key_at(c, 0), screen.key_at(c, 1));
-        let full = plx_ui::cards::GRID_STYLE.focus_scale;
+        let full = ott_ui::cards::GRID_STYLE.focus_scale;
         tick_at(&mut screen, &store, Some(a), 0);
         for n in 0..60 { tick_at(&mut screen, &store, Some(a), 16 + n * 16); }
         step(&mut screen, ScreenEvent::Cover, &cx(store.view(), Some(a)));
@@ -1412,14 +1412,14 @@ mod tests {
         // The page's draw census: the art each card stands in for while its texture is not resident
         // (a host test has no textures, so every card is counted, under its member's poster path; a
         // member the store does not hold is counted under an empty key).
-        let drawn = |screen: &mut CollectionScreen, store: &plx_data::stores::collection::CollectionStore| {
-            let (_, frame) = plx_ui::placeholder::capture_declared(|| {
+        let drawn = |screen: &mut CollectionScreen, store: &ott_data::stores::collection::CollectionStore| {
+            let (_, frame) = ott_ui::placeholder::capture_declared(|| {
                 let cx = cx(store.view(), Some(a));
                 let mut f = DrawFrame::new(&cx, Painter::root());
                 Screen::<CollectionHost>::draw(screen, &mut f);
             });
             let mut keys: Vec<String> = frame.entries.into_iter()
-                .filter(|e| e.reason == plx_ui::placeholder::Reason::CardSkeleton).map(|e| e.key).collect();
+                .filter(|e| e.reason == ott_ui::placeholder::Reason::CardSkeleton).map(|e| e.key).collect();
             keys.sort();
             keys
         };
@@ -1435,10 +1435,10 @@ mod tests {
 
         // BACK dismisses it, and the page hears what the dispatcher delivers; whatever it asks of
         // the collection store is run on the store, as the application's store adapter does.
-        for ev in [ScreenEvent::Uncover, ScreenEvent::RestoreMemory(memory), ScreenEvent::Enter(plx_ui::screen::Enter::Restored)] {
+        for ev in [ScreenEvent::Uncover, ScreenEvent::RestoreMemory(memory), ScreenEvent::Enter(ott_ui::screen::Enter::Restored)] {
             for out in step(&mut screen, ev, &cx(store.view(), Some(a))) {
-                if let plx_machine::machine::Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Collection(cmd))) = out.fx {
-                    store.run(cmd, &plx_plex::plex::ClientKeys::default());
+                if let ott_machine::machine::Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Collection(cmd))) = out.fx {
+                    store.run(cmd, &ott_plex::plex::ClientKeys::default());
                 }
             }
         }
@@ -1459,7 +1459,7 @@ mod tests {
         store.edit_for_test(|c| { c.replace_items_for_test(vec![]); c.summary.clear(); c.status = CollectionStatus::Failed; });
         let c = store.view().current().unwrap();
         let overlay = CollectionScreen::status_overlay(Some(c), 0, &FixtureMeasure);
-        assert_eq!(overlay.glyph, Some(plx_ui::icons::Icon::ServerBadgeMinus));
+        assert_eq!(overlay.glyph, Some(ott_ui::icons::Icon::ServerBadgeMinus));
         let glyph = overlay.glyph_frame().expect("a bare header leaves room for the full glyph");
         assert_eq!(glyph.h, StatusOverlay::GLYPH_SIZE);
         assert!(glyph.y >= CollectionScreen::header_text_bottom(c, &FixtureMeasure));
@@ -1482,7 +1482,7 @@ mod tests {
     /// "6 films", not "6 items", for a movie collection; before the subtype lands it is items.
     #[test]
     fn the_meta_line_counts_in_the_noun_of_the_subtype() {
-        let _g = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _g = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let (mut store, _) = seeded();
         store.edit_for_test(|c| { c.child_count = 6; c.subtype = None; });
         assert_eq!(meta_line(store.view().current().unwrap()).to_str().unwrap(), "6 items \u{b7} Collection");
@@ -1506,7 +1506,7 @@ mod tests {
         let overlay = CollectionScreen::status_overlay(Some(c), 0, &FixtureMeasure);
         let f = overlay.frame;
         assert_eq!((f.x, f.y, f.w, f.h), (96.0, 460.0, 1728.0, 475.0));
-        assert_eq!(overlay.caption, plx_platform::i18n::msg::browse_collection_empty_c());
+        assert_eq!(overlay.caption, ott_platform::i18n::msg::browse_collection_empty_c());
     }
 
     /// C4b: an unavailable collection is the page-filling Failed verdict at the shared anchor
@@ -1548,24 +1548,24 @@ mod tests {
     /// draws that same string, and a host with no page beneath (BACK leaves) draws no caption.
     #[test]
     fn the_collection_screen_names_the_page_beneath_it_above_its_title() {
-        use plx_ui::screen::DrawFrame;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::screen::DrawFrame;
+        let _serial = ott_base::testlock::serial();
         let (store, mut screen) = seeded();
         let context = cx(store.view(), None);
         assert_eq!(Screen::<CollectionHost>::crumb(&screen, &context).as_deref(), Some(parent()),
             "the screen declares the place BACK returns to");
-        let named = plx_gfx::text::capture_text_runs_for_test(|| {
-            let mut f = DrawFrame::new(&context, plx_ui::Painter::recording());
-            plx_gfx::gfx::without_frame_clear(|| Screen::<CollectionHost>::draw(&mut screen, &mut f));
+        let named = ott_gfx::text::capture_text_runs_for_test(|| {
+            let mut f = DrawFrame::new(&context, ott_ui::Painter::recording());
+            ott_gfx::gfx::without_frame_clear(|| Screen::<CollectionHost>::draw(&mut screen, &mut f));
         });
         assert!(named.iter().any(|run| run == parent()), "the frame draws {:?}: {named:?}", parent());
 
         let rooted = Cx::<RootedHost> { views: store.view(), tick: Tick::default(), measure: &FixtureMeasure,
             press: PressRead::default(), focus: FocusRead::default(), owner: InputOwner::Entry(EntryId(9)) };
         assert_eq!(Screen::<RootedHost>::crumb(&screen, &rooted), None, "BACK leaves: nothing to declare");
-        let bare = plx_gfx::text::capture_text_runs_for_test(|| {
-            let mut f = DrawFrame::new(&rooted, plx_ui::Painter::recording());
-            plx_gfx::gfx::without_frame_clear(|| Screen::<RootedHost>::draw(&mut screen, &mut f));
+        let bare = ott_gfx::text::capture_text_runs_for_test(|| {
+            let mut f = DrawFrame::new(&rooted, ott_ui::Painter::recording());
+            ott_gfx::gfx::without_frame_clear(|| Screen::<RootedHost>::draw(&mut screen, &mut f));
         });
         let mut without = named.clone();
         without.retain(|run| run != parent());
@@ -1612,7 +1612,7 @@ mod tests {
         let (mut store, mut screen) = seeded();
         store.edit_for_test(|c| c.replace_items_for_test((0..30).map(|i| item(&format!("m{i}"))).collect()));
         screen.page.sync(store.view().current().unwrap(), &FixtureMeasure);
-        let cols = plx_ui::cards::GRID_COLS;
+        let cols = ott_ui::cards::GRID_COLS;
         let key = screen.key_at(store.view().current().unwrap(), 2 * cols);
         step(&mut screen, ScreenEvent::FocusMoved { from: None, to: key, by: By::Restore }, &cx(store.view(), Some(key)));
         for n in 0..240 { tick_at(&mut screen, &store, Some(key), 16 + n * 16); }
@@ -1651,7 +1651,7 @@ mod tests {
         let (mut store, mut screen) = seeded();
         let many: Vec<PmsMovie> = (0..5000).map(|i| item(&format!("m{i}"))).collect();
         let walk: Vec<usize> = (0..5000).step_by(45).chain((0..5000).step_by(45).rev()).collect();
-        let cols = plx_ui::cards::GRID_COLS;
+        let cols = ott_ui::cards::GRID_COLS;
         let mut ms = 32;
         let mut peak_keys = 0;
         for (n, &idx) in walk.iter().enumerate() {
@@ -1708,9 +1708,9 @@ mod tests {
 
         let mut back = CollectionScreen::new(EntryId(9), set());
         let _ = step(&mut back, ScreenEvent::RestoreMemory(PageMemory::Collection(memory)), &cx(store.view(), None));
-        let out = step(&mut back, ScreenEvent::Enter(plx_ui::screen::Enter::Restored), &cx(store.view(), None));
+        let out = step(&mut back, ScreenEvent::Enter(ott_ui::screen::Enter::Restored), &cx(store.view(), None));
         let sent = out.iter().find_map(|e| match &e.fx {
-            plx_machine::machine::Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Collection(
+            ott_machine::machine::Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Collection(
                 CollectionCmd::Restore { total, counts, generation }))) => Some((*total, counts.len(), *generation)),
             _ => None,
         });
@@ -1762,9 +1762,9 @@ mod tests {
         store.edit_for_test(|c| { c.replace_items_for_test(many[..PAGE_SIZE].to_vec()); c.more = true; });
         let mut restored = CollectionScreen::new(EntryId(9), set());
         let _ = step(&mut restored, ScreenEvent::RestoreMemory(PageMemory::Collection(memory)), &cx(store.view(), None));
-        let out = step(&mut restored, ScreenEvent::Enter(plx_ui::screen::Enter::Restored), &cx(store.view(), None));
+        let out = step(&mut restored, ScreenEvent::Enter(ott_ui::screen::Enter::Restored), &cx(store.view(), None));
         let want = out.iter().find_map(|e| match &e.fx {
-            plx_machine::machine::Fx::App(AppFx::Store(_, plx_data::stores::StoreCmd::Collection(
+            ott_machine::machine::Fx::App(AppFx::Store(_, ott_data::stores::StoreCmd::Collection(
                 CollectionCmd::Open { target, .. }))) => Some(target.want),
             _ => None,
         });
@@ -1817,8 +1817,8 @@ mod tests {
         let context = cx(store.view(), None);
         let mut links = Vec::new();
         Screen::<CollectionHost>::links(&screen, &mut links);
-        let mut engine = plx_ui::focus::FocusEngine::new();
-        let plx_ui::focus::Outcome::Moved { to, .. } =
+        let mut engine = ott_ui::focus::FocusEngine::new();
+        let ott_ui::focus::Outcome::Moved { to, .. } =
             engine.move_dir(context.owner, &screen, &links, Dir::Down, &context)
         else {
             panic!("the first press must seat something");
@@ -1833,12 +1833,12 @@ mod tests {
     /// With no collection at all, reconcile answers the header, as before (never the bare `want`).
     #[test]
     fn reconcile_with_nothing_to_own_answers_the_header() {
-        let store = plx_data::stores::collection::CollectionStore::default();
+        let store = ott_data::stores::collection::CollectionStore::default();
         let mut screen = CollectionScreen::new(EntryId(9), set());
         tick_at(&mut screen, &store, None, 16);
-        let want = plx_machine::machine::FocusKey { entry: EntryId(9), elem: 0x7777 };
+        let want = ott_machine::machine::FocusKey { entry: EntryId(9), elem: 0x7777 };
         let got = Focusable::<CollectionHost>::reconcile(&screen, want, &cx(store.view(), None));
-        assert_eq!(got, plx_machine::machine::FocusKey { entry: EntryId(9), elem: HEADER_ELEM });
+        assert_eq!(got, ott_machine::machine::FocusKey { entry: EntryId(9), elem: HEADER_ELEM });
     }
 
     #[test]
@@ -1860,14 +1860,14 @@ mod tests {
     /// meta line beside the artwork. Measured with the device's whole-pixel advances.
     #[test]
     fn the_collection_pages_fixed_slots_fit_in_every_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_ui::fit::HEADROOM;
-        use plx_platform::i18n::{language_on_this_thread_for_test, msg};
-        use plx_machine::machine::Measure;
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_ui::fit::HEADROOM;
+        use ott_platform::i18n::{language_on_this_thread_for_test, msg};
+        use ott_machine::machine::Measure;
         let m = ShippedMeasure;
         let mark_budget = (CARD_W - 2.0 * 16.0) * HEADROOM;
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
+        for language in ott_platform::i18n::SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             let season = PmsMovie { kind: 2, season_index: 99, ..Default::default() };
             let mark = member_label(&season);
@@ -1875,7 +1875,7 @@ mod tests {
             if w > mark_budget { out.push(format!("{}: {mark:?} is {w:.0}px in {mark_budget:.0}px", language.tag())); }
             for meta in [msg::browse_collection_kind().to_owned()].into_iter()
                 .chain([None, Some("movie"), Some("show")]
-                    .map(|sub| msg::browse_collection_meta(&plx_ui::fmt::collection_count(sub, 99_999)))) {
+                    .map(|sub| msg::browse_collection_meta(&ott_ui::fmt::collection_count(sub, 99_999)))) {
                 let w = m.width_str(&meta, theme::size::LABEL, false);
                 if w > TEXT_W * HEADROOM { out.push(format!("{}: {meta:?} is {w:.0}px in {TEXT_W:.0}px", language.tag())); }
             }
@@ -1888,7 +1888,7 @@ mod tests {
             let w = m.width_str(verdict, theme::size::TITLE, true);
             if w > (SCR_W - 2.0 * MARGIN_X) * HEADROOM { out.push(format!("{}: {verdict:?} is {w:.0}px", language.tag())); }
             for subtype in [None, Some("movie"), Some("show")] {
-                let heading = format!("{} · {}", plx_ui::fmt::collection_noun(subtype), msg::browse_collection_order_release());
+                let heading = format!("{} · {}", ott_ui::fmt::collection_noun(subtype), msg::browse_collection_order_release());
                 let w = m.width_str(&heading, theme::size::HEADLINE, true);
                 if w > (SCR_W - 2.0 * MARGIN_X) * HEADROOM { out.push(format!("{}: {heading:?} is {w:.0}px", language.tag())); }
             }
@@ -1902,9 +1902,9 @@ mod tests {
     /// server values, or letter-free. Anything else is English drawn without the catalog.
     #[test]
     fn every_app_owned_run_on_the_collection_page_comes_from_the_catalog() {
-        use plx_ui::screen::DrawFrame;
-        let _serial = plx_base::testlock::serial();
-        let _pseudo = plx_platform::i18n::pseudo_on_this_thread_for_test();
+        use ott_ui::screen::DrawFrame;
+        let _serial = ott_base::testlock::serial();
+        let _pseudo = ott_platform::i18n::pseudo_on_this_thread_for_test();
         let server = ["Set", "Qwerty", "Zzyzx", "Vlox"];
         let season = PmsMovie { rk: "s".into(), kind: 2, season_index: 3, title: "Zzyzx".into(),
             show_title: "Vlox".into(), ..Default::default() };
@@ -1921,9 +1921,9 @@ mod tests {
             });
             screen.page.sync(store.view().current().unwrap(), &FixtureMeasure);
             let context = cx(store.view(), None);
-            let runs = plx_gfx::text::capture_text_runs_for_test(|| {
-                let mut f = DrawFrame::new(&context, plx_ui::Painter::recording());
-                plx_gfx::gfx::without_frame_clear(|| Screen::<CollectionHost>::draw(&mut screen, &mut f));
+            let runs = ott_gfx::text::capture_text_runs_for_test(|| {
+                let mut f = DrawFrame::new(&context, ott_ui::Painter::recording());
+                ott_gfx::gfx::without_frame_clear(|| Screen::<CollectionHost>::draw(&mut screen, &mut f));
             });
             assert!(runs.iter().any(|run| run.contains("[!!")), "{status:?} drew catalog text: {runs:?}");
             let pseudo = |run: &str| run.contains("[!!") || run.contains(['á', 'ë', 'ï', 'ö', 'ü']);

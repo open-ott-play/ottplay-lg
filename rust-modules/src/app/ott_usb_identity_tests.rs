@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::ott_local_session::AuthorityRef;
-use plx_platform::tv::removable::identity::{IdentityObservation, StableIdentity};
+use ott_platform::tv::removable::identity::{IdentityObservation, StableIdentity};
 use std::fs::File;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
@@ -96,7 +96,7 @@ impl Disk {
 }
 impl Drop for Disk {
     fn drop(&mut self) {
-        plx_base::testscratch::remove_tree(&self.base);
+        ott_base::testscratch::remove_tree(&self.base);
     }
 }
 fn row(source: &LocalSource) -> FolderDescriptor {

@@ -172,12 +172,12 @@ fn deletion_prunes_only_complete_validated_profile_inventory() {
     let mut state = Preferences::default();
     state.choose_category(source("A"), "News").unwrap();
     let before = state.clone();
-    let mut invalid = plx_data::ott::ProviderProfiles::default();
+    let mut invalid = ott_data::ott::ProviderProfiles::default();
     invalid.active_profile = Some("missing".into());
     assert_eq!(state.prune_deleted(&invalid), Err(Error::Invalid));
     assert_eq!(state, before);
     assert_eq!(
-        state.prune_deleted(&plx_data::ott::ProviderProfiles::default()),
+        state.prune_deleted(&ott_data::ott::ProviderProfiles::default()),
         Ok(1)
     );
     assert_eq!(state.remembered(source("A")).unwrap(), None);

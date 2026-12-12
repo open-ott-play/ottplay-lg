@@ -8,8 +8,8 @@ use super::search::SearchStore;
 use crate::collection::{CollectionStatus, CollectionTarget};
 use crate::pms::PmsMovie;
 use crate::search::{Item, Kind, Shelf};
-use plx_plex::plex::collections::CollectionRef;
-use plx_plex::plex::ServerId;
+use ott_plex::plex::collections::CollectionRef;
+use ott_plex::plex::ServerId;
 
 fn movie(rk: &str) -> PmsMovie {
     PmsMovie { sid: ServerId::UNSET, rk: rk.into(), ..Default::default() }
@@ -21,7 +21,7 @@ fn rks(keys: &super::HeldKeys) -> Vec<&str> {
 
 #[test]
 fn search_holds_its_media_cards_only() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut store = SearchStore::default();
     assert!(store.held_keys().is_empty(), "no result shelves hold nothing");
     store.publish_shelves_for_test(vec![
@@ -33,8 +33,8 @@ fn search_holds_its_media_cards_only() {
 
 #[test]
 fn person_holds_its_shelves_for_that_person_only() {
-    let _g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let mut store = PersonStore::default();
     let arg = ContentArg::Person {
         sid: ServerId::UNSET, key: "42".into(), guid: String::new(), name: "N".into(), thumb: String::new() };
@@ -50,15 +50,15 @@ fn person_holds_its_shelves_for_that_person_only() {
 
 #[test]
 fn collection_holds_its_wanted_window_for_that_collection_only() {
-    let _g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let mut store = CollectionStore::default();
     let id = CollectionRef::by_rk(ServerId::UNSET, "col", 1, "C");
     let arg = ContentArg::Collection(id.clone());
     assert!(store.held_keys(&arg).is_empty());
-    store.run(CollectionCmd::Open { target: CollectionTarget { id, want: 4 } }, &plx_plex::plex::ClientKeys::default());
+    store.run(CollectionCmd::Open { target: CollectionTarget { id, want: 4 } }, &ott_plex::plex::ClientKeys::default());
     store.install_for_test((0..10).map(|i| movie(&format!("m{i}"))).collect(), CollectionStatus::Ready);
-    store.run(CollectionCmd::Window { wanted: 2..5, focus: None, restore: None }, &plx_plex::plex::ClientKeys::default());
+    store.run(CollectionCmd::Window { wanted: 2..5, focus: None, restore: None }, &ott_plex::plex::ClientKeys::default());
     assert_eq!(rks(&store.held_keys(&arg)), ["m2", "m3", "m4"]);
     let other = ContentArg::Collection(CollectionRef::by_rk(ServerId::UNSET, "other", 1, "O"));
     assert!(store.held_keys(&other).is_empty());

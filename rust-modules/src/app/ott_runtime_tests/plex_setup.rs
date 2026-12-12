@@ -3,26 +3,26 @@
 //! real writer with a revoked permit (no private IO), consume its refusal, then
 //! inject a documented completion-model result rather than claim persistence.
 use super::*;
-use crate::app::ott_plex_setup::{self, PlexSetupPlan, PlexSetupServer};
+use crate::app::plex_setup::{self, PlexSetupPlan, PlexSetupServer};
 
 struct Registry;
 impl Registry {
     fn empty() -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
         Self
     }
 }
 impl Drop for Registry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
 fn register(machine: &str) -> PlexSetupServer {
-    let origin = plx_plex::plex::Origin::parse("https://plex-setup.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+    let origin = ott_plex::plex::Origin::parse("https://plex-setup.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         machine,
         &origin,
         "synthetic-token",
@@ -30,15 +30,15 @@ fn register(machine: &str) -> PlexSetupServer {
         "synthetic-client",
         Default::default(),
     );
-    let client = plx_plex::plex::client_for(sid).unwrap();
+    let client = ott_plex::plex::client_for(sid).unwrap();
     client.disable_data_io();
-    assert!(plx_plex::plex::grant::credential_allowed_for(
+    assert!(ott_plex::plex::grant::credential_allowed_for(
         machine,
         client.origin()
     ));
     PlexSetupServer {
         machine_id: machine.into(),
-        name: plx_plex::plex::server_facts(sid)
+        name: ott_plex::plex::server_facts(sid)
             .map(|facts| facts.name.clone())
             .unwrap_or_default(),
         id_hint: sid.raw(),
@@ -117,7 +117,7 @@ fn expected_saved(app: &App, servers: &[PlexSetupServer]) -> (Saved, String, usi
         first_profile_id,
         omitted_servers,
         ..
-    } = ott_plex_setup::plan(&runtime.saved.profiles, servers).unwrap()
+    } = plex_setup::plan(&runtime.saved.profiles, servers).unwrap()
     else {
         panic!("synthetic eligible servers must be represented")
     };
@@ -144,7 +144,7 @@ fn complete(
 
 #[test]
 fn plex_no_eligible_server_runs_account_sign_in_instead_of_just_a_login_route() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     for disabled in [false, true] {
         let mut app = mounted();
@@ -180,7 +180,7 @@ fn plex_no_eligible_server_runs_account_sign_in_instead_of_just_a_login_route() 
 
 #[test]
 fn plex_usable_profile_browses_without_reenabling_others_and_always_offers_connect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     register("machine-a");
     let mut app = mounted();
@@ -213,7 +213,7 @@ fn plex_usable_profile_browses_without_reenabling_others_and_always_offers_conne
 
 #[test]
 fn plex_recovery_saved_keeps_active_tv_and_focuses_represented_profile_without_autoplay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let servers = vec![register("machine-a")];
     let mut app = mounted();
@@ -256,7 +256,7 @@ fn plex_recovery_saved_keeps_active_tv_and_focuses_represented_profile_without_a
 
 #[test]
 fn plex_recovery_completion_cannot_reopen_profiles_after_newer_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let servers = vec![register("machine-a")];
     for action in [OttAction::Back, OttAction::SelectProvider("m3u".into())] {
@@ -283,7 +283,7 @@ fn plex_recovery_completion_cannot_reopen_profiles_after_newer_navigation() {
 
 #[test]
 fn plex_recovery_refusal_retains_profiles_and_offers_retry_without_invalid_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     register("machine-a");
     let mut app = mounted();
@@ -305,7 +305,7 @@ fn plex_recovery_refusal_retains_profiles_and_offers_retry_without_invalid_focus
 
 #[test]
 fn plex_capacity_notice_survives_saved_alongside_errors_and_clears_on_provider_switch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let servers: Vec<_> = (0..16).map(|n| register(&format!("machine-{n}"))).collect();
     let mut app = mounted();
@@ -331,11 +331,11 @@ mod origin_return;
 
 #[test]
 fn remote_plex_recovery_has_one_addressed_writer_and_does_not_change_native_auth() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::empty();
     let server = register("remote-native-machine");
-    let sid = plx_plex::plex::id_of_machine(&server.machine_id).unwrap();
-    let client = plx_plex::plex::client_for(sid).unwrap();
+    let sid = ott_plex::plex::id_of_machine(&server.machine_id).unwrap();
+    let client = ott_plex::plex::client_for(sid).unwrap();
     let mut app = mounted();
     let epoch = app.bridge.auth_read().0.flow_epoch;
     let mut runtime = app.ott.take().unwrap();
@@ -358,6 +358,6 @@ fn remote_plex_recovery_has_one_addressed_writer_and_does_not_change_native_auth
     assert!(runtime.rx.try_recv().is_err(), "no second unaddressed UI writer");
     assert_eq!(app.bridge.auth_read().0.flow_epoch, epoch);
     assert!(client.uses_token("synthetic-token"));
-    assert_eq!(plx_plex::plex::id_of_machine(&server.machine_id), Some(sid));
+    assert_eq!(ott_plex::plex::id_of_machine(&server.machine_id), Some(sid));
     app.ott = Some(runtime);
 }

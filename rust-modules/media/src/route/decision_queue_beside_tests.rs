@@ -47,7 +47,7 @@ fn queue_pms(n: usize, hold: Hold, mde: &'static [u8]) -> Pms {
         let mut handlers = Vec::new();
         let deadline = Instant::now() + Duration::from_secs(10);
         while handlers.len() < n && Instant::now() < deadline {
-            match plx_base::testnet::accept(&listener) {
+            match ott_base::testnet::accept(&listener) {
                 Ok((mut socket, _)) => {
                     let (seen, decision_seen, verdict) =
                         (Arc::clone(&seen), Arc::clone(&decision_seen), Arc::clone(&verdict));
@@ -90,12 +90,12 @@ fn queue_pms(n: usize, hold: Hold, mde: &'static [u8]) -> Pms {
 
 /// Resolve a 4K movie that is already loaded (no item GET) against `pms`.
 fn resolve(ps: &PlaybackSession, pms: &Pms, mode: DirectPlayMode) -> Plan {
-    let sid = plx_plex::plex::register_for_test("queue-beside", "127.0.0.1", pms.port, "token", "queue-client");
-    let mut env = ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let sid = ott_plex::plex::register_for_test("queue-beside", "127.0.0.1", pms.port, "token", "queue-client");
+    let mut env = ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.direct_play_mode = mode;
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -113,12 +113,12 @@ fn resolve(ps: &PlaybackSession, pms: &Pms, mode: DirectPlayMode) -> Plan {
 fn the_play_queue_and_the_decision_are_open_at_once() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let pms = queue_pms(2, Hold::UntilDecision, MDE_DIRECTPLAY);
     let plan = resolve(&ps, &pms, DirectPlayMode::Auto);
     let overlapped = pms.decision_came_first.load(Ordering::SeqCst);
     pms.server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert!(overlapped, "the queue was answered before anything asked `/decision`: the two ran one after the other");
     assert!(plan.url.contains("/library/parts/36013/"), "{}", plan.url);
     assert_eq!((plan.pq_id.as_str(), plan.pq_item_id.as_str()), ("4242", "9001"), "the queue lands on the success path");
@@ -132,13 +132,13 @@ fn the_play_queue_and_the_decision_are_open_at_once() {
 fn an_early_exit_still_lands_the_queue() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let pms = queue_pms(2, Hold::For(Duration::from_millis(400)), MDE_TRANSCODE);
     let started = Instant::now();
     let plan = resolve(&ps, &pms, DirectPlayMode::Forced);
     let waited = started.elapsed();
     pms.server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert!(plan.url.is_empty(), "the refusal is an early exit: {}", plan.url);
     assert!(plan.verdict.as_ref().is_some_and(|v| v.text().contains("Force Direct Play is on")));
     assert!(waited >= Duration::from_millis(350), "build_stream returned after {waited:?}, before the queue answered");

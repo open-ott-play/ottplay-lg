@@ -829,7 +829,7 @@ def check_commands(args, environment):
     libraries = sorted(package["name"] for package in metadata["packages"]
                        if any({"lib", "rlib", "staticlib", "cdylib"}.intersection(target["kind"])
                               for target in package["targets"]))
-    if not libraries or "plxnative-modules" not in libraries or "plx_shared_core" not in libraries:
+    if not libraries or "plxnative-modules" not in libraries or "ott_shared_core" not in libraries:
         fail("Native test workspace is missing the application or shared-core library")
     packages = [value for name in libraries for value in ("-p", name)]
     lock = [python, str(ROOT / "tools/check-lock.py"), "--"]
@@ -840,11 +840,11 @@ def check_commands(args, environment):
     # consumer waiting for a locale-dependent worker. The complete suite below
     # is retained for both normal and hostsim configurations.
     locale_preflight = (runner[:-1] + ["--filter", "i18n::tests", "--require-match", "--"]
-                        + cargo + ["test", "--locked", "-p", "plx_platform", "--lib"])
+                        + cargo + ["test", "--locked", "-p", "ott_platform", "--lib"])
     native = [lock + locale_preflight,
               lock + runner + units,
               lock + runner + units + ["--features", "hostsim"],
-              lock + cargo + ["test", "--locked", "-p", "plx_shared_core", "--test", "seek"],
+              lock + cargo + ["test", "--locked", "-p", "ott_shared_core", "--test", "seek"],
               lock + cargo + ["test", "--locked", "-p", "plxnative-storage", "--bin", "plxnative-storage"],
               lock + cargo + ["check", "--locked", "--lib", "--no-default-features"]]
     return [(ROOT, command) for command in contracts] + [(ROOT / "rust-modules", command) for command in native]

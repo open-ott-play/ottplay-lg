@@ -44,11 +44,11 @@
 #include <sys/syscall.h>
 #endif
 
-/* The process phase, stored by Rust (`plx_base::task::watchdog::plx_crash_phase`, a `#[no_mangle]`
- * static like `plx_freeze_seq`, so this file links without Rust and Rust without this file). The
+/* The process phase, stored by Rust (`ott_base::task::watchdog::ott_crash_phase`, a `#[no_mangle]`
+ * static like `ott_freeze_seq`, so this file links without Rust and Rust without this file). The
  * handler only reads it. */
-extern volatile unsigned int plx_crash_phase;
-/* CLOCK_MONOTONIC at install, for the record's uptime. -1 until `plx_crash_install` ran. */
+extern volatile unsigned int ott_crash_phase;
+/* CLOCK_MONOTONIC at install, for the record's uptime. -1 until `ott_crash_install` ran. */
 static volatile long install_mono_secs = -1;
 
 /* ---------------------------------------------------------------------------------------------
@@ -143,7 +143,7 @@ static volatile sig_atomic_t crashing;
 /* Both sinks get every line, so the two logs tell the same story: the event log is where the rest
  * of the session is, and the crash log is the half that survives the relaunch. A freeze line
  * (written from the freeze buffers) is dropped once a crash has begun. */
-static void emit(const struct plx_sbuf *b) {
+static void emit(const struct ott_sbuf *b) {
     if (crashing && b->p == freeze_bufs.rec) return;
     s_write((int)event_fd, b->p, b->n);
     s_write((int)crash_fd, b->p, b->n);
@@ -153,17 +153,17 @@ static void emit(const struct plx_sbuf *b) {
  * when it is our own executable's mapping (which is what gives triage the load base). */
 static void emit_map_line(struct bufs *B, const char *line, size_t n,
                           const unsigned long *addrs, size_t n_addrs) {
-    int kind = plx_map_line_kind_n(line, n, addrs, n_addrs);
-    struct plx_sbuf b = { B->rec, 0, sizeof B->rec };
+    int kind = ott_map_line_kind_n(line, n, addrs, n_addrs);
+    struct ott_sbuf b = { B->rec, 0, sizeof B->rec };
     if (kind & PLX_MAP_AT) {
-        plx_s_str(&b, "at: ");
-        for (size_t i = 0; i < n; i++) plx_s_ch(&b, line[i]);
+        ott_s_str(&b, "at: ");
+        for (size_t i = 0; i < n; i++) ott_s_ch(&b, line[i]);
         emit(&b);
         b.n = 0;
     }
     if (kind & PLX_MAP_BIN) {
-        plx_s_str(&b, "bin: ");
-        for (size_t i = 0; i < n; i++) plx_s_ch(&b, line[i]);
+        ott_s_str(&b, "bin: ");
+        for (size_t i = 0; i < n; i++) ott_s_ch(&b, line[i]);
         emit(&b);
     }
 }
@@ -221,12 +221,12 @@ static void scan_maps(struct bufs *B, const char *path, const unsigned long *add
     for_each_map_line(B, path, at_scan_line, &a);
 }
 
-void plx_crash_scan_maps_file(const char *path, unsigned long pc, unsigned long lr) {
+void ott_crash_scan_maps_file(const char *path, unsigned long pc, unsigned long lr) {
     const unsigned long addrs[2] = { pc, lr };
     scan_maps(&crash_bufs, path, addrs, 2);
 }
 
-void plx_freeze_scan_maps_file(const char *path, const unsigned long *addrs, size_t n) {
+void ott_freeze_scan_maps_file(const char *path, const unsigned long *addrs, size_t n) {
     scan_maps(&freeze_bufs, path, addrs, n);
 }
 
@@ -248,18 +248,18 @@ static void emit_regs(struct bufs *B, const struct sigcontext *c) {
     const unsigned long regs[] = { c->arm_r0, c->arm_r1, c->arm_r2, c->arm_r3,
                                    c->arm_r4, c->arm_r5, c->arm_r6, c->arm_r7,
                                    c->arm_r8, c->arm_r9, c->arm_r10 };
-    struct plx_sbuf b = { B->rec, 0, sizeof B->rec };
-    plx_s_str(&b, "reg: sp=");  plx_s_hex(&b, c->arm_sp);
-    plx_s_str(&b, " fp=");      plx_s_hex(&b, c->arm_fp);
-    plx_s_str(&b, " ip=");      plx_s_hex(&b, c->arm_ip);
-    plx_s_str(&b, " cpsr=");    plx_s_hex(&b, c->arm_cpsr);
+    struct ott_sbuf b = { B->rec, 0, sizeof B->rec };
+    ott_s_str(&b, "reg: sp=");  ott_s_hex(&b, c->arm_sp);
+    ott_s_str(&b, " fp=");      ott_s_hex(&b, c->arm_fp);
+    ott_s_str(&b, " ip=");      ott_s_hex(&b, c->arm_ip);
+    ott_s_str(&b, " cpsr=");    ott_s_hex(&b, c->arm_cpsr);
     for (unsigned i = 0; i < sizeof regs / sizeof *regs; i++) {
-        plx_s_ch(&b, ' ');
-        plx_s_str(&b, NAMES[i]);
-        plx_s_ch(&b, '=');
-        plx_s_hex(&b, regs[i]);
+        ott_s_ch(&b, ' ');
+        ott_s_str(&b, NAMES[i]);
+        ott_s_ch(&b, '=');
+        ott_s_hex(&b, regs[i]);
     }
-    plx_s_ch(&b, '\n');
+    ott_s_ch(&b, '\n');
     emit(&b);
 }
 #endif
@@ -283,10 +283,10 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
 #endif
     unsigned long addr = si ? (unsigned long)si->si_addr : 0;
 
-    struct plx_sbuf b = { crash_bufs.rec, 0, sizeof crash_bufs.rec };
-    b.n = plx_fmt_signal(crash_bufs.rec, sizeof crash_bufs.rec, sig, signame(sig), addr, pc, lr);
+    struct ott_sbuf b = { crash_bufs.rec, 0, sizeof crash_bufs.rec };
+    b.n = ott_fmt_signal(crash_bufs.rec, sizeof crash_bufs.rec, sig, signame(sig), addr, pc, lr);
     emit(&b);
-    /* The crash's wall-clock second, on its own line under the signal line (see `plx_fmt_time`).
+    /* The crash's wall-clock second, on its own line under the signal line (see `ott_fmt_time`).
      * `time()` is on POSIX's async-signal-safe list: it reads the clock and takes no lock and
      * allocates nothing (it was not measured on the television's glibc, which is the one thing a
      * host test cannot show, but nothing in its contract can block). Wall clock, not
@@ -296,7 +296,7 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
      * at all rather than a made-up one. */
     time_t now = time(NULL);
     if (now > 0) {
-        b.n = plx_fmt_time(crash_bufs.rec, sizeof crash_bufs.rec, (unsigned long)now);
+        b.n = ott_fmt_time(crash_bufs.rec, sizeof crash_bufs.rec, (unsigned long)now);
         emit(&b);
     }
     /* Which thread, and how far the process had got. `gettid` and `prctl(PR_GET_NAME)` are plain
@@ -310,19 +310,19 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
         tid = (unsigned long)syscall(SYS_gettid);
         prctl(PR_GET_NAME, (unsigned long)tname, 0, 0, 0);
 #endif
-        b.n = plx_fmt_thread(crash_bufs.rec, sizeof crash_bufs.rec, tid, tid == (unsigned long)getpid(), tname);
+        b.n = ott_fmt_thread(crash_bufs.rec, sizeof crash_bufs.rec, tid, tid == (unsigned long)getpid(), tname);
         emit(&b);
         struct timespec ts;
         long up = 0;
         if (install_mono_secs >= 0 && clock_gettime(CLOCK_MONOTONIC, &ts) == 0 && ts.tv_sec >= install_mono_secs)
             up = (long)ts.tv_sec - install_mono_secs;
-        b.n = plx_fmt_phase(crash_bufs.rec, sizeof crash_bufs.rec, plx_crash_phase, (unsigned long)up);
+        b.n = ott_fmt_phase(crash_bufs.rec, sizeof crash_bufs.rec, ott_crash_phase, (unsigned long)up);
         emit(&b);
     }
 #if defined(__arm__)
     emit_regs(&crash_bufs, &c->uc_mcontext);
 #endif
-    plx_crash_scan_maps_file("/proc/self/maps", pc, lr);
+    ott_crash_scan_maps_file("/proc/self/maps", pc, lr);
 
     /* Re-raise with the DEFAULT disposition so the signal actually kills us, and the parent (SAM)
      * sees a real signal crash — `exit_status: 11` for a SIGSEGV, device-verified 2026-08-29 —
@@ -379,10 +379,10 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
 /* ---------------------------------------------------------------------------------------------
  * The freeze probe.
  *
- * The Rust main-loop watchdog (`plx_base::task::watchdog`) sees the main thread make no loop
+ * The Rust main-loop watchdog (`ott_base::task::watchdog`) sees the main thread make no loop
  * progress for `FREEZE_THRESHOLD_MS` while the app is in the foreground, and sends it
  * `PLX_FREEZE_SIGNAL` with `pthread_kill`. This handler runs ON the frozen thread, writes what that
- * thread was doing as a `*** FREEZE` record (`plx_fmt_freeze`) and RETURNS, so the thread carries on
+ * thread was doing as a `*** FREEZE` record (`ott_fmt_freeze`) and RETURNS, so the thread carries on
  * exactly where it was. The process is never terminated here.
  *
  * # Why SIGUSR2
@@ -396,7 +396,7 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
  * (`probe_main_thread`) refuses to send unless the installed handler is in this very binary
  * (`handler_is_ours`: a `sigaction` query, then `dladdr` on the handler and on its own code,
  * compared by the object they live in), so a library that took the signal after install is never
- * signalled; `si_pid` below and the number Rust arms in `plx_freeze_seq` keep any other SIGUSR2
+ * signalled; `si_pid` below and the number Rust arms in `ott_freeze_seq` keep any other SIGUSR2
  * out of the record.
  *
  * # What it does to the interrupted thread
@@ -412,25 +412,25 @@ static void crash_handler(int sig, siginfo_t *si, void *uc) {
  * with their own buffers (a crash on another thread must not share them). Every function is called
  * once at install so no lazy-binding resolver runs in the handler: a thread frozen inside `dlopen`
  * holds the loader lock, and a first-use resolve here would wait on it forever. The frame walk
- * dereferences only `[sp, main_stack_hi)` (see `plx_fp_walk`), the bound being checked rather than
+ * dereferences only `[sp, main_stack_hi)` (see `ott_fp_walk`), the bound being checked rather than
  * the pointer trusted. A probe from any other process is ignored (`si_pid`).
  * ------------------------------------------------------------------------------------------- */
 static volatile int freeze_busy;      /* one freeze record at a time */
 static volatile int freeze_written;   /* records started this process, against the backstop */
 static unsigned long main_stack_hi;   /* end of the main thread's [stack], 0 = unknown, no walk */
-static struct plx_range exec_ranges[PLX_MAX_EXEC_RANGES];
+static struct ott_range exec_ranges[PLX_MAX_EXEC_RANGES];
 static size_t n_exec_ranges;
 
 static void collect_exec_range(void *ctx, const char *line, size_t n) {
     (void)ctx;
     if (n_exec_ranges < PLX_MAX_EXEC_RANGES &&
-        plx_map_line_exec(line, n, &exec_ranges[n_exec_ranges]))
+        ott_map_line_exec(line, n, &exec_ranges[n_exec_ranges]))
         n_exec_ranges++;
 }
 
 static void find_stack_end(void *ctx, const char *line, size_t n) {
     unsigned long hi;
-    if (plx_map_line_stack_end(line, n, *(unsigned long *)ctx, &hi)) main_stack_hi = hi;
+    if (ott_map_line_stack_end(line, n, *(unsigned long *)ctx, &hi)) main_stack_hi = hi;
 }
 
 /* The deepest the main thread's live stack may be for the walk to trust `[sp, hi)`: the main
@@ -447,11 +447,11 @@ static void freeze_handler(int sig, siginfo_t *si, void *uc) {
 #else
     (void)si;
 #endif
-    /* Rust arms the probe's number in `plx_freeze_seq` right before it signals, and it is taken
+    /* Rust arms the probe's number in `ott_freeze_seq` right before it signals, and it is taken
      * back to 0 here whatever happens next, so one arming answers one signal. A SIGUSR2 that finds
      * none is not a probe (nothing of ours sent it): it records nothing, and the record numbers
      * stay Rust's. */
-    unsigned int seq = __sync_lock_test_and_set(&plx_freeze_seq, 0);
+    unsigned int seq = __sync_lock_test_and_set(&ott_freeze_seq, 0);
     /* A probe that lands while a fatal-signal handler is running (Sentry's native backend waits up
      * to 10 s for its daemon, in the crashing thread) would write a FREEZE record into the middle
      * of a crash. Neither that handler nor ours uses SA_NODEFER, so the fatal signal stays in the
@@ -478,12 +478,12 @@ static void freeze_handler(int sig, siginfo_t *si, void *uc) {
         (void)uc;   /* off the target the interrupted context is not read; see the fatal handler */
 #endif
         struct bufs *B = &freeze_bufs;
-        struct plx_sbuf b = { B->rec, 0, sizeof B->rec };
-        b.n = plx_fmt_freeze(B->rec, sizeof B->rec, (unsigned long)seq, pc, lr);
+        struct ott_sbuf b = { B->rec, 0, sizeof B->rec };
+        b.n = ott_fmt_freeze(B->rec, sizeof B->rec, (unsigned long)seq, pc, lr);
         emit(&b);
         time_t now = time(NULL);
         if (now > 0) {
-            b.n = plx_fmt_time(B->rec, sizeof B->rec, (unsigned long)now);
+            b.n = ott_fmt_time(B->rec, sizeof B->rec, (unsigned long)now);
             emit(&b);
         }
 #if defined(__arm__)
@@ -497,11 +497,11 @@ static void freeze_handler(int sig, siginfo_t *si, void *uc) {
             main_stack_hi - sp <= PLX_MAX_WALK_SPAN) {
             n_exec_ranges = 0;
             for_each_map_line(B, "/proc/self/maps", collect_exec_range, NULL);
-            nf = plx_fp_walk(sp, fp, main_stack_hi, exec_ranges, n_exec_ranges,
+            nf = ott_fp_walk(sp, fp, main_stack_hi, exec_ranges, n_exec_ranges,
                              addrs + na, PLX_MAX_FREEZE_FRAMES);
             for (size_t i = 0; i < nf; i += 8) {
                 size_t len = 0;
-                plx_fmt_frames(B->rec, sizeof B->rec, addrs + na, nf, i, 8, &len);
+                ott_fmt_frames(B->rec, sizeof B->rec, addrs + na, nf, i, 8, &len);
                 b.n = len;
                 emit(&b);
             }
@@ -513,7 +513,7 @@ static void freeze_handler(int sig, siginfo_t *si, void *uc) {
     __sync_lock_release(&freeze_busy);
 }
 
-void plx_crash_install(int ev_fd, int cr_fd) {
+void ott_crash_install(int ev_fd, int cr_fd) {
     struct sigaction sa;
     /* The sinks first, THEN `sigaction`. Ordering, not style: after the last line of this function
      * a signal can arrive at any instant, and the handler must find descriptors it can write to

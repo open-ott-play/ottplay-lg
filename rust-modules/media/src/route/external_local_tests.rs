@@ -3,7 +3,7 @@ use super::*;
 use crate::ff::inspect::{InspectedTrack, TrackKind};
 use crate::player::{sidecar, text_style::TextStyle};
 use crate::route::{LocalSubtitleTarget, SidecarFormat};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::sync::atomic::Ordering::Relaxed;
 
 struct Reset {
@@ -76,7 +76,7 @@ fn admitted() -> PlaybackSession {
         crate::ff::ExternalSource::Local("/synthetic/movie.mkv".into()),
         "Synthetic",
         "Local",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     reset_player_control_for_test(&ps);
@@ -123,7 +123,7 @@ fn style() -> TextStyle {
 
 #[test]
 fn local_pick_disables_embedded_without_reload_and_off_rejects_late_results() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let identity = playback_identity(&ps);
@@ -152,7 +152,7 @@ fn local_pick_disables_embedded_without_reload_and_off_rejects_late_results() {
 
 #[test]
 fn embedded_pick_silences_loaded_local_and_catalog_removal_retires_pending() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);
@@ -179,7 +179,7 @@ fn embedded_pick_silences_loaded_local_and_catalog_removal_retires_pending() {
 
 #[test]
 fn repick_and_same_source_new_playback_cannot_accept_an_old_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);
@@ -225,7 +225,7 @@ fn repick_and_same_source_new_playback_cannot_accept_an_old_read() {
 
 #[test]
 fn local_suspend_rearm_retains_selection_but_never_retains_old_read_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);
@@ -258,7 +258,7 @@ fn local_suspend_rearm_retains_selection_but_never_retains_old_read_authority() 
 
 #[test]
 fn owned_formats_use_the_shared_decoder_and_reject_empty_or_oversized_bodies() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let authored = b"[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,Hello\n";
@@ -302,7 +302,7 @@ fn owned_formats_use_the_shared_decoder_and_reject_empty_or_oversized_bodies() {
 
 #[test]
 fn local_read_failure_is_once_only_and_retry_uses_a_new_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);
@@ -324,7 +324,7 @@ fn local_read_failure_is_once_only_and_retry_uses_a_new_ticket() {
 
 #[test]
 fn stale_discovery_or_inactive_route_cannot_publish_or_queue_a_local_read() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let identity = playback_identity(&ps).unwrap();
@@ -371,7 +371,7 @@ fn stale_discovery_or_inactive_route_cannot_publish_or_queue_a_local_read() {
 
 #[test]
 fn refused_metadata_worker_is_terminal_until_explicit_local_reselect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);
@@ -391,7 +391,7 @@ fn refused_metadata_worker_is_terminal_until_explicit_local_reselect() {
 
 #[test]
 fn discovery_and_rearm_wait_for_real_route_completion_without_advancing_user_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut ps = admitted();
     let local = row(SidecarFormat::Srt);

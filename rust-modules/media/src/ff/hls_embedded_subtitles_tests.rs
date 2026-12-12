@@ -118,7 +118,7 @@ fn text_ass_and_bitmap_share_content_clock_with_display_base_and_cancelled_sink_
 
 #[test]
 fn committed_bitmap_end_is_finite_and_newer_display_cannot_reveal_older_overlap() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     SHARED.reset_session();
     let rect = || crate::player::SubRect { x: 0, y: 0, w: 1, h: 1,
         index: vec![1], palette: Box::new([[0; 4]; 256]) };
@@ -168,7 +168,7 @@ impl Drop for BitmapReset {
 
 #[test]
 fn explicit_bitmap_clear_shortens_a_previous_finite_end() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     SHARED.reset_session();
     let _reset = BitmapReset::new();
     crate::player::request_subtitle(0);
@@ -184,7 +184,7 @@ fn explicit_bitmap_clear_shortens_a_previous_finite_end() {
 
 #[test]
 fn explicit_bitmap_clear_preserves_other_tracks_and_future_displays() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     SHARED.reset_session();
     let _reset = BitmapReset::new();
     crate::player::request_subtitle(0);
@@ -210,7 +210,7 @@ fn explicit_bitmap_clear_preserves_other_tracks_and_future_displays() {
 
 #[test]
 fn scheduled_bitmap_end_only_bounds_its_authored_display_and_never_extends_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     SHARED.reset_session();
     let _reset = BitmapReset::new();
     crate::player::request_subtitle(0);

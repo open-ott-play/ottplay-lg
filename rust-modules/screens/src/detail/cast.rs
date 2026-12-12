@@ -1,12 +1,12 @@
 //! Cast-and-crew shelf geometry and Person navigation.
 
-use plx_data::metadata::Detail;
-use plx_plex::plex::ServerId;
-use plx_ui::cards::{self as ui_cards, RowStyle};
-use plx_ui::marquee;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::widgets::Art;
-use plx_ui::{theme, Painter, Rect};
+use ott_data::metadata::Detail;
+use ott_plex::plex::ServerId;
+use ott_ui::cards::{self as ui_cards, RowStyle};
+use ott_ui::marquee;
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::widgets::Art;
+use ott_ui::{theme, Painter, Rect};
 
 thread_local! {
     /// The focused headshot's marquee clock — its name AND role are one block on one clock and one
@@ -20,7 +20,7 @@ pub const CAST_ELEM_RANGE_END: u32 = 4 * super::SECTION_BLOCK;
 pub const CAST_GROUP: GroupId = GroupId(4);
 /// Heading cap top to card top — the SHARED shelf pitch, stated as the sum rather than as the 60
 /// it has always been, so the three detail shelves move together (see [`super::related::LABEL_H`]).
-pub const LABEL_H: f32 = plx_ui::consts::TITLE_DY + plx_ui::consts::CARD_DY;
+pub const LABEL_H: f32 = ott_ui::consts::TITLE_DY + ott_ui::consts::CARD_DY;
 pub(super) const SLOT: f32 = 230.0;
 const NAME_GAP: f32 = theme::space::MD + theme::space::XS;
 /// Lines of room the shelf reserves under the name. A credit label draws ONE role line now (see
@@ -91,11 +91,11 @@ pub fn block_h() -> f32 {
 /// starts from its rest beat.
 pub fn draw_heading(p: Painter, top: f32, lift: f32, focused: bool) {
     p.text(
-        plx_platform::i18n::msg::browse_detail_cast_c().as_ptr(),
-        plx_ui::consts::MARGIN_X,
+        ott_platform::i18n::msg::browse_detail_cast_c().as_ptr(),
+        ott_ui::consts::MARGIN_X,
         top - lift,
         theme::size::HEADLINE,
-        plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING),
+        ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING),
         0,
         1,
     );
@@ -192,7 +192,7 @@ mod tests {
     fn a_cast_label_moves_off_screen_with_its_tile_and_keeps_its_own_width() {
         let measure = LabelMeasure;
         let budget = SLOT - theme::space::SM;
-        let scr_w = plx_ui::consts::SCR_W;
+        let scr_w = ott_ui::consts::SCR_W;
         for cx in [-40.0, 60.0, scr_w - 60.0, scr_w + 40.0, 2300.0 + scr_w - 60.0] {
             let at = label_frame(cx, 100.0, pop_drop(RowStyle::CAST.focus_scale), &measure);
             assert_eq!(at.x, cx - budget * 0.5, "the label rides its tile at {cx}");
@@ -206,17 +206,17 @@ mod tests {
     /// other, at both safe edges: elided at rest, and complete — it glides — when focused.
     #[test]
     fn a_combined_crew_caption_is_one_role_line_resting_and_glides_whole_when_focused() {
-        let _serial = plx_base::testlock::serial();
-        let safe = plx_ui::consts::SAFE;
-        for preference in plx_platform::i18n::SHIPPED {
-            let locale = plx_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
-            let caption = plx_platform::i18n::msg::browse_crew_director_writer_in(&locale);
+        let _serial = ott_base::testlock::serial();
+        let safe = ott_ui::consts::SAFE;
+        for preference in ott_platform::i18n::SHIPPED {
+            let locale = ott_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
+            let caption = ott_platform::i18n::msg::browse_crew_director_writer_in(&locale);
             for center in [safe.x + RowStyle::CAST.w * 0.5,
                 safe.x + safe.w - RowStyle::CAST.w * 0.5] {
                 let at = label_frame(center, 100.0, 0.0, &LabelMeasure);
                 restart_clocks();
-                plx_machine::idle::frame_begin(1.0 / 60.0);
-                let log = |focused| plx_ui::draw_census::capture(|| {
+                ott_machine::idle::frame_begin(1.0 / 60.0);
+                let log = |focused| ott_ui::draw_census::capture(|| {
                     label(Painter::recording(), "Ana", caption, center, 100.0, focused, 0.0, &LabelMeasure);
                 });
                 let role_runs = |focused| log(focused).into_iter()
@@ -235,7 +235,7 @@ mod tests {
         let measure = LabelMeasure;
         let at = label_frame(500.0, 100.0, 0.0, &measure);
         let split = at.y + (measure.cap_h(theme::size::LABEL) + theme::space::XS) * 0.5;
-        let log = plx_ui::draw_census::capture(|| {
+        let log = ott_ui::draw_census::capture(|| {
             label(Painter::recording(), name, role, 500.0, 100.0, focused, 0.0, &measure);
         });
         let (mut n, mut r) = (Vec::new(), Vec::new());
@@ -258,32 +258,32 @@ mod tests {
     /// damage on every frame it moves, exactly like `card_row`'s title.
     #[test]
     fn a_focused_cast_name_that_does_not_fit_marquees() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         restart_clocks();
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        let _ = plx_machine::idle::take_local_damage();
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        let _ = ott_machine::idle::take_local_damage();
         let (rest, _) = runs(LONG_NAME, "", true);
         assert_eq!(rest.len(), 2, "a run and its follower: {rest:?}");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "resting is not damage");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "resting is not damage");
         let x0 = rest.iter().map(|r| r.x).fold(f32::MAX, f32::min);
-        plx_machine::idle::frame_begin((marquee::TITLE.hold_ms + 500.0) / 1000.0);
+        ott_machine::idle::frame_begin((marquee::TITLE.hold_ms + 500.0) / 1000.0);
         let (gliding, _) = runs(LONG_NAME, "", true);
         let x1 = gliding.iter().map(|r| r.x).fold(f32::MAX, f32::min);
         assert!(x1 < x0, "the name has moved left: {x0} -> {x1}");
-        assert!(plx_machine::idle::take_local_damage() > 0, "a gliding frame reports");
+        assert!(ott_machine::idle::take_local_damage() > 0, "a gliding frame reports");
     }
 
     /// And nothing else moves: a fitting focused name and any UNFOCUSED name draw one still run.
     #[test]
     fn a_fitting_or_unfocused_cast_name_stays_one_still_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         restart_clocks();
         for _ in 0..3 {
-            plx_machine::idle::frame_begin(1.5);
-            let _ = plx_machine::idle::take_local_damage();
+            ott_machine::idle::frame_begin(1.5);
+            let _ = ott_machine::idle::take_local_damage();
             assert_eq!(runs("Ana", "", true).0.len(), 1, "a fitting focused name");
             assert_eq!(runs(LONG_NAME, "", false).0.len(), 1, "an unfocused name elides");
-            assert_eq!(plx_machine::idle::take_local_damage(), 0);
+            assert_eq!(ott_machine::idle::take_local_damage(), 0);
         }
     }
 
@@ -292,21 +292,21 @@ mod tests {
     /// single still run.
     #[test]
     fn a_focused_role_that_overflows_marquees_one_that_fits_does_not() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         restart_clocks();
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        let _ = plx_machine::idle::take_local_damage();
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        let _ = ott_machine::idle::take_local_damage();
         let (_, rest) = runs("Ana", LONG_ROLE, true);
         assert_eq!(rest.len(), 2, "a run and its follower: {rest:?}");
         let y = rest[0].y;
         assert!(rest.iter().all(|r| r.y == y), "one line, not a wrapped block");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "resting is not damage");
-        plx_machine::idle::frame_begin((marquee::TITLE.hold_ms + 500.0) / 1000.0);
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "resting is not damage");
+        ott_machine::idle::frame_begin((marquee::TITLE.hold_ms + 500.0) / 1000.0);
         let (_, gliding) = runs("Ana", LONG_ROLE, true);
         let x0 = rest.iter().map(|r| r.x).fold(f32::MAX, f32::min);
         let x1 = gliding.iter().map(|r| r.x).fold(f32::MAX, f32::min);
         assert!(x1 < x0, "the role has moved left: {x0} -> {x1}");
-        assert!(plx_machine::idle::take_local_damage() > 0);
+        assert!(ott_machine::idle::take_local_damage() > 0);
 
         restart_clocks();
         assert_eq!(runs("Ana", "Director", true).1.len(), 1, "a fitting role is one still run");
@@ -319,8 +319,8 @@ mod tests {
     /// height and jump when focus moved (the owner's "looks ugly").
     #[test]
     fn a_cast_label_is_one_name_line_and_one_role_line_focused_or_not() {
-        let _serial = plx_base::testlock::serial();
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        let _serial = ott_base::testlock::serial();
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         let ys = |runs: &[Rect]| -> Vec<i32> {
             let mut v: Vec<i32> = runs.iter().map(|r| r.y.round() as i32).collect();
             v.sort_unstable();
@@ -350,9 +350,9 @@ mod tests {
     /// finishes its glide early and waits at rest — it does not loop under the still-gliding role.
     #[test]
     fn a_focused_name_and_role_that_both_overflow_glide_in_lockstep() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         restart_clocks();
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         let (name0, role0) = runs(LONG_NAME, LONG_ROLE, true);
         let (name_x, role_x) = (name0[0].x, role0[0].x);
         assert_eq!((name0.len(), role0.len()), (2, 2));
@@ -360,7 +360,7 @@ mod tests {
         let name_period = marquee::TITLE.period(measure.width_str(LONG_NAME, theme::size::LABEL, true));
         let role_period = marquee::TITLE.period(measure.width_str(LONG_ROLE, theme::size::CAPTION, false));
         assert!(name_period + 3000.0 < role_period, "the fixture needs a much longer role");
-        plx_machine::idle::frame_begin((name_period + 3000.0) / 1000.0);
+        ott_machine::idle::frame_begin((name_period + 3000.0) / 1000.0);
         let (name, role) = runs(LONG_NAME, LONG_ROLE, true);
         assert!(name.iter().any(|r| (r.x - name_x).abs() < 0.5),
             "the name waits at rest for the role instead of looping: {name:?}");
@@ -401,8 +401,8 @@ mod tests {
 
     #[test]
     fn ok_on_a_crew_tile_opens_that_crew_members_page_not_an_actor_at_the_same_index() {
-        fn credit(name: &str, role: &str, id: i64) -> plx_data::metadata::Cast {
-            plx_data::metadata::Cast {
+        fn credit(name: &str, role: &str, id: i64) -> ott_data::metadata::Cast {
+            ott_data::metadata::Cast {
                 tag: name.into(),
                 role: role.into(),
                 thumb: String::new(),
@@ -436,7 +436,7 @@ mod label_tests {
     /// The label box is the name's cap band plus the card row's own role offset and role line.
     #[test]
     fn the_label_box_reads_the_card_rows_role_offset() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let at = label_frame(100.0, 50.0, 0.0, &measure);
         assert_eq!(at.h, measure.cap_h(theme::size::LABEL) + theme::space::XS + ui_cards::CREDIT_ROLE_LEADING);
         assert_eq!(at.h, ui_cards::credit_role_dy(&measure) + ui_cards::CREDIT_ROLE_LEADING);

@@ -1,7 +1,7 @@
 //! Addressed placement of an already admitted native player. These values are
 //! process-local capabilities, never URLs, portable settings or play commands.
-use plx_machine::machine::{Addr, RequestId};
-use plx_media::player::viewport::{Failure, Source, Target};
+use ott_machine::machine::{Addr, RequestId};
+use ott_media::player::viewport::{Failure, Source, Target};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlayerViewportAction {

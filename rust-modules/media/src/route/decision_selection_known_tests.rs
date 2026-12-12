@@ -17,7 +17,7 @@ use super::test_support::apply_plan;
 fn env_after(ps: &PlaybackSession, retry: RetryContext) -> ResolveEnv {
     let mut env = ResolveEnv::snapshot(
         ps,
-        plx_data::stores::metadata::MetadataStore::default().view(),
+        ott_data::stores::metadata::MetadataStore::default().view(),
         unregistered_sid(),
         "rk-selection",
     );

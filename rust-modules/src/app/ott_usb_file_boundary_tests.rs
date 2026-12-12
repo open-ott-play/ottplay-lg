@@ -44,7 +44,7 @@ fn unavailable_file(profile: &ProviderProfile, generation: u64) -> LocalSource {
 
 #[test]
 fn saved_usb_file_keeps_ordinary_catalog_request_without_folder_restore() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut runtime, profile, _) = fixture(LocalSourceKind::File, false);
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     let generation = runtime.generation;
@@ -63,7 +63,7 @@ fn saved_usb_file_keeps_ordinary_catalog_request_without_folder_restore() {
 
 #[test]
 fn explicit_usb_reselection_and_automatic_restore_reject_a_file_target() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (runtime, profile, _) = fixture(LocalSourceKind::File, false);
     assert!(runtime.usb_target().is_err());
     assert!(runtime.usb_target_for(Some(profile.clone())).is_err());
@@ -73,7 +73,7 @@ fn explicit_usb_reselection_and_automatic_restore_reject_a_file_target() {
 
 #[test]
 fn unavailable_temporary_file_is_not_reclassified_as_a_usb_folder() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut runtime, profile, _) = fixture(LocalSourceKind::File, false);
     RememberedFolders::default().put_into(&mut runtime.saved.settings).unwrap();
     runtime.local_inventory.install(vec![unavailable_file(&profile, runtime.generation)], runtime.generation);
@@ -87,7 +87,7 @@ fn unavailable_temporary_file_is_not_reclassified_as_a_usb_folder() {
 
 #[test]
 fn a_folder_named_like_a_video_retains_verified_usb_restore() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut runtime, profile, _) = fixture(LocalSourceKind::Folder, true);
     let target = runtime.usb_target_for(Some(profile)).unwrap();
     assert_eq!(target.relative_folder, "Clip.mp4");
@@ -100,7 +100,7 @@ fn a_folder_named_like_a_video_retains_verified_usb_restore() {
 
 #[test]
 fn file_has_no_retained_usb_intent_or_usb_kiosk_restore() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut runtime, profile, _) = fixture(LocalSourceKind::File, false);
     let source = unavailable_file(&profile, runtime.generation);
     assert!(runtime.retained_usb_intent(source.descriptor()).is_none());
@@ -111,7 +111,7 @@ fn file_has_no_retained_usb_intent_or_usb_kiosk_restore() {
 
 #[test]
 fn known_file_kind_cannot_inherit_a_saved_folder_binding_at_the_same_path() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut runtime, profile, _) = fixture(LocalSourceKind::Folder, true);
     runtime.local_inventory.install(vec![unavailable_file(&profile, runtime.generation)], runtime.generation);
     assert!(runtime.usb_target_for(Some(profile.clone())).is_err());
@@ -124,12 +124,12 @@ fn known_file_kind_cannot_inherit_a_saved_folder_binding_at_the_same_path() {
 
 #[test]
 fn first_temporary_file_uses_only_its_current_scanning_profile_for_usb_bypass() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for operation in ["play", "shuffle"] {
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         let (mut runtime, mut staged, _) = fixture(LocalSourceKind::File, false);
         // Direct fixture dispatch supplies the same clock input as the frame runner.
-        runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(
+        runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(
             app.adapters.player.mt(),
         ).expect("USB File fixture clock"));
         RememberedFolders::default().put_into(&mut runtime.saved.settings).unwrap();

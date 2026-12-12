@@ -14,8 +14,8 @@
 
 use crate::subsearch::{SubSearchAdapter, SubSearchPort, SubSearchState, SubSearchView};
 pub use crate::subsearch::SubSearchCmd;
-use plx_machine::machine::{Cx, Effects, Handled, Host, Machine};
-use plx_plex::plex::ClientKeys;
+use ott_machine::machine::{Cx, Effects, Handled, Host, Machine};
+use ott_plex::plex::ClientKeys;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -58,7 +58,7 @@ impl SubSearchStore {
     /// takes it with [`SubSearchStore::take_jobs`] and hands it to a runner in the same turn (the
     /// one production caller is `Bridge::subsearch_pump`; the application's test rigs fail a frame
     /// that ends with a job still here, `Bridge::assert_no_store_jobs_left_for_test`).
-    pub fn pump(&mut self, gate: &plx_machine::landgate::Gate, keys: &ClientKeys) -> bool {
+    pub fn pump(&mut self, gate: &ott_machine::landgate::Gate, keys: &ClientKeys) -> bool {
         let changed = self.state.pump_with_gate(&self.adapter, gate, keys);
         if changed { self.bump(); }
         changed
@@ -95,7 +95,7 @@ impl<H: Host> Machine<H> for SubSearchStore {
         // keys without the drain would strand the job.
         match ev {
             StoreEv::Cmd(cmd) => { self.run(cmd.clone()); }
-            StoreEv::Pump { .. } => { self.pump(&plx_machine::landgate::Gate::default(), &ClientKeys::default()); }
+            StoreEv::Pump { .. } => { self.pump(&ott_machine::landgate::Gate::default(), &ClientKeys::default()); }
         }
         Handled::Yes
     }

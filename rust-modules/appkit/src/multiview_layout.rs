@@ -2,7 +2,7 @@
 //! Grid cells exist even when the host has not configured their content. PiP is
 //! the only overlapping layout; its inset is drawn and hit-tested above the main.
 
-use plx_ui::{screen::Dir, Rect};
+use ott_ui::{screen::Dir, Rect};
 
 pub type SlotId = u8;
 

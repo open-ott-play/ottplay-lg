@@ -17,7 +17,7 @@
 //! adapter owns the platform claim/result. The loop retains the phase→route follower and
 //! consumes only the Session owner's committed Ready handoff.
 
-use plx_screens::player::input::HudStart;
+use ott_screens::player::input::HudStart;
 use super::*;
 
 
@@ -126,7 +126,7 @@ impl EdgeScroll {
     fn band(y: f32) -> Option<i32> {
         if y < EDGE_BAND {
             Some(1)
-        } else if y >= plx_ui::consts::SCR_H - EDGE_BAND {
+        } else if y >= ott_ui::consts::SCR_H - EDGE_BAND {
             Some(-1)
         } else {
             None
@@ -186,7 +186,7 @@ impl EdgeScroll {
         }
         let ramp = ((t - EDGE_DWELL_MS) as f32 / EDGE_RAMP_MS as f32).min(1.0);
         let ramp = ramp * ramp * (3.0 - 2.0 * ramp);
-        let from_edge = if dir > 0 { y } else { plx_ui::consts::SCR_H - y };
+        let from_edge = if dir > 0 { y } else { ott_ui::consts::SCR_H - y };
         let depth = (1.0 - from_edge / EDGE_BAND).clamp(0.0, 1.0);
         let share = EDGE_MIN_SHARE + (1.0 - EDGE_MIN_SHARE) * depth;
         let dy = dir as f32 * EDGE_ROWS_PER_S * share * ramp * dt;
@@ -209,8 +209,8 @@ impl EdgeScroll {
                 None
             } else if x < EDGE_SIDE_BAND {
                 Some((-1, x))
-            } else if x >= plx_ui::consts::SCR_W - EDGE_SIDE_BAND {
-                Some((1, plx_ui::consts::SCR_W - x))
+            } else if x >= ott_ui::consts::SCR_W - EDGE_SIDE_BAND {
+                Some((1, ott_ui::consts::SCR_W - x))
             } else {
                 None
             }
@@ -277,7 +277,7 @@ pub(crate) const DPAD_MOTION_GATE: f32 = 120.0;
 /// request and the landing that decides play-vs-open.**
 ///
 /// D7: this used to be `MetadataCmd::LoadDetailNow` — a BLOCKING fetch run on the press frame —
-/// followed immediately by a read of `plx_data::metadata::current()`, which only worked BECAUSE the
+/// followed immediately by a read of `ott_data::metadata::current()`, which only worked BECAUSE the
 /// load had already finished by the next statement (`load_detail_now`'s own doc: "every remaining
 /// call of this is a deliberate freeze"). `activate_card` now fires `MetadataCmd::RequestDetail`
 /// (non-blocking) and arms one of these; [`menu_play_tick`] is the continuation, run every frame
@@ -285,14 +285,14 @@ pub(crate) const DPAD_MOTION_GATE: f32 = 120.0;
 /// itself.
 #[derive(Clone)]
 pub(crate) struct MenuPlayAwait {
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     /// The rk the press is actually waiting for: the SHOW's, for both the show and season arms
     /// (a season's own `rk` names no page of its own — see `activate_card`'s original comment,
     /// preserved on [`menu_play_tick`]).
     expect: String,
     /// `Some(season index)` for a season row — resolved into the loaded show's season list only
     /// once the parent has actually landed as `expect` (a strictly narrower guard than the old
-    /// blocking arm's, which read whatever `plx_data::metadata::current()` happened to hold even
+    /// blocking arm's, which read whatever `ott_data::metadata::current()` happened to hold even
     /// when the fetch had failed and it was a stale, unrelated show).
     season_index: Option<i64>,
     hud_start: HudStart,
@@ -325,7 +325,7 @@ enum MenuPlayPhase {
 impl MenuPlayAwait {
     /// The wait armed by a press at frame `now`: it starts on the detail request `activate_card`
     /// has just issued, and carries the same 12s ceiling for its whole life.
-    fn new(sid: plx_plex::plex::ServerId, expect: String, season_index: Option<i64>, hud_start: HudStart, now: u32) -> Self {
+    fn new(sid: ott_plex::plex::ServerId, expect: String, season_index: Option<i64>, hud_start: HudStart, now: u32) -> Self {
         Self {
             sid, expect, season_index, hud_start, deadline: now.wrapping_add(12_000), phase: MenuPlayPhase::Detail,
             open: false, stay_on_miss: false,
@@ -333,7 +333,7 @@ impl MenuPlayAwait {
     }
 
     /// The wait for a launch link's item (`app::deeplink`), its detail request just issued.
-    pub(crate) fn for_link(sid: plx_plex::plex::ServerId, rk: String, open: bool, now: u32) -> Self {
+    pub(crate) fn for_link(sid: ott_plex::plex::ServerId, rk: String, open: bool, now: u32) -> Self {
         Self { open, stay_on_miss: true, ..Self::new(sid, rk, None, HudStart::Ordinary, now) }
     }
 
@@ -341,12 +341,12 @@ impl MenuPlayAwait {
 
     /// The leaf this settled continuation would actually send to the native
     /// route. Before settlement it may only fetch metadata, never start media.
-    pub(crate) fn parental_target(&self, view: plx_data::metadata::MetadataView<'_>)
-        -> Option<(plx_plex::plex::ServerId, String)>
+    pub(crate) fn parental_target(&self, view: ott_data::metadata::MetadataView<'_>)
+        -> Option<(ott_plex::plex::ServerId, String)>
     {
         if self.open { return None; }
         let detail = view.current().filter(|detail|
-            plx_plex::plex::same_item((detail.sid, &detail.rk), (self.sid, &self.expect)))?;
+            ott_plex::plex::same_item((detail.sid, &detail.rk), (self.sid, &self.expect)))?;
         match self.phase {
             MenuPlayPhase::Season { gen, idx } if view.season_gen() != gen
                 || view.season_loading() || detail.cur_season != idx => return None,
@@ -371,23 +371,23 @@ mod parental_target_tests {
 
     #[test]
     fn delayed_parental_target_names_the_actual_current_leaf_and_not_a_stale_parent() {
-        let _serial = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::default();
-        let mut metadata = plx_data::stores::metadata::MetadataStore::default();
-        let mut detail = plx_data::metadata::Detail {
+        let _serial = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::default();
+        let mut metadata = ott_data::stores::metadata::MetadataStore::default();
+        let mut detail = ott_data::metadata::Detail {
             sid, rk: "show".into(), kind: "show".into(),
-            episodes: vec![plx_data::metadata::Episode { rk: "first".into(), ..Default::default() }].into(),
-            on_deck: Some(plx_data::metadata::Episode { rk: "resume".into(), resume_ms: 10, ..Default::default() }),
+            episodes: vec![ott_data::metadata::Episode { rk: "first".into(), ..Default::default() }].into(),
+            on_deck: Some(ott_data::metadata::Episode { rk: "resume".into(), resume_ms: 10, ..Default::default() }),
             ..Default::default()
         };
         let wait = MenuPlayAwait::for_link(sid, "show".into(), false, 0);
-        plx_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail.clone()));
+        ott_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail.clone()));
         assert_eq!(wait.parental_target(metadata.view()), Some((sid, "resume".into())));
         detail.on_deck.as_mut().unwrap().resume_ms = 0;
-        plx_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail.clone()));
+        ott_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail.clone()));
         assert_eq!(wait.parental_target(metadata.view()), Some((sid, "first".into())));
         detail.rk = "replacement".into();
-        plx_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail));
+        ott_data::metadata::set_current_for_test(metadata.state_mut(), Some(detail));
         assert_eq!(wait.parental_target(metadata.view()), None);
         assert_eq!(MenuPlayAwait::for_link(sid, "replacement".into(), true, 0)
             .parental_target(metadata.view()), None, "Open only navigates; it never starts media");
@@ -413,19 +413,19 @@ mod parental_target_tests {
 /// play-vs-open on this call at all (see [`MenuPlayAwait`]/[`menu_play_tick`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn activate_card(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    mm: &plx_data::pms::PmsMovie,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    mm: &ott_data::pms::PmsMovie,
     want_play: bool,
     hud_start: HudStart,
-    mut ret: Option<plx_ui::screen::ReturnState<u32, plx_screens::registry::PageMemory>>,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    mut ret: Option<ott_ui::screen::ReturnState<u32, ott_screens::registry::PageMemory>>,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     menu_play_await: &mut Option<MenuPlayAwait>,
     now: u32,
 ) {
-    if mm.kind == plx_data::pms::KIND_COLLECTION {
-        let arg = plx_screens::registry::AppArg::Content(
+    if mm.kind == ott_data::pms::KIND_COLLECTION {
+        let arg = ott_screens::registry::AppArg::Content(
             collection_content_arg(mm));
         match ret.take() {
             Some(ret) => super::bridge::nav_push_with_return(pages, arg, ret),
@@ -451,7 +451,7 @@ pub(crate) unsafe fn activate_card(
                 };
                 // a show/season row's parent lives on the SAME server as the row itself
                 let sid = mm.sid;
-                bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::RequestDetail { sid, rk: expect.clone() });
+                bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::RequestDetail { sid, rk: expect.clone() });
                 *menu_play_await = Some(MenuPlayAwait::new(
                     sid, expect, (mm.kind == 2).then_some(mm.season_index as i64), hud_start, now));
             }
@@ -482,10 +482,10 @@ pub(crate) unsafe fn activate_card(
 
 /// Does a card press open the SHOW's page instead of going through [`activate_card`]? Only a
 /// Continue Watching episode whose press does not play, and only while it names its show
-/// ([`plx_screens::item_menu::deck_episode_opens_show`], which the card menu reads for its
+/// ([`ott_screens::item_menu::deck_episode_opens_show`], which the card menu reads for its
 /// Go to Episode / Go to Show rows too). Pure, so the decision is testable without a session.
-pub(crate) fn deck_press_opens_show(mm: &plx_data::pms::PmsMovie, from_deck: bool, want_play: bool) -> bool {
-    from_deck && !want_play && plx_screens::item_menu::deck_episode_opens_show(mm)
+pub(crate) fn deck_press_opens_show(mm: &ott_data::pms::PmsMovie, from_deck: bool, want_play: bool) -> bool {
+    from_deck && !want_play && ott_screens::item_menu::deck_episode_opens_show(mm)
 }
 
 /// **A press on a card the caller knows to be on Continue Watching**, `from_deck` being the
@@ -495,14 +495,14 @@ pub(crate) fn deck_press_opens_show(mm: &plx_data::pms::PmsMovie, from_deck: boo
 /// Everything else, and every press that plays, is [`activate_card`] unchanged.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn activate_deck_card(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    mm: &plx_data::pms::PmsMovie,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    mm: &ott_data::pms::PmsMovie,
     from_deck: bool,
     want_play: bool,
     hud_start: HudStart,
-    mut ret: Option<plx_ui::screen::ReturnState<u32, plx_screens::registry::PageMemory>>,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    mut ret: Option<ott_ui::screen::ReturnState<u32, ott_screens::registry::PageMemory>>,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     menu_play_await: &mut Option<MenuPlayAwait>,
     now: u32,
@@ -515,21 +515,21 @@ pub(crate) unsafe fn activate_deck_card(
     activate_card(ps, pa, mm, want_play, hud_start, ret, pages, bridge, menu_play_await, now);
 }
 
-fn collection_content_arg(mm: &plx_data::pms::PmsMovie) -> plx_screens::registry::ContentArg {
-    plx_screens::registry::ContentArg::Collection(plx_plex::plex::collections::CollectionRef::by_rk(
+fn collection_content_arg(mm: &ott_data::pms::PmsMovie) -> ott_screens::registry::ContentArg {
+    ott_screens::registry::ContentArg::Collection(ott_plex::plex::collections::CollectionRef::by_rk(
         mm.sid, &mm.rk, mm.sec, &mm.title))
 }
 
 /// The landing half of `activate_card`'s show/season Play — see [`MenuPlayAwait`]. Called every
 /// frame, route-unconditional, from the same site `app/run.rs` already pumps the detail landing
-/// from (right beside `plx_data::stores::metadata::pump_detail()`): a landing must never depend on
+/// from (right beside `ott_data::stores::metadata::pump_detail()`): a landing must never depend on
 /// which screen is mounted, since the press that started the wait may have come from Home while a
 /// different page is up by the time it settles.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn menu_play_tick(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     menu_play_await: &mut Option<MenuPlayAwait>,
     now: u32,
@@ -553,7 +553,7 @@ pub(crate) unsafe fn menu_play_tick(
             let view = bridge.metadata_view();
             let cur = view.current();
             let ours = view.season_gen() == gen
-                && cur.is_some_and(|d| plx_plex::plex::same_item((d.sid, &d.rk), (sid, expect)));
+                && cur.is_some_and(|d| ott_plex::plex::same_item((d.sid, &d.rk), (sid, expect)));
             // A FAILED fetch releases the tab back to the season whose episodes are listed
             // (`pump_season`), so "the requested season is the selected one" is the success test.
             (ours, view.season_loading(), cur.is_some_and(|d| d.cur_season == idx))
@@ -579,7 +579,7 @@ pub(crate) unsafe fn menu_play_tick(
         return;
     }
     let landed = bridge.metadata_view().current()
-        .map(|d| plx_plex::plex::same_item((d.sid, &d.rk), (sid, expect)))
+        .map(|d| ott_plex::plex::same_item((d.sid, &d.rk), (sid, expect)))
         .unwrap_or(false);
     if !landed {
         // Give up once the addressed request has SETTLED without landing this item (a failed or
@@ -593,7 +593,7 @@ pub(crate) unsafe fn menu_play_tick(
         }
         *menu_play_await = None;
         if stay_on_miss {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "deeplink: not opened, rk={expect} ({})", if settled { "not returned" } else { "timed out" }));
             return;
         }
@@ -621,7 +621,7 @@ pub(crate) unsafe fn menu_play_tick(
         });
         if let Some((idx, cur_season)) = pick {
             if idx != cur_season {
-                bridge.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::LoadSeason(idx));
+                bridge.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::LoadSeason(idx));
                 // The bare store leaves the season job on its outbox: start it in this call.
                 bridge.start_store_jobs();
                 let gen = bridge.metadata_view().season_gen();
@@ -644,12 +644,12 @@ pub(crate) unsafe fn menu_play_tick(
 /// at the wait's own `deadline` (`expired`) it ends instead, as the wait's other expiries do: a
 /// link logs why and leaves the stack alone, a card press lands on the item's page.
 unsafe fn play_door_open(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     menu_play_await: &mut Option<MenuPlayAwait>,
-    (sid, expect, stay_on_miss): (plx_plex::plex::ServerId, &str, bool),
+    (sid, expect, stay_on_miss): (ott_plex::plex::ServerId, &str, bool),
     expired: bool,
 ) -> bool {
     if super::content::clear_engine_for_play(ps, pa, super::bridge::player(pages).is_some()) {
@@ -658,7 +658,7 @@ unsafe fn play_door_open(
     if expired {
         *menu_play_await = None;
         if stay_on_miss {
-            plx_base::eventlog::log(&format!("deeplink: not opened, rk={expect} (engine busy)"));
+            ott_base::eventlog::log(&format!("deeplink: not opened, rk={expect} (engine busy)"));
         } else {
             super::bridge::open_detail(pages, bridge, sid, expect, None, None);
         }
@@ -669,11 +669,11 @@ unsafe fn play_door_open(
 /// The end of a settled [`MenuPlayAwait`]: play the loaded item's hero (a show's next episode, or
 /// `episodes[0]` of the selected season), or open its page when nothing is playable.
 unsafe fn play_loaded_hero(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     expect: &str,
     hud_start: HudStart,
 ) {
@@ -718,11 +718,11 @@ mod activate_card_tests {
     /// it.
     #[test]
     fn a_show_or_season_play_no_longer_decides_on_the_press_frame() {
-        let _guard = plx_base::testlock::serial();
-        let mut ps = plx_media::route::PlaybackSession::default();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
-        let mut pages = plx_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
+        let _guard = ott_base::testlock::serial();
+        let mut ps = ott_media::route::PlaybackSession::default();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
+        let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
         let mut bridge = super::bridge::Bridge::for_test(|| 0);
         let mut menu_play_await = None;
 
@@ -731,14 +731,14 @@ mod activate_card_tests {
             fn drop(&mut self) {
                 // SAFETY: captured from `bridge` just above, which outlives this guard for the
                 // whole test body.
-                unsafe { &mut *self.0 }.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-                plx_plex::plex::reset_servers_for_test();
+                unsafe { &mut *self.0 }.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+                ott_plex::plex::reset_servers_for_test();
             }
         }
         let _cleanup = Cleanup(&mut bridge as *mut _);
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("press-frame", "127.0.0.1", 1, "t", "c-press-frame");
-        let mm = plx_data::pms::PmsMovie { sid, rk: "show-1".into(), kind: 1, ..Default::default() };
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("press-frame", "127.0.0.1", 1, "t", "c-press-frame");
+        let mm = ott_data::pms::PmsMovie { sid, rk: "show-1".into(), kind: 1, ..Default::default() };
 
         unsafe {
             activate_card(&mut ps, &mut pa, &mm, true, HudStart::Fixed(1000), None,
@@ -746,7 +746,7 @@ mod activate_card_tests {
         }
 
         assert!(
-            plx_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
+            ott_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
             "the parent detail must still be IN FLIGHT right after the press — the play/open \
              decision must wait for menu_play_tick, not run on this call"
         );
@@ -779,32 +779,32 @@ mod activate_card_tests {
     /// press frame. A row that is not the captured one does nothing.
     #[test]
     fn the_menu_play_row_on_a_show_or_season_card_takes_the_want_play_path() {
-        use plx_screens::item_menu::Action;
-        let _guard = plx_base::testlock::serial();
-        let mut ps = plx_media::route::PlaybackSession::default();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
-        let mut pages = plx_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
+        use ott_screens::item_menu::Action;
+        let _guard = ott_base::testlock::serial();
+        let mut ps = ott_media::route::PlaybackSession::default();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
+        let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
         let mut bridge = super::bridge::Bridge::for_test(|| 0);
 
         struct Cleanup(*mut super::bridge::Bridge);
         impl Drop for Cleanup {
             fn drop(&mut self) {
                 // SAFETY: captured from `bridge` just below, which outlives this guard.
-                unsafe { &mut *self.0 }.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-                plx_plex::plex::reset_servers_for_test();
+                unsafe { &mut *self.0 }.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+                ott_plex::plex::reset_servers_for_test();
             }
         }
         let _cleanup = Cleanup(&mut bridge as *mut _);
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("menu-play", "127.0.0.1", 1, "t", "c-menu-play");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("menu-play", "127.0.0.1", 1, "t", "c-menu-play");
 
-        let show = plx_data::pms::PmsMovie { sid, rk: "show-1".into(), kind: 1, ..Default::default() };
-        let season = plx_data::pms::PmsMovie { sid, rk: "season-9".into(), kind: 2,
+        let show = ott_data::pms::PmsMovie { sid, rk: "show-1".into(), kind: 1, ..Default::default() };
+        let season = ott_data::pms::PmsMovie { sid, rk: "season-9".into(), kind: 2,
             show_rk: "show-1".into(), season_index: 4, ..Default::default() };
         for (card, expect, season_index) in [(&show, "show-1", None), (&season, "show-1", Some(4))] {
             let mut menu_play_await = None;
-            let req = |act, item| plx_screens::registry::ItemMenuReq {
+            let req = |act, item| ott_screens::registry::ItemMenuReq {
                 act, sid, item, season: None, loaded_episode: false, from_home: false };
             // a key that is not the captured row's: nothing happens
             unsafe { apply_item_action(&mut ps, &mut pa, req(Action::Play("other".into()), Some(card.clone())),
@@ -817,7 +817,7 @@ mod activate_card_tests {
             let armed = menu_play_await.as_ref().unwrap_or_else(|| panic!("{} must arm the wait", card.rk));
             assert_eq!((armed.sid, armed.expect.as_str(), armed.season_index, armed.deadline),
                 (sid, expect, season_index, 7u32.wrapping_add(12_000)));
-            assert!(plx_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
+            assert!(ott_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
                 "the page's detail is requested, the play decision waits for the landing");
             assert!(!pages.has_pending_navigation(), "no premature navigation or playback");
         }
@@ -825,23 +825,23 @@ mod activate_card_tests {
 
     #[test]
     fn a_collection_card_opens_the_collection_page() {
-        let _guard = plx_base::testlock::serial();
-        let mut ps = plx_media::route::PlaybackSession::default();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
-        let mut pages = plx_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
+        let _guard = ott_base::testlock::serial();
+        let mut ps = ott_media::route::PlaybackSession::default();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
+        let mut pages = ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new();
         let mut bridge = super::bridge::Bridge::for_test(|| 0);
         let mut menu_play_await = None;
-        let collection = plx_data::pms::PmsMovie { rk: "50001".into(),
-            kind: plx_data::pms::KIND_COLLECTION, ..Default::default() };
+        let collection = ott_data::pms::PmsMovie { rk: "50001".into(),
+            kind: ott_data::pms::KIND_COLLECTION, ..Default::default() };
         unsafe { activate_card(&mut ps, &mut pa, &collection, false, HudStart::Fixed(1000), None,
             &mut pages, &mut bridge, &mut menu_play_await, 0); }
         assert!(pages.has_pending_navigation(), "a collection must queue its own page");
         assert!(matches!(collection_content_arg(&collection),
-            plx_screens::registry::ContentArg::Collection(id)
+            ott_screens::registry::ContentArg::Collection(id)
                 if id.rk == "50001" && id.sec == 0 && id.tag == 0 && id.name.is_empty()));
         assert!(menu_play_await.is_none(), "a collection must not arm playback");
-        assert!(!plx_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
+        assert!(!ott_data::metadata::detail_loading(bridge.metadata_mut().adapter_ref()),
             "a collection must not request movie metadata");
     }
 }
@@ -853,11 +853,11 @@ struct LiveItemPlayback<'a, R>(&'a mut R);
 impl<R: super::playback::PlaybackResources> LiveItemPlayback<'_, R> {
     fn loaded_episode(
         &mut self,
-        ps: &mut plx_media::route::PlaybackSession,
-        pa: &mut plx_media::player::adapter::PlayerAdapter,
+        ps: &mut ott_media::route::PlaybackSession,
+        pa: &mut ott_media::player::adapter::PlayerAdapter,
         rk: &str,
-        version: Option<plx_plex::plex::MediaId>,
-        pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+        version: Option<ott_plex::plex::MediaId>,
+        pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
         bridge: &mut super::bridge::Bridge,
     ) {
         // Play from Start restarts; a picked version resumes, as Play does.
@@ -865,7 +865,7 @@ impl<R: super::playback::PlaybackResources> LiveItemPlayback<'_, R> {
             None => 0,
             Some(_) => bridge.metadata_view().current()
                 .and_then(|d| d.episodes.position(rk).and_then(|i| d.episodes.get(i)))
-                .map_or(0, |ep| plx_data::metadata::resume_ns(ep.resume_ms, ep.dur_ms)),
+                .map_or(0, |ep| ott_data::metadata::resume_ns(ep.resume_ms, ep.dur_ms)),
         };
         if self.0.request_episode(ps, bridge.metadata_mut(), rk, version) {
             super::playback::start_playback_with(ps, pa, resume_ns, Origin::Here, HudStart::Ordinary,
@@ -875,12 +875,12 @@ impl<R: super::playback::PlaybackResources> LiveItemPlayback<'_, R> {
 
     fn captured_card(
         &mut self,
-        ps: &mut plx_media::route::PlaybackSession,
-        pa: &mut plx_media::player::adapter::PlayerAdapter,
-        item: &plx_data::pms::PmsMovie,
+        ps: &mut ott_media::route::PlaybackSession,
+        pa: &mut ott_media::player::adapter::PlayerAdapter,
+        item: &ott_data::pms::PmsMovie,
         from_start: bool,
-        version: Option<plx_plex::plex::MediaId>,
-        pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+        version: Option<ott_plex::plex::MediaId>,
+        pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
         bridge: &mut super::bridge::Bridge,
     ) {
         super::playback::play_item_now_with(ps, pa, item, from_start, version, Origin::Here, HudStart::Ordinary,
@@ -888,15 +888,15 @@ impl<R: super::playback::PlaybackResources> LiveItemPlayback<'_, R> {
     }
 }
 
-/// The [`Scope`](plx_data::viewstate::Scope) of a Mark watched/unwatched row: the captured row's own
-/// ([`Scope::of_row`](plx_data::viewstate::Scope::of_row)), or the season tab the menu was opened
+/// The [`Scope`](ott_data::viewstate::Scope) of a Mark watched/unwatched row: the captured row's own
+/// ([`Scope::of_row`](ott_data::viewstate::Scope::of_row)), or the season tab the menu was opened
 /// on when the item is no catalog row. Anything else is the one leaf it names.
 fn mark_scope(
     rk: &str,
-    item: Option<&plx_data::pms::PmsMovie>,
+    item: Option<&ott_data::pms::PmsMovie>,
     season: Option<&(String, i64)>,
-) -> plx_data::viewstate::Scope {
-    use plx_data::viewstate::Scope;
+) -> ott_data::viewstate::Scope {
+    use ott_data::viewstate::Scope;
     match (item.filter(|m| m.rk == rk), season) {
         (Some(row), _) => Scope::of_row(row),
         (None, Some((show_rk, index))) => Scope::Season { show_rk: show_rk.clone(), index: *index },
@@ -904,7 +904,7 @@ fn mark_scope(
     }
 }
 
-/// Perform an item-menu [`Action`](plx_screens::item_menu::Action) — the ONE dispatch, drained
+/// Perform an item-menu [`Action`](ott_screens::item_menu::Action) — the ONE dispatch, drained
 /// from `AppFx::ItemMenu` after every dispatcher frame (`content::content_requests`). The menu
 /// itself only reports the choice; every route flip, server call and refresh is here.
 ///
@@ -930,18 +930,18 @@ fn mark_scope(
 /// that follows in the same frame SUPERSEDES the newest request. The bit stays on the argument
 /// (and in the recorded state) as the fact it is.
 pub(super) unsafe fn apply_item_action<R: super::playback::PlaybackResources>(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    req: plx_screens::registry::ItemMenuReq,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    req: ott_screens::registry::ItemMenuReq,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     resources: &mut R,
     menu_play_await: &mut Option<MenuPlayAwait>,
     now: u32,
 ) {
     let mut playback = LiveItemPlayback(resources);
-    use plx_screens::item_menu::Action;
-    let plx_screens::registry::ItemMenuReq { act, sid, item, season, loaded_episode, from_home } = req;
+    use ott_screens::item_menu::Action;
+    let ott_screens::registry::ItemMenuReq { act, sid, item, season, loaded_episode, from_home } = req;
     // `sid` is WHICH SERVER this menu's rows are about, captured when the panel was presented.
     // Every arm below turns an rk into a fetch, a scrobble or a play, and resolving one against
     // `plex::current_server()` is the reported bug itself: on a merged Continue Watching shelf,
@@ -987,7 +987,7 @@ pub(super) unsafe fn apply_item_action<R: super::playback::PlaybackResources>(
         // All three used to run inline, on this thread, justified as "~100ms LAN and deliberately
         // so". That priced one server on one LAN; with a share registered the item's server is
         // routinely remote or asleep, and the same press parked the whole UI for seconds — see
-        // `plx_data::viewstate`, which is where the reasoning, the ordering rules and the
+        // `ott_data::viewstate`, which is where the reasoning, the ordering rules and the
         // `client_for(sid)`-never-`client()` note now live.
         //
         // When the popover was over the DETAIL page, that page is re-read too — its exact address
@@ -1009,7 +1009,7 @@ pub(super) unsafe fn apply_item_action<R: super::playback::PlaybackResources>(
             // A show or season row also changes every episode row under it, wherever one is held
             // (a Search result, a Continue Watching card): the scope is read off the row in hand.
             let scope = mark_scope(rk, item.as_ref(), season.as_ref());
-            let outcome = bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
+            let outcome = bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
                 sid, rk: rk.to_string(), write: w, scope, guid: String::new(),
             });
             super::bridge::execute_endpoint_outcomes(pages, outcome.endpoints);
@@ -1030,9 +1030,9 @@ pub(super) unsafe fn apply_item_action<R: super::playback::PlaybackResources>(
             // No guid, and it would be ignored if there were one: a deck removal does not follow
             // the title across sources (`viewstate::Write::propagates`) — your Continue Watching
             // row is yours, and hiding a friend's item from it is not a claim about their deck.
-            let outcome = bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
-                sid, rk: rk.to_string(), write: plx_data::viewstate::Write::RemoveFromDeck,
-                scope: plx_data::viewstate::Scope::Leaf, guid: String::new(),
+            let outcome = bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
+                sid, rk: rk.to_string(), write: ott_data::viewstate::Write::RemoveFromDeck,
+                scope: ott_data::viewstate::Scope::Leaf, guid: String::new(),
             });
             super::bridge::execute_endpoint_outcomes(pages, outcome.endpoints);
         }
@@ -1100,14 +1100,14 @@ pub(super) unsafe fn apply_item_action<R: super::playback::PlaybackResources>(
             if rk.is_empty() || part.is_empty() {
                 return;
             }
-            let intent = plx_screens::registry::PlayIntent::Item {
+            let intent = ott_screens::registry::PlayIntent::Item {
                 sid,
                 rk,
                 part,
                 vcodec,
                 acodec,
                 title,
-                context: plx_data::metadata::TRAILER_CONTEXT.to_string(),
+                context: ott_data::metadata::TRAILER_CONTEXT.to_string(),
                 version: None,
             };
             // A press-and-hold context menu can reach here within the same beat as opening it,
@@ -1188,7 +1188,7 @@ pub(crate) fn on_key_up(
     sym: c_uint,
     ok_armed: bool,
     down_sym: &mut u32,
-    press: &mut plx_ui::press::Press,
+    press: &mut ott_ui::press::Press,
 ) {
     if sym == *down_sym {
         *down_sym = 0;
@@ -1215,7 +1215,7 @@ pub(crate) fn on_key_up(
 /// `Edge::Repeat`, which is the same event one layer down, and the per-frame advance is that
 /// screen's `Tick`. Nothing about the gesture is read or written from here any more, which is what
 /// makes `PlayerScreen::scrub` a field with ONE owner.
-pub(crate) fn on_auto_repeat(sym: c_uint, ok_armed: bool, press: &mut plx_ui::press::Press) {
+pub(crate) fn on_auto_repeat(sym: c_uint, ok_armed: bool, press: &mut ott_ui::press::Press) {
     if ok_armed && is_ok(sym) {
         press.note_alive(clock::now()); // OK held: keep the dropped-key-up net honest
     }
@@ -1256,7 +1256,7 @@ pub(crate) fn on_auto_repeat(sym: c_uint, ok_armed: bool, press: &mut plx_ui::pr
 /// stamp is a local read only by arms that run in the same iteration, so an unbound press cannot
 /// carry it anywhere.
 pub(crate) unsafe fn begin_fresh_press(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     key: Key,
     sym: c_uint,
     wcode: c_uint,
@@ -1265,7 +1265,7 @@ pub(crate) unsafe fn begin_fresh_press(
     hud: Option<&mut HudState>,
     ptr: &mut Pointer,
     ok_armed: &mut bool,
-    press: &mut plx_ui::press::Press,
+    press: &mut ott_ui::press::Press,
 ) {
     *down_sym = sym;
     note_global_press(ps, sym, wcode, now, hud, ok_armed, press);
@@ -1292,13 +1292,13 @@ pub(crate) unsafe fn begin_fresh_press(
 /// that reached it would be grading the host's SDL rather than the press. This half touches no SDL
 /// at all, so the invariant is gradeable by `make check` instead of only by a television.
 pub(crate) fn note_global_press(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     sym: c_uint,
     wcode: c_uint,
     now: u32,
     hud: Option<&mut HudState>,
     ok_armed: &mut bool,
-    press: &mut plx_ui::press::Press,
+    press: &mut ott_ui::press::Press,
 ) {
     if !is_bound(sym, wcode) {
         return; // an unsupported key is not input the app acted on — see `begin_fresh_press`
@@ -1330,11 +1330,11 @@ mod unsupported_key_tests {
     /// `(a click is still armed, the HUD is still dismissed)`. `press::*`, `hud_until()` and
     /// `hud_until()` and `paused()` are crate globals, so every caller holds `testlock::serial()`;
     /// the press is the test's own `Press`.
-    fn press(ps: &plx_media::route::PlaybackSession, sym: c_uint, wcode: c_uint) -> (bool, bool) {
+    fn press(ps: &ott_media::route::PlaybackSession, sym: c_uint, wcode: c_uint) -> (bool, bool) {
         let mut hud = HudState::IDLE;
         let mut ok_armed = true; // a click is in flight, as if OK were still down on a card
         hud.dismissed = true; // …and the transport was hidden by hand (UP from the control row)
-        let mut p = plx_ui::press::Press::new();
+        let mut p = ott_ui::press::Press::new();
         p.begin(1_000);
         note_global_press(ps, sym, wcode, 1_000, Some(&mut hud), &mut ok_armed, &mut p);
         let out = (p.is_active() && ok_armed, hud.dismissed);
@@ -1346,8 +1346,8 @@ mod unsupported_key_tests {
     /// click it slid off. BACK is the case to use — it is not OK, so it takes the abort branch.
     #[test]
     fn a_bound_key_still_wakes_the_hud_and_aborts_the_click() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         let (armed, dismissed) = press(&ps, SDLK_ESCAPE, 0);
         assert!(
             !armed,
@@ -1362,8 +1362,8 @@ mod unsupported_key_tests {
     /// scancode takes the same branch.
     #[test]
     fn an_unsupported_key_wakes_nothing_and_abandons_nothing() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         for (sym, wcode, what) in [
             (0, 269, "HOME"),
             (0, 270, "AC_BACK"),
@@ -1380,8 +1380,8 @@ mod unsupported_key_tests {
     /// Pinned so the trade-off stays a decision on record rather than something a reader finds.
     #[test]
     fn a_number_key_counts_as_bound_because_the_pin_keypad_types_from_it() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         let (armed, dismissed) = press(&ps, b'5' as c_uint, 34);
         assert!(!armed);
         assert!(!dismissed);
@@ -1440,9 +1440,9 @@ pub(crate) fn after_cancel(backed_out: bool) -> AfterCancel {
 /// **No `ui::profiles::enter()`** (phase 6, mirroring first-run Favourites' own removal in 5b):
 /// the picker is an OWNED screen now, and naming the route is the whole of mounting a fresh one —
 /// `AppMounter::mount` constructs a new `ProfilesScreen` the moment the tree follows this route.
-pub(crate) fn enter_profiles_from_onboard(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
+pub(crate) fn enter_profiles_from_onboard(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
     super::bridge::execute_session_command(pages,
-        plx_session::auth::SessionCmd::StartSwitch(plx_session::auth::Picker::ChangeProfile));
+        ott_session::auth::SessionCmd::StartSwitch(ott_session::auth::Picker::ChangeProfile));
     super::bridge::nav_root_if_unsettled(pages, AppArg::Profiles);
 }
 
@@ -1471,11 +1471,11 @@ pub(crate) fn enter_profiles_from_onboard(pages: &mut plx_ui::dispatch::Dispatch
 /// Phase 5b: the screen is the tree's, so this presents rather than opens. `bridge::open_*` is
 /// itself idempotent while the surface is up (any phase), which is what lets the three per-frame
 /// routing call sites go on simply asking.
-pub(crate) fn maybe_ask_consent(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
-    if !plx_telemetry::telemetry::sender::configured() {
+pub(crate) fn maybe_ask_consent(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
+    if !ott_telemetry::telemetry::sender::configured() {
         return;
     }
-    let c = plx_telemetry::telemetry::consent::current().unwrap_or_default();
+    let c = ott_telemetry::telemetry::consent::current().unwrap_or_default();
     // dev: /tmp/plxnative-consent[=<crash|product>] forces either first-run purpose even on an
     // automated boot. This screen is suppressed BY the presence of any trigger, so without an
     // override it cannot be reached headlessly at all. Selecting Product changes display state
@@ -1490,7 +1490,7 @@ pub(crate) fn maybe_ask_consent(pages: &mut plx_ui::dispatch::Dispatcher<super::
         super::bridge::open_first_run_consent_at(pages, stage);
         return;
     }
-    if plx_screens::consent::should_show(&c, crate::dev::any_trigger_present()) {
+    if ott_screens::consent::should_show(&c, crate::dev::any_trigger_present()) {
         super::bridge::open_first_run_consent(pages);
     }
 }
@@ -1499,13 +1499,13 @@ pub(crate) fn maybe_ask_consent(pages: &mut plx_ui::dispatch::Dispatcher<super::
 mod consent_capability_tests {
     #[test]
     fn disabled_reporting_cannot_be_offered_by_a_development_trigger() {
-        let _serial = plx_base::testlock::serial();
-        assert!(!plx_telemetry::telemetry::sender::configured());
-        plx_base::devtrig::with_private_triggers(|| {
+        let _serial = ott_base::testlock::serial();
+        assert!(!ott_telemetry::telemetry::sender::configured());
+        ott_base::devtrig::with_private_triggers(|| {
             for stage in ["crash", "product"] {
-                std::fs::write(plx_base::devtrig::path("consent"), stage).unwrap();
+                std::fs::write(ott_base::devtrig::path("consent"), stage).unwrap();
                 assert_eq!(crate::dev::scenarios::consent_override().as_deref(), Some(stage));
-                let mut pages = plx_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
+                let mut pages = ott_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
                 let mut rig = crate::app::bridge::Bridge::for_test(|| 0);
                 super::maybe_ask_consent(&mut pages);
                 crate::app::bridge::frame(&mut pages, &mut rig, Default::default(), vec![]);
@@ -1530,7 +1530,7 @@ mod consent_capability_tests {
 /// Done/Cancel is one `NavOp::Pop` inside the surface and the host route never moved — so there is
 /// no parked route to restore and no second exit to tell apart from this one. The screen's two
 /// exits are therefore two different `LoopReq`s rather than one `Action` with four variants.
-pub(crate) fn enter_home_from_onboard(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
+pub(crate) fn enter_home_from_onboard(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
     // The consent pair is NOT asked here any more: it is the sign-in's decision, shared by every
     // profile on the account, and is put before the profile picker, which is upstream of this whole step. See `maybe_ask_consent`.
     // The selection just recorded is an input to Home's merge (`pms::feeds_home`), and the merge
@@ -1580,22 +1580,22 @@ pub(crate) fn delete_outcome(leftovers: usize) -> DeleteOutcome {
 /// A leftover is a file that is still THERE. The candidate lists name `/media/internal`, which
 /// some jails mount read-only, and Linux answers EROFS from the parent's mount before it looks the
 /// child up — so an unlink refusal alone does not say a file remains. The shared rule
-/// ([`plx_platform::storage::remove_file_or_prove_absent`]) counts a refusal whose no-follow lookup finds
+/// ([`ott_platform::storage::remove_file_or_prove_absent`]) counts a refusal whose no-follow lookup finds
 /// no entry as removed; a file that exists, or cannot be looked at, stays a leftover.
 fn remove_local_file(path: &std::path::Path) -> Result<(), String> {
     remove_or_prove_absent(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The erase sweeps' removal rule as a plain `fn`, for the sweeps `ui/` owns
-/// ([`plx_ui::rec::erase_owned_artifacts`]), which may not name the storage layer themselves.
+/// ([`ott_ui::rec::erase_owned_artifacts`]), which may not name the storage layer themselves.
 pub(crate) fn remove_or_prove_absent(path: &std::path::Path) -> std::io::Result<()> {
-    plx_platform::storage::remove_file_or_prove_absent(path).map(|_| ())
+    ott_platform::storage::remove_file_or_prove_absent(path).map(|_| ())
 }
 
 fn erase_runtime_logs(root: &std::path::Path) -> Vec<String> {
     let mut failures = Vec::new();
-    for name in plx_base::paths::runtime_file::LOGS {
-        if name == plx_platform::storage::diagnostics::NAME {
+    for name in ott_base::paths::runtime_file::LOGS {
+        if name == ott_platform::storage::diagnostics::NAME {
             continue;
         }
         if let Err(error) = remove_local_file(&root.join(name)) {
@@ -1610,7 +1610,7 @@ fn erase_runtime_logs(root: &std::path::Path) -> Vec<String> {
 /// removed.
 fn sweep_local_files(persistent: impl IntoIterator<Item = std::path::PathBuf>,
     runtime_root: &std::path::Path) -> Vec<String> {
-    let mut failures = plx_ui::rec::erase_owned_artifacts(runtime_root, remove_or_prove_absent);
+    let mut failures = ott_ui::rec::erase_owned_artifacts(runtime_root, remove_or_prove_absent);
     for path in persistent {
         if let Err(e) = remove_local_file(&path) {
             failures.push(e);
@@ -1620,21 +1620,21 @@ fn sweep_local_files(persistent: impl IntoIterator<Item = std::path::PathBuf>,
     failures
 }
 
-pub(crate) fn delete_all_local_data(meta: &mut plx_data::stores::metadata::MetadataStore,
+pub(crate) fn delete_all_local_data(meta: &mut ott_data::stores::metadata::MetadataStore,
     mut failures: Vec<String>) -> Vec<String> {
     failures.extend(sweep_local_files(
-        plx_base::paths::obsolete_last_place_candidates()
+        ott_base::paths::obsolete_last_place_candidates()
             .into_iter()
-            .chain(plx_base::paths::telemetry_candidates())
-            .chain(plx_base::paths::telemetry_spool_candidates())
-            .chain(plx_base::paths::telemetry_crashmark_candidates())
-            .chain(plx_base::paths::telemetry_session_candidates()),
-        plx_base::paths::runtime_dir(),
+            .chain(ott_base::paths::telemetry_candidates())
+            .chain(ott_base::paths::telemetry_spool_candidates())
+            .chain(ott_base::paths::telemetry_crashmark_candidates())
+            .chain(ott_base::paths::telemetry_session_candidates()),
+        ott_base::paths::runtime_dir(),
     ));
-    meta.run(plx_data::stores::metadata::MetadataCmd::Clear);
+    meta.run(ott_data::stores::metadata::MetadataCmd::Clear);
     // No explicit `ClearRecents` here (phase 7 Search cutover retired the legacy screen's own
     // thin `recents::clear()` wrapper this used to call): recent Search terms
-    // live INSIDE the session file (`plx_data::search::recents`), and the adapter already deleted that
+    // live INSIDE the session file (`ott_data::search::recents`), and the adapter already deleted that
     // file before this completion sweep. An explicit clear here would emit its own save job
     // racing the ordered credential deletion — the worse of the two orders resurrects a stub session file
     // AFTER "delete everything" already removed it. Letting the file deletion alone answer
@@ -1684,9 +1684,9 @@ mod delete_all_tests {
     /// mount before it looks the child up. Nothing was left behind, so nothing is a leftover.
     #[test]
     fn absent_files_behind_a_read_only_mount_are_not_leftovers() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let tv = Tv::new("absent-erofs");
-        let _erofs = plx_platform::storage::UnlinkFaultForTest::install(&tv.0, libc::EROFS);
+        let _erofs = ott_platform::storage::UnlinkFaultForTest::install(&tv.0, libc::EROFS);
         let leftovers = sweep_local_files(tv.persistent(), &tv.runtime());
         assert!(leftovers.is_empty(), "absent files reported as leftovers: {leftovers:?}");
     }
@@ -1695,17 +1695,17 @@ mod delete_all_tests {
     /// still be reported so the user is told data may remain.
     #[test]
     fn present_files_behind_a_read_only_mount_are_still_leftovers() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let tv = Tv::new("present-erofs");
         let persistent = tv.persistent();
         for path in &persistent {
             std::fs::write(path, b"x").unwrap();
         }
-        let log = tv.runtime().join(plx_base::paths::runtime_file::EVENTS);
+        let log = tv.runtime().join(ott_base::paths::runtime_file::EVENTS);
         let rec = tv.runtime().join("plxnative-rec");
         std::fs::write(&log, b"x").unwrap();
         std::fs::write(&rec, b"x").unwrap();
-        let _erofs = plx_platform::storage::UnlinkFaultForTest::install(&tv.0, libc::EROFS);
+        let _erofs = ott_platform::storage::UnlinkFaultForTest::install(&tv.0, libc::EROFS);
         let leftovers = sweep_local_files(persistent.clone(), &tv.runtime());
         assert_eq!(leftovers.len(), persistent.len() + 2, "{leftovers:?}");
         assert!(persistent.iter().chain([&log, &rec]).all(|p| p.exists()));
@@ -1713,11 +1713,11 @@ mod delete_all_tests {
 
     #[test]
     fn runtime_log_sweep_includes_the_storage_diagnostics_snapshot() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore;
         impl Drop for Restore {
             fn drop(&mut self) {
-                plx_platform::storage::diagnostics::reset_for_test();
+                ott_platform::storage::diagnostics::reset_for_test();
             }
         }
         let _restore = Restore;
@@ -1727,16 +1727,16 @@ mod delete_all_tests {
         ));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir(&root).unwrap();
-        for name in plx_base::paths::runtime_file::LOGS {
+        for name in ott_base::paths::runtime_file::LOGS {
             std::fs::write(root.join(name), name.as_bytes()).unwrap();
         }
-        let event = root.join(plx_base::paths::runtime_file::EVENTS);
-        let diagnostics = root.join(plx_platform::storage::diagnostics::NAME);
+        let event = root.join(ott_base::paths::runtime_file::EVENTS);
+        let diagnostics = root.join(ott_platform::storage::diagnostics::NAME);
 
-        plx_platform::storage::diagnostics::disable();
-        plx_platform::storage::diagnostics::finish_disable(&root).unwrap();
+        ott_platform::storage::diagnostics::disable();
+        ott_platform::storage::diagnostics::finish_disable(&root).unwrap();
         assert!(erase_runtime_logs(&root).is_empty());
-        assert!(plx_base::paths::runtime_file::LOGS
+        assert!(ott_base::paths::runtime_file::LOGS
             .iter()
             .all(|name| !root.join(name).exists()));
         assert!(!event.exists());
@@ -1776,10 +1776,10 @@ mod delete_all_tests {
 /// and a `ModalStack` surface needs no name at all — the page it was presented over stays the top
 /// page and is never replaced. A route with no chip on it opens nothing.
 pub(crate) fn chip_activate(
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
 ) {
-    use plx_ui::screen::ScreenArg;
-    if pages.top_arg().map(|a| a.chrome()) != Some(plx_machine::machine::Chrome::TabBar) {
+    use ott_ui::screen::ScreenArg;
+    if pages.top_arg().map(|a| a.chrome()) != Some(ott_machine::machine::Chrome::TabBar) {
         return;
     }
     // Search USED to need an explicit keyboard-dismissal nudge here (`BarHost::Search =>` the
@@ -1813,11 +1813,11 @@ pub(crate) fn chip_activate(
 /// one of the two. (It matters most at Home's root, where "what BACK would otherwise do" is hand
 /// the screen back to the television — see [`back_at_root`].)
 pub(crate) fn key_back(
-    player: &mut plx_media::player::machine::Player,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
+    player: &mut ott_media::player::machine::Player,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
     repause_at: &mut i64,
     refresh_hubs: &mut bool,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
 ) {
     if super::bridge::nav_cancel(pages) {
     } else if super::bridge::player(pages).is_some() {
@@ -1866,8 +1866,8 @@ pub(crate) fn key_back(
 /// That is why the old `/tmp/plxnative-noexitconfirm` bypass went with the alert: it existed to let
 /// a headless caller quit by pressing BACK, and BACK is no longer a quit for anybody.
 pub(crate) fn back_at_root() {
-    if plx_platform::tv::home::take_root_press() {
-        plx_platform::tv::home::go_home();
+    if ott_platform::tv::home::take_root_press() {
+        ott_platform::tv::home::go_home();
     }
 }
 
@@ -1882,14 +1882,14 @@ pub(crate) fn back_at_root() {
 ///
 /// The SURFACE is dismissed by the caller, not here: the screen under it is going, and there is no
 /// host left for a fade to run over (what `settings::hide()` used to say).
-pub(crate) fn delete_all_local_data_and_sign_out(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
-    super::bridge::execute_session_command(pages, plx_session::auth::SessionCmd::EraseLocal);
+pub(crate) fn delete_all_local_data_and_sign_out(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
+    super::bridge::execute_session_command(pages, ott_session::auth::SessionCmd::EraseLocal);
 }
 
 #[cfg(test)]
 mod mark_scope_tests {
     use super::mark_scope;
-    use plx_data::viewstate::Scope;
+    use ott_data::viewstate::Scope;
 
     /// The detail page's season tab has no catalog row, so the scope a Mark watched press
     /// publishes comes from the season the menu carries: without it the write was `Leaf`, the
@@ -1903,9 +1903,9 @@ mod mark_scope_tests {
             Scope::Season { show_rk: "show-1".into(), index: 4 },
             "the season strip's menu carries no row; its address is the scope"
         );
-        let show = plx_data::pms::PmsMovie { rk: "show-1".into(), kind: 1, ..Default::default() };
+        let show = ott_data::pms::PmsMovie { rk: "show-1".into(), kind: 1, ..Default::default() };
         assert_eq!(mark_scope("show-1", Some(&show), None), Scope::Show);
-        let ep = plx_data::pms::PmsMovie { rk: "e1".into(), kind: 3, ..Default::default() };
+        let ep = ott_data::pms::PmsMovie { rk: "e1".into(), kind: 3, ..Default::default() };
         assert_eq!(mark_scope("e1", Some(&ep), None), Scope::Leaf);
         assert_eq!(mark_scope("e1", None, None), Scope::Leaf, "the filmstrip: one leaf");
     }
@@ -1938,7 +1938,7 @@ mod click_is_ok_tests {
 #[cfg(test)]
 mod edge_scroll_tests {
     use super::{EdgeScroll, EDGE_BAND, EDGE_DWELL_MS, EDGE_RAMP_MS, EDGE_SIDE_BAND};
-    use plx_ui::consts::SCR_H;
+    use ott_ui::consts::SCR_H;
 
     /// The `dy` an `EdgeScroll` hands out on every 16 ms frame of `ms` from `t0`.
     fn run(e: &mut EdgeScroll, on_control: bool, t0: u32, ms: u32) -> Vec<(u32, f32)> {
@@ -2027,7 +2027,7 @@ mod edge_scroll_tests {
     /// the left edge back; the corners belong to the vertical glide, the middle to nothing.
     #[test]
     fn the_pointer_resting_at_a_side_edge_pans_the_row_under_it() {
-        use plx_ui::consts::SCR_W;
+        use ott_ui::consts::SCR_W;
         let pan = |x: f32, y: f32| {
             let mut e = EdgeScroll::IDLE;
             e.moved(x, y, false);

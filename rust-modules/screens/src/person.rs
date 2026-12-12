@@ -16,32 +16,32 @@
 
 use std::ffi::CString;
 
-use plx_data::person::{Person, NSHELF};
-use plx_plex::plex::ServerId;
-use plx_data::pms::PmsMovie;
-use plx_data::stores::person::PersonCmd;
-use plx_ui::cards::{RowStyle, TileLabel};
-use plx_ui::cards::{CardEvent, CardSource, Kind, SectionSpec, Stack, StackEvent, StackPage};
-use plx_ui::consts::*;
-use plx_ui::label::{Label, VAlign};
-use plx_ui::linked_heading::LinkedHeading;
-use plx_machine::machine::{
+use ott_data::person::{Person, NSHELF};
+use ott_plex::plex::ServerId;
+use ott_data::pms::PmsMovie;
+use ott_data::stores::person::PersonCmd;
+use ott_ui::cards::{RowStyle, TileLabel};
+use ott_ui::cards::{CardEvent, CardSource, Kind, SectionSpec, Stack, StackEvent, StackPage};
+use ott_ui::consts::*;
+use ott_ui::label::{Label, VAlign};
+use ott_ui::linked_heading::LinkedHeading;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, GroupId, Handled, InputEvent, InputKind, Key, Leave,
     LogicalState, Machine, Measure, Tick,
 };
-use plx_machine::present::Provenance;
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_ui::screen::{
     At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, FocusedCard, Focusable, GroupKind,
     GroupSpec, HitSource, Link, RenderStrategy, Screen, ScreenEvent, Seat,
 };
 #[cfg(test)]
-use plx_ui::screen::Enter;
-use plx_ui::text_view::TextView;
-use plx_ui::hstack::Item;
-use plx_ui::theme;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{Art, PageGround, StatusKind, StatusOverlay};
-use plx_ui::{Env, Painter, Rect, View};
+use ott_ui::screen::Enter;
+use ott_ui::text_view::TextView;
+use ott_ui::hstack::Item;
+use ott_ui::theme;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{Art, PageGround, StatusKind, StatusOverlay};
+use ott_ui::{Env, Painter, Rect, View};
 
 use super::registry::{
     tile_facts, AppFx, CardIdentity, CardKeys, CardPageMemory, ContentArg, ContentLike, ContentReq, PageMemory,
@@ -108,7 +108,7 @@ const PORTRAIT_RES: (std::os::raw::c_int, std::os::raw::c_int) = (300, 300);
 // The owner's reference mock, 2026-09-19: the portrait's top sits on the page's ordinary top
 // margin, not 42px below it — the header is the top of the page's content, not a band offset
 // from it.
-const HEADER_TOP: f32 = plx_ui::consts::MARGIN_Y;
+const HEADER_TOP: f32 = ott_ui::consts::MARGIN_Y;
 const BAND_GAP: f32 = theme::space::XL;
 // The owner's reference mock, 2026-09-19: name→roles measures one rung tighter than the shipped
 // `LG` — the header reads as one tight block rather than a loose stack.
@@ -169,7 +169,7 @@ fn nshelves(p: &Person) -> usize {
 /// Is there a real, resolved Filmography entry to enter? (`p.credited` gates it — see
 /// [`entry_reachable`] for the PENDING half this alone cannot answer.) Pure over the two facts
 /// that decide it, so [`has_entry_of`] is testable with no `Person` in scope — `Person`'s own
-/// `credits`/`srcs`/`roster_gen` fields are private to `plx_data::person`, so a host test outside
+/// `credits`/`srcs`/`roster_gen` fields are private to `ott_data::person`, so a host test outside
 /// that module cannot build one by hand; the two existing `#[cfg(test)]` seams it exposes
 /// (`install_for_test`/`install_credits_for_test`) both force `credited = true`, so the PENDING
 /// half of this predicate can only be exercised through its pure form today.
@@ -178,7 +178,7 @@ fn has_entry_of(credited: bool, filmography_total: usize) -> bool {
 }
 
 fn has_entry(p: &Person) -> bool {
-    has_entry_of(p.credited, plx_data::person::filmography_total(p))
+    has_entry_of(p.credited, ott_data::person::filmography_total(p))
 }
 
 /// **Should the entry row be OFFERED at all right now** — present or merely still pending an
@@ -292,7 +292,7 @@ fn bio_view<'a>(bio: &'a str, a: f32, measure: &'a dyn Measure) -> TextView<'a> 
     TextView::new(
         bio,
         theme::size::BODY,
-        theme::with_a(plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_READING), a),
+        theme::with_a(ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_READING), a),
     )
     .with_measure(measure)
     .leading(BIO_LEAD)
@@ -312,12 +312,12 @@ fn cstr_elide(s: &str, w: f32, sz: std::os::raw::c_int, bold: std::os::raw::c_in
     if s.is_empty() {
         return CString::default();
     }
-    let elided = plx_gfx::text::elide_by(s, w, false, |t| measure.width_str(t, sz, bold != 0));
+    let elided = ott_gfx::text::elide_by(s, w, false, |t| measure.width_str(t, sz, bold != 0));
     CString::new(elided).unwrap_or_default()
 }
 
 // -------------------------------------------------------------------------------------------
-// the shelf's content, for `plx_ui::cards::Shelf`
+// the shelf's content, for `ott_ui::cards::Shelf`
 // -------------------------------------------------------------------------------------------
 
 /// One shelf's cards, read over the store's person and the page's element interning. The engine
@@ -346,7 +346,7 @@ impl<H: ContentLike> CardSource<H> for ShelfCards<'_> {
         self.person
             .shelf(self.kind)
             .iter()
-            .position(|m| plx_plex::plex::same_item((m.sid, m.rk.as_str()), (id.sid, id.rk.as_str())))
+            .position(|m| ott_plex::plex::same_item((m.sid, m.rk.as_str()), (id.sid, id.rk.as_str())))
     }
     fn art(&self, i: usize) -> Art<'_> {
         Art::Poster(self.person.shelf(self.kind).get(i).map(tile_facts::of))
@@ -416,7 +416,7 @@ struct Page {
     /// The underlying clock for [`spin_ms`](Self::spin_ms) (`motion::Phase`, phase 12 D4): reports
     /// `Motion` from inside its own `advance` rather than the raw `+= dt` this used to be, with
     /// `fx.note(Motion)` a separate line further down `tick`.
-    spin_phase: plx_machine::motion::Phase,
+    spin_phase: ott_machine::motion::Phase,
 
     // ---- render cache: baked text runs + measured flow, rebuilt only when the store lands ----
     name_c: CString,
@@ -430,14 +430,14 @@ struct Page {
     header_dirty: bool,
     /// What the page's links are made of; the screen turns it into group ids ([`PersonScreen::links`]).
     reach: Reach,
-    /// The store revision ([`PersonView::revision`](plx_data::person::PersonView::revision)) the
+    /// The store revision ([`PersonView::revision`](ott_data::person::PersonView::revision)) the
     /// card interning and `links_c` were last derived at; `None` until a person is there. The
     /// content counter, not the request epoch and not a shelf length: a same-length shelf
     /// replacement moves it.
     synced: Option<u64>,
     covered_ready_c: bool,
     /// The biography's focus lift ([`Self::bio_marked`]). Presentation, not logical state.
-    bio_lift: plx_ui::text_lift::TextLift,
+    bio_lift: ott_ui::text_lift::TextLift,
     /// Moves whenever the page derives something its sections read that the store's revision does
     /// not carry (a header remeasure). Derived, not logical state.
     layout_gen: u64,
@@ -541,7 +541,7 @@ impl Page {
             amb: PageGround::new(),
             amb_seeded: false,
             spin_ms: 0.0,
-            spin_phase: plx_machine::motion::Phase::default(),
+            spin_phase: ott_machine::motion::Phase::default(),
             name_c: CString::default(),
             life_parts: Vec::new(),
             shelf_count_c: [CString::default(), CString::default()],
@@ -551,16 +551,16 @@ impl Page {
             reach: Reach::default(),
             synced: None,
             covered_ready_c: false,
-            bio_lift: plx_ui::text_lift::TextLift::new(),
+            bio_lift: ott_ui::text_lift::TextLift::new(),
             layout_gen: 0,
         }
     }
 
     /// Claim this Bridge's Person owner for this identity through the addressed store effect.
     fn request_store<H: ContentLike + PersonLike>(&mut self, fx: &mut Effects<'_, H>) {
-        fx.push(plx_machine::machine::Fx::App(AppFx::Store(
-            plx_data::stores::StoreId::Person,
-            plx_data::stores::StoreCmd::Person(PersonCmd::Open {
+        fx.push(ott_machine::machine::Fx::App(AppFx::Store(
+            ott_data::stores::StoreId::Person,
+            ott_data::stores::StoreCmd::Person(PersonCmd::Open {
             sid: self.sid,
             key: self.key.clone(),
             guid: self.guid.clone(),
@@ -574,7 +574,7 @@ impl Page {
 
     fn person<'a, H: PersonLike>(&self, cx: &Cx<'a, H>) -> Option<&'a Person> {
         H::person(cx).current().filter(|p| {
-            plx_plex::plex::same_item((p.sid, p.key.as_str()), (self.sid, self.key.as_str()))
+            ott_plex::plex::same_item((p.sid, p.key.as_str()), (self.sid, self.key.as_str()))
         })
     }
 
@@ -646,7 +646,7 @@ impl Page {
         let Some(person) = self.person(cx) else {
             return;
         };
-        if self.locate(person, elem).is_some() || !plx_data::person::media_resolving(person, sid) {
+        if self.locate(person, elem).is_some() || !ott_data::person::media_resolving(person, sid) {
             self.return_pending = false;
         }
     }
@@ -661,7 +661,7 @@ impl Page {
         let id = self.cards.get(elem)?;
         for kind in 0..NSHELF {
             if let Some(col) = p.shelf(kind).iter().position(|m| {
-                plx_plex::plex::same_item((m.sid, m.rk.as_str()), (id.sid, id.rk.as_str()))
+                ott_plex::plex::same_item((m.sid, m.rk.as_str()), (id.sid, id.rk.as_str()))
             }) {
                 return Some(Located::Shelf(kind, col));
             }
@@ -670,13 +670,13 @@ impl Page {
     }
 
     #[cfg(test)]
-    fn shelf_key(&self, p: &Person, kind: usize, col: usize) -> plx_machine::machine::FocusKey<u32> {
+    fn shelf_key(&self, p: &Person, kind: usize, col: usize) -> ott_machine::machine::FocusKey<u32> {
         let elem = p
             .shelf(kind)
             .get(col)
             .and_then(|m| self.elem_for(m))
             .unwrap_or(HEADER_ELEM);
-        plx_machine::machine::FocusKey {
+        ott_machine::machine::FocusKey {
             entry: self.entry,
             elem,
         }
@@ -693,34 +693,34 @@ impl Page {
         // part now (design: "Born …" · birthplace · "Died …"), not glued onto Born with a comma —
         // it no longer depends on a birth date being known.
         self.life_parts = Vec::new();
-        let born = plx_ui::fmt::pretty_date(&p.born, 0);
+        let born = ott_ui::fmt::pretty_date(&p.born, 0);
         if !born.is_empty() {
-            self.life_parts.push(plx_platform::i18n::msg::browse_person_born(&born));
+            self.life_parts.push(ott_platform::i18n::msg::browse_person_born(&born));
         }
         if !p.birthplace.is_empty() {
             self.life_parts.push(p.birthplace.clone());
         }
-        let died = plx_ui::fmt::pretty_date(&p.died, 0);
+        let died = ott_ui::fmt::pretty_date(&p.died, 0);
         if !died.is_empty() {
-            self.life_parts.push(plx_platform::i18n::msg::browse_person_died(&died));
+            self.life_parts.push(ott_platform::i18n::msg::browse_person_died(&died));
         }
 
         for k in 0..NSHELF {
             self.shelf_count_c[k] = match p.total(k) {
                 0 => CString::default(),
-                n => CString::new(plx_platform::i18n::current().number(n as i64)).unwrap_or_default(),
+                n => CString::new(ott_platform::i18n::current().number(n as i64)).unwrap_or_default(),
             };
         }
-        self.entry_count_c = match plx_data::person::filmography_total(p) {
+        self.entry_count_c = match ott_data::person::filmography_total(p) {
             0 => CString::default(),
-            n => CString::new(plx_platform::i18n::current().number(n as i64)).unwrap_or_default(),
+            n => CString::new(ott_platform::i18n::current().number(n as i64)).unwrap_or_default(),
         };
     }
 
     fn remeasure_header(&mut self, p: &Person, measure: &dyn Measure) {
         self.refresh_runs(p, measure);
         self.header = header_flow(
-            plx_data::person::facts_pending(p),
+            ott_data::person::facts_pending(p),
             &p.bio,
             !p.roles.is_empty(),
             !self.life_parts.is_empty(),
@@ -740,7 +740,7 @@ impl Page {
 
     pub fn focused_item<'a, H: PersonLike>(
         &self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         cx: &Cx<'a, H>,
     ) -> Option<&'a PmsMovie> {
         let p = self.person(cx)?;
@@ -772,7 +772,7 @@ impl Page {
     /// disagree about where it sits.
     /// The Filmography entry: the shared linked-heading control, titled from the catalog.
     fn entry_heading(&self) -> LinkedHeading<'_> {
-        LinkedHeading::entry(plx_platform::i18n::msg::browse_person_filmography(), self.entry_count_c.to_str().unwrap_or(""))
+        LinkedHeading::entry(ott_platform::i18n::msg::browse_person_filmography(), self.entry_count_c.to_str().unwrap_or(""))
     }
 
     /// The Filmography pill's focus/hit rect; `section_y` is the screen y of the [`Sec::Entry`]
@@ -817,7 +817,7 @@ impl Page {
     /// The Tick work that follows the stack's: the skeleton clock and the biography's lift.
     fn post_tick<H: ContentLike + PersonLike>(&mut self, t: Tick, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         let Some(p) = self.person(cx) else { return };
-        if plx_data::person::facts_pending(p) || H::person(cx).loading() {
+        if ott_data::person::facts_pending(p) || H::person(cx).loading() {
             self.spin_ms = self.spin_phase.advance(t, &mut fx.present());
         }
         let cur = cx.focus.current.map(|k| k.elem);
@@ -834,7 +834,7 @@ impl Page {
             // `MORE` mark is drawn, and both read `bio_more` — which depends on this
             // header's own column width. A surface asked to re-derive it would be how the mark and
             // the sheet came to disagree about whether there is more to read.
-            fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Panel(
+            fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Panel(
                 crate::registry::ContentPanel::Bio,
             ))));
             fx.invalidate(Provenance::Input);
@@ -851,8 +851,8 @@ impl Page {
     /// tracks_available` is the precedent and the reason.
     /// The scenario has no frame capability; it reads the header's last measured answer and
     /// waits for the next measure after a store invalidation, just as the painted header does.
-    pub fn bio_available(&self, view: plx_data::person::PersonView<'_>) -> bool {
-        view.current().is_some_and(|person| plx_plex::plex::same_item(
+    pub fn bio_available(&self, view: ott_data::person::PersonView<'_>) -> bool {
+        view.current().is_some_and(|person| ott_plex::plex::same_item(
             (person.sid, person.key.as_str()), (self.sid, self.key.as_str())))
             && self.bio_more()
     }
@@ -877,7 +877,7 @@ impl Page {
             return;
         };
         if has_entry(p) {
-            fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+            fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                 ContentReq::Present(ContentArg::Filmography {
                     sid: self.sid,
                     key: self.key.clone(),
@@ -890,7 +890,7 @@ impl Page {
     fn open_card<H: ContentLike + PersonLike>(&self, elem: u32, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         let item = self.person(cx).and_then(|p| self.focused_movie_in(p, Some(elem)));
         if let Some(m) = item {
-            fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+            fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                 ContentReq::Push(ContentArg::Detail {
                     sid: m.sid,
                     rk: m.rk.clone(),
@@ -901,11 +901,11 @@ impl Page {
 
     // ---- draw ----
 
-    fn draw_header(&self, p: Painter, person: &Person, focus_elem: Option<u32>, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_header(&self, p: Painter, person: &Person, focus_elem: Option<u32>, measure: &dyn ott_machine::machine::Measure) {
         let flow = self.header;
         let d = flow.exp_d;
         let portrait = Rect::new(MARGIN_X, flow.portrait_y, d, d);
-        plx_ui::widgets::card(
+        ott_ui::widgets::card(
             p,
             portrait,
             Art::Person {
@@ -922,7 +922,7 @@ impl Page {
         let col_x_ = col_x(d);
         let truncated = self.bio_more();
         let marked = self.bio_marked(focus_elem);
-        let pending = plx_data::person::facts_pending(person);
+        let pending = ott_data::person::facts_pending(person);
         // The bio block (plate, shadow and text) is drawn FIRST so its plate sits under the name,
         // roles and life lines above it, as the old fixed highlight did. A resting bio never
         // measures for a plate: the lift block is skipped until the lift has a factor.
@@ -943,12 +943,12 @@ impl Page {
                     BIO_W + 2.0 * HL_PAD_X,
                     ink + 2.0 * HL_PAD_Y,
                 );
-                plx_ui::text_lift::draw_focused(
+                ott_ui::text_lift::draw_focused(
                     p,
                     plate,
-                    plx_ui::widgets::TEXT_BLOCK_HL_RAD,
+                    ott_ui::widgets::TEXT_BLOCK_HL_RAD,
                     &self.bio_lift,
-                    plx_ui::text_lift::CENTRE,
+                    ott_ui::text_lift::CENTRE,
                     draw_bio,
                 );
             } else {
@@ -959,13 +959,13 @@ impl Page {
         Label::new(
             self.name_c.as_ptr(),
             theme::size::DISPLAY,
-            plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
         )
         .bold()
         .v(VAlign::CapTop)
         .draw(p, Rect::new(col_x_, flow.name_y, 0.0, 0.0));
 
-        let phase = plx_ui::widgets::skeleton_phase(self.spin_ms as u32);
+        let phase = ott_ui::widgets::skeleton_phase(self.spin_ms as u32);
         // Roles and life-facts both draw through `widgets::dotted_run` — words in
         // `TEXT_SECONDARY`, the `·` in `TEXT_SEPARATOR` — rather than one pre-joined `Label`, so
         // the dot can carry its own ink (design: "Actor · Writer · Producer",
@@ -978,17 +978,17 @@ impl Page {
             let Some(y) = y else { continue };
             if pending {
                 let h = measure.cap_h(sz);
-                plx_ui::widgets::skeleton_bar(p, Rect::new(col_x_, y, BIO_W * w, h), phase);
+                ott_ui::widgets::skeleton_bar(p, Rect::new(col_x_, y, BIO_W * w, h), phase);
             } else {
                 let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
-                let (cap_top, _) = plx_ui::typography::text_cap_band(sz, 0);
-                plx_ui::widgets::dotted_run(
+                let (cap_top, _) = ott_ui::typography::text_cap_band(sz, 0);
+                ott_ui::widgets::dotted_run(
                     p,
                     &refs,
                     col_x_,
                     y - cap_top,
                     sz,
-                    plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+                    ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
                     theme::space::XS,
                 );
             }
@@ -998,7 +998,7 @@ impl Page {
                 let h = measure.cap_h(theme::size::BODY);
                 for (i, w) in [1.0, 1.0, 0.58].into_iter().enumerate() {
                     let ly = by + i as f32 * BIO_LEAD;
-                    plx_ui::widgets::skeleton_bar(p, Rect::new(col_x_, ly, BIO_W * w, h), phase);
+                    ott_ui::widgets::skeleton_bar(p, Rect::new(col_x_, ly, BIO_W * w, h), phase);
                 }
             }
         }
@@ -1013,8 +1013,8 @@ impl Page {
 
     /// Shelf `kind`'s heading and count, drawn in the shelf block's own space (`lift` is how far
     /// the focused tile makes it rise); the tiles are the stack's.
-    fn draw_shelf_heading(&self, p: Painter, kind: usize, lift: f32, measure: &dyn plx_machine::machine::Measure) {
-        plx_ui::cards::draw_heading_c(
+    fn draw_shelf_heading(&self, p: Painter, kind: usize, lift: f32, measure: &dyn ott_machine::machine::Measure) {
+        ott_ui::cards::draw_heading_c(
             p,
             shelf_title()[kind],
             &self.shelf_count_c[kind],
@@ -1033,8 +1033,8 @@ impl Page {
         }
         let band = Rect::new(0.0, y, SCR_W, CARD_H);
         if !person.landed {
-            let phase = plx_ui::widgets::skeleton_phase(self.spin_ms as u32);
-            plx_ui::widgets::skeleton_bar(
+            let phase = ott_ui::widgets::skeleton_phase(self.spin_ms as u32);
+            ott_ui::widgets::skeleton_bar(
                 p,
                 Rect::new(MARGIN_X, y + TITLE_DY - 32.0, 214.0, 32.0),
                 phase,
@@ -1042,7 +1042,7 @@ impl Page {
             let cy = y + TITLE_DY + CARD_DY;
             for i in 0..5 {
                 let cx_ = MARGIN_X + i as f32 * (CARD_W + GAP);
-                plx_ui::widgets::skeleton_sheet(
+                ott_ui::widgets::skeleton_sheet(
                     p,
                     Rect::new(cx_, cy, CARD_W, CARD_H),
                     theme::CARD_RING_RAD,
@@ -1053,7 +1053,7 @@ impl Page {
         }
         StatusOverlay::new(
             band,
-            plx_platform::i18n::msg::browse_person_empty_c(),
+            ott_platform::i18n::msg::browse_person_empty_c(),
             StatusKind::Empty,
         )
         .draw(env, p);
@@ -1062,7 +1062,7 @@ impl Page {
 }
 
 /// Shelves, in flow order. Kind 0 = Movies, 1 = Shows.
-fn shelf_title() -> [&'static std::ffi::CStr; NSHELF] { [plx_platform::i18n::msg::browse_kind_movies_c(), plx_platform::i18n::msg::browse_kind_shows_c()] }
+fn shelf_title() -> [&'static std::ffi::CStr; NSHELF] { [ott_platform::i18n::msg::browse_kind_movies_c(), ott_platform::i18n::msg::browse_kind_shows_c()] }
 
 // -------------------------------------------------------------------------------------------
 // the sections / Machine / Screen
@@ -1090,7 +1090,7 @@ impl<H: ContentLike + PersonLike> StackPage<H> for Page {
         let Some(card) = self.card_for_elem(*want) else { return false };
         match self.person(cx) {
             None => true,
-            Some(p) => plx_data::person::media_resolving(p, card.sid),
+            Some(p) => ott_data::person::media_resolving(p, card.sid),
         }
     }
 
@@ -1126,7 +1126,7 @@ impl<H: ContentLike + PersonLike> StackPage<H> for Page {
     }
 
     /// Every filmography shelf is a row of posters: they follow the Under posters setting.
-    fn caption_policy(&self, k: Sec) -> Option<plx_ui::caption_policy::CaptionPolicy> {
+    fn caption_policy(&self, k: Sec) -> Option<ott_ui::caption_policy::CaptionPolicy> {
         matches!(k, Sec::Shelf(_)).then(crate::registry::captions::policy)
     }
 
@@ -1146,7 +1146,7 @@ impl<H: ContentLike + PersonLike> StackPage<H> for Page {
     }
 
     fn card_has_menu(&self, cx: &Cx<'_, H>, _k: Sec, elem: &u32) -> bool {
-        let key = plx_machine::machine::FocusKey { entry: self.entry, elem: *elem };
+        let key = ott_machine::machine::FocusKey { entry: self.entry, elem: *elem };
         self.focused_item(Some(key), cx).is_some_and(crate::registry::item_has_menu)
     }
 
@@ -1192,7 +1192,7 @@ impl<H: ContentLike + PersonLike> StackPage<H> for Page {
                 // the focused band is never culled, as the column's own cull has it
                 let top = r.y + HEADER_TOP;
                 let held = matches!(cur.and_then(|e| self.locate(person, e)), Some(Located::Header | Located::Entry));
-                if held || plx_ui::on_axis(top, self.header.exp_h, SCR_H, 0.0) {
+                if held || ott_ui::on_axis(top, self.header.exp_h, SCR_H, 0.0) {
                     self.draw_header(p.translate(0.0, top), person, cur, f.measure);
                 }
             }
@@ -1202,18 +1202,18 @@ impl<H: ContentLike + PersonLike> StackPage<H> for Page {
     }
 }
 
-plx_ui::focusable_via_view!(PersonScreen, H: [ContentLike + PersonLike], view);
+ott_ui::focusable_via_view!(PersonScreen, H: [ContentLike + PersonLike], view);
 
 impl PersonScreen {
     pub fn focused_item<'a, H: PersonLike>(
         &self,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         cx: &Cx<'a, H>,
     ) -> Option<&'a PmsMovie> {
         self.page.focused_item(focus, cx)
     }
 
-    pub fn bio_available(&self, view: plx_data::person::PersonView<'_>) -> bool {
+    pub fn bio_available(&self, view: ott_data::person::PersonView<'_>) -> bool {
         self.page.bio_available(view)
     }
 }
@@ -1225,7 +1225,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
         let mut live = false;
         match ev {
             ScreenEvent::Tick(t) => live = self.page.pre_tick(t.dt(), cx),
-            ScreenEvent::StoreChanged(ord, _) if *ord == plx_data::stores::StoreId::Person.ord() => {
+            ScreenEvent::StoreChanged(ord, _) if *ord == ott_data::stores::StoreId::Person.ord() => {
                 self.page.header_dirty = true;
                 self.page.refresh_store_cache(cx);
             }
@@ -1296,7 +1296,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
             }
             ScreenEvent::PressHold(_) => {
                 if let Some(CardEvent::Hold(_)) = card {
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                         ContentReq::ItemMenu,
                     )));
                     return Handled::Yes;
@@ -1316,7 +1316,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
                     self.page.return_pending = false;
                 }
                 if *key == Key::Back {
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Content(
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Content(
                         ContentReq::Back,
                     )));
                     return Handled::Yes;
@@ -1336,7 +1336,7 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
             }) => {
                 Handled::No
             }
-            ScreenEvent::StoreChanged(ord, _) if *ord == plx_data::stores::StoreId::Person.ord() => {
+            ScreenEvent::StoreChanged(ord, _) if *ord == ott_data::stores::StoreId::Person.ord() => {
                 self.page.settle_return_pending(cx);
                 Handled::Yes
             }
@@ -1345,9 +1345,9 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
                 // though §3.4 delivers this arm twice and the queued command has not run yet.
                 if self.page.person(cx).is_some() && !self.teardown_closed {
                     self.teardown_closed = true;
-                    fx.push(plx_machine::machine::Fx::App(AppFx::Store(
-                        plx_data::stores::StoreId::Person,
-                        plx_data::stores::StoreCmd::Person(PersonCmd::Close),
+                    fx.push(ott_machine::machine::Fx::App(AppFx::Store(
+                        ott_data::stores::StoreId::Person,
+                        ott_data::stores::StoreCmd::Person(PersonCmd::Close),
                     )));
                 }
                 Handled::Yes
@@ -1358,12 +1358,12 @@ impl<H: ContentLike + PersonLike> Machine<H> for PersonScreen {
 }
 
 impl<H: ContentLike + PersonLike> Screen<H> for PersonScreen {
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<FocusedCard<'a>> {
         let item = self.focused_item(focus, cx)?;
         let placed = focus.zip(at).and_then(|(key, at)| Focusable::<H>::place(self, &key.elem, cx, at));
         Some(FocusedCard::new(item, placed))
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         self.stack.view(&self.page).redraw_focused(f, focus);
     }
     fn glides(&self) -> bool { true }
@@ -1378,7 +1378,7 @@ impl<H: ContentLike + PersonLike> Screen<H> for PersonScreen {
     fn crumb(&self, _cx: &Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _b: &mut plx_ui::frame::Budget, _cx: &Cx<'_, H>) {}
+    fn prepare(&mut self, _b: &mut ott_ui::frame::Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         if self.page.person(f.cx).is_none() {
@@ -1426,7 +1426,7 @@ impl<H: ContentLike + PersonLike> Screen<H> for PersonScreen {
             link(Sec::Shelf(pair[1]), Dir::Up, Sec::Shelf(pair[0]));
         }
     }
-    fn memory_at(&self, _focus: Option<plx_machine::machine::FocusKey<u32>>) -> PageMemory {
+    fn memory_at(&self, _focus: Option<ott_machine::machine::FocusKey<u32>>) -> PageMemory {
         PageMemory::Person(self.page.memory())
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
@@ -1440,11 +1440,11 @@ impl<H: ContentLike + PersonLike> Screen<H> for PersonScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_ui::cards as ui_cards;
-    use plx_ui::cards::StackMemory;
-    use plx_ui::screen::Step;
-    use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_ui::cards as ui_cards;
+    use ott_ui::cards::StackMemory;
+    use ott_ui::screen::Step;
+    use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
 
     struct PersonHost;
 
@@ -1453,13 +1453,13 @@ mod tests {
         type Fx = AppFx;
         type Msg = super::super::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = plx_data::person::PersonView<'a>;
+        type Views<'a> = ott_data::person::PersonView<'a>;
         type Init = super::super::family::NoInit;
         type Memory = PageMemory;
     }
 
     impl PersonLike for PersonHost {
-        fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a> { cx.views }
+        fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a> { cx.views }
     }
 
     fn item(rk: &str) -> PmsMovie {
@@ -1474,7 +1474,7 @@ mod tests {
         }
     }
 
-    fn cx<'a>(m: &'a dyn Measure, person: plx_data::person::PersonView<'a>) -> Cx<'a, PersonHost> {
+    fn cx<'a>(m: &'a dyn Measure, person: ott_data::person::PersonView<'a>) -> Cx<'a, PersonHost> {
         Cx {
             views: person,
             tick: Tick::default(),
@@ -1485,7 +1485,7 @@ mod tests {
         }
     }
 
-    fn cx_at<'a>(m: &'a FixtureMeasure, person: plx_data::person::PersonView<'a>, focus: plx_machine::machine::FocusKey<u32>) -> Cx<'a, PersonHost> {
+    fn cx_at<'a>(m: &'a FixtureMeasure, person: ott_data::person::PersonView<'a>, focus: ott_machine::machine::FocusKey<u32>) -> Cx<'a, PersonHost> {
         Cx {
             focus: FocusRead {
                 current: Some(focus),
@@ -1498,9 +1498,9 @@ mod tests {
     /// seeds the shelves the way a landing does — `install_for_test` ALSO settles `credited =
     /// true`, which is why every test below that wants a genuinely PENDING entry row reasons about
     /// [`entry_reachable_of`] directly instead (see that function's own doc for why no test seam
-    /// can force `credited` back to `false` on a live `Person` from outside `plx_data::person`).
-    fn seed(movies: usize, shows: usize) -> (plx_data::stores::person::PersonStore, PersonScreen) {
-        let mut store = plx_data::stores::person::PersonStore::default();
+    /// can force `credited` back to `false` on a live `Person` from outside `ott_data::person`).
+    fn seed(movies: usize, shows: usize) -> (ott_data::stores::person::PersonStore, PersonScreen) {
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open {
             sid: ServerId::UNSET,
             key: "161".into(),
@@ -1525,24 +1525,24 @@ mod tests {
         (store, s)
     }
 
-    fn focus_of(s: &PersonScreen, store: &plx_data::stores::person::PersonStore, kind: usize, col: usize) -> plx_machine::machine::FocusKey<u32> {
+    fn focus_of(s: &PersonScreen, store: &ott_data::stores::person::PersonStore, kind: usize, col: usize) -> ott_machine::machine::FocusKey<u32> {
         s.page.shelf_key(store.view().current().unwrap(), kind, col)
     }
 
     /// Feed `ev` to the screen with the engine focus on `focus`.
     fn feed(
         s: &mut PersonScreen,
-        store: &plx_data::stores::person::PersonStore,
+        store: &ott_data::stores::person::PersonStore,
         m: &dyn Measure,
-        focus: Option<plx_machine::machine::FocusKey<u32>>,
+        focus: Option<ott_machine::machine::FocusKey<u32>>,
         ev: ScreenEvent<PersonHost>,
     ) {
-        let mut present = plx_machine::present::Present::new();
-        let mut buf: Vec<plx_machine::machine::Stamped<PersonHost>> = Vec::new();
+        let mut present = ott_machine::present::Present::new();
+        let mut buf: Vec<ott_machine::machine::Stamped<PersonHost>> = Vec::new();
         let cxv = Cx { focus: FocusRead { current: focus, ..Default::default() }, ..cx(m, store.view()) };
         let mut fx = Effects::new(
             &mut buf,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(s, &ev, &cxv, &mut fx);
@@ -1550,7 +1550,7 @@ mod tests {
 
     /// Let the stack lay its sections out over what the page now holds (the stack lays out on the
     /// first event it sees, and again on the next one after the page's content moved).
-    fn lay(s: &mut PersonScreen, store: &plx_data::stores::person::PersonStore, m: &dyn Measure) {
+    fn lay(s: &mut PersonScreen, store: &ott_data::stores::person::PersonStore, m: &dyn Measure) {
         feed(s, store, m, None, ScreenEvent::Cover);
     }
 
@@ -1558,8 +1558,8 @@ mod tests {
     /// to its settled pop and the page has scrolled to its target.
     fn settle_shelves(
         s: &mut PersonScreen,
-        store: &plx_data::stores::person::PersonStore,
-        focus: plx_machine::machine::FocusKey<u32>,
+        store: &ott_data::stores::person::PersonStore,
+        focus: ott_machine::machine::FocusKey<u32>,
         frames: u32,
     ) {
         for _ in 0..frames {
@@ -1582,13 +1582,13 @@ mod tests {
     /// not a second time this run.
     #[test]
     fn the_hold_hint_stands_on_a_resting_shelf_card_once_per_install() {
-        let _g = plx_base::testlock::serial();
-        plx_ui::hold_hint::reset_learned_for_test();
-        plx_ui::hold_hint::reset_shown_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_ui::hold_hint::reset_learned_for_test();
+        ott_ui::hold_hint::reset_shown_for_test();
         let (store, mut s) = seed(6, 0);
         let card = focus_of(&s, &store, 0, 1);
         let mut ms = 100;
-        let mut rest = |s: &mut PersonScreen, focus: plx_machine::machine::FocusKey<u32>, secs: f32| {
+        let mut rest = |s: &mut PersonScreen, focus: ott_machine::machine::FocusKey<u32>, secs: f32| {
             for _ in 0..(secs * 60.0) as u32 {
                 ms += 17;
                 feed(s, &store, &FixtureMeasure, Some(focus), ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
@@ -1597,39 +1597,39 @@ mod tests {
         rest(&mut s, card, 1.2);
         assert!(!s.stack.hint_visible(), "not before the dwell");
         // negatives first: a stand spends the run's latch and would make them vacuous
-        rest(&mut s, plx_machine::machine::FocusKey { entry: EntryId(900), elem: 0 }, 4.0);
-        assert!(!s.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
-        rest(&mut s, plx_machine::machine::FocusKey { entry: EntryId(0), elem: ENTRY_ELEM }, 4.0);
-        assert!(!s.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never on the Filmography pill");
+        rest(&mut s, ott_machine::machine::FocusKey { entry: EntryId(900), elem: 0 }, 4.0);
+        assert!(!s.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
+        rest(&mut s, ott_machine::machine::FocusKey { entry: EntryId(0), elem: ENTRY_ELEM }, 4.0);
+        assert!(!s.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never on the Filmography pill");
         rest(&mut s, card, 3.6);
         assert!(s.stack.hint_visible(), "after the dwell, on a settled card");
-        rest(&mut s, plx_machine::machine::FocusKey { entry: EntryId(900), elem: 0 }, 1.0);
+        rest(&mut s, ott_machine::machine::FocusKey { entry: EntryId(900), elem: 0 }, 1.0);
         assert!(!s.stack.hint_visible(), "a menu taking focus hides it");
         rest(&mut s, card, 4.0);
         assert!(!s.stack.hint_visible(), "and not a second time on a Person page this run");
     }
 
     /// The Filmography pill's focus/hit rect where the page now has it.
-    fn entry_rect_of(s: &PersonScreen, store: &plx_data::stores::person::PersonStore, m: &dyn Measure) -> Rect {
+    fn entry_rect_of(s: &PersonScreen, store: &ott_data::stores::person::PersonStore, m: &dyn Measure) -> Rect {
         Focusable::<PersonHost>::place(s, &ENTRY_ELEM, &cx(m, store.view()), At::Drawn).unwrap().rect
     }
 
     #[test]
     #[cfg(feature = "devtriggers")]
     fn populated_person_geometry_uses_recorded_metrics() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Armed in a private trigger root: the shared runtime root is the bare `/tmp` on a host test
         // run, so the old `assert!(!path.exists(), "needs an isolated runtime root")` was only as
         // true as the other processes on the machine were quiet.
-        let (mut store, mut s) = plx_base::devtrig::with_private_triggers(|| {
-            let path = plx_base::devtrig::path("personbio");
+        let (mut store, mut s) = ott_base::devtrig::with_private_triggers(|| {
+            let path = ott_base::devtrig::path("personbio");
             std::fs::write(&path, "A populated biography whose words must pass through the recorded measurement capability. ".repeat(60)).unwrap();
             let (mut store, s) = seed(3, 2);
             store.install_credits_for_test(&[("Actor", 9)]);
             (store, s)
         });
         assert!(!store.view().current().unwrap().bio.is_empty());
-        plx_ui::rec::assert_measured_geometry(|measure| {
+        ott_ui::rec::assert_measured_geometry(|measure| {
             s.page.remeasure_header(store.view().current().unwrap(), measure);
             lay(&mut s, &store, measure);
             let context = cx(measure, store.view());
@@ -1660,8 +1660,8 @@ mod tests {
     /// drives it through the real `Machine::step` `Tick` path.
     #[test]
     fn the_header_skeleton_spinner_reports_motion_while_facts_are_pending() {
-        let _serial = plx_base::testlock::serial();
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let _serial = ott_base::testlock::serial();
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open {
             sid: ServerId::UNSET, key: "161".into(),
             guid: "5d77682aeb5d26001f1de4b0".into(), name: "Idina Menzel".into(),
@@ -1677,18 +1677,18 @@ mod tests {
         );
         let p = store.view().current().expect("Open seeds a pending Person synchronously");
         assert!(
-            plx_data::person::facts_pending(p),
+            ott_data::person::facts_pending(p),
             "a fresh mount must start pending, or this test is not exercising the skeleton clock"
         );
         let m = FixtureMeasure;
         let cxv = cx(&m, store.view());
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let _ = present.take(0);
-        let mut buf: Vec<plx_machine::machine::Stamped<PersonHost>> = Vec::new();
+        let mut buf: Vec<ott_machine::machine::Stamped<PersonHost>> = Vec::new();
         for ms in [16, 32, 48] {
             let mut fx = Effects::new(
                 &mut buf,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
                 &mut present,
             );
             let ev = ScreenEvent::Tick(Tick { ms, dt_us: 16_667 });
@@ -1707,35 +1707,35 @@ mod tests {
             EntryId(0), ServerId::from_raw(2), "161".into(), "person-guid".into(),
             "Person Name".into(), "thumb".into());
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         {
-            let context = cx(&measure, plx_data::person::PersonView::default());
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(
-                plx_machine::machine::InstanceId(0)), &mut present);
+            let context = cx(&measure, ott_data::person::PersonView::default());
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(
+                ott_machine::machine::InstanceId(0)), &mut present);
             Machine::<PersonHost>::step(
                 &mut screen, &ScreenEvent::Enter(Enter::Restored), &context, &mut fx);
         }
         assert!(matches!(&out[0].fx,
-            plx_machine::machine::Fx::App(AppFx::Store(plx_data::stores::StoreId::Person,
-                plx_data::stores::StoreCmd::Person(PersonCmd::Open { sid, key, guid, name, thumb })))
+            ott_machine::machine::Fx::App(AppFx::Store(ott_data::stores::StoreId::Person,
+                ott_data::stores::StoreCmd::Person(PersonCmd::Open { sid, key, guid, name, thumb })))
                 if *sid == ServerId::from_raw(2) && key == "161" && guid == "person-guid"
                     && name == "Person Name" && thumb == "thumb"));
 
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: ServerId::from_raw(2), key: "161".into(),
             guid: "person-guid".into(), name: "Person Name".into(), thumb: "thumb".into() });
         out.clear();
         {
             let context = cx(&measure, store.view());
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(
-                plx_machine::machine::InstanceId(0)), &mut present);
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(
+                ott_machine::machine::InstanceId(0)), &mut present);
             Machine::<PersonHost>::step(
                 &mut screen, &ScreenEvent::WillLeave(Leave::ForGood), &context, &mut fx);
         }
         assert!(matches!(&out[0].fx,
-            plx_machine::machine::Fx::App(AppFx::Store(plx_data::stores::StoreId::Person,
-                plx_data::stores::StoreCmd::Person(PersonCmd::Close)))));
+            ott_machine::machine::Fx::App(AppFx::Store(ott_data::stores::StoreId::Person,
+                ott_data::stores::StoreCmd::Person(PersonCmd::Close)))));
         assert!(store.view().current().is_some(),
             "the screen emits; only the addressed Bridge is allowed to apply the command");
     }
@@ -1751,15 +1751,15 @@ mod tests {
             EntryId(0), ServerId::from_raw(2), "161".into(), "person-guid".into(),
             "Person Name".into(), "thumb".into());
         let measure = FixtureMeasure;
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: ServerId::from_raw(2), key: "161".into(),
             guid: "person-guid".into(), name: "Person Name".into(), thumb: "thumb".into() });
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let context = cx(&measure, store.view());
         {
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(
-                plx_machine::machine::InstanceId(0)), &mut present);
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(
+                ott_machine::machine::InstanceId(0)), &mut present);
             Machine::<PersonHost>::step(
                 &mut screen, &ScreenEvent::WillLeave(Leave::ForGood), &context, &mut fx);
             // The queued Close has not been applied to `store` yet — it is still populated when
@@ -1768,8 +1768,8 @@ mod tests {
                 &mut screen, &ScreenEvent::Unmount, &context, &mut fx);
         }
         let closes = out.iter().filter(|s| matches!(&s.fx,
-            plx_machine::machine::Fx::App(AppFx::Store(plx_data::stores::StoreId::Person,
-                plx_data::stores::StoreCmd::Person(PersonCmd::Close))))).count();
+            ott_machine::machine::Fx::App(AppFx::Store(ott_data::stores::StoreId::Person,
+                ott_data::stores::StoreCmd::Person(PersonCmd::Close))))).count();
         assert_eq!(closes, 1,
             "WillLeave(ForGood) then Unmount must close the Person store exactly once, not twice");
     }
@@ -1782,21 +1782,21 @@ mod tests {
             EntryId(0), ServerId::from_raw(2), "161".into(), "person-guid".into(),
             "Person Name".into(), "thumb".into());
         let measure = FixtureMeasure;
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: ServerId::from_raw(2), key: "161".into(),
             guid: "person-guid".into(), name: "Person Name".into(), thumb: "thumb".into() });
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let context = cx(&measure, store.view());
         {
-            let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Instance(
-                plx_machine::machine::InstanceId(0)), &mut present);
+            let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Instance(
+                ott_machine::machine::InstanceId(0)), &mut present);
             Machine::<PersonHost>::step(
                 &mut screen, &ScreenEvent::Unmount, &context, &mut fx);
         }
         let closes = out.iter().filter(|s| matches!(&s.fx,
-            plx_machine::machine::Fx::App(AppFx::Store(plx_data::stores::StoreId::Person,
-                plx_data::stores::StoreCmd::Person(PersonCmd::Close))))).count();
+            ott_machine::machine::Fx::App(AppFx::Store(ott_data::stores::StoreId::Person,
+                ott_data::stores::StoreCmd::Person(PersonCmd::Close))))).count();
         assert_eq!(closes, 1, "a bare Unmount must close the Person store exactly once");
     }
 
@@ -1817,7 +1817,7 @@ mod tests {
     /// focus to the first present shelf — `clamp_focus`'s `p.credited || p.guid.is_empty()` gate.
     #[test]
     fn the_entry_group_releases_once_credits_settle_with_nothing_found() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(1, 0);
         let p = store.view().current().unwrap();
         assert!(!has_entry(p), "no credits were installed");
@@ -1826,7 +1826,7 @@ mod tests {
             "credited=true (install_for_test) with zero total: settled and empty"
         );
         let m = FixtureMeasure;
-        let want = plx_machine::machine::FocusKey {
+        let want = ott_machine::machine::FocusKey {
             entry: EntryId(0),
             elem: ENTRY_ELEM,
         };
@@ -1845,16 +1845,16 @@ mod tests {
     /// should ever navigate to.
     #[test]
     fn focused_movie_answers_only_for_a_shelf_row() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 0);
         assert!(s
-            .focused_item(Some(plx_machine::machine::FocusKey {
+            .focused_item(Some(ott_machine::machine::FocusKey {
                 entry: s.page.entry,
                 elem: HEADER_ELEM
             }), &cx(&FixtureMeasure, store.view()))
             .is_none());
         assert!(s
-            .focused_item(Some(plx_machine::machine::FocusKey {
+            .focused_item(Some(ott_machine::machine::FocusKey {
                 entry: s.page.entry,
                 elem: ENTRY_ELEM
             }), &cx(&FixtureMeasure, store.view()))
@@ -1878,7 +1878,7 @@ mod tests {
     /// order `reconcile` must keep (module doc's worked trace).
     #[test]
     fn reconcile_reseats_by_identity_before_falling_back_to_index_clamp() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(4, 0);
         let want = focus_of(&s, &store, 0, 2);
         // the row is rebuilt with two items inserted ahead — "m2" is now at index 4
@@ -1910,7 +1910,7 @@ mod tests {
     /// shelf, never leaving it pointed at a kind with nothing in it.
     #[test]
     fn a_vanished_shelf_kind_falls_back_to_the_other_present_shelf() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 3);
         let want = focus_of(&s, &store, 1, 2);
         store.install_for_test(vec![item("m0")], Vec::new()); // shows vanished
@@ -1933,7 +1933,7 @@ mod tests {
     /// here fixes both at once.
     #[test]
     fn the_entry_pill_sits_in_the_text_column_not_under_the_portrait() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(1, 0);
         store.install_credits_for_test(&[("Actor", 3)]);
         let m = FixtureMeasure;
@@ -1984,9 +1984,9 @@ mod tests {
         let measure = FixtureMeasure;
         let flow = header_flow(false, "A short biography.", true, false, true, &measure);
         let mut labels = Vec::new();
-        for preference in plx_platform::i18n::SHIPPED {
-            let locale = plx_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
-            labels.push(plx_platform::i18n::msg::browse_person_filmography_in(&locale).to_owned());
+        for preference in ott_platform::i18n::SHIPPED {
+            let locale = ott_platform::i18n::LocaleContext::resolve(preference, None, None, None, None);
+            labels.push(ott_platform::i18n::msg::browse_person_filmography_in(&locale).to_owned());
         }
         labels.push("[!! Fïlmöögrááphy !!]".to_owned());
         for label in &labels {
@@ -2005,10 +2005,10 @@ mod tests {
     /// that stale rectangle: the live, scrolled entry geometry must leave the click with the tile.
     #[test]
     fn a_scrolled_filmography_stop_does_not_steal_the_first_shelf_tile() {
-        use plx_ui::hit::{HitMap, PointerKind};
-        use plx_ui::screen::DrawFrame;
+        use ott_ui::hit::{HitMap, PointerKind};
+        use ott_ui::screen::DrawFrame;
 
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 0);
         store.install_credits_for_test(&[("Actor", 3)]);
         let measure = FixtureMeasure;
@@ -2034,7 +2034,7 @@ mod tests {
         assert!(stale_overlap.w > 0.0 && stale_overlap.h > 0.0,
             "the fixture must reproduce the stale pill/tile overlap");
         let (x, y) = (stale_overlap.cx(), stale_overlap.cy());
-        let mut frame = DrawFrame::new(&context, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&context, ott_ui::Painter::root());
         page_stops(&s, &mut frame);
         let mut hit = HitMap::new();
         hit.fill(frame.into_stops());
@@ -2046,7 +2046,7 @@ mod tests {
         let past = s.stack.scroll() + entry.y + entry.h + 1.0;
         jump_to(&mut s, past);
         let context = cx(&measure, store.view());
-        let mut frame = DrawFrame::new(&context, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&context, ott_ui::Painter::root());
         page_stops(&s, &mut frame);
         assert!(frame.stops().iter().all(|stop| stop.key.elem != ENTRY_ELEM),
             "an entry wholly above the viewport registers no pointer stop");
@@ -2089,7 +2089,7 @@ mod tests {
     /// `bio.truncates(BIO_W)` from the last remeasure, and it takes no measure capability at all.
     #[test]
     fn the_more_gate_reads_the_header_measure_not_a_fresh_wrap() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(1, 0);
         let m = FixtureMeasure;
         let long = "A biography far longer than the header's three lines can hold. ".repeat(40);
@@ -2130,22 +2130,22 @@ mod tests {
     /// the (nonexistent) catalog focus — `focused_movie` must answer `None` throughout.
     #[test]
     fn a_page_with_no_shelves_answers_no_focused_movie_anywhere() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, s) = seed(0, 0);
         assert!(s
-            .focused_item(Some(plx_machine::machine::FocusKey {
+            .focused_item(Some(ott_machine::machine::FocusKey {
                 entry: s.page.entry,
                 elem: HEADER_ELEM
             }), &cx(&FixtureMeasure, store.view()))
             .is_none());
         assert!(s
-            .focused_item(Some(plx_machine::machine::FocusKey {
+            .focused_item(Some(ott_machine::machine::FocusKey {
                 entry: s.page.entry,
                 elem: ENTRY_ELEM
             }), &cx(&FixtureMeasure, store.view()))
             .is_none());
         assert!(s
-            .focused_item(Some(plx_machine::machine::FocusKey {
+            .focused_item(Some(ott_machine::machine::FocusKey {
                 entry: s.page.entry,
                 elem: FIRST_CARD_ELEM
             }), &cx(&FixtureMeasure, store.view()))
@@ -2157,19 +2157,19 @@ mod tests {
     /// `PressCommit` leaves immediately through the content contract; there is no pending latch.
     #[test]
     fn press_commit_on_a_card_pushes_detail_as_an_effect() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 0);
         let m = FixtureMeasure;
         let cxv = cx(&m, store.view());
-        let mut present = plx_machine::present::Present::new();
-        let mut buf: Vec<plx_machine::machine::Stamped<PersonHost>> = Vec::new();
+        let mut present = ott_machine::present::Present::new();
+        let mut buf: Vec<ott_machine::machine::Stamped<PersonHost>> = Vec::new();
         {
             let mut fx = Effects::new(
                 &mut buf,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
                 &mut present,
             );
-            Machine::<PersonHost>::step(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &cxv, &mut fx);
+            Machine::<PersonHost>::step(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &cxv, &mut fx);
         }
         assert!(buf.is_empty(), "no focus means no navigation effect");
         // Feed the identical `Cx` shape but with focus parked on the first movie tile.
@@ -2186,14 +2186,14 @@ mod tests {
         {
             let mut fx = Effects::new(
                 &mut buf,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
                 &mut present,
             );
-            Machine::<PersonHost>::step(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &cxv2, &mut fx);
+            Machine::<PersonHost>::step(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &cxv2, &mut fx);
         }
         assert!(buf.iter().any(|st| matches!(
             &st.fx,
-            plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(ContentArg::Detail { sid, rk })))
+            ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(ContentArg::Detail { sid, rk })))
                 if *sid == ServerId::UNSET && rk == "m0"
         )));
         store.run(PersonCmd::Close);
@@ -2204,19 +2204,19 @@ mod tests {
     /// must not.
     #[test]
     fn focus_moved_marks_the_header_only_on_an_explicit_arrival() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(1, 0);
-        let header_key = plx_machine::machine::FocusKey {
+        let header_key = ott_machine::machine::FocusKey {
             entry: EntryId(0),
             elem: HEADER_ELEM,
         };
         let m = FixtureMeasure;
         let cxv = cx(&m, store.view());
-        let mut present = plx_machine::present::Present::new();
-        let mut buf: Vec<plx_machine::machine::Stamped<PersonHost>> = Vec::new();
+        let mut present = ott_machine::present::Present::new();
+        let mut buf: Vec<ott_machine::machine::Stamped<PersonHost>> = Vec::new();
         let mut fx = Effects::new(
             &mut buf,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         assert!(!s.page.header_marked);
@@ -2261,7 +2261,7 @@ mod tests {
     /// currently draw the same person. A summary-only hash would miss both differences.
     #[test]
     fn logical_state_hash_includes_the_full_card_registry_and_counter() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut a) = seed(1, 0);
         let mut b = PersonScreen::new(
             EntryId(0),
@@ -2300,7 +2300,7 @@ mod tests {
     /// numeric slot.
     #[test]
     fn evict_remount_with_reordered_shelf_preserves_movie_identity() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, original) = seed(2, 0);
         let old_focus = focus_of(&original, &store, 0, 1);
         assert_eq!(
@@ -2341,7 +2341,7 @@ mod tests {
 
     #[test]
     fn restoring_a_frozen_registry_never_rewinds_keys_minted_after_the_snapshot() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut screen) = seed(1, 0);
         let frozen = screen.page.memory();
         store.install_for_test(vec![item("m0"), item("newer")], Vec::new());
@@ -2365,18 +2365,18 @@ mod tests {
     fn pending_share_return(
         measure: &FixtureMeasure,
     ) -> (
-        plx_data::stores::person::PersonStore,
+        ott_data::stores::person::PersonStore,
         PersonScreen,
-        plx_machine::machine::FocusKey<u32>,
+        ott_machine::machine::FocusKey<u32>,
         ServerId,
         ServerId,
     ) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let origin =
-            plx_plex::plex::register_for_test("person-pending-origin", "127.0.0.1", 1, "a", "cid");
+            ott_plex::plex::register_for_test("person-pending-origin", "127.0.0.1", 1, "a", "cid");
         let share =
-            plx_plex::plex::register_for_test("person-pending-share", "127.0.0.1", 2, "b", "cid");
-        let mut store = plx_data::stores::person::PersonStore::default();
+            ott_plex::plex::register_for_test("person-pending-share", "127.0.0.1", 2, "b", "cid");
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: origin, key: "161".into(),
             guid: "5d77682aeb5d26001f1de4b0".into(), name: "Idina Menzel".into(),
             thumb: String::new() });
@@ -2407,11 +2407,11 @@ mod tests {
             String::new(),
         );
         returned.restore(&memory);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(
@@ -2436,7 +2436,7 @@ mod tests {
         );
         Machine::<PersonHost>::step(
             &mut returned,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 1),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 1),
             &cx_at(measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2450,19 +2450,19 @@ mod tests {
 
     #[test]
     fn a_direction_abandons_an_unavailable_return_card_and_allows_fallback() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let measure = FixtureMeasure;
         let (mut store, mut returned, old_focus, _origin, _share) = pending_share_return(&measure);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         let right = ScreenEvent::Input(InputEvent {
             at: Tick::default(),
-            source: plx_machine::machine::Source::Replay,
+            source: ott_machine::machine::Source::Replay,
             kind: InputKind::Key {
                 key: Key::Right,
                 sym: 0,
@@ -2488,25 +2488,25 @@ mod tests {
             "the same frame's dispatcher reconcile can seat the available card"
         );
         store.run(PersonCmd::Close);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn a_click_abandons_an_unavailable_return_card() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let measure = FixtureMeasure;
         let (mut store, mut returned, old_focus, _origin, _share) = pending_share_return(&measure);
         let available = focus_of(&returned, &store, 0, 0);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         let click = ScreenEvent::Input(InputEvent {
             at: Tick::default(),
-            source: plx_machine::machine::Source::Replay,
+            source: ott_machine::machine::Source::Replay,
             kind: InputKind::Click {
                 x: 0.0,
                 y: 0.0,
@@ -2524,25 +2524,25 @@ mod tests {
         );
         assert!(!returned.page.return_pending);
         store.run(PersonCmd::Close);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn a_successful_empty_source_answer_releases_the_return_card_to_fallback() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let measure = FixtureMeasure;
         let (mut store, mut returned, old_focus, _origin, share) = pending_share_return(&measure);
         store.install_source_for_test(share, Vec::new(), Vec::new());
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(
             &mut returned,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 2),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 2),
             &cx_at(&measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2555,7 +2555,7 @@ mod tests {
             focus_of(&returned, &store, 0, 0)
         );
         store.run(PersonCmd::Close);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// Returning to a retained Person A first reclaims the single-slot store from Person B. That
@@ -2565,13 +2565,13 @@ mod tests {
     /// back to the same movie without a screen-local focus copy.
     #[test]
     fn retained_back_holds_the_known_card_key_until_the_requested_person_lands() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let origin =
-            plx_plex::plex::register_for_test("person-return-origin", "127.0.0.1", 1, "a", "cid");
+            ott_plex::plex::register_for_test("person-return-origin", "127.0.0.1", 1, "a", "cid");
         let share =
-            plx_plex::plex::register_for_test("person-return-share", "127.0.0.1", 2, "b", "cid");
-        let mut store = plx_data::stores::person::PersonStore::default();
+            ott_plex::plex::register_for_test("person-return-share", "127.0.0.1", 2, "b", "cid");
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: origin, key: "161".into(),
             guid: "5d77682aeb5d26001f1de4b0".into(), name: "Idina Menzel".into(),
             thumb: String::new() });
@@ -2614,11 +2614,11 @@ mod tests {
         assert!(first.page.person(&cx(&FixtureMeasure, store.view())).is_none(), "Person B displaced Person A");
 
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(
@@ -2629,7 +2629,7 @@ mod tests {
         );
         Machine::<PersonHost>::step(
             &mut first,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 1),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 1),
             &cx_at(&measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2669,7 +2669,7 @@ mod tests {
         );
         Machine::<PersonHost>::step(
             &mut first,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 2),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 2),
             &cx_at(&measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2690,7 +2690,7 @@ mod tests {
         );
         Machine::<PersonHost>::step(
             &mut first,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 3),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 3),
             &cx_at(&measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2709,7 +2709,7 @@ mod tests {
             "the reordered landing resolves the preserved identity"
         );
         store.run(PersonCmd::Close);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The same delayed interval exists after the dispatcher's body cap evicts the Person screen:
@@ -2717,10 +2717,10 @@ mod tests {
     /// opened an empty A store. The saved engine key must remain intact until A's shelves arrive.
     #[test]
     fn cold_remount_holds_the_memory_interner_key_until_reordered_shelves_land() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("person-cold-return", "127.0.0.1", 1, "a", "cid");
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("person-cold-return", "127.0.0.1", 1, "a", "cid");
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid, key: "161".into(),
             guid: "5d77682aeb5d26001f1de4b0".into(), name: "Idina Menzel".into(),
             thumb: String::new() });
@@ -2757,11 +2757,11 @@ mod tests {
         remounted.restore(&memory);
 
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(
@@ -2793,7 +2793,7 @@ mod tests {
         );
         Machine::<PersonHost>::step(
             &mut remounted,
-            &ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 2),
+            &ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 2),
             &cx_at(&measure, store.view(), old_focus),
             &mut fx,
         );
@@ -2808,12 +2808,12 @@ mod tests {
             Some("m1")
         );
         store.run(PersonCmd::Close);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
     fn restore_reclaims_only_a_displaced_store_and_preserves_shell_scroll() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut first) = seed(2, 0);
         jump_to(&mut first, 173.0);
         let _other = PersonScreen::new(
@@ -2829,11 +2829,11 @@ mod tests {
         assert!(first.page.person(&cx(&FixtureMeasure, store.view())).is_none());
 
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
         let mut fx = Effects::new(
             &mut out,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
             &mut present,
         );
         Machine::<PersonHost>::step(
@@ -2866,16 +2866,16 @@ mod tests {
 
     #[test]
     fn entry_back_and_hold_emit_their_content_effects_without_latches() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(1, 0);
         store.install_credits_for_test(&[("Actor", 7)]);
         let measure = FixtureMeasure;
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
 
         let mut run = |screen: &mut PersonScreen,
                        event: ScreenEvent<PersonHost>,
-                       focus: Option<plx_machine::machine::FocusKey<u32>>| {
+                       focus: Option<ott_machine::machine::FocusKey<u32>>| {
             let context = Cx {
                 views: store.view(),
                 tick: Tick::default(),
@@ -2886,7 +2886,7 @@ mod tests {
             };
             let mut fx = Effects::new(
                 &mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)),
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)),
                 &mut present,
             );
             Machine::<PersonHost>::step(screen, &event, &context, &mut fx)
@@ -2900,14 +2900,14 @@ mod tests {
         assert_eq!(
             run(
                 &mut s,
-                ScreenEvent::PressHold(plx_machine::machine::PressId(2)),
+                ScreenEvent::PressHold(ott_machine::machine::PressId(2)),
                 Some(card)
             ),
             Handled::Yes
         );
         let back = ScreenEvent::Input(InputEvent {
             at: Tick::default(),
-            source: plx_machine::machine::Source::Replay,
+            source: ott_machine::machine::Source::Replay,
             kind: InputKind::Key {
                 key: Key::Back,
                 sym: 0,
@@ -2921,24 +2921,24 @@ mod tests {
 
         assert!(out.iter().any(|st| matches!(
             &st.fx,
-            plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Present(
+            ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Present(
                 ContentArg::Filmography { sid, key }
             ))) if *sid == ServerId::UNSET && key == "161"
         )));
         assert!(out.iter().any(|st| matches!(
             &st.fx,
-            plx_machine::machine::Fx::App(AppFx::Content(ContentReq::ItemMenu))
+            ott_machine::machine::Fx::App(AppFx::Content(ContentReq::ItemMenu))
         )));
         assert!(out.iter().any(|st| matches!(
             &st.fx,
-            plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Back))
+            ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Back))
         )));
         store.run(PersonCmd::Close);
     }
 
     #[test]
     fn header_geometric_anchor_is_not_its_pointer_hit_rectangle() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, s) = seed(1, 0);
         let anchor = s.page.header_anchor();
         let hit = s.page.header_rect();
@@ -2965,23 +2965,23 @@ mod tests {
     /// opens on the Filmography pill: group 0 is the pill's, whatever else the page holds.
     #[test]
     fn a_fresh_mount_of_a_landed_page_seats_the_filmography_pill() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 1);
         store.install_credits_for_test(&[("Actor", 3)]);
         s.page.refresh_store_cache(&cx(&FixtureMeasure, store.view()));
         lay(&mut s, &store, &FixtureMeasure);
         let context = cx(&FixtureMeasure, store.view());
-        let mut engine = plx_ui::focus::FocusEngine::new();
-        let plx_ui::focus::Outcome::Moved { to, .. } = engine.enter(
+        let mut engine = ott_ui::focus::FocusEngine::new();
+        let ott_ui::focus::Outcome::Moved { to, .. } = engine.enter(
             context.owner,
             &s,
-            plx_machine::machine::FocusTarget::FirstInGroup(GroupId(0)),
+            ott_machine::machine::FocusTarget::FirstInGroup(GroupId(0)),
             None,
             &context,
         ) else {
             panic!("a landed page must seat");
         };
-        assert_eq!(to, plx_machine::machine::FocusKey { entry: EntryId(0), elem: ENTRY_ELEM });
+        assert_eq!(to, ott_machine::machine::FocusKey { entry: EntryId(0), elem: ENTRY_ELEM });
         store.run(PersonCmd::Close);
     }
 
@@ -2989,7 +2989,7 @@ mod tests {
     /// engine remembers a cursor per `(entry, group)`.
     #[test]
     fn a_shelf_keeps_its_group_id_whichever_other_shelves_exist() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let group_of_kind = |movies: usize, shows: usize, kind: usize| {
             let (store, s) = seed(movies, shows);
             let context = cx(&FixtureMeasure, store.view());
@@ -3008,20 +3008,20 @@ mod tests {
     /// With no person to show, reconcile answers the header (never the bare `want`).
     #[test]
     fn reconcile_with_no_person_answers_the_header() {
-        let _serial = plx_base::testlock::serial();
-        let store = plx_data::stores::person::PersonStore::default();
+        let _serial = ott_base::testlock::serial();
+        let store = ott_data::stores::person::PersonStore::default();
         let mut s = PersonScreen::new(EntryId(0), ServerId::UNSET, "161".to_string(), String::new(), String::new(), String::new());
         lay(&mut s, &store, &FixtureMeasure);
-        let want = plx_machine::machine::FocusKey { entry: EntryId(0), elem: 0x7777 };
+        let want = ott_machine::machine::FocusKey { entry: EntryId(0), elem: 0x7777 };
         let got = Focusable::<PersonHost>::reconcile(&s, want, &cx(&FixtureMeasure, store.view()));
-        assert_eq!(got, plx_machine::machine::FocusKey { entry: EntryId(0), elem: HEADER_ELEM });
+        assert_eq!(got, ott_machine::machine::FocusKey { entry: EntryId(0), elem: HEADER_ELEM });
     }
 
     /// Owner decision 3 (one recovery rule on every card screen): a focused card that disappears
     /// hands focus to the card now at the same position, clamped within its own section.
     #[test]
     fn a_removed_focused_card_hands_focus_to_the_same_position_clamped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(3, 1);
         let m = FixtureMeasure;
         let want = focus_of(&s, &store, 0, 1);
@@ -3041,7 +3041,7 @@ mod tests {
 
     #[test]
     fn focus_walks_only_the_shelves_that_exist() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(3, 0);
         let measure = FixtureMeasure;
         let context = cx(&measure, store.view());
@@ -3072,12 +3072,12 @@ mod tests {
     /// joined adopts it at the full pop (no frame shows two lifted tiles, none shows it collapsed).
     #[test]
     fn an_item_that_changes_shelf_in_a_landing_keeps_focus_and_is_lifted_on_its_new_shelf() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = seed(2, 1);
         let m = FixtureMeasure;
         let moved = focus_of(&s, &store, 0, 0);
         settle_shelves(&mut s, &store, moved, 120);
-        let lift = |s: &PersonScreen, store: &plx_data::stores::person::PersonStore, kind: usize, elem: u32| {
+        let lift = |s: &PersonScreen, store: &ott_data::stores::person::PersonStore, kind: usize, elem: u32| {
             let p = store.view().current().unwrap();
             let _ = (p, kind);
             s.stack.view(&s.page).scale_of(&cx_at(&m, store.view(), moved), &elem)
@@ -3101,7 +3101,7 @@ mod tests {
 
     /// A page whose header has its measured band (or `exp_h`, to pin the other portrait), with two
     /// shelves, the stack laid out over it.
-    fn shelved_page(exp_h: f32) -> (plx_data::stores::person::PersonStore, PersonScreen) {
+    fn shelved_page(exp_h: f32) -> (ott_data::stores::person::PersonStore, PersonScreen) {
         let (store, mut s) = seed(3, 3);
         let m = FixtureMeasure;
         s.page.remeasure_header(store.view().current().unwrap(), &m);
@@ -3113,7 +3113,7 @@ mod tests {
 
     #[test]
     fn the_first_shelf_fits_at_rest() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for band in [PORTRAIT_BARE, PORTRAIT_EXP] {
             let (mut store, mut s) = shelved_page(band);
             let key = focus_of(&s, &store, 0, 0);
@@ -3125,7 +3125,7 @@ mod tests {
 
     #[test]
     fn reaching_the_second_shelf_scrolls_it_fully_into_view_and_no_further() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut store, mut s) = shelved_page(PORTRAIT_EXP);
         let key = focus_of(&s, &store, 1, 0);
         settle_shelves(&mut s, &store, key, 480);
@@ -3134,7 +3134,7 @@ mod tests {
             .unwrap();
         let tile_top = placed.rest_rect.cy() - CARD_H / 2.0;
         let block_top = tile_top - SHELF_LABEL_H;
-        let block_bottom = tile_top + CARD_H + ui_cards::under_band_for(plx_ui::caption_policy::band_h(&crate::registry::captions::policy()), 1.0);
+        let block_bottom = tile_top + CARD_H + ui_cards::under_band_for(ott_ui::caption_policy::band_h(&crate::registry::captions::policy()), 1.0);
         assert!(block_bottom <= SCR_H, "the block's bottom edge is on screen: {block_bottom}");
         assert!(block_top >= HEADER_TOP - 0.5, "and its top keeps the page margin: {block_top}");
         // and no further: the last shelf rests exactly one page margin above the bottom edge
@@ -3156,8 +3156,8 @@ mod tests {
     #[test]
     fn a_shelfs_caption_keeps_clear_of_the_next_shelfs_lifted_heading() {
         use crate::registry::captions::TEST_UNDER_POSTERS;
-        use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
-        let _serial = plx_base::testlock::serial();
+        use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+        let _serial = ott_base::testlock::serial();
         TEST_UNDER_POSTERS.with(|cell| cell.set(Some(UnderPosters { title: true, details: Details::YearLength, show_sort_info: false })));
         let (mut store, mut s) = shelved_page(PORTRAIT_EXP);
         let (movies, shows) = (focus_of(&s, &store, 0, 0), focus_of(&s, &store, 1, 0));
@@ -3193,12 +3193,12 @@ mod tests {
     /// `HEADING_SOURCE_PAD` after the one before it; a shelf with no count draws its title alone.
     #[test]
     fn a_painted_shelf_heading_keeps_the_pad_between_title_dot_and_count() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (_store, mut s) = seed(2, 2);
         s.page.shelf_count_c = [std::ffi::CString::new("22").unwrap(), std::ffi::CString::default()];
         let paint = |kind: usize| {
-            let mut runs = plx_ui::draw_census::capture_runs(|| {
-                s.page.draw_shelf_heading(Painter::recording(), kind, 0.0, &plx_ui::widgets::LegacyMeasure);
+            let mut runs = ott_ui::draw_census::capture_runs(|| {
+                s.page.draw_shelf_heading(Painter::recording(), kind, 0.0, &ott_ui::widgets::LegacyMeasure);
             });
             runs.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
             runs
@@ -3208,7 +3208,7 @@ mod tests {
         assert_eq!(counted[0].at.x, MARGIN_X);
         for pair in counted.windows(2) {
             let gap = pair[1].at.x - (pair[0].at.x + pair[0].at.w);
-            assert!((gap - plx_ui::cards::HEADING_SOURCE_PAD).abs() < 0.5, "{} -> {}: {gap}", pair[0].text, pair[1].text);
+            assert!((gap - ott_ui::cards::HEADING_SOURCE_PAD).abs() < 0.5, "{} -> {}: {gap}", pair[0].text, pair[1].text);
         }
         assert_eq!(counted[2].size, theme::size::BODY, "the count is a BODY note, not a caption");
         assert_eq!(paint(1).len(), 1, "a shelf with no count draws its title alone");

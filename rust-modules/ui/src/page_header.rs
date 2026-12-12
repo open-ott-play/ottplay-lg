@@ -35,7 +35,7 @@
 
 use std::ffi::CString;
 
-use plx_machine::machine::{EntryId, FocusKey, GroupId, Measure};
+use ott_machine::machine::{EntryId, FocusKey, GroupId, Measure};
 
 use super::breadcrumb::{self, Crumb};
 use super::hstack::{Align, Flow, HStack, Item};
@@ -330,11 +330,11 @@ impl PageHeader {
     /// `layout.items` (`-1`: none; focus off the row closes the pop). The span a capsule follows is
     /// the item's plate, the same geometry the row is laid out and hit-tested with.
     ///
-    /// **Decoration, not layout** ([`plx_machine::idle::decorative`]): the capsules and the pop move
+    /// **Decoration, not layout** ([`ott_machine::idle::decorative`]): the capsules and the pop move
     /// nothing but themselves, so they wake the present gate and never hold a pushed page's
     /// snapshot, which the page-freeze keeps until the page's LAYOUT stops moving.
     pub fn step(layout: &HeaderLayout, selected: i32, focused: i32, capsules: &mut TabStrip, pop: &mut CtlPop<1>, dt: f32) {
-        plx_machine::idle::decorative(|| {
+        ott_machine::idle::decorative(|| {
             capsules.update(selected, focused, |i| layout.items.get(i).map(|r| (r.plate.x, r.plate.w)), SelMark::Travels, dt);
             pop.step((focused >= 0).then_some(0), dt);
         });
@@ -838,10 +838,10 @@ impl HeaderSwap {
         self.clock = Xfade::new();
     }
 
-    /// One frame of the swap's clock: **decoration, not layout** ([`plx_machine::idle::decorative`]).
+    /// One frame of the swap's clock: **decoration, not layout** ([`ott_machine::idle::decorative`]).
     pub fn step(&mut self, dt: f32) {
         if !self.running { return; }
-        plx_machine::idle::decorative(|| { self.clock.tick(dt, true); });
+        ott_machine::idle::decorative(|| { self.clock.tick(dt, true); });
         if !self.clock.is_swapping() { self.end(); }
     }
 
@@ -1058,15 +1058,15 @@ mod tests;
 #[cfg(test)]
 mod classic_footer_tests {
     use super::*;
-    use plx_machine::machine::FontScale;
+    use ott_machine::machine::FontScale;
 
     #[test]
     fn classic_footer_keeps_action_identity_and_uses_keycap_label_geometry() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(FontScale);
-        impl Drop for Restore { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+        impl Drop for Restore { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
         let _restore = Restore(crate::typography::current());
-        plx_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
+        ott_gfx::text::set_ui_typography(FontScale::from_percent(100).unwrap());
         let measure = crate::fixture::FixtureMeasure;
         let page = PageHeader::new(PageHeaderSpec { left: vec![
             HeaderItem { label: "Description".into(), focusable: true, ..Default::default() },

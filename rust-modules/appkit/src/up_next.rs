@@ -33,13 +33,13 @@
 //! exist: `continuous=1` is per-show, and a final episode returns `totalCount=1`, so the queue
 //! never hands us a different show. Sourcing it from Continue Watching is the owner's call.)*
 #![allow(dead_code)]
-use plx_media::route::UpNext;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::label::{HAlign, Label};
-use plx_ui::theme;
-use plx_ui::widgets::{draw_card, Button, ControlGround};
-use plx_ui::{Env, Painter, Rect, View};
+use ott_media::route::UpNext;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::label::{HAlign, Label};
+use ott_ui::theme;
+use ott_ui::widgets::{draw_card, Button, ControlGround};
+use ott_ui::{Env, Painter, Rect, View};
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -152,7 +152,7 @@ pub fn armed(&self) -> bool {
 /// `app.rs` uses for its deferred-refresh deadline.
 ///
 /// While the screenshot pipeline holds the free-running clocks (`stillclock`,
-/// [`plx_machine::motion::held_clock_ms`]) the countdown holds with them, at that much elapsed: its
+/// [`ott_machine::motion::held_clock_ms`]) the countdown holds with them, at that much elapsed: its
 /// fill then draws one fixed picture and it never runs out. Never in a build without
 /// `devtriggers`.
 fn remaining_ms(&self, now: u32) -> u32 {
@@ -160,7 +160,7 @@ fn remaining_ms(&self, now: u32) -> u32 {
     if d == 0 {
         return 0;
     }
-    if let Some(held) = plx_machine::motion::held_clock_ms() {
+    if let Some(held) = ott_machine::motion::held_clock_ms() {
         return COUNTDOWN_MS.saturating_sub(held).max(1);
     }
     let left = d.wrapping_sub(now);
@@ -179,9 +179,9 @@ pub fn expired(&self, now: u32) -> bool {
 /// The descriptor to start, cloned off the `&'static` store. Cloning is mandatory, not tidiness:
 /// `route::request_play_queue_item` clears `UP_NEXT` as its first act, so handing it a borrow of the
 /// static would be a use-after-free the borrow checker cannot see through a `'static` lifetime.
-pub fn take(&mut self, ps: &plx_media::route::PlaybackSession) -> Option<UpNext> {
+pub fn take(&mut self, ps: &ott_media::route::PlaybackSession) -> Option<UpNext> {
     self.cancel();
-    plx_media::route::up_next(ps).cloned()
+    ott_media::route::up_next(ps).cloned()
 }
 
 /// Per-session reset — a new playback must not inherit the previous episode's countdown OR its
@@ -275,10 +275,10 @@ pub fn layout_at(anchor: crate::player_hud::geometry::RowAnchor, next_w: f32, cr
 /// deliberately NOT a second `ctrl_slot`, because that floor exists to hold the row's right edge
 /// steady, which is the primary's job, and two equal capsules would say the two choices are
 /// equivalent.
-pub fn layout(row: &mut crate::player_hud::motion::HudMotion, measure: &dyn plx_machine::machine::Measure) -> Layout {
+pub fn layout(row: &mut crate::player_hud::motion::HudMotion, measure: &dyn ott_machine::machine::Measure) -> Layout {
     layout_of(
-        crate::player_hud::classic::ctrl_slot(row, plx_platform::i18n::msg::widgets_next_episode(), measure).w,
-        plx_ui::widgets::Button::pill_w_measured(plx_platform::i18n::msg::widgets_next_credits_c(), theme::size::BODY, false, None, measure),
+        crate::player_hud::classic::ctrl_slot(row, ott_platform::i18n::msg::widgets_next_episode(), measure).w,
+        ott_ui::widgets::Button::pill_w_measured(ott_platform::i18n::msg::widgets_next_credits_c(), theme::size::BODY, false, None, measure),
     )
 }
 
@@ -286,10 +286,10 @@ pub fn layout(row: &mut crate::player_hud::motion::HudMotion, measure: &dyn plx_
 /// buttons at. Only the two BUTTONS are pointer targets: the still and its caption are not, since
 /// with two actions in the row a click on the artwork has no single obvious meaning, and guessing
 /// one is how a stray click starts an episode the user did not ask for.
-pub fn layout_peek(row: &crate::player_hud::motion::HudMotion, measure: &dyn plx_machine::machine::Measure) -> Layout {
+pub fn layout_peek(row: &crate::player_hud::motion::HudMotion, measure: &dyn ott_machine::machine::Measure) -> Layout {
     layout_of(
-        crate::player_hud::classic::ctrl_slot_w(row, plx_platform::i18n::msg::widgets_next_episode(), measure),
-        plx_ui::widgets::Button::pill_w_measured(plx_platform::i18n::msg::widgets_next_credits_c(), theme::size::BODY, false, None, measure),
+        crate::player_hud::classic::ctrl_slot_w(row, ott_platform::i18n::msg::widgets_next_episode(), measure),
+        ott_ui::widgets::Button::pill_w_measured(ott_platform::i18n::msg::widgets_next_credits_c(), theme::size::BODY, false, None, measure),
     )
 }
 
@@ -299,24 +299,24 @@ pub fn layout_peek(row: &crate::player_hud::motion::HudMotion, measure: &dyn plx
 /// on the same band, hence the explicit "Up Next ·" kicker rather than a bare "S2, E4".
 fn caption(u: &UpNext) -> String {
     let episode = if u.season > 0 || u.index > 0 {
-        plx_ui::fmt::episode_kicker(u.season, u.index, &u.ep_title)
+        ott_ui::fmt::episode_kicker(u.season, u.index, &u.ep_title)
     } else {
         u.ep_title.clone()
     };
-    plx_platform::i18n::msg::widgets_next_caption(&episode)
+    ott_platform::i18n::msg::widgets_next_caption(&episode)
 }
 
 pub fn draw(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     row: &mut crate::player_hud::motion::HudMotion,
     up: &Countdown,
     p: Painter,
     focused: bool,
     btn: c_int,
     now: u32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
-    let Some(u) = plx_media::route::up_next(ps) else {
+    let Some(u) = ott_media::route::up_next(ps) else {
         return;
     };
     let l = layout(row, measure);
@@ -328,7 +328,7 @@ pub fn draw(
     draw_card(
         p,
         l.still,
-        plx_media::route::item_sid(plx_media::route::cur_sid(ps)).raw(),
+        ott_media::route::item_sid(ott_media::route::cur_sid(ps)).raw(),
         &u.thumb,
         (480, 270),
         10.0,
@@ -336,7 +336,7 @@ pub fn draw(
         1.0,
     );
 
-    let elided = plx_gfx::text::elide_by(&caption(u), l.caption.w, false, |t| {
+    let elided = ott_gfx::text::elide_by(&caption(u), l.caption.w, false, |t| {
         measure.width_str(t, theme::size::CAPTION, true)
     });
     if let Ok(cs) = CString::new(elided) {
@@ -349,7 +349,7 @@ pub fn draw(
     let e = Env::inert();
     // The focus pop is the CONTROL ROW's, not this card's: these two stand in the transport's own
     // slot and share its cursor, so they share its springs (`HudMotion::scale`).
-    Button::new(plx_platform::i18n::msg::widgets_next_credits_c().as_ptr(), theme::size::BODY, l.credits)
+    Button::new(ott_platform::i18n::msg::widgets_next_credits_c().as_ptr(), theme::size::BODY, l.credits)
         .focused(focused && btn == BTN_CREDITS)
         // Both buttons on this card stand on LIVE CREDITS — the video plane, under this card's own
         // scrim — so both take the unkeyed ground (`ControlGround`). It is what the app's
@@ -363,7 +363,7 @@ pub fn draw(
     // starts. Driven straight off the remaining MILLISECONDS and redrawn every frame, so the sweep
     // is continuous; the label carries no seconds, because the pill's width is derived from its
     // label and a ticking numeral would resize the button and slide its centred text every second.
-    let Ok(label) = CString::new(plx_platform::i18n::msg::widgets_next_episode()) else {
+    let Ok(label) = CString::new(ott_platform::i18n::msg::widgets_next_episode()) else {
         return;
     };
     let mut b = Button::new(label.as_ptr(), theme::size::BODY, l.next)
@@ -371,13 +371,13 @@ pub fn draw(
         .ground(ControlGround::Unkeyed)
         .scale(pop_next);
     if up.armed() {
-        // It animates from a CLOCK, so `plx_machine::idle`'s spring instrumentation cannot see it — the trap
+        // It animates from a CLOCK, so `ott_machine::idle`'s spring instrumentation cannot see it — the trap
         // `Xfade::tick` and `Spinner::draw` both shipped frozen in. The player route bypasses the
         // frame gate outright today, so this changes nothing now; it is what keeps that reversible.
         // A HELD clock (`remaining_ms`) draws one fixed fill, so there is nothing to redraw — the
         // same exception `widgets::Spinner` makes.
-        if !plx_machine::motion::phase_clocks_held() {
-            plx_machine::idle::invalidate();
+        if !ott_machine::motion::phase_clocks_held() {
+            ott_machine::idle::invalidate();
         }
         b = b.progress(1.0 - (up.remaining_ms(now) as f32 / COUNTDOWN_MS as f32).clamp(0.0, 1.0));
     }

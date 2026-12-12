@@ -1,50 +1,50 @@
 //! UI source-receipt tests, not a native playback or dispatcher qualification.
 use super::*;
 use crate::registry::{AppMsg, MetadataLike, PageMemory, PlayerLike};
-use plx_machine::machine::{Host, InputEvent, InputOwner, InstanceId, Key, MachineId, Source, Tick};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::form::FormId;
+use ott_machine::machine::{Host, InputEvent, InputOwner, InstanceId, Key, MachineId, Source, Tick};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::form::FormId;
 
 struct CatalogHost;
 impl Host for CatalogHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
-    type Views<'a> = (&'a plx_media::route::PlaybackSession, plx_data::metadata::MetadataView<'a>, Option<&'a plx_media::route::PlaybackIdentity>);
-    type Init = plx_ui::fixture::FixtureArg;
+    type Views<'a> = (&'a ott_media::route::PlaybackSession, ott_data::metadata::MetadataView<'a>, Option<&'a ott_media::route::PlaybackIdentity>);
+    type Init = ott_ui::fixture::FixtureArg;
     type Memory = PageMemory;
 }
 impl PlayerLike for CatalogHost {
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.0 }
-    fn ott_catalog_offer(cx: &Cx<'_, Self>) -> Option<plx_media::route::PlaybackIdentity> { cx.views.2.cloned() }
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.0 }
+    fn ott_catalog_offer(cx: &Cx<'_, Self>) -> Option<ott_media::route::PlaybackIdentity> { cx.views.2.cloned() }
 }
 impl MetadataLike for CatalogHost {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.1 }
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.1 }
 }
 const ENTRY: EntryId = EntryId(44);
 const OWNER: InstanceId = InstanceId(7);
-fn key() -> u32 { plx_appkit::more_menu::Action::OpenCatalog.key().0 }
-fn identity() -> plx_media::route::PlaybackIdentity {
-    let mut ps = plx_media::route::PlaybackSession::default();
-    plx_media::route::install_plex_playback_for_test(&mut ps, plx_plex::plex::ServerId::from_raw(0), "fixture");
-    plx_media::route::playback_identity(&ps).unwrap()
+fn key() -> u32 { ott_appkit::more_menu::Action::OpenCatalog.key().0 }
+fn identity() -> ott_media::route::PlaybackIdentity {
+    let mut ps = ott_media::route::PlaybackSession::default();
+    ott_media::route::install_plex_playback_for_test(&mut ps, ott_plex::plex::ServerId::from_raw(0), "fixture");
+    ott_media::route::playback_identity(&ps).unwrap()
 }
 fn panel() -> PlayerOverlayScreen {
-    PlayerOverlayScreen::new(&plx_media::route::PlaybackSession::IDLE,
-        plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None })
+    PlayerOverlayScreen::new(&ott_media::route::PlaybackSession::IDLE,
+        ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None })
 }
-fn deliver(page: &mut PlayerOverlayScreen, offer: Option<&plx_media::route::PlaybackIdentity>, event: ScreenEvent<CatalogHost>)
+fn deliver(page: &mut PlayerOverlayScreen, offer: Option<&ott_media::route::PlaybackIdentity>, event: ScreenEvent<CatalogHost>)
     -> (Handled, Vec<PlayerReq>, bool)
 {
-    let store = plx_data::stores::metadata::MetadataStore::default();
+    let store = ott_data::stores::metadata::MetadataStore::default();
     let cx = Cx::<CatalogHost> {
-        views: (&plx_media::route::PlaybackSession::IDLE, store.view(), offer),
+        views: (&ott_media::route::PlaybackSession::IDLE, store.view(), offer),
         tick: Tick::default(), measure: &FixtureMeasure, focus: Default::default(),
         press: Default::default(), owner: InputOwner::Entry(ENTRY),
     };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(OWNER), &mut present));
     let mut requests = Vec::new();
     let mut dismissed = false;
@@ -69,7 +69,7 @@ fn press(edge: Edge) -> ScreenEvent<CatalogHost> {
 
 #[test]
 fn more_catalog_keyboard_and_pointer_activation_keep_the_captured_source_and_menu_open() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for keyboard in [false, true] {
         let source = identity();
         let mut page = panel();
@@ -92,7 +92,7 @@ fn more_catalog_keyboard_and_pointer_activation_keep_the_captured_source_and_men
 
 #[test]
 fn more_catalog_no_initial_offer_cannot_acquire_a_later_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let source = identity(); let mut page = panel();
     deliver(&mut page, None, ScreenEvent::Tick(Tick::default()));
     let (_, requests, closed) = deliver(&mut page, Some(&source), ScreenEvent::Activate(key()));
@@ -101,7 +101,7 @@ fn more_catalog_no_initial_offer_cannot_acquire_a_later_source() {
 
 #[test]
 fn more_catalog_revocation_rejects_the_old_key_and_never_rebinds_after_aba() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let a = identity(); let b = identity(); assert_ne!(a, b);
     for replacement in [None, Some(&b)] {
         let mut page = panel();
@@ -118,7 +118,7 @@ fn more_catalog_revocation_rejects_the_old_key_and_never_rebinds_after_aba() {
 
 #[test]
 fn more_catalog_closing_retires_the_offer_before_a_late_activation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let source = identity(); let mut page = panel();
     deliver(&mut page, Some(&source), ScreenEvent::Tick(Tick::default()));
     deliver(&mut page, Some(&source), ScreenEvent::Closing);

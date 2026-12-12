@@ -1,9 +1,9 @@
 use super::model::{HudModel, OsdOpacity, PermanentClock};
 use super::{classic, modern, osd, ott_footer, Busy, TransportMark};
-use plx_data::metadata::{NowPlaying, OttNowPlaying};
-use plx_machine::machine::{FontScale, TypographyMeasure};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::{draw_census, theme, Painter};
+use ott_data::metadata::{NowPlaying, OttNowPlaying};
+use ott_machine::machine::{FontScale, TypographyMeasure};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::{draw_census, theme, Painter};
 
 fn playing() -> NowPlaying {
     NowPlaying { ott: Some(OttNowPlaying { live: None, archive: None,
@@ -57,9 +57,9 @@ fn modern_default_panel_matches_shared_sheet_and_opacity_does_not_change_text() 
     let slot = ControlSlot::Discs(Controls::NONE);
     let layout = modern::compose(classic::geometry(slot, &motion, 1, &FixtureMeasure),
         slot, &motion, None, "", Some(&item), None, &FixtureMeasure);
-    let baseline = draw_census::capture_inks(|| plx_ui::widgets::panel_ground(
+    let baseline = draw_census::capture_inks(|| ott_ui::widgets::panel_ground(
         Painter::recording(), layout.panel, theme::ALERT_PANEL_RAD, None,
-        plx_ui::widgets::Ground::Sheet));
+        ott_ui::widgets::Ground::Sheet));
     let normal = draw_census::capture_inks(|| modern::draw_panel(
         Painter::recording(), &layout, OsdOpacity::default()));
     assert_eq!(normal, baseline);
@@ -84,9 +84,9 @@ fn modern_default_panel_matches_shared_sheet_and_opacity_does_not_change_text() 
 
 #[test]
 fn classic_opacity_does_not_change_information_ink_or_layout() {
-    use plx_data::stores::metadata::{MetadataCmd, MetadataStore};
-    use plx_machine::machine::UiMode;
-    let _guard = plx_base::testlock::serial();
+    use ott_data::stores::metadata::{MetadataCmd, MetadataStore};
+    use ott_machine::machine::UiMode;
+    let _guard = ott_base::testlock::serial();
     let item = playing();
     let slot = super::ControlSlot::Discs(super::Controls::NONE);
     let layout = classic::ott_classic_layout(slot,
@@ -99,8 +99,8 @@ fn classic_opacity_does_not_change_information_ink_or_layout() {
         let model = HudModel { osd_opacity: opacity, duration_ns: 60_000_000_000,
             playpos_ns: 12_000_000_000, ..HudModel::default() };
         let mut motion = super::motion::HudMotion::new();
-        plx_ui::record_walk(|| classic::draw_hud_in_mode(
-            plx_media::route::idle_session_for_test(), &model, &mut motion,
+        ott_ui::record_walk(|| classic::draw_hud_in_mode(
+            ott_media::route::idle_session_for_test(), &model, &mut motion,
             &crate::up_next::Countdown::default(), slot, super::Busy::None,
             super::geometry::GROUP_SCRUB, super::BTN_SUBTITLES, 0, 1_000, true,
             &FixtureMeasure, store.view(), UiMode::Classic));
@@ -167,7 +167,7 @@ fn permanent_clock_keeps_complete_text_inside_safe_area_at_large_font() {
         let mut bounds = None;
         let runs = draw_census::capture_runs(|| { bounds = clock.draw(Painter::recording(), &model, &measure); });
         let bounds = bounds.unwrap();
-        let safe = plx_ui::consts::SAFE;
+        let safe = ott_ui::consts::SAFE;
         assert!(bounds.x >= safe.x && bounds.y >= safe.y);
         assert!(bounds.x + bounds.w <= safe.x + safe.w);
         assert!(bounds.y + bounds.h <= safe.y + safe.h);

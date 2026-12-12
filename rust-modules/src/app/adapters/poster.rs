@@ -2,7 +2,7 @@
 //! `(server, path, w, h, png)` into an opaque [`PosterKey`] (a slot index), the transcode request
 //! path and its token, the fetch + decode workers, the disk tier (`imgcache`), the prefetch gate
 //! and the slot LRU. It delivers a decoded image as `tex::PosterReady` and holds NO texture: GL
-//! residency is the library's [`plx_ui::tex::TexCache`], reached through `ui::tex`'s free
+//! residency is the library's [`ott_ui::tex::TexCache`], reached through `ui::tex`'s free
 //! functions, and the seam between the two halves is the key. The library never names this
 //! module; it sees it as the [`tex::Source`] installed at [`init`].
 //!
@@ -47,10 +47,10 @@ mod refresh;
 mod trace;
 mod http;
 
-use plx_gfx::img;
-use plx_plex::plex::ServerId;
-use plx_machine::machine::PosterKey;
-use plx_ui::tex::{self, Decoded, PosterError, PosterReady, Tex, Uploader, Warm};
+use ott_gfx::img;
+use ott_plex::plex::ServerId;
+use ott_machine::machine::PosterKey;
+use ott_ui::tex::{self, Decoded, PosterError, PosterReady, Tex, Uploader, Warm};
 use std::os::raw::{c_int, c_uchar, c_uint};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -188,7 +188,7 @@ struct Pslot {
     gen: c_uint,   // bumped on eviction; stale-decode guard
     cache_gen: u64, // account epoch captured when queued, before any worker can race sign-out
     token_gen: u32, // the grant that built this request (profile switches need not erase disk)
-    /// The IDENTITY the art was claimed under ([`plx_plex::plex::Client::grant_epoch`]). What a hit
+    /// The IDENTITY the art was claimed under ([`ott_plex::plex::Client::grant_epoch`]). What a hit
     /// must match: a same-user retoken keeps it (and the slot is re-keyed to the fresh request),
     /// a revocation — profile switch, sign-out — does not.
     grant_epoch: u32,
@@ -331,13 +331,13 @@ fn evict_backoff(evict_attempts: u8) -> Duration {
 /// Has a P_EVICTED slot's cooldown cleared? Wrap-safe like [`retry_due`]; `None` (no cooldown was
 /// ever set) is always due.
 ///
-/// **In a frame dump (`plx_gfx::dump`) every cooldown is over.** The dump holds the app clock still
+/// **In a frame dump (`ott_gfx::dump`) every cooldown is over.** The dump holds the app clock still
 /// while it waits for debt to clear, so a cooldown armed from that clock never expires and the
 /// re-arm it paces would never come (a hold with no way out); and a cooldown that did expire would
 /// make the frame it expires on a function of how long the host took. The dump's own residency is
 /// bounded and logical, so the thrash this guard paces does not arise there.
 fn evict_cooldown_due(cooldown_until: Option<u32>, now: u32) -> bool {
-    evict_cooldown_due_in(plx_gfx::dump::armed(), cooldown_until, now)
+    evict_cooldown_due_in(ott_gfx::dump::armed(), cooldown_until, now)
 }
 
 /// [`evict_cooldown_due`] with the dump switch passed in, for a host test.
@@ -371,7 +371,7 @@ fn invalidate_due_retries(slots: &mut [Pslot; PT_CAP], now: u32) {
         due = true;
     }
     if due {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -390,7 +390,7 @@ fn invalidate_due_evictions(slots: &mut [Pslot; PT_CAP], now: u32) {
         due = true;
     }
     if due {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -400,7 +400,7 @@ fn park_retry(s: &mut Pslot) {
     s.retry_at = None;
     s.retry_wake_sent = false;
     s.state = P_RETRY;
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Does a failed fetch's outcome deserve another try? Transport failure and the statuses whose
@@ -408,11 +408,11 @@ fn park_retry(s: &mut Pslot) {
 /// transient. Other completed HTTP answers are final: retrying a redirect we deliberately do not
 /// follow, an unsupported method/media type, or a missing item can never change this request.
 /// Bytes that arrived but did not decode are the decoder's verdict and final too.
-fn is_transient(outcome: &plx_plex::plex::ArtFetch) -> bool {
+fn is_transient(outcome: &ott_plex::plex::ArtFetch) -> bool {
     match outcome {
-        plx_plex::plex::ArtFetch::Bytes(_) => false,
-        plx_plex::plex::ArtFetch::Status(s) => matches!(s, 401 | 403 | 408 | 429 | 500..=599),
-        plx_plex::plex::ArtFetch::NoResponse => true,
+        ott_plex::plex::ArtFetch::Bytes(_) => false,
+        ott_plex::plex::ArtFetch::Status(s) => matches!(s, 401 | 403 | 408 | 429 | 500..=599),
+        ott_plex::plex::ArtFetch::NoResponse => true,
     }
 }
 
@@ -436,7 +436,7 @@ fn same_art(s: &Pslot, srv: ServerId, key: &[u8]) -> bool {
     held == key || sans_token(held) == sans_token(key)
 }
 
-/// `key` without its trailing credential. [`plx_plex::plex::Client::with_token`] appends
+/// `key` without its trailing credential. [`ott_plex::plex::Client::with_token`] appends
 /// `X-Plex-Token=` as the LAST parameter of every built request (the test pinning the token to the
 /// end of the key holds that); a percent-encoded `url=` value cannot contain a literal `=`, so the
 /// last occurrence is the parameter. A key with no token (a baked fan key) is returned whole.
@@ -500,10 +500,10 @@ fn store() -> MutexGuard<'static, Store> {
 }
 
 fn key_bytes(s: &Pslot) -> &[u8] {
-    plx_base::cbuf::as_bytes(&s.key)
+    ott_base::cbuf::as_bytes(&s.key)
 }
 fn set_key(s: &mut Pslot, key: &str) {
-    plx_base::cbuf::set_bytes(&mut s.key, key);
+    ott_base::cbuf::set_bytes(&mut s.key, key);
 }
 
 // (server, path, w, h, png) → built transcode path, memoised. resolve_tex_wh_on re-derives the key for
@@ -512,7 +512,7 @@ fn set_key(s: &mut Pslot, key: &str) {
 // A `thread_local!`, not a `static mut`: only the thread that paints reads it (every `built_key`
 // caller is a draw or prefetch path), and a memo that owns `HashMap`s and `String`s must not be
 // one process-wide value that two threads replace and free under each other. `cargo test` runs
-// tests on parallel threads, which is how `plx_ui`'s tab labels crashed the same way (2026-10-20).
+// tests on parallel threads, which is how `ott_ui`'s tab labels crashed the same way (2026-10-20).
 //
 // The SERVER is part of the key and the token generation is part of the VALUE. Both matter, and
 // neither is bookkeeping: the built path carries a token, so keying without the server would let
@@ -596,12 +596,12 @@ pub(crate) fn resident_art_survives_for_test(sid: ServerId, change: impl FnOnce(
     reset_key_memo();
     let before = built_key(sid, SRC, 2, 2, false).expect("a registered server builds a key").to_string();
     {
-        let c = plx_plex::plex::client_for(sid).expect("a registered server");
+        let c = ott_plex::plex::client_for(sid).expect("a registered server");
         let mut g = store();
         g.slots = [Pslot::ZERO; PT_CAP];
         let slot = &mut g.slots[0];
         slot.srv = sid;
-        slot.cache_gen = plx_platform::imgcache::generation();
+        slot.cache_gen = ott_platform::imgcache::generation();
         slot.token_gen = c.token_gen();
         slot.grant_epoch = c.grant_epoch();
         set_key(slot, &before);
@@ -629,11 +629,11 @@ fn built_key(srv: ServerId, path: &str, w: c_int, h: c_int, png: bool) -> Option
     if path.is_empty() {
         return None;
     }
-    let c = plx_plex::plex::client_for(srv)?;
+    let c = ott_plex::plex::client_for(srv)?;
     // The memo's `RefCell` is borrowed only for the lookup. `build` runs under that borrow, and
     // what it calls (`fan::fan_key`, `transcode_request`) is string building on the client: neither
     // reaches `built_key`, so there is no second borrow to panic on. What they call into is the Plex
-    // client (`composite_parts`, `image_transcode_path`), in `plx_plex`, a layer below this adapter
+    // client (`composite_parts`, `image_transcode_path`), in `ott_plex`, a layer below this adapter
     // that cannot name it: `ci/check-module-layers.py` refuses that reference, so a later edit to
     // the client cannot start calling back into `built_key`. The two poster-local callees are
     // one-line wrappers over it, which only a reader keeps from growing a call back.
@@ -658,8 +658,8 @@ fn built_key(srv: ServerId, path: &str, w: c_int, h: c_int, png: bool) -> Option
 /// every store key and the fan baker's member fetches, so both name the same bytes on disk.
 /// Supersampled simulator renders (`surface::render_scale`, 1 on a television) ask the server
 /// for the pixels they will draw; the logical box stays the caller's.
-fn transcode_request(c: &plx_plex::plex::Client, path: &str, w: c_int, h: c_int, png: bool) -> String {
-    let n = plx_base::surface::render_scale() as i64;
+fn transcode_request(c: &ott_plex::plex::Client, path: &str, w: c_int, h: c_int, png: bool) -> String {
+    let n = ott_base::surface::render_scale() as i64;
     c.image_transcode_path(path, w as i64 * n, h as i64 * n, png)
 }
 
@@ -673,7 +673,7 @@ fn transcode_request(c: &plx_plex::plex::Client, path: &str, w: c_int, h: c_int,
 fn warn_key_refused(len: usize) {
     static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if !LOGGED.swap(true, Ordering::Relaxed) {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "posters: REFUSED art key of {len} bytes (slot holds {KEY_MAX}) - tile stays a skeleton"
         ));
     }
@@ -694,7 +694,7 @@ static RESIDENCY_REARMED: AtomicU64 = AtomicU64::new(0);
 /// screen's diagnostic climb forever, because a refused arrival's cooldown keeps expiring and
 /// retrying even once no real eviction is happening at all. Kept on this seam — not folded into
 /// `tex.rs` — because that cache must stay ignorant of app-level metrics; the bool crossing it is
-/// the minimal signal [`card_motion_metrics`](plx_ui::card_motion_metrics) needs.
+/// the minimal signal [`card_motion_metrics`](ott_ui::card_motion_metrics) needs.
 static RESIDENCY_REFUSED: AtomicU64 = AtomicU64::new(0);
 
 /// The interval throttle's clock, and the `(lost, rearmed, refused)` triple the LAST emitted line
@@ -759,7 +759,7 @@ fn log_residency() {
     st.rearmed = rearmed;
     st.refused = refused;
     drop(st);
-    plx_base::eventlog::log(&format!("posters: residency lost={lost} rearmed={rearmed} refused={refused}"));
+    ott_base::eventlog::log(&format!("posters: residency lost={lost} rearmed={rearmed} refused={refused}"));
 }
 
 /// The settle half of the instrument (see [`log_residency`]'s doc for the gap it closes): called
@@ -791,7 +791,7 @@ fn log_residency_settled(store_idle_this_frame: bool) {
     st.rearmed = rearmed;
     st.refused = refused;
     drop(st);
-    plx_base::eventlog::log(&format!("posters: residency lost={lost} rearmed={rearmed} refused={refused}"));
+    ott_base::eventlog::log(&format!("posters: residency lost={lost} rearmed={rearmed} refused={refused}"));
 }
 
 /// Test-visible read of the two original totals, so a test grades the counters through the same
@@ -823,7 +823,7 @@ fn residency_last_emitted_for_test() -> (u64, u64) {
 
 /// Force the interval throttle's clock back to "no line written yet", so a test's first call
 /// through [`log_residency`] is deterministically unthrottled regardless of what an earlier test
-/// (serialized the same way, through [`plx_base::testlock::serial`]) wrote a moment before. Leaves
+/// (serialized the same way, through [`ott_base::testlock::serial`]) wrote a moment before. Leaves
 /// the process-wide totals alone — those are graded by delta, exactly as [`reset_key_memo`]
 /// leaves `plex::reset_servers_for_test` to the registry it resets.
 #[cfg(test)]
@@ -834,7 +834,7 @@ fn reset_residency_log_for_test() {
 
 /// The clearLogo transcode request box (was two bare literals inside the old `logo_tex`).
 /// `minSize=1` means COVER, not fit, so a 1:1 source comes back ~600×600 and a 5:1 one ~1200×240 —
-/// both comfortably above anything [`plx_ui::hero_logo`] draws (900×268 worst case), so a hero
+/// both comfortably above anything [`ott_ui::hero_logo`] draws (900×268 worst case), so a hero
 /// logo is always a downscale. Mirrored in `img.rs`'s decode-budget table; change both together.
 const LOGO_REQ_W: c_int = 600;
 const LOGO_REQ_H: c_int = 240;
@@ -861,11 +861,11 @@ fn logo_warm(srv: ServerId, rk: &str) -> Warm {
 
 /// An item's clearLogo (transparent PNG) as a cache key once its pixels are in — `None` while
 /// pending OR when the item has no logo (this answer cannot tell those two apart; [`logo_failed`]
-/// is the peek that does, and the text→logo swap is still a cut, see [`plx_ui::hero_logo`]).
+/// is the peek that does, and the text→logo swap is still a cut, see [`ott_ui::hero_logo`]).
 /// `ui::tex::logo_src` adds the texture and its TRUE PIXEL SIZE.
 ///
 /// The ONE clearLogo resolve (home hero, detail hero, detail compact title all draw through it).
-/// How big it is DRAWN is a UI decision and lives in [`plx_ui::hero_logo::fit`]: this layer used
+/// How big it is DRAWN is a UI decision and lives in [`ott_ui::hero_logo::fit`]: this layer used
 /// to take a `max_w`×`max_h` box and contain-fit into it, which is how the same mark ended up three
 /// sizes in one app — the store never owned layout policy, it only looked as if it did.
 ///
@@ -879,7 +879,7 @@ fn logo_probe(srv: ServerId, rk: &str) -> Option<PosterKey> {
 /// failure (a 404 for an item with no logo, bytes the decoder could not read) and the slot holds
 /// `P_FAILED`? A pure peek: no LRU touch, no frame stamp, no fetch. `false` while the fetch is
 /// unsent, in flight, parked for a retry, or the pixels are in; the demo-video accounting
-/// (`plx_ui::placeholder`) reads it to tell "will never arrive" from "has not arrived".
+/// (`ott_ui::placeholder`) reads it to tell "will never arrive" from "has not arrived".
 fn logo_failed(srv: ServerId, rk: &str) -> bool {
     logo_key(srv, rk).is_some_and(|key_s| settled_failed(srv, &key_s))
 }
@@ -894,8 +894,8 @@ fn art_failed(srv: ServerId, path: &str, w: c_int, h: c_int, png: bool) -> bool 
 /// current under the disk generation and the server's grant.
 fn settled_failed(srv: ServerId, key_s: &str) -> bool {
     let g = store();
-    let cache_gen = plx_platform::imgcache::generation();
-    let grant_epoch = plx_plex::plex::client_for(srv).map_or(0, |c| c.grant_epoch());
+    let cache_gen = ott_platform::imgcache::generation();
+    let grant_epoch = ott_plex::plex::client_for(srv).map_or(0, |c| c.grant_epoch());
     (0..PT_CAP).any(|i| {
         let s = &g.slots[i];
         s.state == P_FAILED
@@ -1075,7 +1075,7 @@ type Hit = Option<PosterKey>;
 /// admitted. Three things decide, and `touch` is only the first: `touch` itself (LRU bookkeeping on
 /// every hit, and whether a P_EVICTED slot is eligible to recover at all), the speculation bound
 /// [`warm_admissible`] for a Warm, and the drawn card's placement scope
-/// ([`plx_ui::card_motion::declines_request`]) for a Draw. An unknown card placement declines new
+/// ([`ott_ui::card_motion::declines_request`]) for a Draw. An unknown card placement declines new
 /// work (a moving one too, but only under the dev trigger `plxnative-cardspeed`); featured images
 /// outside that scope remain eligible.
 /// A refusal claims no source slot; a follow-up present samples placement again.
@@ -1095,10 +1095,10 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
     // already resident still draws and still takes its LRU touch, so declining never blanks a
     // tile that had its picture.
     // (`declines_request` is always false in a frame dump: a frozen clock never leaves `Unknown`.)
-    let decline = touch == Touch::Draw && plx_ui::card_motion::declines_request();
+    let decline = touch == Touch::Draw && ott_ui::card_motion::declines_request();
     let mut g = store();
-    let cache_gen = plx_platform::imgcache::generation();
-    let (token_gen, grant_epoch) = plx_plex::plex::client_for(srv)
+    let cache_gen = ott_platform::imgcache::generation();
+    let (token_gen, grant_epoch) = ott_plex::plex::client_for(srv)
         .map_or((0, 0), |c| (c.token_gen(), c.grant_epoch()));
     // hit? Matched on the picture and the identity, not the token string: discovery re-registering
     // a stored server under plex.tv's current grant for the same user moves `token_gen` (and the
@@ -1144,14 +1144,14 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
                     g.slots[i].retry_wake_sent = false;
                 } else if retry_due(&g.slots[i], now) {
                     if decline {
-                        plx_ui::card_motion::deferred();
+                        ott_ui::card_motion::deferred();
                         #[cfg(feature = "devtriggers")]
-                        plx_ui::card_motion_metrics::refused(plx_ui::card_motion_metrics::Refused::Retry);
+                        ott_ui::card_motion_metrics::refused(ott_ui::card_motion_metrics::Refused::Retry);
                         trace::outcome("declined_retry");
                         return (None, Warm::Known);
                     }
                     #[cfg(feature = "devtriggers")]
-                    plx_ui::card_motion_metrics::request();
+                    ott_ui::card_motion_metrics::request();
                     g.slots[i].state = P_WANT;
                     g.slots[i].retry_at = None;
                     g.slots[i].retry_wake_sent = false;
@@ -1194,9 +1194,9 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
                     return (None, Warm::Known);
                 }
                 if decline {
-                    plx_ui::card_motion::deferred();
+                    ott_ui::card_motion::deferred();
                     #[cfg(feature = "devtriggers")]
-                    plx_ui::card_motion_metrics::refused(plx_ui::card_motion_metrics::Refused::Evicted);
+                    ott_ui::card_motion_metrics::refused(ott_ui::card_motion_metrics::Refused::Evicted);
                     // The same deferral the cooldown just made, for the same reason: the slot
                     // stays EVICTED and the first draw at a settled speed re-arms it as usual.
                     trace::outcome("declined_evicted");
@@ -1204,8 +1204,8 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
                 }
                 #[cfg(feature = "devtriggers")]
                 {
-                    plx_ui::card_motion_metrics::request();
-                    plx_ui::card_motion_metrics::rearmed();
+                    ott_ui::card_motion_metrics::request();
+                    ott_ui::card_motion_metrics::rearmed();
                 }
                 g.slots[i].state = P_WANT;
                 g.slots[i].evict_wake_sent = false;
@@ -1277,9 +1277,9 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
     // slow server, which [`victim`] (a stale request is recyclable) and [`next_wanted`] (newest
     // draw first) bound.
     if decline {
-        plx_ui::card_motion::deferred();
+        ott_ui::card_motion::deferred();
         #[cfg(feature = "devtriggers")]
-        plx_ui::card_motion_metrics::refused(plx_ui::card_motion_metrics::Refused::New);
+        ott_ui::card_motion_metrics::refused(ott_ui::card_motion_metrics::Refused::New);
         trace::outcome("declined_new");
         return (None, Warm::Full);
     }
@@ -1350,7 +1350,7 @@ fn lookup(srv: ServerId, key_s: &str, touch: Touch) -> (Hit, Warm) {
         img::img_free(old_px as *mut c_uchar);
     }
     #[cfg(feature = "devtriggers")]
-    plx_ui::card_motion_metrics::request();
+    ott_ui::card_motion_metrics::request();
     CV.notify_one();
     (None, Warm::Claimed)
 }
@@ -1389,9 +1389,9 @@ impl tex::Source for PosterSource {
         let kid = trace::key_id(srv, key.as_bytes());
         trace::set_current(id);
         let hit = lookup(sid, &key, Touch::Draw).0;
-        let gate = match plx_ui::card_motion::verdict() {
-            Some(plx_ui::card_motion::Verdict::Unknown) => trace::Gate::Unknown,
-            Some(plx_ui::card_motion::Verdict::Moving) => trace::Gate::Moving,
+        let gate = match ott_ui::card_motion::verdict() {
+            Some(ott_ui::card_motion::Verdict::Unknown) => trace::Gate::Unknown,
+            Some(ott_ui::card_motion::Verdict::Moving) => trace::Gate::Moving,
             _ => trace::Gate::Open,
         };
         trace::probe(id, kid, hit.is_some_and(tex::resident), gate);
@@ -1482,7 +1482,7 @@ impl tex::Source for PosterSource {
             } else {
                 RESIDENCY_LOST.fetch_add(1, Ordering::Relaxed);
                 #[cfg(feature = "devtriggers")]
-                plx_ui::card_motion_metrics::evicted();
+                ott_ui::card_motion_metrics::evicted();
             }
             log_residency();
         }
@@ -1579,7 +1579,7 @@ pub(crate) fn drain_decoded() {
             let (px, w, h) = (s.px, s.pw, s.ph);
             s.px = 0;
             trace::handoff(i, s.gen);
-            let current = s.cache_gen == plx_platform::imgcache::generation();
+            let current = s.cache_gen == ott_platform::imgcache::generation();
             // Retain the decoded-byte charge until tex::accept publishes its pending bytes.
             // A brief double charge is safe; a gap would let both workers over-admit decodes.
             if !current { s.state = P_FAILED; }
@@ -1625,7 +1625,7 @@ impl Uploader for GfxUploader {
         let id = img::img_upload_rgba(d.rgba.as_ptr(), d.w as c_int, d.h as c_int);
         UP_CT.fetch_add(1, Ordering::Relaxed);
         #[cfg(feature = "devtriggers")]
-        plx_ui::card_motion_metrics::upload();
+        ott_ui::card_motion_metrics::upload();
         UP_PX.fetch_add((d.w as u64) * (d.h as u64), Ordering::Relaxed);
         Tex {
             id,
@@ -1635,12 +1635,12 @@ impl Uploader for GfxUploader {
     }
     fn warm(&mut self, t: Tex) {
         if t.id != 0 {
-            plx_gfx::gfx::warm_tex(t.id);
+            ott_gfx::gfx::warm_tex(t.id);
         }
     }
     fn free(&mut self, t: Tex) {
         if t.id != 0 {
-            plx_gfx::gfx::delete_tex(t.id);
+            ott_gfx::gfx::delete_tex(t.id);
         }
     }
 }
@@ -1657,14 +1657,14 @@ impl Uploader for GfxUploader {
 /// about, and no spring reports it. The cache's own `Provenance::Resource` note is the same
 /// statement to the phase-2 `Present` machine.
 pub(crate) fn prepare(
-    b: &mut plx_ui::frame::Budget,
-    present: &mut plx_machine::machine::PresentHandle<'_>,
+    b: &mut ott_ui::frame::Budget,
+    present: &mut ott_machine::machine::PresentHandle<'_>,
     now_us: impl Fn() -> u64,
 ) -> usize {
     let n = tex::prepare(b, &mut GfxUploader, present, now_us);
     if n > 0 {
         CV.notify_all();
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     n
 }
@@ -1755,14 +1755,14 @@ fn first_failure(srv: ServerId, cause: ArtFail) -> bool {
 ///
 /// **What is deliberately NOT in the line: the key.** It is a `/photo/:/transcode?…` path ending in
 /// `&X-Plex-Token=…` (see [`poster_key`], and the test that pins the token to the end of it), and
-/// `plx_base::eventlog::redact_tokens`' own doc states the policy that backstop exists to make redundant — no
+/// `ott_base::eventlog::redact_tokens`' own doc states the policy that backstop exists to make redundant — no
 /// call site formats a URL into a log line in the first place. The server is named by its registry
 /// SLOT NUMBER, the handle `plex: server slot N registered at …` already prints, and by nothing
 /// else: not the address, not the machine identifier, not the friendly name (which defaults to the
 /// owner's hostname). `app/diagnostics.rs`'s module doc argues the whole rule for the on-screen read-out.
 fn warn_fetch_failed(srv: ServerId, cause: ArtFail) {
     if first_failure(srv, cause) {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "posters: art fetch FAILED on server {} - {} (permanent responses are final; transient failures retry with backoff while the tile is on screen; further ones like this are silent)",
             srv.raw(),
             cause.why()
@@ -1773,14 +1773,14 @@ fn warn_fetch_failed(srv: ServerId, cause: ArtFail) {
 /// Cumulative network attempts, including stale refreshes. No URL or credential is logged.
 static FETCHES: AtomicU64 = AtomicU64::new(0);
 
-fn fetch_image(client: &plx_plex::plex::Client, path: &str) -> Option<Vec<u8>> {
+fn fetch_image(client: &ott_plex::plex::Client, path: &str) -> Option<Vec<u8>> {
     FETCHES.fetch_add(1, Ordering::Relaxed);
     client.fetch_built(path)
 }
 
 /// Use the persistent PMS identity, never its registration-order slot. An origin is the
 /// conservative fallback for injected/older sessions that have not learned a machine id yet.
-fn disk_namespace(client: &plx_plex::plex::Client) -> String {
+fn disk_namespace(client: &ott_plex::plex::Client) -> String {
     if client.machine_id().is_empty() {
         format!("origin:{}", client.origin().base())
     } else {
@@ -1791,9 +1791,9 @@ fn disk_namespace(client: &plx_plex::plex::Client) -> String {
 /// Diagnostic snapshot only: reading counters must never initialize or scan the disk cache
 /// on the frame thread. The two demand workers are the only callers that open it.
 pub(crate) fn log_cache_stats() {
-    let s = plx_platform::imgcache::stats();
+    let s = ott_platform::imgcache::stats();
     let queued = note_backlog(&store().slots);
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "imgcache: hits={} misses={} writes={} evictions={} entries={} bytes={} fetches={} queued_bytes={} peak_queued_bytes={} gpu_bytes={}",
         s.hit, s.miss, s.write, s.eviction, s.entries, s.bytes,
         FETCHES.load(Ordering::Relaxed), queued, BACKLOG_PEAK.load(Ordering::Relaxed), tex::resident_bytes(),
@@ -1806,7 +1806,7 @@ struct Loaded<T> {
     art: Option<T>,
     /// The art came from the disk tier (a hit that decoded), not the network.
     from_disk: bool,
-    stale: Option<plx_platform::imgcache::DiskKey>,
+    stale: Option<ott_platform::imgcache::DiskKey>,
     transient: bool,
 }
 
@@ -1814,7 +1814,7 @@ struct Loaded<T> {
 /// removed and falls through to the network; only a fetched response that DECODES is written to
 /// disk, so a bad answer never replaces a good image.
 fn load_art<T>(
-    client: &plx_plex::plex::Client,
+    client: &ott_plex::plex::Client,
     srv: ServerId,
     key_s: &str,
     cache_gen: u64,
@@ -1824,10 +1824,10 @@ fn load_art<T>(
     let disk = if crate::dev::scenarios::imagecache_bypass_armed() {
         None
     } else {
-        plx_platform::imgcache::classify(&disk_namespace(client), key_s)
+        ott_platform::imgcache::classify(&disk_namespace(client), key_s)
     };
     if let Some(k) = &disk {
-        if let Some(cached) = plx_platform::imgcache::read_at(cache_gen, k) {
+        if let Some(cached) = ott_platform::imgcache::read_at(cache_gen, k) {
             match decode(&cached.bytes) {
                 Some(art) => {
                     out.art = Some(art);
@@ -1837,24 +1837,24 @@ fn load_art<T>(
                     }
                     return out;
                 }
-                None => plx_platform::imgcache::remove_at(cache_gen, k),
+                None => ott_platform::imgcache::remove_at(cache_gen, k),
             }
         }
     }
-    if cache_gen != plx_platform::imgcache::generation() {
+    if cache_gen != ott_platform::imgcache::generation() {
         return out;
     }
     FETCHES.fetch_add(1, Ordering::Relaxed);
     match client.fetch_built_outcome(key_s) {
-        plx_plex::plex::ArtFetch::Bytes(b) if !b.is_empty() => {
+        ott_plex::plex::ArtFetch::Bytes(b) if !b.is_empty() => {
             out.art = decode(&b);
             if out.art.is_some() {
                 if let Some(k) = &disk {
-                    plx_platform::imgcache::write_at(cache_gen, k, &b);
+                    ott_platform::imgcache::write_at(cache_gen, k, &b);
                 }
             }
         }
-        plx_plex::plex::ArtFetch::Bytes(_) => {
+        ott_plex::plex::ArtFetch::Bytes(_) => {
             out.transient = true;
             warn_fetch_failed(srv, ArtFail::Empty);
         }
@@ -1869,11 +1869,11 @@ fn load_art<T>(
 /// The worker's real [`fan::FanIo`]: the baked PNG under its own disk key, the collection's
 /// first members from the server that owns it, and each member poster through [`load_art`].
 struct WorkerFanIo<'a> {
-    client: &'a plx_plex::plex::Client,
+    client: &'a ott_plex::plex::Client,
     srv: ServerId,
     rk: &'a str,
     cache_gen: u64,
-    disk: Option<plx_platform::imgcache::DiskKey>,
+    disk: Option<ott_platform::imgcache::DiskKey>,
     /// The grant the slot was built under, and the profile whose namespace `disk` is filed in.
     token_gen: u32,
     profile: String,
@@ -1886,24 +1886,24 @@ impl WorkerFanIo<'_> {
     /// have listed one profile's members while `disk` names the other's namespace. Such a bake
     /// is still delivered to its (now unreachable) old-grant slot, but never filed on disk.
     fn still_current(&self) -> bool {
-        self.cache_gen == plx_platform::imgcache::generation()
+        self.cache_gen == ott_platform::imgcache::generation()
             && self.client.token_gen() == self.token_gen
-            && plx_plex::plex::session::current_profile_key() == self.profile
+            && ott_plex::plex::session::current_profile_key() == self.profile
     }
 }
 
 impl fan::FanIo for WorkerFanIo<'_> {
     fn cached(&mut self) -> Option<Vec<u8>> {
         let k = self.disk.as_ref()?;
-        plx_platform::imgcache::read_at(self.cache_gen, k).map(|c| c.bytes)
+        ott_platform::imgcache::read_at(self.cache_gen, k).map(|c| c.bytes)
     }
     fn discard(&mut self) {
         if let Some(k) = &self.disk {
-            plx_platform::imgcache::remove_at(self.cache_gen, k);
+            ott_platform::imgcache::remove_at(self.cache_gen, k);
         }
     }
     fn members(&mut self) -> fan::Got<fan::Members> {
-        use plx_plex::plex::collections::CollectionOutcome as O;
+        use ott_plex::plex::collections::CollectionOutcome as O;
         match self.client.collection_children(self.rk, 0, fan::FAN_MEMBERS as i64) {
             O::Ok(page) => fan::Got::Ok(
                 page.metadata
@@ -1916,15 +1916,15 @@ impl fan::FanIo for WorkerFanIo<'_> {
         }
     }
     fn poster(&mut self, thumb: &str) -> fan::Got<fan::Rgba> {
-        if self.cache_gen != plx_platform::imgcache::generation() {
+        if self.cache_gen != ott_platform::imgcache::generation() {
             return fan::Got::Final;
         }
         // The box and builder a portrait card asks for the same poster with, so a member already
         // on screen (or on disk) is a cache hit rather than a second transcode at another size.
-        let (w, h) = plx_ui::widgets::POSTER_RES;
+        let (w, h) = ott_ui::widgets::POSTER_RES;
         let path = transcode_request(self.client, thumb, w, h, false);
         let loaded = load_art(self.client, self.srv, &path, self.cache_gen, |b| {
-            plx_gfx::img::img_decode_owned(b).map(|(w, h, px)| fan::Rgba { w, h, px })
+            ott_gfx::img::img_decode_owned(b).map(|(w, h, px)| fan::Rgba { w, h, px })
         });
         match loaded.art {
             Some(poster) => fan::Got::Ok(poster),
@@ -1937,7 +1937,7 @@ impl fan::FanIo for WorkerFanIo<'_> {
             return;
         }
         if let Some(k) = &self.disk {
-            plx_platform::imgcache::write_at(self.cache_gen, k, png);
+            ott_platform::imgcache::write_at(self.cache_gen, k, png);
         }
     }
 }
@@ -1945,19 +1945,19 @@ impl fan::FanIo for WorkerFanIo<'_> {
 /// Bake (or reload) one collection's fan. The disk namespace adds the active profile to the
 /// server identity because the members a server lists depend on whose restrictions apply.
 fn bake_fan(
-    client: &plx_plex::plex::Client,
+    client: &ott_plex::plex::Client,
     srv: ServerId,
     rk: &str,
     stamp: &str,
     cache_gen: u64,
     token_gen: u32,
 ) -> fan::Got<fan::Rgba> {
-    let profile = plx_plex::plex::session::current_profile_key();
+    let profile = ott_plex::plex::session::current_profile_key();
     let disk = if crate::dev::scenarios::imagecache_bypass_armed() {
         None
     } else {
         let namespace = format!("{}|profile:{profile}", disk_namespace(client));
-        plx_platform::imgcache::classify_baked(&namespace, fan::FAN_KIND, rk, stamp, fan::FAN_W, fan::FAN_H)
+        ott_platform::imgcache::classify_baked(&namespace, fan::FAN_KIND, rk, stamp, fan::FAN_W, fan::FAN_H)
     };
     fan::bake(&mut WorkerFanIo { client, srv, rk, cache_gen, disk, token_gen, profile })
 }
@@ -1988,8 +1988,8 @@ fn poster_worker() {
         let mut transient = false;
         // Revoked servers cannot use disk as a route around sign-out. Keep this client snapshot
         // for both identity and transport; a later registry repoint must not mix the two.
-        if let Some(client) = plx_plex::plex::client_for(srv)
-            .filter(|c| cache_gen == plx_platform::imgcache::generation() && c.token_gen() == token_gen)
+        if let Some(client) = ott_plex::plex::client_for(srv)
+            .filter(|c| cache_gen == ott_platform::imgcache::generation() && c.token_gen() == token_gen)
         {
             if let Some((rk, stamp)) = fan::parse_fan_key(&key_s) {
                 match bake_fan(client, srv, rk, stamp, cache_gen, token_gen) {
@@ -1997,7 +1997,7 @@ fn poster_worker() {
                         px = img::img_malloc_copy(&out.px, || format!("{}x{} collection {rk} fan", out.w, out.h));
                         (w, h) = (out.w as c_int, out.h as c_int);
                     }
-                    fan::Got::Final => plx_base::eventlog::log(&format!(
+                    fan::Got::Final => ott_base::eventlog::log(&format!(
                         "posters: collection {rk} has no usable member art - its card draws the neutral tile"
                     )),
                     fan::Got::Transient => transient = true,
@@ -2016,7 +2016,7 @@ fn poster_worker() {
                 transient = loaded.transient;
             }
         } else {
-            transient = cache_gen == plx_platform::imgcache::generation();
+            transient = cache_gen == ott_platform::imgcache::generation();
             warn_fetch_failed(srv, ArtFail::NoServer);
         }
         // End this scope BEFORE any further disk/network work. The former avatar refresh held
@@ -2025,7 +2025,7 @@ fn poster_worker() {
             let mut g = store();
             let s = &mut g.slots[idx];
             if s.gen == gen && s.state == P_LOADING {
-                if cache_gen == plx_platform::imgcache::generation() && !px.is_null() {
+                if cache_gen == ott_platform::imgcache::generation() && !px.is_null() {
                     s.px = px as usize;
                     s.pw = w;
                     s.ph = h;
@@ -2033,8 +2033,8 @@ fn poster_worker() {
                     trace::decoded(idx, gen);
                     true
                 } else {
-                    if plx_gfx::dump::armed() { note_dump_failure(key_bytes(s), transient); }
-                    if transient && cache_gen == plx_platform::imgcache::generation() { park_retry(s); }
+                    if ott_gfx::dump::armed() { note_dump_failure(key_bytes(s), transient); }
+                    if transient && cache_gen == ott_platform::imgcache::generation() { park_retry(s); }
                     else { s.state = P_FAILED; }
                     trace::lost(idx, gen, "failed");
                     false
@@ -2052,7 +2052,7 @@ fn poster_worker() {
 
 /// Spawn the poster workers. No config is threaded in: each request carries its own server
 /// (the slot's [`Pslot::srv`]), and the address behind it comes from the registry
-/// (`plx_plex::plex::install` or a `register` must have run before a fetch can resolve).
+/// (`ott_plex::plex::install` or a `register` must have run before a fetch can resolve).
 pub(crate) fn init() {
     http::reset();
     tex::install(&SOURCE);
@@ -2065,7 +2065,7 @@ pub(crate) fn init() {
     // filter_map, not map: a refused worker is one fewer decoder, not a dead app. Artwork degrades
     // to whatever the survivors can fetch (and to nothing at all if both are refused).
     let handles: Vec<JoinHandle<()>> = (0..2)
-        .filter_map(|_| plx_base::task::spawn("poster", poster_worker))
+        .filter_map(|_| ott_base::task::spawn("poster", poster_worker))
         .collect();
     store().workers = handles;
     refresh::init();
@@ -2083,7 +2083,7 @@ pub(crate) fn shutdown() {
     for h in handles {
         // these park in `stream::http_get`, whose socket nothing outside the call can reach —
         // so an app exit against a stalled PMS waits out SO_RCVTIMEO here. Measured, not fixed.
-        plx_base::task::join("poster", h);
+        ott_base::task::join("poster", h);
     }
     // free pending decodes, then every resident texture (main thread for GL); workers are joined
     let mut to_free = Vec::with_capacity(PT_CAP);
@@ -2112,7 +2112,7 @@ mod tests {
     //! texture and no test binary on this host links GL. That boundary is exactly why [`victim`]
     //! and [`idle_of`] were split out of [`lookup`]/[`store_idle`] in the first place.
     //!
-    //! The key-building tests are the exception and take [`plx_base::testlock::serial`]: they need a
+    //! The key-building tests are the exception and take [`ott_base::testlock::serial`]: they need a
     //! server in the registry, which is a crate global. They still touch no socket and no GL —
     //! `poster_key` only formats a string.
     use super::*;
@@ -2160,21 +2160,21 @@ mod tests {
     /// the load-bearing half: an owned `BrowseStore::pump` adopts every registered slot as a source
     /// and spawns a discovery worker for it, so a server left behind here would have another module's tests
     /// dialling a dead loopback port on a background thread.
-    struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+    struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
     impl Drop for Fresh {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
             reset_key_memo();
         }
     }
     /// `register_for_test`, not the public `register`: the latter resolves the device id through
     /// `session::load`, which mints and PERSISTS a uuid on a host that has no session file.
     fn one_server() -> (Fresh, ServerId, &'static str) {
-        let g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         reset_key_memo();
         let tok = "tok-poster-test";
-        let sid = plx_plex::plex::register_for_test(
+        let sid = ott_plex::plex::register_for_test(
             "poster-test",
             "127.0.0.1",
             32400,
@@ -2186,14 +2186,14 @@ mod tests {
 
     /// **The key memo is the calling thread's own.** It owns `HashMap`s and `String`s, and a full
     /// bucket is cleared (freed) on the next insert, so one process-wide memo lets two threads free
-    /// each other's keys: the class that aborted `plx_ui`'s tests in libmalloc (2026-10-20). Six
+    /// each other's keys: the class that aborted `ott_ui`'s tests in libmalloc (2026-10-20). Six
     /// threads build keys for disjoint paths in ONE request box, far past `MEMO_CAP`, so every
     /// thread clears its bucket again and again; each key must come back carrying its own path.
     #[test]
     fn every_thread_builds_its_keys_through_its_own_memo() {
         const ROUNDS: usize = 3 * MEMO_CAP;
         let (_fresh, sid, _tok) = one_server();
-        plx_base::testrace::race(6, move |t| {
+        ott_base::testrace::race(6, move |t| {
             for i in 0..ROUNDS {
                 let path = format!("/library/metadata/{t}{i}/thumb/1");
                 let want = path.replace('/', "%2F");
@@ -2360,30 +2360,30 @@ mod tests {
     /// belong to different people (a managed profile shown the owner's restricted posters).
     #[test]
     fn a_fan_bake_is_not_persisted_across_a_retoken_or_a_profile_switch() {
-        struct Restore(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+        struct Restore(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
         impl Drop for Restore {
             fn drop(&mut self) {
-                plx_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
+                ott_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
             }
         }
         let (_g, sid, _) = one_server();
-        let _restore = Restore(plx_plex::plex::session::current_snapshot());
-        let profile = |uuid: &str| plx_plex::plex::session::UserRef { uuid: uuid.into(), ..Default::default() };
-        plx_plex::plex::session::publish_profile_for_test(Some(profile("profile-a")), 7);
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let _restore = Restore(ott_plex::plex::session::current_snapshot());
+        let profile = |uuid: &str| ott_plex::plex::session::UserRef { uuid: uuid.into(), ..Default::default() };
+        ott_plex::plex::session::publish_profile_for_test(Some(profile("profile-a")), 7);
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let io = |c| WorkerFanIo {
             client: c,
             srv: sid,
             rk: "901",
-            cache_gen: plx_platform::imgcache::generation(),
+            cache_gen: ott_platform::imgcache::generation(),
             disk: None,
             token_gen: c.token_gen(),
-            profile: plx_plex::plex::session::current_profile_key(),
+            profile: ott_plex::plex::session::current_profile_key(),
         };
 
         let started = io(client);
         assert!(started.still_current(), "an undisturbed bake may persist");
-        plx_plex::plex::session::publish_profile_for_test(Some(profile("profile-b")), 8);
+        ott_plex::plex::session::publish_profile_for_test(Some(profile("profile-b")), 8);
         assert!(!started.still_current(), "the profile moved under the bake");
 
         let started = io(client);
@@ -2479,23 +2479,23 @@ mod tests {
     #[test]
     fn a_repoint_with_the_same_url_and_token_retires_the_old_request_generation() {
         let (_fresh, sid, tok) = one_server();
-        plx_ui::card_motion::begin_frame(crate::app::clock::now());
+        ott_ui::card_motion::begin_frame(crate::app::clock::now());
         let path = key_for(sid, "/library/metadata/42/thumb", 2, 2, 0);
-        let old_generation = plx_plex::plex::client_for(sid).unwrap().token_gen();
+        let old_generation = ott_plex::plex::client_for(sid).unwrap().token_gen();
         {
             let mut g = store();
             g.slots = [Pslot::ZERO; PT_CAP];
             g.frame = 1;
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
+            slot.cache_gen = ott_platform::imgcache::generation();
             slot.token_gen = old_generation;
             set_key(slot, &path);
             slot.state = P_EVICTED;
         }
-        let repointed = plx_plex::plex::register_for_test("poster-test", "127.0.0.2", 32400, tok, "cid-poster-test");
+        let repointed = ott_plex::plex::register_for_test("poster-test", "127.0.0.2", 32400, tok, "cid-poster-test");
         assert_eq!(repointed, sid);
-        let current_generation = plx_plex::plex::client_for(sid).unwrap().token_gen();
+        let current_generation = ott_plex::plex::client_for(sid).unwrap().token_gen();
         assert_ne!(current_generation, old_generation);
         assert_eq!(lookup(sid, &path, Touch::Draw).1, Warm::Claimed);
         assert!(store().slots.iter().any(|s| s.state == P_WANT
@@ -2515,7 +2515,7 @@ mod tests {
         // same identity, and neither may cost a tile its texture.
         for grant in ["tok-plex-tv-grant-for-the-same-user", tok] {
             let kept = resident_art_survives_for_test(sid, || {
-                let again = plx_plex::plex::register_for_test(
+                let again = ott_plex::plex::register_for_test(
                     "poster-test", "127.0.0.1", 32400, grant, "cid-poster-test");
                 assert_eq!(again, sid, "discovery must reuse the stored server's slot");
             });
@@ -2530,16 +2530,16 @@ mod tests {
     #[test]
     fn a_retokened_retry_slot_fetches_with_the_fresh_grant_at_once() {
         let (_fresh, sid, _tok) = one_server();
-        plx_ui::card_motion::begin_frame(crate::app::clock::now());
+        ott_ui::card_motion::begin_frame(crate::app::clock::now());
         let src = "/library/metadata/42/thumb";
         let stale = key_for(sid, src, 2, 2, 0);
         {
-            let c = plx_plex::plex::client_for(sid).unwrap();
+            let c = ott_plex::plex::client_for(sid).unwrap();
             let mut g = store();
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
+            slot.cache_gen = ott_platform::imgcache::generation();
             slot.token_gen = c.token_gen();
             slot.grant_epoch = c.grant_epoch();
             set_key(slot, &stale);
@@ -2547,7 +2547,7 @@ mod tests {
             slot.attempts = 5;
             slot.retry_at = Some(crate::app::clock::now().wrapping_add(30_000));
         }
-        let again = plx_plex::plex::register_for_test(
+        let again = ott_plex::plex::register_for_test(
             "poster-test", "127.0.0.1", 32400, "tok-plex-tv-grant-for-the-same-user", "cid-poster-test");
         assert_eq!(again, sid);
         let fresh = key_for(sid, src, 2, 2, 0);
@@ -2570,8 +2570,8 @@ mod tests {
     fn a_revocation_still_retires_resident_art() {
         let (_fresh, sid, tok) = one_server();
         let kept = resident_art_survives_for_test(sid, || {
-            plx_plex::plex::revoke_for_profile_switch();
-            let again = plx_plex::plex::register_for_test(
+            ott_plex::plex::revoke_for_profile_switch();
+            let again = ott_plex::plex::register_for_test(
                 "poster-test", "127.0.0.1", 32400, tok, "cid-poster-test");
             assert_eq!(again, sid);
         });
@@ -2591,9 +2591,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_DECODED;
             slot.px = 0;
@@ -2647,9 +2647,9 @@ mod tests {
             let slot = &mut g.slots[0];
             slot.state = P_READY;
             slot.srv = srv;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(srv).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(srv).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(srv).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(srv).unwrap().grant_epoch();
             set_key(slot, &path);
         }
 
@@ -2662,10 +2662,10 @@ mod tests {
             }),
         };
         tex::accept(decoded(PosterKey(0)));
-        let mut budget = plx_ui::frame::Budget::new();
+        let mut budget = ott_ui::frame::Budget::new();
         budget.begin_frame(0);
-        let mut present = plx_machine::present::Present::new();
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present = ott_machine::present::Present::new();
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         let mut uploader = StubUp { next: 0 };
         assert_eq!(
             tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 0),
@@ -2679,7 +2679,7 @@ mod tests {
         // Without this idle frame the very next `prepare` would refuse to evict a texture the
         // prior frame just drew, exactly the "arrivals lose" rule the fix added.
         budget.begin_frame(10_000);
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         assert_eq!(
             tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 10_000),
             0,
@@ -2688,7 +2688,7 @@ mod tests {
 
         tex::accept(decoded(PosterKey(1)));
         budget.begin_frame(20_000);
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         assert_eq!(
             tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 20_000),
             1,
@@ -2733,7 +2733,7 @@ mod tests {
 
         drain_decoded();
         budget.begin_frame(40_000);
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         assert_eq!(
             tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 40_000),
             1
@@ -2786,9 +2786,9 @@ mod tests {
             let mut g = store();
             g.slots = [Pslot::ZERO; PT_CAP];
             g.quit = false;
-            let gen = plx_plex::plex::client_for(srv).unwrap().token_gen();
-            let epoch = plx_plex::plex::client_for(srv).unwrap().grant_epoch();
-            let cache_gen = plx_platform::imgcache::generation();
+            let gen = ott_plex::plex::client_for(srv).unwrap().token_gen();
+            let epoch = ott_plex::plex::client_for(srv).unwrap().grant_epoch();
+            let cache_gen = ott_platform::imgcache::generation();
             for (i, path) in [&path0, &path1].into_iter().enumerate() {
                 let slot = &mut g.slots[i];
                 slot.state = P_READY;
@@ -2804,8 +2804,8 @@ mod tests {
             key,
             result: Ok(Decoded { w: 2, h: 2, rgba: vec![0; BYTES].into_boxed_slice() }),
         };
-        let mut budget = plx_ui::frame::Budget::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut budget = ott_ui::frame::Budget::new();
+        let mut present = ott_machine::present::Present::new();
         let mut uploader = StubUp { next: 0 };
         let (lost0, _) = residency_counts_for_test();
         let refused0 = residency_refused_for_test();
@@ -2813,7 +2813,7 @@ mod tests {
         // Key 0 arrives, uploads, and is drawn — resident AND on screen this frame.
         tex::accept(decoded(PosterKey(0)));
         budget.begin_frame(0);
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         assert_eq!(tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 0), 1);
         assert_ne!(tex::resolve_on(srv.raw(), SRC0, 2, 2, false), 0, "key 0 is resident and drawn");
 
@@ -2822,7 +2822,7 @@ mod tests {
         // flipping key 0 off screen.
         tex::accept(decoded(PosterKey(1)));
         budget.begin_frame(10_000);
-        let mut present_handle = plx_machine::machine::PresentHandle::of(&mut present);
+        let mut present_handle = ott_machine::machine::PresentHandle::of(&mut present);
         assert_eq!(
             tex::prepare(&mut budget, &mut uploader, &mut present_handle, || 10_000),
             0,
@@ -2865,9 +2865,9 @@ mod tests {
         let path = key_for(sid, "/library/metadata/4242/thumb", 2, 2, 0);
         store().slots = [Pslot::ZERO; PT_CAP];
 
-        let _enforce = plx_ui::card_motion::enforce_for_test();
-        let motion = plx_ui::card_motion::Scope::moving_for_test();
-        assert!(plx_ui::card_motion::declines_request(), "the fixture is a fast scroll");
+        let _enforce = ott_ui::card_motion::enforce_for_test();
+        let motion = ott_ui::card_motion::Scope::moving_for_test();
+        assert!(ott_ui::card_motion::declines_request(), "the fixture is a fast scroll");
         let (hit, warm) = lookup(sid, &path, Touch::Draw);
         assert_eq!(hit, None, "a fast-scrolling miss resolves to no poster");
         assert_eq!(warm, Warm::Full, "and reports the attempt spent");
@@ -2876,7 +2876,7 @@ mod tests {
 
         // The settle is the whole difference — same key, same store, same call.
         drop(motion);
-        assert!(!plx_ui::card_motion::declines_request());
+        assert!(!ott_ui::card_motion::declines_request());
         let (_, warm) = lookup(sid, &path, Touch::Draw);
         assert_eq!(warm, Warm::Claimed, "a settled document claims the slot");
         assert_eq!(store().slots[0].state, P_WANT, "and queues it for a worker");
@@ -2889,19 +2889,19 @@ mod tests {
     #[test]
     fn by_default_a_fast_scroll_claims_the_slot_and_only_an_unknown_placement_declines() {
         let (_fresh, sid, _) = one_server();
-        let _default = plx_ui::card_motion::default_for_test();
+        let _default = ott_ui::card_motion::default_for_test();
         let path = key_for(sid, "/library/metadata/4245/thumb", 2, 2, 0);
         store().slots = [Pslot::ZERO; PT_CAP];
 
         {
-            let _unknown = plx_ui::card_motion::Scope::unknown_for_test();
-            assert!(plx_ui::card_motion::declines_request());
+            let _unknown = ott_ui::card_motion::Scope::unknown_for_test();
+            assert!(ott_ui::card_motion::declines_request());
             let (_, warm) = lookup(sid, &path, Touch::Draw);
             assert_eq!(warm, Warm::Full, "an unknown placement still waits for its second sample");
             assert!(store().slots.iter().all(|s| s.state == P_EMPTY));
         }
-        let _motion = plx_ui::card_motion::Scope::moving_for_test();
-        assert!(!plx_ui::card_motion::declines_request(), "the fixture is a fast scroll, and it is admitted");
+        let _motion = ott_ui::card_motion::Scope::moving_for_test();
+        assert!(!ott_ui::card_motion::declines_request(), "the fixture is a fast scroll, and it is admitted");
         let (_, warm) = lookup(sid, &path, Touch::Draw);
         assert_eq!(warm, Warm::Claimed, "a moving card claims its slot at once");
         assert_eq!(store().slots[0].state, P_WANT);
@@ -2919,17 +2919,17 @@ mod tests {
         let path = key_for(sid, "/library/metadata/4243/thumb", 2, 2, 0);
         store().slots = [Pslot::ZERO; PT_CAP];
 
-        let _enforce = plx_ui::card_motion::enforce_for_test();
-        let _motion = plx_ui::card_motion::Scope::moving_for_test();
-        assert!(plx_ui::card_motion::declines_request(), "the fixture is a fast scroll");
+        let _enforce = ott_ui::card_motion::enforce_for_test();
+        let _motion = ott_ui::card_motion::Scope::moving_for_test();
+        assert!(ott_ui::card_motion::declines_request(), "the fixture is a fast scroll");
         {
-            let _dump = plx_gfx::dump::Armed::new();
-            assert!(!plx_ui::card_motion::declines_request(), "armed, motion declines nothing");
+            let _dump = ott_gfx::dump::Armed::new();
+            assert!(!ott_ui::card_motion::declines_request(), "armed, motion declines nothing");
             let (_, warm) = lookup(sid, &path, Touch::Draw);
             assert_eq!(warm, Warm::Claimed, "the draw claims the slot a fast scroll would have declined");
             assert_eq!(store().slots[0].state, P_WANT);
         }
-        assert!(plx_ui::card_motion::declines_request(), "disarmed, the same scope declines again");
+        assert!(ott_ui::card_motion::declines_request(), "disarmed, the same scope declines again");
         store().slots = [Pslot::ZERO; PT_CAP];
     }
 
@@ -2950,38 +2950,38 @@ mod tests {
 
     fn card_renderer_frames(enforced: bool) {
         let (_fresh, sid, _) = one_server();
-        let _enforce = if enforced { plx_ui::card_motion::enforce_for_test() } else { plx_ui::card_motion::default_for_test() };
+        let _enforce = if enforced { ott_ui::card_motion::enforce_for_test() } else { ott_ui::card_motion::default_for_test() };
         tex::install(&SOURCE);
         tex::reset_for_test(16 * 1024 * 1024);
         store().slots = [Pslot::ZERO; PT_CAP];
-        let rect = plx_ui::Rect::new(0.0, 0.0, 250.0, 375.0);
-        let mut item = plx_data::pms::PmsMovie::default();
+        let rect = ott_ui::Rect::new(0.0, 0.0, 250.0, 375.0);
+        let mut item = ott_data::pms::PmsMovie::default();
         item.sid = sid;
         item.thumb = "/library/metadata/42/thumb".into();
         item.still = "/library/metadata/42/still".into();
-        plx_ui::widgets::resolve_card_art(plx_ui::Painter::recording(), rect,
-            &plx_ui::widgets::Art::Poster(Some(plx_screens::registry::tile_facts::of(&item))));
+        ott_ui::widgets::resolve_card_art(ott_ui::Painter::recording(), rect,
+            &ott_ui::widgets::Art::Poster(Some(ott_screens::registry::tile_facts::of(&item))));
         assert!(store().slots.iter().all(|s| s.state == P_EMPTY), "text prewarming must not start poster work");
         for frame in 0..3 {
-            plx_ui::card_motion::begin_frame(frame * 16);
-            plx_machine::idle::frame_begin(0.016);
-            plx_machine::idle::take_local_damage();
-            let painter = plx_ui::Painter::root().translate(if frame == 0 { 0.0 } else { 80.0 }, 0.0);
-            let facts = plx_screens::registry::tile_facts::of(&item);
-            for art in [plx_ui::widgets::Art::Poster(Some(facts)), plx_ui::widgets::Art::Still(Some(facts)),
-                plx_ui::widgets::Art::Thumb { sid: sid.raw(), key: "/test-thumb", res: (250, 375) },
-                plx_ui::widgets::Art::Person { sid: sid.raw(), key: "/test-person", res: (250, 250) }] {
-                plx_ui::widgets::resolve_card_art(painter, rect, &art);
+            ott_ui::card_motion::begin_frame(frame * 16);
+            ott_machine::idle::frame_begin(0.016);
+            ott_machine::idle::take_local_damage();
+            let painter = ott_ui::Painter::root().translate(if frame == 0 { 0.0 } else { 80.0 }, 0.0);
+            let facts = ott_screens::registry::tile_facts::of(&item);
+            for art in [ott_ui::widgets::Art::Poster(Some(facts)), ott_ui::widgets::Art::Still(Some(facts)),
+                ott_ui::widgets::Art::Thumb { sid: sid.raw(), key: "/test-thumb", res: (250, 375) },
+                ott_ui::widgets::Art::Person { sid: sid.raw(), key: "/test-person", res: (250, 250) }] {
+                ott_ui::widgets::resolve_card_art(painter, rect, &art);
             }
             // Frame 0 is `Unknown`; frame 1 jumped 80 px in 16 ms (`Moving`, 5000 px/s); frame 2 held.
             if frame == 0 || enforced && frame == 1 {
                 assert!(store().slots.iter().all(|s| s.state == P_EMPTY), "unknown/moving cards must claim no slots");
-                assert!(plx_machine::idle::take_local_damage() > 0, "a refused unknown needs a follow-up present");
+                assert!(ott_machine::idle::take_local_damage() > 0, "a refused unknown needs a follow-up present");
             } else {
                 assert_eq!(store().slots.iter().filter(|s| s.state == P_WANT).count(), 4, "all four admitted variants must queue art");
             }
         }
-        assert!(!plx_ui::card_motion::declines_request(), "hero work after a card is outside its scope");
+        assert!(!ott_ui::card_motion::declines_request(), "hero work after a card is outside its scope");
         store().slots = [Pslot::ZERO; PT_CAP];
     }
 
@@ -2994,23 +2994,23 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_RETRY;
             slot.retry_at = Some(crate::app::clock::now().wrapping_add(30_000));
         }
-        let _enforce = plx_ui::card_motion::enforce_for_test();
-        let motion = plx_ui::card_motion::Scope::moving_for_test();
-        plx_machine::idle::take_local_damage();
+        let _enforce = ott_ui::card_motion::enforce_for_test();
+        let motion = ott_ui::card_motion::Scope::moving_for_test();
+        ott_machine::idle::take_local_damage();
         assert_eq!(lookup(sid, &path, Touch::Draw).1, Warm::Known,
             "the future retry must match its existing slot, not take the fresh-miss gate");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "a future retry must let the present gate rest");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "a future retry must let the present gate rest");
         store().slots[0].retry_at = Some(0);
         assert_eq!(lookup(sid, &path, Touch::Draw).1, Warm::Known,
             "motion must defer the known due retry");
-        assert!(plx_machine::idle::take_local_damage() > 0, "an actually refused rearm needs a follow-up draw");
+        assert!(ott_machine::idle::take_local_damage() > 0, "an actually refused rearm needs a follow-up draw");
         assert_eq!(store().slots[0].state, P_RETRY);
         drop(motion);
         assert_eq!(lookup(sid, &path, Touch::Draw).1, Warm::Known,
@@ -3037,9 +3037,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_EVICTED;
             // No eviction history, so the cooldown gate would admit this re-arm. That isolates
@@ -3048,8 +3048,8 @@ mod tests {
         }
         let (_, rearmed0) = residency_counts_for_test();
 
-        let _enforce = plx_ui::card_motion::enforce_for_test();
-        let motion = plx_ui::card_motion::Scope::moving_for_test();
+        let _enforce = ott_ui::card_motion::enforce_for_test();
+        let motion = ott_ui::card_motion::Scope::moving_for_test();
         let (hit, warm) = lookup(sid, &path, Touch::Draw);
         assert_eq!(hit, None, "an evicted slot has no pixels to hand back");
         assert_eq!(warm, Warm::Known, "the slot is known, merely left dormant");
@@ -3083,9 +3083,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_RETRY;
             slot.attempts = 1;
@@ -3093,8 +3093,8 @@ mod tests {
             slot.retry_at = Some(0);
         }
 
-        let _enforce = plx_ui::card_motion::enforce_for_test();
-        let motion = plx_ui::card_motion::Scope::moving_for_test();
+        let _enforce = ott_ui::card_motion::enforce_for_test();
+        let motion = ott_ui::card_motion::Scope::moving_for_test();
         let (hit, _) = lookup(sid, &path, Touch::Draw);
         assert_eq!(hit, None, "a parked retry has no pixels");
         assert_eq!(
@@ -3120,13 +3120,13 @@ mod tests {
     /// The two counters behind `posters: residency lost=… rearmed=…` (issue #107): the route
     /// heartbeat's `evicted_hot=` cannot distinguish "eviction never fired" from "eviction fired
     /// and the re-arm worked", so these are graded directly rather than through the log line's
-    /// throttle. `one_server` takes [`plx_base::testlock::serial`], which is what keeps this test's
+    /// throttle. `one_server` takes [`ott_base::testlock::serial`], which is what keeps this test's
     /// deltas exact against the other tests in this file that drive real eviction through the
     /// installed cache (`a_rejected_decode_cannot_leave_the_real_source_claiming_ready`,
     /// `a_ready_source_hit_recovers_after_its_texture_is_evicted`).
     #[test]
     fn residency_transitions_are_counted_exactly_once_each() {
-        use plx_ui::tex::Source as _;
+        use ott_ui::tex::Source as _;
 
         let (_fresh, sid, _) = one_server();
         let path = key_for(sid, "/library/metadata/42/thumb", 2, 2, 0);
@@ -3135,9 +3135,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_READY;
         }
@@ -3175,7 +3175,7 @@ mod tests {
     /// until their cooldown clears, which real time never does inside a tight loop.
     #[test]
     fn a_key_evicted_and_reevicted_in_rapid_succession_does_not_rearm_without_bound() {
-        use plx_ui::tex::Source as _;
+        use ott_ui::tex::Source as _;
 
         let (_fresh, sid, _) = one_server();
         let path = key_for(sid, "/library/metadata/42/thumb", 2, 2, 0);
@@ -3184,9 +3184,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_READY;
         }
@@ -3295,9 +3295,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_EVICTED;
         }
@@ -3347,9 +3347,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_EVICTED;
             slot.evict_attempts = 1;
@@ -3390,9 +3390,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_EVICTED;
             slot.evict_attempts = 1;
@@ -3430,7 +3430,7 @@ mod tests {
     /// the unrelated transient-fetch schedule.
     #[test]
     fn repeated_completed_recoveries_escalate_the_cooldown_to_its_cap() {
-        use plx_ui::tex::Source as _;
+        use ott_ui::tex::Source as _;
 
         let (_fresh, sid, _) = one_server();
         let path = key_for(sid, "/library/metadata/42/thumb", 2, 2, 0);
@@ -3441,9 +3441,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_READY;
         }
@@ -3502,7 +3502,7 @@ mod tests {
     /// churned it in ten whole seconds.
     #[test]
     fn an_eviction_gap_past_the_thrash_window_resets_the_escalation() {
-        use plx_ui::tex::Source as _;
+        use ott_ui::tex::Source as _;
 
         let (_fresh, sid, _) = one_server();
         let path = key_for(sid, "/library/metadata/42/thumb", 2, 2, 0);
@@ -3512,9 +3512,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_READY;
             slot.evicted_at = Some(0);
@@ -3575,8 +3575,8 @@ mod tests {
     /// it to consume the wake — undoing the idle behaviour the app depends on.
     #[test]
     fn a_due_evicted_slot_invalidates_the_frame_gate_exactly_once() {
-        let _g = plx_base::testlock::serial();
-        plx_machine::idle::reset_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_machine::idle::reset_for_test();
         let mut slots = [Pslot::ZERO; PT_CAP];
         slots[3] = Pslot {
             state: P_EVICTED,
@@ -3591,21 +3591,21 @@ mod tests {
 
         invalidate_due_evictions(&mut slots, 1_999);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             0,
             "a cooling slot must leave the screen settled before its deadline"
         );
 
         invalidate_due_evictions(&mut slots, 2_000);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             1,
             "the deadline must wake exactly one draw that can probe the slot again"
         );
 
         invalidate_due_evictions(&mut slots, 2_001);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             0,
             "an off-screen expired slot must not hold the present gate awake - the latch makes \
              this ONE redraw request, not a request every frame"
@@ -3647,7 +3647,7 @@ mod tests {
     /// must catch the totals up, because that path does not consult the interval at all.
     #[test]
     fn a_rearm_inside_the_throttle_window_still_reaches_the_log_once_the_store_settles() {
-        use plx_ui::tex::Source as _;
+        use ott_ui::tex::Source as _;
 
         let (_fresh, sid, _) = one_server();
         reset_residency_log_for_test();
@@ -3657,9 +3657,9 @@ mod tests {
             g.slots = [Pslot::ZERO; PT_CAP];
             let slot = &mut g.slots[0];
             slot.srv = sid;
-            slot.cache_gen = plx_platform::imgcache::generation();
-            slot.token_gen = plx_plex::plex::client_for(sid).unwrap().token_gen();
-            slot.grant_epoch = plx_plex::plex::client_for(sid).unwrap().grant_epoch();
+            slot.cache_gen = ott_platform::imgcache::generation();
+            slot.token_gen = ott_plex::plex::client_for(sid).unwrap().token_gen();
+            slot.grant_epoch = ott_plex::plex::client_for(sid).unwrap().grant_epoch();
             set_key(slot, &path);
             slot.state = P_READY;
         }
@@ -3702,7 +3702,7 @@ mod tests {
     /// runs every frame the store is quiet, and most quiet frames follow another quiet frame.
     #[test]
     fn a_settled_frame_with_nothing_new_writes_no_second_line() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         reset_residency_log_for_test();
         let (lost, rearmed) = residency_counts_for_test();
         {
@@ -3768,7 +3768,7 @@ mod tests {
     /// status that will not change is final.
     #[test]
     fn only_a_final_status_is_final() {
-        use plx_plex::plex::ArtFetch;
+        use ott_plex::plex::ArtFetch;
         for s in [301, 400, 404, 405, 410, 414, 415, 422] {
             assert!(!is_transient(&ArtFetch::Status(s)), "{s} will not change");
         }
@@ -3812,8 +3812,8 @@ mod tests {
     /// otherwise no draw probes the slot again and it remains parked until an unrelated frame.
     #[test]
     fn a_due_parked_retry_invalidates_the_frame_gate() {
-        let _g = plx_base::testlock::serial();
-        plx_machine::idle::reset_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_machine::idle::reset_for_test();
         let mut slots = [Pslot::ZERO; PT_CAP];
         slots[3] = Pslot {
             state: P_RETRY,
@@ -3828,21 +3828,21 @@ mod tests {
 
         invalidate_due_retries(&mut slots, 1_999);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             0,
             "a parked retry must leave the screen settled before its deadline"
         );
 
         invalidate_due_retries(&mut slots, 2_000);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             1,
             "the deadline must wake a draw that can re-queue the retry"
         );
 
         invalidate_due_retries(&mut slots, 2_001);
         assert_eq!(
-            plx_machine::idle::take_local_damage(),
+            ott_machine::idle::take_local_damage(),
             0,
             "an off-screen due slot must not hold the present gate awake"
         );
@@ -3853,8 +3853,8 @@ mod tests {
     /// advertised one-second backoff even begins.
     #[test]
     fn a_newly_parked_retry_wakes_the_draw_that_schedules_it() {
-        let _g = plx_base::testlock::serial();
-        plx_machine::idle::reset_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_machine::idle::reset_for_test();
         let mut s = Pslot {
             state: P_LOADING,
             attempts: 2,
@@ -3866,7 +3866,7 @@ mod tests {
         assert_eq!(s.state, P_RETRY);
         assert_eq!(s.attempts, 3);
         assert_eq!(s.retry_at, None, "only a draw may read the loop clock and schedule");
-        assert_eq!(plx_machine::idle::take_local_damage(), 1);
+        assert_eq!(ott_machine::idle::take_local_damage(), 1);
     }
 
     /// **The test the whole prefetch rests on.** `Touch::Warm` writes `use_ = 0` and a frame stamp

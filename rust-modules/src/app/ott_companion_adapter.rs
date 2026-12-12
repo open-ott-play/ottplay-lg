@@ -1,6 +1,6 @@
 //! Native UI and authenticated remote adapter for the app-owned companion.
 //! Indexer secrets stay in the helper; plugin replies contain proposals, never owned leases.
-use plx_screens::player::input::HudStart;
+use ott_screens::player::input::HudStart;
 use super::*;
 #[path = "ott_stremio_adapter.rs"]
 mod stremio;
@@ -10,7 +10,7 @@ use crate::app::ott_companion::protocol::{
 };
 use crate::app::ott_companion::{Configuration, Event, Supervisor};
 use crate::app::ott_torrent_provider as torrent_provider;
-use plx_base::task::time::{ClockSample, Deadline};
+use ott_base::task::time::{ClockSample, Deadline};
 use std::sync::mpsc;
 
 const SETTINGS_KEY: &str = "nativeCompanion";
@@ -21,7 +21,7 @@ const UI_TIMEOUT: u64 = 40_000;
 
 pub(super) fn init() -> Supervisor {
     // app_dir was resolved by the boot preamble. No filesystem probe runs here.
-    let app = plx_base::paths::app_dir().to_path_buf();
+    let app = ott_base::paths::app_dir().to_path_buf();
     let root = private::root().with_file_name("ott-companion");
     Supervisor::new(
         app,
@@ -70,8 +70,8 @@ struct Inspected {
     generation: u64,
     result: Result<
         (
-            plx_media::ff::ExternalSource,
-            plx_media::ff::inspect::MediaInfo,
+            ott_media::ff::ExternalSource,
+            ott_media::ff::inspect::MediaInfo,
         ),
         &'static str,
     >,
@@ -81,7 +81,7 @@ enum Completed {
     Stremio(stremio::Fetched),
 }
 enum Work {
-    Inspect(plx_media::ff::ExternalSource),
+    Inspect(ott_media::ff::ExternalSource),
     Stremio(stremio::FetchRequest),
 }
 #[derive(Default)]
@@ -96,12 +96,12 @@ struct Draft {
 /// A process-local proof issued only by the verified companion admission path.
 /// It cannot be reconstructed from an arbitrary external URL.
 struct NativeAdmission {
-    identity: plx_media::route::PlaybackIdentity,
-    source: plx_media::ff::ExternalSource,
+    identity: ott_media::route::PlaybackIdentity,
+    source: ott_media::ff::ExternalSource,
     generation: u64,
     media_generation: u64,
-    worker: plx_media::route::WorkerTicket,
-    request: plx_media::route::PlayRequestTicket,
+    worker: ott_media::route::WorkerTicket,
+    request: ott_media::route::PlayRequestTicket,
     configuration: (Configuration, u64),
     session: Option<(String, Option<usize>)>,
 }
@@ -126,7 +126,7 @@ pub(super) struct Adapter {
     retry_media: Option<(String, Request, bool)>,
     generation: u64,
     media_generation: u64,
-    route_ticket: Option<plx_media::route::WorkerTicket>,
+    route_ticket: Option<ott_media::route::WorkerTicket>,
     media_deadline: u64,
     next_poll: u64,
     inspecting: bool,
@@ -144,7 +144,7 @@ pub(super) struct Adapter {
     stremio: stremio::State,
     torrent_settings_parent: TorrentSettingsParent,
     media_provider: &'static str,
-    direct_source: Option<plx_media::ff::ExternalSource>,
+    direct_source: Option<ott_media::ff::ExternalSource>,
 }
 impl Default for Adapter {
     fn default() -> Self {
@@ -841,7 +841,7 @@ impl Adapter {
         runtime.stop_catalog(app);
         runtime.selected = None;
         self.media_generation = runtime.play_generation;
-        self.route_ticket = Some(plx_media::route::worker_ticket());
+        self.route_ticket = Some(ott_media::route::worker_ticket());
         self.media_deadline = runtime.now_ms().saturating_add(120_000);
         self.retry_media = Some((title.clone(), request.clone(), matches!(target, Target::Prepare)));
         self.title = title;
@@ -954,12 +954,12 @@ impl Adapter {
             && (self.media_generation != runtime.play_generation
                 || !playback_allowed(app)
                 || (!self.playing
-                    && (plx_media::route::play_pending()
-                        || self.route_ticket.as_ref() != Some(&plx_media::route::worker_ticket())))
+                    && (ott_media::route::play_pending()
+                        || self.route_ticket.as_ref() != Some(&ott_media::route::worker_ticket())))
                 || (self.session.is_some() && !runtime.companion.snapshot().ready)
                 || (self.playing
-                    && plx_media::route::cur_sid(&app.player.session)
-                        != plx_plex::plex::ServerId::UNSET)
+                    && ott_media::route::cur_sid(&app.player.session)
+                        != ott_plex::plex::ServerId::UNSET)
                 || (!self.playing && now >= self.media_deadline)
                 || (self.playing && !matches!(app.route(), AppArg::Player)))
         {
@@ -1123,8 +1123,8 @@ impl Adapter {
                 || self.cancelled.load(Ordering::Relaxed)
                 || self.media_generation != runtime.play_generation
                 || !playback_allowed(app)
-                || plx_media::route::play_pending()
-                || self.route_ticket.as_ref() != Some(&plx_media::route::worker_ticket())
+                || ott_media::route::play_pending()
+                || self.route_ticket.as_ref() != Some(&ott_media::route::worker_ticket())
             {
                 continue;
             }
@@ -1198,7 +1198,7 @@ impl Adapter {
         if self.playing
             && self.media_generation == runtime.play_generation
             && matches!(app.route(), AppArg::Player)
-            && plx_media::route::cur_sid(&app.player.session) == plx_plex::plex::ServerId::UNSET
+            && ott_media::route::cur_sid(&app.player.session) == ott_plex::plex::ServerId::UNSET
         {
             playback::replace_player(
                 &mut app.player,
@@ -1284,7 +1284,7 @@ impl Adapter {
                         .companion
                         .stream_url(&session)
                         .map_err(Error::code)?;
-                    let source = plx_media::ff::ExternalSource::OwnedHttp(url);
+                    let source = ott_media::ff::ExternalSource::OwnedHttp(url);
                     self.launch(Work::Inspect(source))?;
                     self.inspecting = true;
                 }
@@ -1323,8 +1323,8 @@ impl Adapter {
         &mut self,
         runtime: &mut Runtime,
         app: &mut App,
-        source: plx_media::ff::ExternalSource,
-        info: plx_media::ff::inspect::MediaInfo,
+        source: ott_media::ff::ExternalSource,
+        info: ott_media::ff::inspect::MediaInfo,
     ) -> Result<(), &'static str> {
         self.native_admission = None;
         parental_runtime::observe_session(runtime, app);
@@ -1343,19 +1343,19 @@ impl Adapter {
         } else {
             let session = self.session.as_ref().ok_or("companion_cancelled")?;
             let expected = runtime.companion.stream_url(session).map_err(Error::code)?;
-            if !matches!(&source, plx_media::ff::ExternalSource::OwnedHttp(url) if *url == expected)
+            if !matches!(&source, ott_media::ff::ExternalSource::OwnedHttp(url) if *url == expected)
                 || info.resolved_source.as_ref().is_some_and(|resolved|
-                    !matches!(resolved, plx_media::ff::ExternalSource::OwnedHttp(url) if *url == expected)) {
+                    !matches!(resolved, ott_media::ff::ExternalSource::OwnedHttp(url) if *url == expected)) {
                 return Err("Companion media cannot resolve an external source");
             }
         }
-        if plx_media::route::play_pending()
-            || self.route_ticket.as_ref() != Some(&plx_media::route::worker_ticket()) {
+        if ott_media::route::play_pending()
+            || self.route_ticket.as_ref() != Some(&ott_media::route::worker_ticket()) {
             return Err("Playback request superseded");
         }
         // Validate the durable preference before retiring the current source.
         let subtitles = subtitle_settings::Stored::read(&runtime.saved)?;
-        if plx_media::route::has_url(&app.player.session) || matches!(app.route(), AppArg::Player) {
+        if ott_media::route::has_url(&app.player.session) || matches!(app.route(), AppArg::Player) {
             playback::replace_player_in_place(
                 &mut app.player,
                 &mut app.adapters.player,
@@ -1363,17 +1363,17 @@ impl Adapter {
                 &mut app.pages,
             );
         } else {
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::route::cancel_play(&mut app.player.session);
         }
         runtime.playing = None;
         runtime.active_lease.take();
         app.bridge
-            .metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+            .metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
                 None,
             ));
         app.bridge
-            .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
-                Some(plx_data::metadata::NowPlaying {
+            .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
+                Some(ott_data::metadata::NowPlaying {
                     ott: None,
                     is_episode: false,
                     is_real_episode: false,
@@ -1389,7 +1389,7 @@ impl Adapter {
                     detail_rk: String::new(),
                 }),
             ));
-        plx_media::route::request_external_source(
+        ott_media::route::request_external_source(
             &mut app.player.session,
             &info,
             source,
@@ -1399,15 +1399,15 @@ impl Adapter {
         )
         .map_err(|_| "The native decoder cannot open this torrent file")?;
         subtitles.apply(app, true);
-        self.route_ticket = Some(plx_media::route::worker_ticket());
+        self.route_ticket = Some(ott_media::route::worker_ticket());
         self.native_admission = Some(NativeAdmission {
-            identity: plx_media::route::playback_identity(&app.player.session)
+            identity: ott_media::route::playback_identity(&app.player.session)
                 .ok_or("Native companion playback identity is unavailable")?,
-            source: plx_media::route::external_source(&app.player.session)
+            source: ott_media::route::external_source(&app.player.session)
                 .ok_or("Native companion source is unavailable")?,
             generation: self.generation, media_generation: self.media_generation,
-            worker: plx_media::route::worker_ticket(),
-            request: plx_media::route::play_request_ticket(), configuration,
+            worker: ott_media::route::worker_ticket(),
+            request: ott_media::route::play_request_ticket(), configuration,
             session: self.session.as_ref().map(|session| (session.id.clone(), session.selected)),
         });
         Ok(())
@@ -1417,8 +1417,8 @@ impl Adapter {
         &mut self,
         runtime: &mut Runtime,
         app: &mut App,
-        source: plx_media::ff::ExternalSource,
-        info: plx_media::ff::inspect::MediaInfo,
+        source: ott_media::ff::ExternalSource,
+        info: ott_media::ff::inspect::MediaInfo,
     ) -> Result<(), &'static str> {
         self.admit_playback(runtime, app, source, info)?;
         if !playback::start_playback(
@@ -1661,7 +1661,7 @@ pub(super) fn native_start_admission(runtime: &mut Runtime, app: &App)
     -> Option<Result<(), &'static str>>
 {
     let receipt = runtime.companion_adapter.as_ref()?.native_admission.as_ref()?;
-    if !plx_media::route::playback_identity_matches(&app.player.session, &receipt.identity) { return None; }
+    if !ott_media::route::playback_identity_matches(&app.player.session, &receipt.identity) { return None; }
     let check = (|| {
         let adapter = runtime.companion_adapter.as_ref().ok_or("Companion media owner is unavailable")?;
         if !app.running || !runtime.loaded || runtime.persistence_uncertain || !playback_allowed(app)
@@ -1669,10 +1669,10 @@ pub(super) fn native_start_admission(runtime: &mut Runtime, app: &App)
             || adapter.generation != receipt.generation
             || adapter.media_generation != receipt.media_generation
             || runtime.play_generation != receipt.media_generation
-            || plx_media::route::external_source(&app.player.session).as_ref() != Some(&receipt.source)
-            || receipt.worker != plx_media::route::worker_ticket()
+            || ott_media::route::external_source(&app.player.session).as_ref() != Some(&receipt.source)
+            || receipt.worker != ott_media::route::worker_ticket()
             || adapter.route_ticket.as_ref() != Some(&receipt.worker)
-            || !plx_media::route::play_request_is_current(receipt.request)
+            || !ott_media::route::play_request_is_current(receipt.request)
             || configuration(&runtime.saved.settings)? != receipt.configuration
         { return Err("Companion playback changed before native Load"); }
         if let Some(expected) = adapter.direct_source.as_ref() {
@@ -1683,7 +1683,7 @@ pub(super) fn native_start_admission(runtime: &mut Runtime, app: &App)
         } else {
             let session = adapter.session.as_ref().ok_or("Companion session retired before native Load")?;
             if receipt.session.as_ref() != Some(&(session.id.clone(), session.selected))
-                || !matches!(&receipt.source, plx_media::ff::ExternalSource::OwnedHttp(url)
+                || !matches!(&receipt.source, ott_media::ff::ExternalSource::OwnedHttp(url)
                     if runtime.companion.stream_url(session).ok().as_ref() == Some(url))
             { return Err("Companion session changed before native Load"); }
         }
@@ -1697,10 +1697,10 @@ pub(super) fn native_start_admission(runtime: &mut Runtime, app: &App)
 }
 
 pub(super) fn retire_native_start(runtime: &mut Runtime, app: &App,
-    identity: &plx_media::route::PlaybackIdentity, ticket: plx_media::route::PlayRequestTicket)
+    identity: &ott_media::route::PlaybackIdentity, ticket: ott_media::route::PlayRequestTicket)
 {
-    if !plx_media::route::play_request_is_current(ticket)
-        || !plx_media::route::playback_identity_matches(&app.player.session, identity)
+    if !ott_media::route::play_request_is_current(ticket)
+        || !ott_media::route::playback_identity_matches(&app.player.session, identity)
         || !runtime.companion_adapter.as_ref().and_then(|a| a.native_admission.as_ref())
             .is_some_and(|receipt| &receipt.identity == identity && receipt.request == ticket)
     { return; }
@@ -1858,7 +1858,7 @@ impl Adapter {
     ) {
         if let Some(instance) = runtime.reply {
             let editor = OttEditor {
-                kind: plx_screens::ott::OttEditorKind::Setting,
+                kind: ott_screens::ott::OttEditorKind::Setting,
                 // Provider fields return into the adapter's private draft.
                 // Positive sessions belong to the acknowledged profile editor.
                 session: 0,
@@ -1873,7 +1873,7 @@ impl Adapter {
                 MachineId::Nav,
                 Fx::Deliver(
                     MachineId::Instance(instance),
-                    Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
+                    Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
                         Arc::new(editor),
                     ))),
                 ),
@@ -2159,7 +2159,7 @@ mod tests {
     #[test]
     fn torrent_result_preview_keeps_selection_identity_and_omits_absent_facts() {
         use crate::app::ott_companion::protocol::{SearchItem, SearchPage};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = exit_fixture();
         runtime.page = "torrent-results";
         let source = IndexerSource { id: "home".into(), label: "Home".into() };
@@ -2204,7 +2204,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn torrent_file_preview_numbers_labels_without_changing_sparse_file_indices_or_admission() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = exit_fixture();
         runtime.page = "torrent-files";
         let adapter = runtime.companion_adapter.as_mut().unwrap();
@@ -2247,7 +2247,7 @@ mod tests {
         let mut runtime =
             Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
         runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         runtime.clock_sample = Some(ClockSample::capture(&worker).unwrap());
         runtime
     }
@@ -2255,7 +2255,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn explicit_exit_retires_pending_prepare_before_its_reply_can_create_a_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = exit_fixture();
         let deadline = runtime.now_ms().saturating_add(40_000);
         let transport_deadline = operation_deadline(runtime.clock_sample, deadline).unwrap();
@@ -2289,7 +2289,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn explicit_exit_discards_an_inspection_reply_already_waiting_in_the_mailbox() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         let mut runtime = exit_fixture();
         runtime.status = "Exited player".into();
@@ -2299,7 +2299,7 @@ mod tests {
         adapter.inspecting = true;
         adapter.media_generation = media_generation;
         adapter.media_deadline = media_deadline;
-        adapter.route_ticket = Some(plx_media::route::worker_ticket());
+        adapter.route_ticket = Some(ott_media::route::worker_ticket());
         let generation = adapter.generation;
         let cancelled = adapter.cancelled.clone();
         assert!(adapter
@@ -2323,7 +2323,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn explicit_exit_clears_playing_state_without_waiting_for_navigation_or_changing_settings() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = exit_fixture();
         let before = json!(runtime.companion.snapshot());
         let saved = runtime.saved.settings.clone();
@@ -2331,7 +2331,7 @@ mod tests {
         adapter.playing = true;
         adapter.media_deadline = 120_000;
         adapter.next_poll = 30_000;
-        adapter.route_ticket = Some(plx_media::route::worker_ticket());
+        adapter.route_ticket = Some(ott_media::route::worker_ticket());
         adapter.title = "Playing fixture".into();
         let cancelled = adapter.cancelled.clone();
 
@@ -2524,7 +2524,7 @@ mod tests {
     }
     #[test]
     fn sampled_clock_is_required_and_expired_request_cannot_get_an_http_deadline() {
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         let sample = ClockSample::capture(&worker).unwrap();
         assert!(operation_deadline(None, u64::MAX).is_err());
         assert!(operation_deadline(Some(sample), 0).is_err());
@@ -2532,7 +2532,7 @@ mod tests {
     }
     #[test]
     fn admitted_deadline_keeps_its_original_bounded_budget() {
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         let sample = ClockSample::capture(&worker).unwrap();
         let admitted = operation_deadline(Some(sample), u64::MAX).unwrap();
         let queued = admitted;
@@ -2554,13 +2554,13 @@ impl Adapter {
             let completed = match work {
                 Work::Inspect(source) => Completed::Media(Inspected {
                     generation,
-                    result: plx_media::ff::inspect::source(&source, cancel.clone())
+                    result: ott_media::ff::inspect::source(&source, cancel.clone())
                         .map(|info| (source, info)),
                 }),
                 Work::Stremio(request) => Completed::Stremio(stremio::fetch(worker, &cancel, request)),
             };
             let _ = tx.send(completed);
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }) { return Err("Could not start provider worker"); }
         Ok(())
     }

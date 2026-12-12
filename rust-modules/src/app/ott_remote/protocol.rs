@@ -114,7 +114,7 @@ pub(super) fn normalize_base(value: &str, allow_http: bool) -> Result<String, &'
         return Err("Invalid control server address");
     }
     let origin =
-        plx_net::net::origin::Origin::parse_connection(&format!("{scheme}://{authority}"), port)
+        ott_net::net::origin::Origin::parse_connection(&format!("{scheme}://{authority}"), port)
             .ok_or("Invalid control server address")?;
     if scheme == "http" {
         if !allow_http {

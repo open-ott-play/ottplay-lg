@@ -1,8 +1,8 @@
 //! Actual existing TLS peer + verifier/registry, never a synthetic verification result.
 //! The test CA is scoped by the shared fixture; production TLS policy is unchanged.
 use super::*;
-use plx_net::net::{self, Reply, TestCaGuard};
-use plx_plex::plex::{self, ResolvePin};
+use ott_net::net::{self, Reply, TestCaGuard};
+use ott_plex::plex::{self, ResolvePin};
 use std::sync::Arc;
 
 const HOST: &str = "127-0-0-1.manual-fixture.plex.direct";
@@ -48,8 +48,8 @@ fn library() -> Reply { Reply::ok(br#"{"MediaContainer":{"Directory":[]}}"#.to_v
 
 #[test]
 fn manual_tls_source_keeps_pin_through_verification_registry_and_restore() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     let (server, _ca) = peer("manual-fixture-machine", library());
     let profile = profile(server.port);
@@ -81,15 +81,15 @@ fn manual_tls_source_keeps_pin_through_verification_registry_and_restore() {
 
 #[test]
 fn managed_tls_primary_and_source_both_keep_the_same_numeric_address() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     let (server, _ca) = peer("manual-fixture-machine", library());
     let directory = std::env::temp_dir().join(format!("manual-pin-primary-{}-{:?}",
         std::process::id(), std::thread::current().id()));
     std::fs::create_dir(&directory).unwrap();
     struct Scratch(std::path::PathBuf);
-    impl Drop for Scratch { fn drop(&mut self) { plx_base::testscratch::remove_tree(&self.0); } }
+    impl Drop for Scratch { fn drop(&mut self) { ott_base::testscratch::remove_tree(&self.0); } }
     let _scratch = Scratch(directory.clone());
     let path = directory.join("profile.json");
     std::fs::write(&path, serde_json::to_vec(&serde_json::json!({
@@ -114,8 +114,8 @@ fn managed_tls_primary_and_source_both_keep_the_same_numeric_address() {
 
 #[test]
 fn pinned_manual_identity_mismatch_never_sends_the_token_or_registers() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     let (server, _ca) = peer("different-machine", library());
     assert_eq!(verify_profile(&worker, &profile(server.port)).err(), Some("server identity does not match the profile"));
@@ -128,8 +128,8 @@ fn pinned_manual_identity_mismatch_never_sends_the_token_or_registers() {
 
 #[test]
 fn pinned_manual_library_denial_and_redirect_do_not_authorize_or_follow() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     for reply in [Reply::status(401), Reply::redirect(302, "https://credential-target.invalid/library/sections")] {
         let (server, _ca) = peer("manual-fixture-machine", reply);
@@ -144,8 +144,8 @@ fn pinned_manual_library_denial_and_redirect_do_not_authorize_or_follow() {
 
 #[test]
 fn pinned_manual_origin_still_requires_the_certificate_hostname() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     let cert = Arc::new(net::mint_cert(&["wrong-name.invalid"]));
     let _ca = TestCaGuard::install(&cert.pem, "manual-import-wrong-name");
@@ -159,8 +159,8 @@ fn pinned_manual_origin_still_requires_the_certificate_hostname() {
 
 #[test]
 fn verified_manual_borrow_repairs_routing_without_taking_the_account_slot() {
-    let _serial = plx_base::testlock::serial();
-    let worker = plx_base::task::OffFrame::for_test();
+    let _serial = ott_base::testlock::serial();
+    let worker = ott_base::task::OffFrame::for_test();
     let _reset = reset();
     let (server, _ca) = peer("manual-fixture-machine", library());
     let profile = profile(server.port);

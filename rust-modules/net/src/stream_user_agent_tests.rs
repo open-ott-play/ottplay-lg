@@ -86,7 +86,7 @@ fn every_plaintext_redirect_hop_sends_the_installed_user_agent() {
         same_origin_only: false,
         credential_gate: allow_all,
     };
-    let got = open_following(&mut *hs, &req, &mut plx_base::checkpoint::NoCheckpoint);
+    let got = open_following(&mut *hs, &req, &mut ott_base::checkpoint::NoCheckpoint);
     http_close(&mut *hs);
     let (first, hop) = (pms_h.join().unwrap(), cdn_h.join().unwrap());
     match got {
@@ -103,7 +103,7 @@ fn every_plaintext_redirect_hop_sends_the_installed_user_agent() {
 /// installed a value already, and an install cannot be taken back.
 #[test]
 fn a_plaintext_request_made_before_a_user_agent_is_installed_sends_none() {
-    if !plx_base::testlock::fresh_process(module_path!(), "a_plaintext_request_made_before_a_user_agent_is_installed_sends_none") {
+    if !ott_base::testlock::fresh_process(module_path!(), "a_plaintext_request_made_before_a_user_agent_is_installed_sends_none") {
         return;
     }
     assert_eq!(crate::net::user_agent(), None, "the child must start with nothing installed");

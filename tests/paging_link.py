@@ -9,7 +9,7 @@ itself reports:
 
   * `plxnative-focus` + `plxnative-focusx`: one `focus route=... ` line per CHANGE of focus and,
     with focusx, per frame the focused card moves. Every page that draws a card section
-    (`plx_ui::card_probe`) adds `cdx cdy cdw` (the card's DRAWN screen rect), `cdi cdn` (its slot
+    (`ott_ui::card_probe`) adds `cdx cdy cdw` (the card's DRAWN screen rect), `cdi cdn` (its slot
     in the run of cards the section holds and that run's length), `cdg` (index in the source),
     `cdk` (the ratingKey in its artwork path: the stable key; reach is graded on its order), `cda` (texture resident), `cdr`
     (posters that were on screen with their picture and went back to the placeholder in place,
@@ -61,7 +61,7 @@ sys.path.insert(0, str(ROOT / "ci"))
 from rust_toolchain import pinned  # noqa: E402
 
 SIM = ROOT / "rust-modules" / "target-sim" / "debug" / "plxnative-sim"
-CANVAS_W, CANVAS_H = 1920, 1080  # plx_base::surface::LOGICAL_W / LOGICAL_H: what every x/y here is in
+CANVAS_W, CANVAS_H = 1920, 1080  # ott_base::surface::LOGICAL_W / LOGICAL_H: what every x/y here is in
 EXTRA_PROFILES = {
     # High latency with a fat pipe, low bandwidth with low latency (the first two pass on the Home
     # tip), a far server (the shape the owner saw the Home defect on) and the two error shapes.

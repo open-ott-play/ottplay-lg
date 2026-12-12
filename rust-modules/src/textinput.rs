@@ -122,7 +122,7 @@ mod host_test_sdl {
     pub(super) unsafe fn SDL_StartTextInput() {}
     pub(super) unsafe fn SDL_StopTextInput() {}
 }
-use plx_base::eventlog::log;
+use ott_base::eventlog::log;
 use std::os::raw::{c_int, c_void};
 use std::ptr::{addr_of, addr_of_mut};
 
@@ -161,7 +161,7 @@ thread_local! {
     /// `thread_local!` for that reason and not a `static mut`:
     /// the queue owns `String`s that `on_event` trims and `start`/`drain` clear, so one process-wide
     /// queue lets two threads free each other's commits, which is how `cargo test`'s parallel threads
-    /// aborted `plx_ui` in libmalloc (2026-10-20). `STARTED` and `WIN` below are plain `Copy` data
+    /// aborted `ott_ui` in libmalloc (2026-10-20). `STARTED` and `WIN` below are plain `Copy` data
     /// that free nothing, so they stay statics.
     static PENDING: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(Vec::new()) };
 }
@@ -500,7 +500,7 @@ mod tests {
 
     /// `STARTED` is a module singleton (and `PENDING` is per thread, but these tests drive both
     /// together), so the tests that drive them must not overlap.
-    /// Module-local rather than `plx_base::testlock`: nothing outside this file touches either, and
+    /// Module-local rather than `ott_base::testlock`: nothing outside this file touches either, and
     /// `testlock` is for globals that move under ANOTHER module's code (see `lib.rs`).
     static BUF: Mutex<()> = Mutex::new(());
 
@@ -791,13 +791,13 @@ mod tests {
 
     /// **The queue is the frame thread's own.** `PENDING` holds heap (a `Vec<String>`) that `on_event`
     /// pushes and trims and `start`/`drain` clear, so one process-wide queue lets two threads free
-    /// each other's `String`s: the shape that aborted `plx_ui`'s tests in libmalloc (2026-10-20).
+    /// each other's `String`s: the shape that aborted `ott_ui`'s tests in libmalloc (2026-10-20).
     /// `cargo test` runs tests on parallel threads, so each thread must see only the commits it
     /// queued itself. Every thread overflows the bound, which trims (frees) the oldest commit on
     /// every push.
     #[test]
     fn every_thread_drains_only_the_commits_it_queued() {
-        plx_base::testrace::race(4, |t| {
+        ott_base::testrace::race(4, |t| {
             for round in 0..40 {
                 for i in 0..MAX_PENDING + 20 {
                     on_event(&ev_with(TEXT_OFF, format!("t{t}r{round}i{i}").as_bytes()));

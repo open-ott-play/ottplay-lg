@@ -39,7 +39,7 @@ SCRUBBED = ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "RELEASE", "SYMBOLS", "LAB", "FL
             "GITHUB_ACTIONS", "ARM_PROFILE", "HOST_THREADS")
 FLAG = "CARGO_BUILD_RUSTFLAGS"
 HOST_RECIPES = (("check-cargo-unit-default",), ("check-cargo-unit-hostsim",), ("test-fast",),
-                ("test-crate", "C=plx_base"), ("test-hostsim",), ("build-bench",))
+                ("test-crate", "C=ott_base"), ("test-hostsim",), ("build-bench",))
 
 
 def make(*args: str, env: dict[str, str] | None = None) -> str:

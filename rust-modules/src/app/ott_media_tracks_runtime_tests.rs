@@ -1,8 +1,8 @@
 //! Real raw poll -> command dispatcher -> common native selection. Synthetic
 //! inventory and an inert host Engine avoid inspection, network and storage IO.
 use super::*;
-use plx_media::ff::inspect::{InspectedTrack, TrackInventory, TrackKind};
-use plx_media::{player, route};
+use ott_media::ff::inspect::{InspectedTrack, TrackInventory, TrackKind};
+use ott_media::{player, route};
 
 struct Globals {
     state: u8,
@@ -49,9 +49,9 @@ fn track(kind: TrackKind, index: i32, ordinal: i32) -> InspectedTrack {
 }
 fn install(app: &mut App, inventory: TrackInventory) {
     install_source(app, inventory,
-        plx_media::ff::ExternalSource::Http("https://media.invalid/fixture.mkv".into()));
+        ott_media::ff::ExternalSource::Http("https://media.invalid/fixture.mkv".into()));
 }
-fn install_source(app: &mut App, inventory: TrackInventory, source: plx_media::ff::ExternalSource) {
+fn install_source(app: &mut App, inventory: TrackInventory, source: ott_media::ff::ExternalSource) {
     playback::replace_player(
         &mut app.player,
         &mut app.adapters.player,
@@ -73,7 +73,7 @@ fn install_source(app: &mut App, inventory: TrackInventory, source: plx_media::f
         source,
         "Fixture",
         "Tracks",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     route::reset_player_control_for_test(&app.player.session);
@@ -115,7 +115,7 @@ fn fixture() -> App {
 
 #[test]
 fn media_tracks_closed_app_refuses_selection_without_queueing_native_work() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -175,7 +175,7 @@ fn select(list: &Value, kind: &str, index: Option<usize>) -> Value {
 
 #[test]
 fn media_tracks_raw_dispatch_lists_selectable_audio_and_keeps_noop_synchronous() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -192,7 +192,7 @@ fn media_tracks_raw_dispatch_lists_selectable_audio_and_keeps_noop_synchronous()
 
 #[test]
 fn media_tracks_subtitle_and_off_use_common_owner_without_timeline_or_saved_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let identity = route::playback_identity(&app.player.session);
@@ -223,7 +223,7 @@ fn media_tracks_subtitle_and_off_use_common_owner_without_timeline_or_saved_chan
 
 #[test]
 fn media_tracks_same_off_cannot_bypass_an_existing_manual_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -248,7 +248,7 @@ fn media_tracks_same_off_cannot_bypass_an_existing_manual_intent() {
 
 #[test]
 fn media_tracks_manual_then_remote_share_the_owner_but_same_url_replacement_retires_receipt() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -280,7 +280,7 @@ fn media_tracks_manual_then_remote_share_the_owner_but_same_url_replacement_reti
 
 #[test]
 fn media_tracks_unknown_inventory_differs_from_complete_empty_and_missing_nonce() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     install(&mut app, TrackInventory::default());
@@ -298,7 +298,7 @@ fn media_tracks_unknown_inventory_differs_from_complete_empty_and_missing_nonce(
 
 #[test]
 fn media_tracks_expired_superseded_and_standby_requests_leave_selection_unchanged() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -322,7 +322,7 @@ fn media_tracks_expired_superseded_and_standby_requests_leave_selection_unchange
 
 #[test]
 fn media_tracks_kiosk_armed_and_malformed_policy_refuse_without_mutation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     for policy in [
@@ -351,7 +351,7 @@ fn media_tracks_kiosk_armed_and_malformed_policy_refuse_without_mutation() {
 
 #[test]
 fn media_tracks_worker_change_retires_receipt_without_changing_logical_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -375,7 +375,7 @@ fn media_tracks_worker_change_retires_receipt_without_changing_logical_playback(
 
 #[test]
 fn media_tracks_remote_admission_does_not_override_a_later_manual_choice() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -394,7 +394,7 @@ fn media_tracks_remote_admission_does_not_override_a_later_manual_choice() {
 
 #[test]
 fn media_tracks_raw_duplicate_keys_never_reach_the_selection_dispatcher() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -407,7 +407,7 @@ fn media_tracks_raw_duplicate_keys_never_reach_the_selection_dispatcher() {
 
 #[test]
 fn media_tracks_missing_playback_and_hls_do_not_advertise_an_actionable_catalog() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     playback::replace_player(
@@ -432,10 +432,10 @@ fn media_tracks_missing_playback_and_hls_do_not_advertise_an_actionable_catalog(
     route::request_external_source(
         &mut app.player.session,
         &info,
-        plx_media::ff::ExternalSource::Hls("https://media.invalid/fixture.m3u8".into()),
+        ott_media::ff::ExternalSource::Hls("https://media.invalid/fixture.m3u8".into()),
         "Fixture",
         "Tracks",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     route::reset_player_control_for_test(&app.player.session);
@@ -451,7 +451,7 @@ fn media_tracks_missing_playback_and_hls_do_not_advertise_an_actionable_catalog(
 
 #[test]
 fn media_tracks_raw_audio_selection_enters_shared_route_instead_of_rejecting() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let listed = list(&mut app);
@@ -500,7 +500,7 @@ fn pump_native_answer(app: &mut App, attempt: route::RouteStartAttempt, result: 
 
 #[test]
 fn media_tracks_audio_reply_waits_for_exact_native_mailbox_completion() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -524,7 +524,7 @@ fn media_tracks_audio_reply_waits_for_exact_native_mailbox_completion() {
 
 #[test]
 fn media_tracks_audio_expiry_before_pump_restores_only_its_queued_proposal() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -540,7 +540,7 @@ fn media_tracks_audio_expiry_before_pump_restores_only_its_queued_proposal() {
 
 #[test]
 fn media_tracks_audio_clock_failure_and_standby_cancel_before_native_work() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for clock_missing in [false, true] {
         let mut app = fixture();
@@ -557,7 +557,7 @@ fn media_tracks_audio_clock_failure_and_standby_cancel_before_native_work() {
 
 #[test]
 fn media_tracks_audio_policy_change_cancels_without_bypassing_strict_mode() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -570,7 +570,7 @@ fn media_tracks_audio_policy_change_cancels_without_bypassing_strict_mode() {
 
 #[test]
 fn media_tracks_audio_native_failure_and_cancelled_claim_never_report_success() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for fail_load in [false, true] {
         let mut app = fixture();
@@ -591,7 +591,7 @@ fn media_tracks_audio_native_failure_and_cancelled_claim_never_report_success() 
 
 #[test]
 fn media_tracks_audio_late_completion_cannot_touch_a_same_url_new_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -609,7 +609,7 @@ fn media_tracks_audio_late_completion_cannot_touch_a_same_url_new_playback() {
 
 #[test]
 fn media_tracks_audio_late_cancel_preserves_a_newer_manual_track() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -626,7 +626,7 @@ fn media_tracks_audio_late_cancel_preserves_a_newer_manual_track() {
 
 #[test]
 fn media_tracks_audio_catalog_refresh_does_not_extend_the_original_request_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -647,7 +647,7 @@ fn media_tracks_audio_catalog_refresh_does_not_extend_the_original_request_deadl
 
 #[test]
 fn media_tracks_audio_remote_generation_change_retires_only_the_old_proposal() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -663,7 +663,7 @@ fn media_tracks_audio_remote_generation_change_retires_only_the_old_proposal() {
 
 #[test]
 fn media_tracks_audio_worker_change_before_claim_cannot_reload_a_new_timeline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -680,7 +680,7 @@ fn media_tracks_audio_worker_change_before_claim_cannot_reload_a_new_timeline() 
 
 #[test]
 fn media_tracks_audio_expiry_after_native_dispatch_cannot_fake_a_route_rollback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let inv = queue_changed_audio(&mut app);
@@ -723,7 +723,7 @@ fn additional_raw_request(
 
 #[test]
 fn media_tracks_audio_pending_kiosk_writer_cancels_queued_route_before_pump() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     {
@@ -823,7 +823,7 @@ fn track_capability(app: &mut App, serial: u32) -> Value {
 fn locked_track_policy() -> Value {
     // A valid persisted intent, not a filesystem grant or a claim of playback.
     crate::app::ott_kiosk_stored::Stored::local_folder(
-        plx_data::ott::favorites::Origin {
+        ott_data::ott::favorites::Origin {
             provider: "local".into(), profile: "Fixture".into(),
             subprofile: None, source_alias: "Fixture".into(),
         },
@@ -845,7 +845,7 @@ fn assert_track_error(response: &Value, invocation: &Invocation, code: &str) {
 
 #[test]
 fn media_tracks_capability_is_passive_and_complete_empty_is_available() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -882,7 +882,7 @@ fn media_tracks_capability_is_passive_and_complete_empty_is_available() {
 
 #[test]
 fn media_tracks_capability_rejects_unready_state_and_unreadable_policy() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     for (index, state) in [player::PlaybackState::Idle, player::PlaybackState::Error,
@@ -909,7 +909,7 @@ fn media_tracks_capability_rejects_unready_state_and_unreadable_policy() {
 
 #[test]
 fn media_tracks_capability_and_list_share_exact_inventory_bounds() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let mut serial = 1;
@@ -933,12 +933,12 @@ fn media_tracks_capability_and_list_share_exact_inventory_bounds() {
 
 #[test]
 fn media_tracks_capability_requires_complete_bounded_adjacent_inventory() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     install_source(&mut app,
         TrackInventory::complete_for_test(vec![track(TrackKind::Subtitle, 2, 0)]).unwrap(),
-        plx_media::ff::ExternalSource::Local("/fixture/film.mkv".into()));
+        ott_media::ff::ExternalSource::Local("/fixture/film.mkv".into()));
     // Synthetic native facts exercise publication only; no pathname is opened
     // and this test does not claim an app-authorized Local discovery occurred.
     let publish = |app: &mut App, count, complete| {
@@ -966,7 +966,7 @@ fn media_tracks_capability_requires_complete_bounded_adjacent_inventory() {
 
 #[test]
 fn media_tracks_readable_restricted_context_projects_no_mutations() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for restriction in 0..4 {
         let mut app = fixture();
@@ -992,7 +992,7 @@ fn media_tracks_readable_restricted_context_projects_no_mutations() {
 
 #[test]
 fn media_tracks_mutability_round_trip_does_not_revive_old_catalog() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let before = adapter_query(&mut app, 1, "media_tracks", json!({"op":"list"}));
@@ -1019,7 +1019,7 @@ fn media_tracks_mutability_round_trip_does_not_revive_old_catalog() {
 
 #[test]
 fn media_tracks_pending_audio_does_not_change_passive_mutability_snapshot() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let pending = queue_changed_audio(&mut app);
@@ -1039,7 +1039,7 @@ fn media_tracks_pending_audio_does_not_change_passive_mutability_snapshot() {
 
 #[test]
 fn media_tracks_early_expiry_and_policy_errors_echo_retained_raw_bindings() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for outer in [false, true] {
         let mut app = fixture();
@@ -1080,7 +1080,7 @@ fn media_tracks_early_expiry_and_policy_errors_echo_retained_raw_bindings() {
 
 #[test]
 fn media_tracks_early_error_does_not_repair_missing_raw_projection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -1105,11 +1105,11 @@ fn plex_track_fixture() -> App {
     runtime.loaded = true;
     runtime.entropy = Some([9; 16]);
     runtime.write_permit.revoke();
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "plex-track-fixture", "127.0.0.1", 1, "synthetic-token", "track-test-client",
     );
-    let mut item = plx_data::metadata::PlayingItem::with_subs(vec![
-        plx_data::metadata::Stream {
+    let mut item = ott_data::metadata::PlayingItem::with_subs(vec![
+        ott_data::metadata::Stream {
             id: 203, index: 3, codec: "srt".into(), lang_code: "eng".into(),
             ..Default::default()
         },
@@ -1119,11 +1119,11 @@ fn plex_track_fixture() -> App {
     item.part_id = 77;
     // Document order deliberately differs from container order.
     item.audio = vec![
-        plx_data::metadata::Stream {
+        ott_data::metadata::Stream {
             id: 102, index: 2, codec: "aac".into(), channels: 2, sampling_rate: 48000,
             lang_code: "spa".into(), ..Default::default()
         },
-        plx_data::metadata::Stream {
+        ott_data::metadata::Stream {
             id: 101, index: 1, codec: "aac".into(), channels: 2, sampling_rate: 48000,
             lang_code: "eng".into(), selected: true, ..Default::default()
         },
@@ -1131,8 +1131,8 @@ fn plex_track_fixture() -> App {
     route::install_plex_track_fixture_for_test(&mut app.player.session, sid, &item.rk, 77,
         route::CarriedAudio::from_stream(&item.audio[1], 0));
     assert!(route::qualify_plex_direct_retry_fixture_for_test(&mut app.player.session,
-        plx_plex::plex::client_for(sid).unwrap()));
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        ott_plex::plex::client_for(sid).unwrap()));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
     route::reset_player_control_for_test(&app.player.session);
     app.adapters.player.install(player::engine::engine_after_reload_for_test());
     assert!(player::pause(&mut app.adapters.player));
@@ -1144,12 +1144,12 @@ fn plex_track_fixture() -> App {
 
 struct PlexRegistryReset;
 impl Drop for PlexRegistryReset {
-    fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+    fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
 }
 
 #[test]
 fn media_tracks_plex_complete_catalog_uses_opaque_ids_from_installed_leaf() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -1173,7 +1173,7 @@ fn media_tracks_plex_complete_catalog_uses_opaque_ids_from_installed_leaf() {
 
 #[test]
 fn media_tracks_plex_capability_is_passive_and_does_not_mint_a_catalog() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
@@ -1188,17 +1188,17 @@ fn media_tracks_plex_capability_is_passive_and_does_not_mint_a_catalog() {
 
 #[test]
 fn media_tracks_plex_missing_or_other_leaf_cannot_authorize_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let _registry = PlexRegistryReset;
     let mut app = plex_track_fixture();
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(None)));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(None)));
     assert_ne!(list(&mut app)["status"], "ok");
     assert_eq!(track_capability(&mut app, 82), Value::Null);
-    let mut other = plx_data::metadata::PlayingItem::with_subs(vec![]);
+    let mut other = ott_data::metadata::PlayingItem::with_subs(vec![]);
     other.sid = route::cur_sid(&app.player.session);
     other.rk = "different-leaf".into();
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(other))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(other))));
     assert_ne!(list(&mut app)["status"], "ok");
     assert_eq!(track_capability(&mut app, 83), Value::Null);
     assert!(route::claim_route_action().is_none());

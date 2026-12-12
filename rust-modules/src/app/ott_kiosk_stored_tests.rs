@@ -151,7 +151,7 @@ fn borrowed_plex_matching_uses_canonical_full_origin() {
             subprofile: None,
             source_alias: "server-1".into(),
         },
-        locator: plx_data::ott::favorites::Locator::Plex {
+        locator: ott_data::ott::favorites::Locator::Plex {
             server_id: "server-1".into(),
             rating_key: "123".into(),
         },

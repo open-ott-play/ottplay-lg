@@ -51,10 +51,10 @@ impl EndpointRefreshSet {
     /// Push as many refreshes as this step has room for and hand back the rest in order, which
     /// the caller carries into its next step. `MAX_EMIT_PER_STEP` is a work bound on one step, so
     /// it is the emitter that yields to it: nothing is dropped, and a roster of any size drains.
-    pub fn emit<H: EndpointRefreshHost>(mut self, fx: &mut plx_machine::machine::Effects<'_, H>) -> Self {
+    pub fn emit<H: EndpointRefreshHost>(mut self, fx: &mut ott_machine::machine::Effects<'_, H>) -> Self {
         let room = fx.remaining() as usize;
         let rest = self.ids.split_off(room.min(self.ids.len()));
-        for request in self.iter() { fx.push(plx_machine::machine::Fx::App(H::endpoint_refresh(request))); }
+        for request in self.iter() { fx.push(ott_machine::machine::Fx::App(H::endpoint_refresh(request))); }
         Self { ids: rest }
     }
 }
@@ -62,7 +62,7 @@ impl EndpointRefreshSet {
 /// A host that can turn one [`EndpointRefresh`] into its own effect, which is what
 /// [`EndpointRefreshSet::emit`] needs of it. The app's `AppHost` implements it; `stores` re-exports
 /// it as `StoreEffectHost`, the name its machines are written against.
-pub trait EndpointRefreshHost: plx_machine::machine::Host {
+pub trait EndpointRefreshHost: ott_machine::machine::Host {
     fn endpoint_refresh(request: EndpointRefresh) -> Self::Fx;
 }
 
@@ -109,8 +109,8 @@ mod tests {
     }
 
     struct EmitHost;
-    impl plx_machine::machine::Host for EmitHost {
-        type Arg = plx_machine::machine::BareArg;
+    impl ott_machine::machine::Host for EmitHost {
+        type Arg = ott_machine::machine::BareArg;
         type Fx = ServerId;
         type Msg = ();
         type Elem = u32;
@@ -126,10 +126,10 @@ mod tests {
     /// servers failing in one step are all refreshed across steps, none dropped.
     #[test]
     fn forty_failing_servers_are_all_refreshed_without_overrunning_one_step() {
-        use plx_machine::machine::{Effects, Fx, MachineId, Stamped, MAX_EMIT_PER_STEP};
+        use ott_machine::machine::{Effects, Fx, MachineId, Stamped, MAX_EMIT_PER_STEP};
         let mut set = EndpointRefreshSet::default();
         for id in 0..40 { set.insert(EndpointRefresh { sid: ServerId::from_raw(id) }); }
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut seen = Vec::new();
         let mut steps = 0;
         while set.iter().next().is_some() {

@@ -1,7 +1,7 @@
 //! Uses programme.rs's installed native-route fixture. No provider work starts.
 use super::*;
 use crate::app::ott_runtime::live_witness::LiveWitness;
-use plx_data::ott::guide::{ChannelMetadata, Query};
+use ott_data::ott::guide::{ChannelMetadata, Query};
 
 fn live_fixture() -> App {
     let mut app = fixture();
@@ -32,7 +32,7 @@ fn capture(playing: &Playing, target: &str) -> LiveWitness {
 
 #[test]
 fn actual_live_witness_accepts_only_its_exact_completion() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let app = live_fixture();
     let playing = app.ott.as_ref().unwrap().playing.as_ref().unwrap();
@@ -86,7 +86,7 @@ fn actual_live_witness_accepts_only_its_exact_completion() {
 
 #[test]
 fn ordinary_favorite_allows_resolved_or_outer_target_only_with_exact_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_fixture();
     let playing = app.ott.as_mut().unwrap().playing.as_mut().unwrap();
@@ -119,7 +119,7 @@ fn ordinary_favorite_allows_resolved_or_outer_target_only_with_exact_source() {
 
 #[test]
 fn witness_survives_browsing_but_never_a_new_same_url_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -137,7 +137,7 @@ fn witness_survives_browsing_but_never_a_new_same_url_playback() {
 
 #[test]
 fn witness_ignores_description_enrichment_but_rejects_changed_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_fixture();
     let playing = app.ott.as_mut().unwrap().playing.as_mut().unwrap();
@@ -151,7 +151,7 @@ fn witness_ignores_description_enrichment_but_rejects_changed_source() {
 
 #[test]
 fn finite_untagged_and_day_requests_cannot_capture_a_live_witness() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_fixture();
     let playing = app.ott.as_mut().unwrap().playing.as_mut().unwrap();
@@ -192,7 +192,7 @@ fn finite_untagged_and_day_requests_cannot_capture_a_live_witness() {
 
 #[test]
 fn starting_browsed_channel_rearms_metadata_for_the_playing_identity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = live_fixture();
     let runtime = app.ott.as_mut().unwrap();

@@ -1,6 +1,6 @@
 use super::*;
 use super::super::rows::m3u_guide_rows;
-use plx_data::ott::guide::rows::{Selector, CoverageReason, CoverageState};
+use ott_data::ott::guide::rows::{Selector, CoverageReason, CoverageState};
 
 fn selectors() -> Vec<Selector> {
     ["world", "second", "third", "fourth"].iter().map(|id| Selector {

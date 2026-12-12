@@ -197,7 +197,7 @@ impl Budget {
     /// 3. **Forward progress** for the classes that fit: the FIRST take of a frame is always
     ///    admitted, so a queue cannot stall behind a ceiling it can never satisfy.
     pub fn take(&mut self, class: Class, now_us: u64) -> bool {
-        self.take_in(plx_gfx::dump::armed(), class, now_us)
+        self.take_in(ott_gfx::dump::armed(), class, now_us)
     }
 
     /// [`Budget::take`] with the dump switch passed in (the half a host test can reach without
@@ -254,7 +254,7 @@ impl Budget {
         };
         if due {
             self.solo_logged_us = Some(now);
-            plx_base::eventlog::log(&format!("budget solo={}", class.name()));
+            ott_base::eventlog::log(&format!("budget solo={}", class.name()));
         }
     }
 

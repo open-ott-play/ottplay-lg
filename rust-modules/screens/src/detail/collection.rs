@@ -2,13 +2,13 @@
 //! Related row. It is headed by the shared linked heading (`ui::linked_heading`), whose own focus
 //! group sits above the shelf's cards: UP from any card reaches it, DOWN returns to the card the
 //! shelf remembered, OK opens the collection page. The members are ordinary poster cards drawn by
-//! the same shared shelf as Related (`plx_ui::cards::Shelf`, driven by [`super::cards::Cards`]).
+//! the same shared shelf as Related (`ott_ui::cards::Shelf`, driven by [`super::cards::Cards`]).
 
-use plx_data::metadata::{CollectionShelf, Detail};
-use plx_data::pms::PmsMovie;
-use plx_ui::linked_heading::LinkedHeading;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::{Painter, Rect};
+use ott_data::metadata::{CollectionShelf, Detail};
+use ott_data::pms::PmsMovie;
+use ott_ui::linked_heading::LinkedHeading;
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::{Painter, Rect};
 
 use super::related;
 
@@ -22,7 +22,7 @@ pub const COLLECTION_GROUP: GroupId = GroupId(7);
 pub const HEADING_GROUP: GroupId = GroupId(8);
 
 const _: () = assert!(
-    (COLLECTION_ELEM_RANGE_END - MEMBERS_START) as usize >= plx_data::metadata::COLLECTION_PREVIEW
+    (COLLECTION_ELEM_RANGE_END - MEMBERS_START) as usize >= ott_data::metadata::COLLECTION_PREVIEW
 );
 
 pub fn elem(index: usize) -> Option<u32> {
@@ -78,7 +78,7 @@ pub fn heading_rect(
 ) -> Rect {
     let h = heading(c);
     let m = h.measure(measure);
-    h.face_rect(plx_ui::consts::MARGIN_X, top - lift, f32::from(focused), &m)
+    h.face_rect(ott_ui::consts::MARGIN_X, top - lift, f32::from(focused), &m)
 }
 
 /// The linked heading above the member cards, `lift` being the shelf's live label lift
@@ -94,7 +94,7 @@ pub fn draw_heading(
     let Some(c) = d.collection.as_ref() else { return };
     let h = heading(c);
     let m = h.measure(measure);
-    h.draw(p, plx_ui::consts::MARGIN_X, top - lift, f32::from(focused), &m, measure);
+    h.draw(p, ott_ui::consts::MARGIN_X, top - lift, f32::from(focused), &m, measure);
 }
 
 /// The shelf's block height at label-band expansion `band` — Related's, under a linked heading.
@@ -108,7 +108,7 @@ mod tests {
 
     #[test]
     fn every_member_key_round_trips_and_never_names_the_heading() {
-        for i in 0..plx_data::metadata::COLLECTION_PREVIEW {
+        for i in 0..ott_data::metadata::COLLECTION_PREVIEW {
             assert_eq!(locate(elem(i).unwrap()), Some(i));
         }
         assert_eq!(locate(HEADING_ELEM), None);

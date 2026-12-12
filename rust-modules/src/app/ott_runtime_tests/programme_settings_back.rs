@@ -1,10 +1,10 @@
 //! Inner settings return through the real Player catalog surface and key dispatcher.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 #[test]
 fn player_inner_settings_back_matches_visible_return_and_preserves_decoder() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (setting, page, back_id) in [
@@ -65,7 +65,7 @@ fn player_inner_settings_back_matches_visible_return_and_preserves_decoder() {
 
 fn browse_request(app: &mut App) -> OttOut {
     let reply = super::super::super::current_ui_owner(app).expect("actual OTT input owner");
-    let plx_screens::registry::PageMemory::Ott(memory) = app.pages.return_state().memory else {
+    let ott_screens::registry::PageMemory::Ott(memory) = app.pages.return_state().memory else {
         panic!("actual mounted OTT caller memory")
     };
     OttOut::BrowseSettings { reply, revision: app.ott.as_ref().unwrap().revision, memory }
@@ -79,12 +79,12 @@ fn deliver_browse_request(app: &mut App, request: OttOut) {
 }
 
 pub(super) fn open_browse_settings(app: &mut App) {
-    use plx_machine::machine::{Delivery, FocusKey};
-    use plx_ui::screen::{Enter, FocusTarget, ScreenEvent};
+    use ott_machine::machine::{Delivery, FocusKey};
+    use ott_ui::screen::{Enter, FocusTarget, ScreenEvent};
     let owner = input_owner(app);
     let entry = app.pages.nav.entry_of_instance(owner).unwrap();
     for control in ["nav:browse", "nav:settings"] {
-        let plx_screens::registry::PageMemory::Ott(memory) = app.pages.return_state().memory else {
+        let ott_screens::registry::PageMemory::Ott(memory) = app.pages.return_state().memory else {
             panic!("mounted OTT menu");
         };
         let target = FocusKey { entry, elem: memory.element_for_test(control).expect(control) };
@@ -99,7 +99,7 @@ pub(super) fn open_browse_settings(app: &mut App) {
 
 #[test]
 fn browse_settings_return_preserves_player_and_has_a_finite_back_chain() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = catalog_app();
@@ -145,7 +145,7 @@ fn browse_settings_return_preserves_player_and_has_a_finite_back_chain() {
 
 #[test]
 fn companion_settings_back_restores_settings_and_the_calling_menu() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for panel in [true, false] {
         let mut app = catalog_app();
@@ -181,7 +181,7 @@ fn companion_settings_back_restores_settings_and_the_calling_menu() {
 
 #[test]
 fn player_panel_back_visits_companion_source_parents() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (start, parents) in [
         ("torrent-results", ["torrent-categories", "torrent-sources", "providers"]),
@@ -210,7 +210,7 @@ fn player_panel_back_visits_companion_source_parents() {
 
 #[test]
 fn root_catalog_browse_settings_returns_without_a_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for page in ["channels", "categories"] {
         let mut app = ready_app_fixture();
@@ -245,7 +245,7 @@ fn root_catalog_browse_settings_returns_without_a_player() {
 
 #[test]
 fn stale_browse_settings_request_does_not_navigate_or_arm_an_origin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     open_more(&mut app);
@@ -261,7 +261,7 @@ fn stale_browse_settings_request_does_not_navigate_or_arm_an_origin() {
 
 #[test]
 fn browse_settings_origin_retires_on_foreign_owner_or_source_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for changed in ["source", "mode", "cover"] {
         let mut app = catalog_app();
@@ -284,7 +284,7 @@ fn browse_settings_origin_retires_on_foreign_owner_or_source_changes() {
 
 #[test]
 fn ordinary_classic_settings_without_browse_origin_returns_to_channels() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = ready_app_fixture();
     app.running = true;
@@ -307,7 +307,7 @@ fn ordinary_classic_settings_without_browse_origin_returns_to_channels() {
 
 #[test]
 fn queued_foreign_surface_cannot_overtake_browse_settings_back_or_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for stage in ["back", "publish", "observe"] {
         for dismiss in [false, true] {
@@ -330,7 +330,7 @@ fn queued_foreign_surface_cannot_overtake_browse_settings_back_or_publication() 
             }
             if dismiss {
                 let entry = app.pages.nav.entry_of_instance(owner).unwrap();
-                app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+                app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
             } else { bridge::open_settings(&mut app.pages); }
             assert!(!app.pages.has_pending_navigation());
             assert!(app.pages.has_pending_surface_navigation());
@@ -363,7 +363,7 @@ fn queued_foreign_surface_cannot_overtake_browse_settings_back_or_publication() 
 
 #[test]
 fn browse_settings_owned_language_pending_mount_cancel_and_back_keep_the_caller() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     let runtime = app.ott.as_mut().unwrap();
@@ -393,9 +393,9 @@ fn browse_settings_owned_language_pending_mount_cancel_and_back_keep_the_caller(
     idle(&mut app);
     assert!(app.ott.as_ref().unwrap().browse_settings.is_some());
     let language = app.pages.nav.modals.surfaces.iter().find(|surface|
-        matches!(surface.entry.arg, AppArg::Settings(plx_screens::family::SettingsPage::Language)))
+        matches!(surface.entry.arg, AppArg::Settings(ott_screens::family::SettingsPage::Language)))
         .expect("actual owned Language surface").entry.id;
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(language));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(language));
     idle(&mut app);
     retire_closing_surfaces(&mut app);
     assert_eq!(ott_surface(&app), Some(caller));

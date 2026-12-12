@@ -1,6 +1,6 @@
 //! Actual pointer dispatcher -> source-bound app admission -> More. No OS window or renderer.
 use super::*;
-use plx_machine::machine::{InputEvent, UiMode};
+use ott_machine::machine::{InputEvent, UiMode};
 
 fn app(native: bool, mode: UiMode) -> App {
     let mut app = if native { native_catalog_app().0 } else { remote_app() };
@@ -31,7 +31,7 @@ fn more(app: &App) -> bool {
 
 #[test]
 fn top_video_click_opens_more_before_and_after_pointer_reveals_hud() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for native in [false, true] {
@@ -60,7 +60,7 @@ fn top_video_click_opens_more_before_and_after_pointer_reveals_hud() {
 
 #[test]
 fn top_video_click_does_not_fall_through_a_settings_surface_or_policy_refusal() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for surface in [false, true] {
@@ -80,7 +80,7 @@ fn top_video_click_does_not_fall_through_a_settings_surface_or_policy_refusal() 
 
 #[test]
 fn queued_top_video_click_cannot_open_menu_on_a_replacement_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app(true, UiMode::Classic);

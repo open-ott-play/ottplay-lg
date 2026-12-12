@@ -1,7 +1,7 @@
 //! Original fixed-pitch and reveal assertions, exercised against the production rail geometry.
 use super::layout::{rail_geom, rail_pitch, rail_scroll_target, RAIL_PITCH};
 use super::rail::on_last_column;
-use plx_ui::consts::SCR_H;
+use ott_ui::consts::SCR_H;
 
     #[test]
     fn a_long_alphabet_scrolls_rather_than_squeezing_its_letters() {

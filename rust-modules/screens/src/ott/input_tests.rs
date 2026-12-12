@@ -1,10 +1,10 @@
 //! Exercise the shipping input chain, not `activate` or synthetic PressHold delivery.
 use super::*;
-use plx_machine::machine::{FontScale, Host, InputEvent, InputOwner, NavOp, TimerId, TypographyMeasure, UiMode};
-use plx_machine::present::Present;
-use plx_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
-use plx_ui::fixture::{key, key_up, tick, FixtureMeasure};
-use plx_ui::screen::{Mounter, ReturnState};
+use ott_machine::machine::{FontScale, Host, InputEvent, InputOwner, NavOp, TimerId, TypographyMeasure, UiMode};
+use ott_machine::present::Present;
+use ott_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
+use ott_ui::fixture::{key, key_up, tick, FixtureMeasure};
+use ott_ui::screen::{Mounter, ReturnState};
 
 struct TestHost;
 impl Host for TestHost {
@@ -57,7 +57,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn exit_confirmation_defaults_to_cancel_in_both_modes() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         for mode in [UiMode::Classic, UiMode::Modern] {
             let snapshot = if mode == UiMode::Classic { classic_list("channels:category", false) }
                 else { navigation_view("providers", 1,
@@ -85,7 +85,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn exit_confirmation_back_cancels_and_old_withdrawal_cannot_close_new_prompt() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let snapshot = navigation_view("providers", 1,
             vec![navigation_row("profiles", OttAction::ShowProfiles)], Some("profiles"));
         let (mut d, mut rig) = mount_snapshot(snapshot);
@@ -112,7 +112,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn classic_list_exit_uses_drawn_no_and_yes_and_restores_the_exact_focus() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         for (page, empty) in [("channels:any-category", false), ("favorites:pinned", false),
             ("favorites", true), ("channels", true)] {
             let (mut d, mut rig) = mount_snapshot_in_mode(classic_list(page, empty), UiMode::Classic);
@@ -128,13 +128,13 @@ mod exit_confirmation_tests {
                 assert_eq!(d.focus().unwrap().elem, crate::registry::ALERT);
                 assert!(!native_navigation_screen(&d).accepts_channel_number());
                 // Walk the ordinary page and the Player's hardware-plane panel.
-                let previous_plane = plx_gfx::gfx::set_video_plane_frame(accept);
+                let previous_plane = ott_gfx::gfx::set_video_plane_frame(accept);
                 let mut answers = Vec::new();
-                let labels = plx_ui::draw_census::capture_runs(|| plx_ui::record_walk(|| {
+                let labels = ott_ui::draw_census::capture_runs(|| ott_ui::record_walk(|| {
                     answers = draw_pointer_keys(&mut d, &rig, &[crate::registry::ALERT, crate::registry::ALERT + 1],
-                        plx_ui::screen::Activate::Press);
+                        ott_ui::screen::Activate::Press);
                 }));
-                plx_gfx::gfx::set_video_plane_frame(previous_plane);
+                ott_gfx::gfx::set_video_plane_frame(previous_plane);
                 // The question is centred, so a long one wraps and its census arrives as one run
                 // per line. Compare words, not whole lines, and keep the answers exact: they are
                 // short enough to be single runs and that is what the click geometry depends on.
@@ -145,7 +145,7 @@ mod exit_confirmation_tests {
                 for label in [msg::ott_settings_no(), msg::ott_settings_yes()] {
                     assert!(labels.iter().any(|run| run.text == label), "missing exit label {label}");
                 }
-                let outside = d.input.hit.resolve(Some(origin.entry), plx_ui::hit::PointerKind::Click,
+                let outside = d.input.hit.resolve(Some(origin.entry), ott_ui::hit::PointerKind::Click,
                     1.0, 1.0, d.focus());
                 assert!(!outside.miss && outside.focus.is_none(), "an outside click stays on the panel");
                 click_header(&mut d, &mut rig, Rect::new(0.0, 0.0, 2.0, 2.0), start + 864);
@@ -161,8 +161,8 @@ mod exit_confirmation_tests {
 
     #[test]
     fn exit_scrim_pointer_hits_record_and_replay_through_dismissal() {
-        use plx_ui::dispatch::{FocusAnswer, Tap};
-        use plx_ui::hit::{PointerKind, Resolution};
+        use ott_ui::dispatch::{FocusAnswer, Tap};
+        use ott_ui::hit::{PointerKind, Resolution};
         use std::collections::VecDeque;
 
         #[derive(Default)]
@@ -191,7 +191,7 @@ mod exit_confirmation_tests {
             }
         }
 
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut trace = Trace::default();
         for replay in [false, true] {
             trace.replay = replay;
@@ -205,10 +205,10 @@ mod exit_confirmation_tests {
                 let prompt = &native_navigation_screen(&d).exit.prompt;
                 assert!(prompt.visible());
                 assert_eq!(prompt.is_open(), !closing);
-                plx_ui::record_walk(|| { draw_pointer_keys(&mut d, &rig, &[], Activate::Press); });
+                ott_ui::record_walk(|| { draw_pointer_keys(&mut d, &rig, &[], Activate::Press); });
                 let inputs = [InputKind::Pointer { x: 1.0, y: 1.0, hit: None },
                     InputKind::Click { x: 1.0, y: 1.0, hit: None }].into_iter()
-                    .map(|kind| InputEvent { at: tick(ms), source: plx_machine::machine::Source::Sdl, kind }).collect();
+                    .map(|kind| InputEvent { at: tick(ms), source: ott_machine::machine::Source::Sdl, kind }).collect();
                 d.frame_with(&mut rig, tick(ms), inputs, vec![], &mut trace, false);
                 if closing {
                     assert_eq!(d.focus(), list_focus);
@@ -228,7 +228,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn classic_exit_is_bound_to_the_exact_current_list_and_retires_late_delivery() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (mut d, mut rig) = mount_snapshot_in_mode(classic_list("channels:first", false), UiMode::Classic);
         exit_prompt(&mut d, &mut rig, 11, 320);
         let mut same = (*rig.snapshot).clone();
@@ -250,7 +250,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn delayed_exit_while_browse_is_open_releases_the_grant_for_the_next_back() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (mut d, mut rig) = mount_snapshot_in_mode(classic_list("channels:owner", false), UiMode::Classic);
         let menu = draw_pointer_map(&mut d, &rig, &["nav:browse"])[0];
         click_header(&mut d, &mut rig, menu, 256);
@@ -271,7 +271,7 @@ mod exit_confirmation_tests {
 
     #[test]
     fn addressed_exit_preserves_modern_list_and_classic_nested_back() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         for (mode, page, query, loading) in [
             (UiMode::Modern, "channels:owner", "", false),
             (UiMode::Classic, "categories", "", false),
@@ -375,7 +375,7 @@ fn mount_snapshot_in_mode(snapshot: Arc<OttView>, mode: UiMode) -> (Dispatcher<T
     let mut rig = TestRig { mount: Mount, mode, measure: TypographyMeasure::new(FixtureMeasure), snapshot,
         actions: Vec::new(), transition: None, browse_settings_memory: None };
     let mut d = Dispatcher::new();
-    d.nav.tabs.stack.transition = Box::new(plx_ui::containers::transition::Immediate);
+    d.nav.tabs.stack.transition = Box::new(ott_ui::containers::transition::Immediate);
     d.request(MachineId::Nav, NavOp::Root(crate::registry::AppArg::Ott));
     for ms in (0..=192).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
     rig.actions.clear();
@@ -410,7 +410,7 @@ fn publish_snapshot(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, snapshot: A
 
 #[test]
 fn loading_cover_first_ready_snapshot_seats_requested_row_without_input_and_refresh_keeps_browse_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(Arc::new(OttView::default()), mode);
         assert!(d.focus().is_none(), "the initial cover must expose no hidden focus stop");
@@ -435,7 +435,7 @@ fn loading_cover_first_ready_snapshot_seats_requested_row_without_input_and_refr
 
 #[test]
 fn loading_cover_ready_snapshot_then_memory_restore_keeps_newer_selection_on_queued_enter() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let rows = vec![
             navigation_row("settings.open:interface", OttAction::EditSetting("settings.open:interface".into())),
@@ -468,7 +468,7 @@ fn loading_cover_ready_snapshot_then_memory_restore_keeps_newer_selection_on_que
 
 #[test]
 fn configured_startup_cover_never_seats_hidden_rows_and_release_restores_actual_requested_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut covered = (*navigation_view("channels", 1,
             vec![navigation_row("one", OttAction::Play("one".into())),
@@ -570,8 +570,8 @@ fn semantic_actions(rig: &TestRig) -> Vec<&OttAction> {
 
 #[test]
 fn dispatcher_modern_header_search_and_favorite_remain_visible_with_a_long_category() {
-    let _guard = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+    let _guard = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
     for favorite in [false, true] {
         for action in ["nav:search", "nav:favorite"] {
             let (mut d, mut rig) = boot_snapshot(discoverable_live_catalog(favorite));
@@ -599,7 +599,7 @@ fn dispatcher_modern_header_search_and_favorite_remain_visible_with_a_long_categ
 
 #[test]
 fn dispatcher_browse_places_search_and_favorite_next_to_the_current_list() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for favorite in [false, true] {
         for action in ["nav:search", "nav:favorite"] {
             let (mut d, mut rig) = boot_snapshot(discoverable_live_catalog(favorite));
@@ -627,7 +627,7 @@ fn dispatcher_browse_places_search_and_favorite_next_to_the_current_list() {
 
 #[test]
 fn dispatcher_provider_to_profiles_focuses_setup_or_profile_without_bouncing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for same_batch in [false, true] {
         for configured in [false, true] {
             let providers = navigation_view("providers", 1,
@@ -663,7 +663,7 @@ fn dispatcher_provider_to_profiles_focuses_setup_or_profile_without_bouncing() {
 
 #[test]
 fn dispatcher_empty_profiles_and_failure_refresh_stay_on_the_profiles_navigation() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for same_batch in [false, true] {
         let (mut d, mut rig) = mount_snapshot(navigation_view("profiles:m3u", 1, vec![], None));
         assert_focus(&d, "nav:profiles");
@@ -681,7 +681,7 @@ fn dispatcher_empty_profiles_and_failure_refresh_stay_on_the_profiles_navigation
 
 #[test]
 fn dispatcher_profile_open_prefers_valid_enabled_content_and_refresh_preserves_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = vec![navigation_row("one", OttAction::SelectProfile("one".into())),
         navigation_row("two", OttAction::SelectProfile("two".into()))];
     let (mut d, mut rig) = mount_snapshot(navigation_view("profiles:m3u", 1, rows.clone(), Some("two")));
@@ -697,13 +697,13 @@ fn dispatcher_profile_open_prefers_valid_enabled_content_and_refresh_preserves_f
 
 #[test]
 fn dispatcher_long_ok_toggles_favorite_once_without_playing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for favorite in [false, true] {
         let (mut d, mut rig) = boot(favorite);
         frame(&mut d, &mut rig, 256, vec![key(Key::Ok, tick(256))]);
         assert!(!rig.actions.iter().any(|a| matches!(a, OttAction::Play(_))),
             "OK Down must wait for tap vs hold instead of starting playback");
-        let released = 256 + plx_ui::press::LONG_MS + 64;
+        let released = 256 + ott_ui::press::LONG_MS + 64;
         for ms in (272..released).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
         frame(&mut d, &mut rig, released, vec![key_up(Key::Ok, tick(released))]);
         for ms in (released + 16..=released + 320).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
@@ -717,7 +717,7 @@ fn dispatcher_long_ok_toggles_favorite_once_without_playing() {
 
 #[test]
 fn dispatcher_short_ok_plays_once_without_toggling_favorite() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for same_batch in [false, true] {
         let (mut d, mut rig) = boot(false);
         if same_batch {
@@ -737,7 +737,7 @@ fn dispatcher_short_ok_plays_once_without_toggling_favorite() {
 
 #[test]
 fn dispatcher_back_closes_description_before_leaving_catalogue() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot(false);
     let reading = |d: &Dispatcher<TestHost>| {
         d.nav.top_page().unwrap().inst.as_ref().unwrap().screen.as_any().unwrap()
@@ -755,7 +755,7 @@ fn dispatcher_back_closes_description_before_leaving_catalogue() {
 
 #[test]
 fn dispatcher_navigation_and_editor_keep_immediate_ok() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot(false);
     let completed = open_browse(&mut d, &mut rig, 256);
     for offset in [16, 32, 48, 64] {
@@ -783,7 +783,7 @@ fn dispatcher_navigation_and_editor_keep_immediate_ok() {
 
 #[test]
 fn dispatcher_description_follows_selected_row_and_async_metadata() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = [("empty-first", ""), ("described", "Complete description."), ("empty-last", "")]
         .into_iter().map(|(id, description)| OttRow { current_programme: None, content_title: None, guide: None,
             guide_available: false, records_available: false, media: None,
@@ -827,7 +827,7 @@ fn dispatcher_description_follows_selected_row_and_async_metadata() {
 
 #[test]
 fn dispatcher_editor_save_keeps_draft_until_the_host_confirms_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot(false);
     let instance = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
     d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
@@ -848,7 +848,7 @@ fn dispatcher_editor_save_keeps_draft_until_the_host_confirms_it() {
 
 #[test]
 fn dispatcher_editor_cancel_returns_to_add_profile_and_can_reopen_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = Arc::new(OttView { shelf_context: None, shelves: Vec::new(), status_working: false, startup_pending: false, startup_target: None, pending_display: None, osd_opacity: Default::default(), pending_play_ordinal: None, pending_play: None, pending_step: None, pending_step_sdl: false, classic_preferences: Default::default(), volume_available: false, category_label: None, order_context: None, preview_context: Some("source-fixture".into()), random_context: None, catalog_progress: None, search: None,
         page_id: "profiles:m3u".into(), revision: 1, title: "Profiles".into(),
         description: String::new(), status: String::new(), selected_row: Some("profile.add".into()),
@@ -876,7 +876,7 @@ fn dispatcher_editor_cancel_returns_to_add_profile_and_can_reopen_it() {
 
 #[test]
 fn dispatcher_editor_pending_cancel_and_stale_ack_keep_the_new_session() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for same_batch in [false, true] {
         let (mut d, mut rig) = mount_snapshot(navigation_view("profiles:m3u", 1,
             vec![navigation_row("profile.add", OttAction::EditSetting("profile.add".into()))], None));
@@ -925,7 +925,7 @@ fn dispatcher_editor_pending_cancel_and_stale_ack_keep_the_new_session() {
 
 #[test]
 fn dispatcher_search_uses_addressed_editor_and_never_the_settings_protocol() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None,
         id: "video-one".into(), title: "Video one".into(), detail: String::new(),
@@ -957,7 +957,7 @@ fn dispatcher_search_uses_addressed_editor_and_never_the_settings_protocol() {
 
 #[test]
 fn dispatcher_browse_is_separate_and_back_returns_to_the_same_media_item() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot(false);
     let completed = open_browse(&mut d, &mut rig, 256);
     let page = d.nav.top_page().unwrap();
@@ -971,7 +971,7 @@ fn dispatcher_browse_is_separate_and_back_returns_to_the_same_media_item() {
 
 #[test]
 fn dispatcher_disabled_media_never_opens_another_items_description() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = ["enabled", "disabled"].into_iter().map(|id| OttRow { current_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None,
         id: id.into(), title: id.into(), detail: String::new(), description: "Full description".into(),
@@ -1004,7 +1004,7 @@ fn card_snapshot(page: &str, revision: u64, kind: OttMediaKind, ids: &[&str], se
 
 #[test]
 fn dispatcher_cards_restore_selection_and_append_without_retargeting() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_snapshot(card_snapshot("channels:one", 1, OttMediaKind::Movie, &["first", "second"], "second"));
     assert_focus(&d, "item:second");
     publish_snapshot(&mut d, &mut rig, card_snapshot("channels:one", 2, OttMediaKind::Movie, &["zero", "first", "second", "third"], "first"), 256);
@@ -1016,11 +1016,11 @@ fn dispatcher_cards_restore_selection_and_append_without_retargeting() {
 
 #[test]
 fn dispatcher_card_tap_and_hold_each_emit_one_semantic_action() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for hold in [false, true] {
         let (mut d, mut rig) = boot_snapshot(card_snapshot("channels:one", 1, OttMediaKind::Movie, &["first"], "first"));
         frame(&mut d, &mut rig, 256, vec![key(Key::Ok, tick(256))]);
-        let release = if hold { 256 + plx_ui::press::LONG_MS + 64 } else { 320 };
+        let release = if hold { 256 + ott_ui::press::LONG_MS + 64 } else { 320 };
         for ms in (272..release).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
         frame(&mut d, &mut rig, release, vec![key_up(Key::Ok, tick(release))]);
         for ms in (release + 16..=release + 320).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
@@ -1032,7 +1032,7 @@ fn dispatcher_card_tap_and_hold_each_emit_one_semantic_action() {
 
 #[test]
 fn dispatcher_card_browse_and_back_preserve_the_exact_subject() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = boot_snapshot(card_snapshot("channels:one", 1, OttMediaKind::Movie, &["first", "second"], "second"));
     let completed = open_browse(&mut d, &mut rig, 256);
     frame(&mut d, &mut rig, completed + 16, vec![key(Key::Back, tick(completed + 16))]);
@@ -1042,7 +1042,7 @@ fn dispatcher_card_browse_and_back_preserve_the_exact_subject() {
 
 #[test]
 fn dispatcher_reader_subject_loss_closes_reader_and_recovers_browse_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for removed in [false, true] {
         let (mut d, mut rig) = boot(false);
         frame(&mut d, &mut rig, 256, vec![key(Key::Right, tick(256))]);
@@ -1064,43 +1064,43 @@ fn dispatcher_reader_subject_loss_closes_reader_and_recovers_browse_focus() {
 // Use the actual screen draw to populate the same map that native pointer input reads.
 // Recording and frame-clear suppression are the existing no-GL test seams.
 fn draw_pointer_map(d: &mut Dispatcher<TestHost>, rig: &TestRig, controls: &[&str]) -> Vec<Rect> {
-    draw_pointer_map_with_activation(d, rig, controls, plx_ui::screen::Activate::Press)
+    draw_pointer_map_with_activation(d, rig, controls, ott_ui::screen::Activate::Press)
 }
 
 fn draw_pointer_map_with_activation(d: &mut Dispatcher<TestHost>, rig: &TestRig,
-    controls: &[&str], activation: plx_ui::screen::Activate) -> Vec<Rect> {
+    controls: &[&str], activation: ott_ui::screen::Activate) -> Vec<Rect> {
     let screen = native_navigation_screen(d);
     let keys: Vec<_> = controls.iter().map(|id| screen.keys[*id]).collect();
     draw_pointer_keys(d, rig, &keys, activation)
 }
 
 fn draw_pointer_keys(d: &mut Dispatcher<TestHost>, rig: &TestRig,
-    keys: &[u32], activation: plx_ui::screen::Activate) -> Vec<Rect> {
+    keys: &[u32], activation: ott_ui::screen::Activate) -> Vec<Rect> {
     let current = d.focus();
     let page = d.nav.tabs.stack.top_mut().unwrap();
     let screen = page.inst.as_mut().unwrap().screen.as_any_mut().unwrap().downcast_mut::<OttScreen>().unwrap();
     let cx = Cx { views: rig.mode, tick: tick(240), measure: &rig.measure,
-        press: Default::default(), focus: plx_machine::machine::FocusRead { current, ..Default::default() },
+        press: Default::default(), focus: ott_machine::machine::FocusRead { current, ..Default::default() },
         owner: InputOwner::Entry(page.id) };
     let placed: Vec<_> = keys.iter().map(|&elem| {
         let placed = Focusable::<TestHost>::place(screen, &elem, &cx, At::Drawn).expect("visible header control");
         (FocusKey { entry: page.id, elem }, placed.rect.intersect(placed.clip))
     }).collect();
-    let mut draw = DrawFrame::new(&cx, plx_ui::Painter::recording());
-    plx_ui::screen::record_stops_while_recording(|| {
-        plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut draw));
+    let mut draw = DrawFrame::new(&cx, ott_ui::Painter::recording());
+    ott_ui::screen::record_stops_while_recording(|| {
+        ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut draw));
     });
     let stops = draw.into_stops();
     for (key, rect) in &placed {
         let matching: Vec<_> = stops.iter().filter(|stop| stop.key == *key).collect();
         assert_eq!(matching.len(), 1, "one drawn stop for {key:?}");
         assert_eq!(matching[0].rect.intersect(matching[0].clip), *rect);
-        assert_eq!(matching[0].hover, plx_ui::screen::Hover::Focus);
+        assert_eq!(matching[0].hover, ott_ui::screen::Hover::Focus);
         assert_eq!(matching[0].activate, activation);
     }
     d.input.hit.fill(stops);
     d.input.hit.swap();
-    let gaps = plx_ui::hit::pointer_gaps(&mut d.input.hit, page.id, &placed);
+    let gaps = ott_ui::hit::pointer_gaps(&mut d.input.hit, page.id, &placed);
     assert!(gaps.is_empty(), "{}%: {}", rig.measure.scale().percent(), gaps.join("\n"));
     placed.into_iter().map(|(_, rect)| rect).collect()
 }
@@ -1109,7 +1109,7 @@ fn click_header(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, rect: Rect, ms:
     // Supply coordinates only; the shipping dispatcher must resolve the real drawn stop.
     // Start in D-pad mode as the real session did. A click must still focus and act.
     d.input.hit.note_dpad();
-    frame(d, rig, ms, vec![InputEvent { at: tick(ms), source: plx_machine::machine::Source::Script,
+    frame(d, rig, ms, vec![InputEvent { at: tick(ms), source: ott_machine::machine::Source::Script,
         kind: InputKind::Click { x: rect.cx(), y: rect.cy(), hit: None } }]);
     frame(d, rig, ms + 64, vec![key_up(Key::Ok, tick(ms + 64))]);
     for now in (ms + 80..=ms + 400).step_by(16) { frame(d, rig, now, vec![]); }
@@ -1117,8 +1117,8 @@ fn click_header(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, rect: Rect, ms:
 
 #[test]
 fn dispatcher_browse_pointer_opens_and_closes_at_supported_font_extremes() {
-    let _guard = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     for percent in [20, 100, 200] {
         let (mut d, mut rig) = mount_snapshot(navigation_view("providers", 1,
             vec![navigation_row("m3u", OttAction::SelectProvider("m3u".into()))], None));
@@ -1144,8 +1144,8 @@ fn dispatcher_browse_pointer_opens_and_closes_at_supported_font_extremes() {
 
 #[test]
 fn dispatcher_search_and_description_pointer_targets_keep_their_actions() {
-    let _guard = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     for percent in [20, 100, 200] {
         for selected in [1, 2] {
             let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
@@ -1180,7 +1180,7 @@ fn dispatcher_search_and_description_pointer_targets_keep_their_actions() {
 
 #[test]
 fn dispatcher_editor_draw_has_no_hidden_header_pointer_targets() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for percent in [20, 100, 200] {
         let (mut d, mut rig) = boot(false);
         rig.measure.set_font_scale(FontScale::from_percent(percent).unwrap());
@@ -1203,7 +1203,7 @@ fn dispatcher_editor_draw_has_no_hidden_header_pointer_targets() {
 
 #[test]
 fn dispatcher_provider_profile_rows_match_pointer_and_keyboard_activation() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for pointer in [false, true] {
         for (page, id, action) in [
             ("providers", "m3u", OttAction::SelectProvider("m3u".into())),
@@ -1214,7 +1214,7 @@ fn dispatcher_provider_profile_rows_match_pointer_and_keyboard_activation() {
             if pointer {
                 let item = format!("item:{id}");
                 let rect = draw_pointer_map_with_activation(&mut d, &rig, &[&item],
-                    plx_ui::screen::Activate::Press)[0];
+                    ott_ui::screen::Activate::Press)[0];
                 click_header(&mut d, &mut rig, rect, 256);
             } else {
                 press_navigation_until_settled(&mut d, &mut rig, 256, false);
@@ -1226,14 +1226,14 @@ fn dispatcher_provider_profile_rows_match_pointer_and_keyboard_activation() {
 
 #[test]
 fn dispatcher_category_back_footer_and_back_key_emit_the_same_action() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for pointer in [false, true] {
         let (mut d, mut rig) = mount_snapshot(navigation_view("categories", 1,
             vec![navigation_row("all", OttAction::SelectCategory(String::new())),
                 navigation_row("favorites", OttAction::ShowFavorites)], Some("all")));
         if pointer {
             let rect = draw_pointer_map_with_activation(&mut d, &rig, &["nav:back"],
-                plx_ui::screen::Activate::Press)[0];
+                ott_ui::screen::Activate::Press)[0];
             click_header(&mut d, &mut rig, rect, 256);
         } else {
             frame(&mut d, &mut rig, 256, vec![key(Key::Back, tick(256))]);
@@ -1269,7 +1269,7 @@ fn remote_keyboard_draft(d: &Dispatcher<TestHost>) -> (bool, bool, String) {
 }
 
 fn type_remote_keyboard_address(d: &mut Dispatcher<TestHost>, rig: &mut TestRig) -> &'static str {
-    use plx_machine::machine::{InputKind, Source, TextEdit};
+    use ott_machine::machine::{InputKind, Source, TextEdit};
     let address = "https://control.invalid/01234567890";
     assert_eq!(address.len(), 35);
     // These are normalized SDL-origin character commits. Multi-character IME
@@ -1285,7 +1285,7 @@ fn type_remote_keyboard_address(d: &mut Dispatcher<TestHost>, rig: &mut TestRig)
 
 #[test]
 fn remote_editor_keyboard_enter_or_down_preserves_draft_until_explicit_save_and_ack() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for dismiss in [Key::Ok, Key::Down] {
         let (mut d, mut rig, instance) = remote_keyboard_editor();
         let address = type_remote_keyboard_address(&mut d, &mut rig);
@@ -1324,7 +1324,7 @@ fn remote_editor_keyboard_enter_or_down_preserves_draft_until_explicit_save_and_
 
 #[test]
 fn remote_editor_keyboard_back_dismisses_before_a_second_back_cancels() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig, _) = remote_keyboard_editor();
     let address = type_remote_keyboard_address(&mut d, &mut rig);
     frame(&mut d, &mut rig, 400,
@@ -1360,7 +1360,7 @@ fn browse_focus_view(revision: u64, ids: &[&str], selected: &str) -> Arc<OttView
 
 #[test]
 fn directional_focus_is_immediate_intent_but_initial_dwell_and_repaint_are_not() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(browse_focus_view(1, &["first", "second"], "first"));
     for ms in (208..=448).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
     assert!(rig.actions.iter().all(|action| !format!("{action:?}").starts_with("FocusAt(")));
@@ -1376,7 +1376,7 @@ fn directional_focus_is_immediate_intent_but_initial_dwell_and_repaint_are_not()
 
 #[test]
 fn pending_private_focus_waits_for_its_row_and_newer_directional_intent_cancels_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for user_moves in [false, true] {
         let (mut d, mut rig) = mount_snapshot(browse_focus_view(1, &["first", "other"], "last"));
         assert_focus(&d, "item:first");
@@ -1393,7 +1393,7 @@ fn pending_private_focus_waits_for_its_row_and_newer_directional_intent_cancels_
 
 #[test]
 fn changed_context_on_same_page_retires_old_pending_focus_and_honors_new_selection() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // A same-page source generation change must retire its pending memory.
     // Ordinary profile switches also change the runtime page key.
     for present in [false, true] {
@@ -1413,12 +1413,12 @@ fn changed_context_on_same_page_retires_old_pending_focus_and_honors_new_selecti
 
 #[test]
 fn pointer_hover_records_intent_without_activating_video() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(browse_focus_view(1, &["first", "second"], "first"));
     let rect = draw_pointer_map_with_activation(&mut d, &rig, &["item:second"],
-        plx_ui::screen::Activate::Direct)[0];
+        ott_ui::screen::Activate::Direct)[0];
     frame(&mut d, &mut rig, 256, vec![InputEvent { at: tick(256),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Pointer { x: rect.cx(), y: rect.cy(), hit: None } }]);
     assert_focus(&d, "item:second");
     assert!(rig.actions.iter().any(|action| format!("{action:?}") == "FocusAt(\"second\")"));
@@ -1427,19 +1427,19 @@ fn pointer_hover_records_intent_without_activating_video() {
 
 #[test]
 fn modern_channel_footer_has_real_pointer_stop_and_dispatches_category_action() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let snapshot = navigation_view("channels:all", 7,
         vec![navigation_row("channel-one", OttAction::Play("channel-one".into()))], Some("channel-one"));
     let (mut d, mut rig) = mount_snapshot(snapshot);
     let rect = draw_pointer_map(&mut d, &rig, &["nav:categories"])[0];
-    assert!(rect.y > plx_ui::page_header::GRID_TOP, "the contextual actions sit at the bottom of Modern channel list");
+    assert!(rect.y > ott_ui::page_header::GRID_TOP, "the contextual actions sit at the bottom of Modern channel list");
     click_header(&mut d, &mut rig, rect, 256);
     assert_eq!(rig.actions, vec![OttAction::ShowCategories], "Magic Remote click follows the normal SDL pointer hit path");
 }
 
 #[test]
 fn modern_footer_reuses_no_focus_keys_from_the_top_header() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for page_id in ["channels:all", "categories:all"] {
         let mut view = (*navigation_view(page_id, 7,
             vec![navigation_row("channel-one", OttAction::Play("channel-one".into()))], Some("channel-one"))).clone();
@@ -1458,7 +1458,7 @@ fn modern_footer_reuses_no_focus_keys_from_the_top_header() {
 
 #[test]
 fn channel_list_entry_center_release_and_repeat_do_not_advance_selected_channel() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = (1..=3).map(|n| navigation_row(&format!("channel-{n}"), OttAction::Play(format!("channel-{n}"))))
         .collect();
     let snapshot = navigation_view("channels:all", 8, rows, Some("channel-2"));
@@ -1481,7 +1481,7 @@ fn channel_list_entry_center_release_and_repeat_do_not_advance_selected_channel(
 
 #[test]
 fn focused_channel_selection_survives_play_and_return_without_focus_or_scroll_jump() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = (0..24).map(|n| navigation_row(&format!("channel-{n}"), OttAction::Play(format!("channel-{n}"))))
         .collect();
     let snapshot = navigation_view("channels:all", 20, rows, Some("channel-0"));
@@ -1518,8 +1518,8 @@ fn focused_channel_selection_survives_play_and_return_without_focus_or_scroll_ju
 
 #[test]
 fn restored_or_reconciled_focus_is_not_new_persistent_user_intent() {
-    let _guard = plx_base::testlock::serial();
-    for by in [plx_ui::screen::By::Restore, plx_ui::screen::By::Reconcile] {
+    let _guard = ott_base::testlock::serial();
+    for by in [ott_ui::screen::By::Restore, ott_ui::screen::By::Reconcile] {
         let (mut d, mut rig) = mount_snapshot(browse_focus_view(1, &["first", "second"], "first"));
         let page = d.nav.top_page().unwrap();
         let instance = page.inst.as_ref().unwrap().id;
@@ -1560,7 +1560,7 @@ fn vportal_quality_action_debug_redacts_both_opaque_values() {
 
 #[test]
 fn dispatcher_vportal_quality_selects_current_row_and_activates_once_in_both_modes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for pointer in [false, true] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
@@ -1576,7 +1576,7 @@ fn dispatcher_vportal_quality_selects_current_row_and_activates_once_in_both_mod
             assert!(rig.actions.is_empty(), "merely opening the selector must not choose a quality");
             if pointer {
                 let rect = draw_pointer_map_with_activation(&mut d, &rig, &["item:context-one/high"],
-                    plx_ui::screen::Activate::Direct)[0];
+                    ott_ui::screen::Activate::Direct)[0];
                 click_header(&mut d, &mut rig, rect, 256);
             } else {
                 frame(&mut d, &mut rig, 240, vec![key(Key::Down, tick(240))]);
@@ -1592,14 +1592,14 @@ fn dispatcher_vportal_quality_selects_current_row_and_activates_once_in_both_mod
 
 #[test]
 fn dispatcher_vportal_quality_back_never_selects_a_variant_in_both_modes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for pointer in [false, true] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
                 quality_view("context-one", 1, &["auto", "high"], "high"), mode);
             if pointer {
                 let rect = draw_pointer_map_with_activation(&mut d, &rig, &["nav:back"],
-                    plx_ui::screen::Activate::Direct)[0];
+                    ott_ui::screen::Activate::Direct)[0];
                 click_header(&mut d, &mut rig, rect, 256);
             } else {
                 frame(&mut d, &mut rig, 256, vec![key(Key::Back, tick(256))]);
@@ -1611,7 +1611,7 @@ fn dispatcher_vportal_quality_back_never_selects_a_variant_in_both_modes() {
 
 #[test]
 fn dispatcher_vportal_quality_reordering_keeps_the_focused_variant_not_its_old_index() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(
             quality_view("context-one", 1, &["auto", "medium", "high"], "medium"), mode);
@@ -1630,7 +1630,7 @@ fn dispatcher_vportal_quality_reordering_keeps_the_focused_variant_not_its_old_i
 
 #[test]
 fn dispatcher_vportal_quality_retired_disabled_or_replaced_context_cannot_retarget() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (removed, replaced_context) in [(false, false), (true, false), (true, true)] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
@@ -1638,7 +1638,7 @@ fn dispatcher_vportal_quality_retired_disabled_or_replaced_context_cannot_retarg
             // Capture the actual rendered target. This case tests stale typed activation;
             // keyboard and coordinate-based pointer dispatch are exercised separately above.
             draw_pointer_map_with_activation(&mut d, &rig, &["item:context-one/medium"],
-                plx_ui::screen::Activate::Direct);
+                ott_ui::screen::Activate::Direct);
             let old_key = d.focus().unwrap().elem;
             let mut changed = (*quality_view(if replaced_context { "context-two" } else { "context-one" }, 2,
                 if removed && !replaced_context { &["auto", "high"] } else { &["auto", "medium"] }, "auto")).clone();
@@ -1656,7 +1656,7 @@ fn dispatcher_vportal_quality_retired_disabled_or_replaced_context_cannot_retarg
 
 #[test]
 fn dispatcher_vportal_quality_static_selector_does_not_hide_refresh_on_other_pages() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (d, _) = mount_snapshot_in_mode(navigation_view("profiles:vportal", 1,
             vec![navigation_row("profile", OttAction::SelectProfile("profile".into()))],
@@ -1693,7 +1693,7 @@ fn m3u_media_link_action_debug_redacts_profile_and_context() {
 
 #[test]
 fn dispatcher_m3u_media_links_opens_and_targets_without_selecting_a_profile_in_both_modes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for pointer in [false, true] {
             let (mut d, mut rig) = mount_snapshot_in_mode(navigation_view("profiles:m3u", 1,
@@ -1716,7 +1716,7 @@ fn dispatcher_m3u_media_links_opens_and_targets_without_selecting_a_profile_in_b
             assert!(rig.snapshot.rows.iter().all(|row| row.media.is_none() && row.poster.is_none()));
             if pointer {
                 let rect = draw_pointer_map_with_activation(&mut d, &rig, &["item:ctx-1/profile-c"],
-                    plx_ui::screen::Activate::Direct)[0];
+                    ott_ui::screen::Activate::Direct)[0];
                 click_header(&mut d, &mut rig, rect, 400);
             } else {
                 frame(&mut d, &mut rig, 384, vec![key(Key::Down, tick(384))]);
@@ -1732,14 +1732,14 @@ fn dispatcher_m3u_media_links_opens_and_targets_without_selecting_a_profile_in_b
 
 #[test]
 fn dispatcher_m3u_media_links_owner_back_and_back_key_do_not_edit_in_both_modes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for pointer in [false, true] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
                 m3u_media_links_view("ctx-1", 1, &["profile-b"], "profile-b"), mode);
             if pointer {
                 let rect = draw_pointer_map_with_activation(&mut d, &rig, &["item:m3u-media.back"],
-                    plx_ui::screen::Activate::Direct)[0];
+                    ott_ui::screen::Activate::Direct)[0];
                 click_header(&mut d, &mut rig, rect, 256);
             } else {
                 frame(&mut d, &mut rig, 240, vec![key(Key::Down, tick(240))]);
@@ -1758,7 +1758,7 @@ fn dispatcher_m3u_media_links_owner_back_and_back_key_do_not_edit_in_both_modes(
 
 #[test]
 fn dispatcher_m3u_media_links_reorder_keeps_focused_profile_identity() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(
             m3u_media_links_view("ctx-1", 1, &["profile-b", "profile-c"], "profile-b"), mode);
@@ -1777,13 +1777,13 @@ fn dispatcher_m3u_media_links_reorder_keeps_focused_profile_identity() {
 
 #[test]
 fn dispatcher_m3u_media_links_disabled_removed_or_replaced_context_cannot_retarget() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (removed, replaced_context) in [(false, false), (true, false), (true, true)] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
                 m3u_media_links_view("ctx-1", 1, &["profile-b", "profile-c"], "profile-b"), mode);
             draw_pointer_map_with_activation(&mut d, &rig, &["item:ctx-1/profile-b"],
-                plx_ui::screen::Activate::Direct);
+                ott_ui::screen::Activate::Direct);
             let old_key = d.focus().unwrap().elem;
             let mut changed = (*m3u_media_links_view(if replaced_context { "ctx-2" } else { "ctx-1" }, 2,
                 if removed && !replaced_context { &["profile-c"] } else { &["profile-b", "profile-c"] }, "profile-c")).clone();
@@ -1803,7 +1803,7 @@ fn dispatcher_m3u_media_links_disabled_removed_or_replaced_context_cannot_retarg
 
 #[test]
 fn dispatcher_m3u_media_links_static_and_owner_back_guards_are_exact() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for page in ["profiles:m3u", "m3u-media-links-other"] {
             let (d, _) = mount_snapshot_in_mode(navigation_view(page, 1,
@@ -1825,7 +1825,7 @@ fn dispatcher_m3u_media_links_static_and_owner_back_guards_are_exact() {
 
 #[test]
 fn dispatcher_m3u_media_links_refresh_between_ok_edges_does_not_send_again() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for replace_context in [false, true] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
@@ -1858,7 +1858,7 @@ fn classic_arrow_view(mode: u8, volume: bool) -> Arc<OttView> {
         row
     }).collect();
     let mut view = (*navigation_view("channels", 1, rows, Some("channel-0"))).clone();
-    view.classic_preferences = plx_appkit::classic_settings::Preferences::from_values(25, 0, mode, 15).unwrap();
+    view.classic_preferences = ott_appkit::classic_settings::Preferences::from_values(25, 0, mode, 15).unwrap();
     view.volume_available = volume;
     Arc::new(view)
 }
@@ -1871,7 +1871,7 @@ fn arrow_page_target(d: &Dispatcher<TestHost>, direction: i32) -> u32 {
 
 #[test]
 fn classic_list_arrow_paging_and_legacy_three_share_measured_focus_without_playing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [0, 3] {
         let (mut d, mut rig) = mount_snapshot_in_mode(classic_arrow_view(mode, true), UiMode::Classic);
         let first = d.focus().unwrap();
@@ -1888,7 +1888,7 @@ fn classic_list_arrow_paging_and_legacy_three_share_measured_focus_without_playi
 
 #[test]
 fn classic_list_volume_arrows_require_capability_and_do_not_move_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for available in [false, true] {
         let (mut d, mut rig) = mount_snapshot_in_mode(classic_arrow_view(1, available), UiMode::Classic);
         let first = d.focus();
@@ -1907,7 +1907,7 @@ fn classic_list_volume_arrows_require_capability_and_do_not_move_focus() {
 
 #[test]
 fn classic_list_context_arrows_use_selected_live_and_finite_actions() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (kind, guide, finite) in [(OttMediaKind::LiveChannel, true, false),
         (OttMediaKind::Video, true, false), (OttMediaKind::Movie, false, true),
         (OttMediaKind::Video, false, true)] {
@@ -1945,7 +1945,7 @@ fn context_categories_view(mode: u8) -> Arc<OttView> {
 
 #[test]
 fn classic_context_category_right_uses_the_current_enabled_form_action() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for action in [OttAction::SelectCategory("captured-category".into()),
         OttAction::SelectCategoryAt { context: "captured-owner".into(), category: "captured-category".into() },
         OttAction::ShowFavorites] {
@@ -1962,8 +1962,8 @@ fn classic_context_category_right_uses_the_current_enabled_form_action() {
 
 #[test]
 fn classic_context_category_left_opens_the_existing_filtered_menu_and_back_restores_row() {
-    use plx_appkit::menu_visibility::{self, Item, Visibility};
-    let _guard = plx_base::testlock::serial();
+    use ott_appkit::menu_visibility::{self, Item, Visibility};
+    let _guard = ott_base::testlock::serial();
     struct Reset(Visibility);
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     let _reset = Reset(menu_visibility::projected());
@@ -1995,7 +1995,7 @@ fn classic_context_category_left_opens_the_existing_filtered_menu_and_back_resto
 
 #[test]
 fn classic_context_category_arrows_refuse_repeats_edges_and_disabled_rows() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for direction in [Key::Left, Key::Right] {
         for edge in [Edge::Repeat, Edge::Up] {
             let (mut d, mut rig) = mount_snapshot_in_mode(context_categories_view(2), UiMode::Classic);
@@ -2029,7 +2029,7 @@ fn classic_context_category_arrows_refuse_repeats_edges_and_disabled_rows() {
 
 #[test]
 fn classic_categories_paging_and_volume_modes_keep_their_existing_policy() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [0, 1, 3] {
         let (mut d, mut rig) = mount_snapshot_in_mode(context_categories_view(mode), UiMode::Classic);
         let before = d.focus();
@@ -2047,7 +2047,7 @@ fn classic_categories_paging_and_volume_modes_keep_their_existing_policy() {
 
 #[test]
 fn classic_context_header_browse_keeps_focus_navigation() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot_in_mode(classic_arrow_view(1, true), UiMode::Classic);
     // Classic puts these controls below the list, unlike focus_header's Modern route.
     // Enter through the real drawn Browse stop, then exercise keyboard navigation.
@@ -2071,7 +2071,7 @@ fn classic_context_header_browse_keeps_focus_navigation() {
     frame(&mut d, &mut rig, 272, vec![key_up(Key::Down, tick(272))]);
     assert_focus(&d, "item:channel-1");
     frame(&mut d, &mut rig, 304, vec![key(Key::Ok, tick(304))]);
-    let release = 304 + plx_ui::press::LONG_MS + 64;
+    let release = 304 + ott_ui::press::LONG_MS + 64;
     for ms in (320..release).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
     frame(&mut d, &mut rig, release, vec![key_up(Key::Ok, tick(release))]);
     for ms in (release + 16..=release + 320).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
@@ -2090,7 +2090,7 @@ fn classic_context_header_browse_keeps_focus_navigation() {
 
 #[test]
 fn modern_list_ignores_classic_arrow_policy_and_retains_description_edge() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Untyped rows use the vertical list, where the first Right is an edge.
     let mut view = (*classic_arrow_view(1, true)).clone();
     for row in &mut view.rows { row.media = None; }
@@ -2117,9 +2117,9 @@ fn modern_list_ignores_classic_arrow_policy_and_retains_description_edge() {
 
 #[test]
 fn hidden_menu_items_keep_physical_shortcuts_and_current_action_guards() {
-    use plx_appkit::menu_visibility::{self, Item, Visibility};
-    use plx_ui::consts;
-    let _guard = plx_base::testlock::serial();
+    use ott_appkit::menu_visibility::{self, Item, Visibility};
+    use ott_ui::consts;
+    let _guard = ott_base::testlock::serial();
     struct Reset(Visibility);
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     let _reset = Reset(menu_visibility::projected());
@@ -2128,7 +2128,7 @@ fn hidden_menu_items_keep_physical_shortcuts_and_current_action_guards() {
     hidden.hide(Item::Description);
     menu_visibility::project(hidden);
     let raw = |code, edge, ms| InputEvent { at: tick(ms),
-        source: plx_machine::machine::Source::RemoteFifo,
+        source: ott_machine::machine::Source::RemoteFifo,
         kind: InputKind::Key { key: Key::Other, sym: 0, wcode: code, edge, at_edge: false } };
     let reading = |d: &Dispatcher<TestHost>| d.nav.top_page().unwrap().inst.as_ref().unwrap()
         .screen.as_any().unwrap().downcast_ref::<OttScreen>().unwrap().reading;
@@ -2199,14 +2199,14 @@ fn discovery_view(revision: u64, choice: &str, address: &str) -> Arc<OttView> {
 
 #[test]
 fn discovery_choice_cannot_activate_before_its_first_presented_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Modern, UiMode::Classic] {
         let (mut d, mut rig) = mount_snapshot_in_mode(discovery_view(1, "1:0", "https://one.invalid"), mode);
         assert_focus(&d, "item:remote.server:0:1:0");
         assert!(d.input.hit.front().is_empty());
         press_navigation_ok(&mut d, &mut rig, 256, true);
         assert!(rig.actions.is_empty(), "a seated but never presented server is not consent");
-        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:1:0"], plx_ui::screen::Activate::Direct);
+        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:1:0"], ott_ui::screen::Activate::Direct);
         press_navigation_ok(&mut d, &mut rig, 384, true);
         assert_eq!(rig.actions, vec![OttAction::EditSetting("remote.choice:1:0".into())]);
         rig.actions.clear();
@@ -2221,10 +2221,10 @@ fn discovery_choice_cannot_activate_before_its_first_presented_frame() {
 
 #[test]
 fn discovery_replacement_refuses_queued_and_reseated_keyboard_activation_until_draw() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Modern, UiMode::Classic] {
         let (mut d, mut rig) = mount_snapshot_in_mode(discovery_view(1, "1:0", "https://one.invalid"), mode);
-        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:1:0"], plx_ui::screen::Activate::Direct);
+        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:1:0"], ott_ui::screen::Activate::Direct);
         let instance = d.nav.top_page().unwrap().inst.as_ref().unwrap().id;
         let old_key = d.focus().unwrap();
         let next = discovery_view(2, "2:0", "https://two.invalid");
@@ -2244,7 +2244,7 @@ fn discovery_replacement_refuses_queued_and_reseated_keyboard_activation_until_d
         // Reconcile has already seated the NEW row; key retirement alone cannot protect this OK.
         press_navigation_ok(&mut d, &mut rig, 288, false);
         assert!(rig.actions.is_empty(), "new fallback focus still has not been presented");
-        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:2:0"], plx_ui::screen::Activate::Direct);
+        draw_pointer_map_with_activation(&mut d, &rig, &["item:remote.server:0:2:0"], ott_ui::screen::Activate::Direct);
         press_navigation_ok(&mut d, &mut rig, 400, true);
         assert_eq!(rig.actions, vec![OttAction::EditSetting("remote.choice:2:0".into())]);
     }
@@ -2252,16 +2252,16 @@ fn discovery_replacement_refuses_queued_and_reseated_keyboard_activation_until_d
 
 #[test]
 fn discovery_replacement_refuses_old_pointer_hit_and_accepts_new_drawn_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Modern, UiMode::Classic] {
         let (mut d, mut rig) = mount_snapshot_in_mode(discovery_view(1, "1:0", "https://one.invalid"), mode);
         let old_rect = draw_pointer_map_with_activation(&mut d, &rig,
-            &["item:remote.server:0:1:0"], plx_ui::screen::Activate::Direct)[0];
+            &["item:remote.server:0:1:0"], ott_ui::screen::Activate::Direct)[0];
         publish_snapshot(&mut d, &mut rig, discovery_view(2, "2:0", "https://two.invalid"), 256);
         click_header(&mut d, &mut rig, old_rect, 288);
         assert!(rig.actions.is_empty(), "the old painted coordinates cannot select the unseen replacement");
         let new_rect = draw_pointer_map_with_activation(&mut d, &rig,
-            &["item:remote.server:0:2:0"], plx_ui::screen::Activate::Direct)[0];
+            &["item:remote.server:0:2:0"], ott_ui::screen::Activate::Direct)[0];
         click_header(&mut d, &mut rig, new_rect, 720);
         assert_eq!(rig.actions, vec![OttAction::EditSetting("remote.choice:2:0".into())]);
     }
@@ -2291,7 +2291,7 @@ fn inline_remote_choices_view(revision: u64, choices: bool) -> Arc<OttView> {
 
 #[test]
 fn dispatcher_inline_server_choices_keep_find_focus_and_down_selects_first_choice() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(inline_remote_choices_view(1, false), mode);
         let screen = d.nav.top_page().unwrap().inst.as_ref().unwrap().screen.as_any().unwrap()
@@ -2314,7 +2314,7 @@ fn dispatcher_inline_server_choices_keep_find_focus_and_down_selects_first_choic
         frame(&mut d, &mut rig, 448, vec![key_up(Key::Down, tick(448))]);
         assert_focus(&d, "item:remote.server:0:choice-a");
         draw_pointer_map_with_activation(&mut d, &rig,
-            &["item:remote.server:0:choice-a"], plx_ui::screen::Activate::Direct);
+            &["item:remote.server:0:choice-a"], ott_ui::screen::Activate::Direct);
         press_navigation_ok(&mut d, &mut rig, 480, false);
         assert_eq!(rig.actions, vec![OttAction::EditSetting("remote.find".into()),
             OttAction::EditSetting("remote.choice:choice-a".into())],
@@ -2324,7 +2324,7 @@ fn dispatcher_inline_server_choices_keep_find_focus_and_down_selects_first_choic
 
 #[test]
 fn dispatcher_inline_server_choices_preserve_focus_moved_to_another_setting() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(inline_remote_choices_view(1, false), mode);
         let screen = d.nav.top_page().unwrap().inst.as_ref().unwrap().screen.as_any().unwrap()
@@ -2353,7 +2353,7 @@ fn dispatcher_inline_server_choices_preserve_focus_moved_to_another_setting() {
 
 #[test]
 fn dispatcher_left_at_list_boundary_never_becomes_parent_back_in_either_mode() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (page, id, action) in [
             ("providers", "m3u", OttAction::SelectProvider("m3u".into())),
@@ -2387,10 +2387,10 @@ fn dispatcher_left_at_list_boundary_never_becomes_parent_back_in_either_mode() {
 
 #[test]
 fn dispatcher_blue_opens_advertised_categories_from_providers_once() {
-    use plx_ui::consts;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::consts;
+    let _guard = ott_base::testlock::serial();
     let remote = |code, edge, ms| InputEvent { at: tick(ms),
-        source: plx_machine::machine::Source::RemoteFifo,
+        source: ott_machine::machine::Source::RemoteFifo,
         kind: InputKind::Key { key: Key::Other, sym: 0, wcode: code, edge, at_edge: false } };
     for mode in [UiMode::Classic, UiMode::Modern] {
         let (mut d, mut rig) = mount_snapshot_in_mode(navigation_view("providers", 1,
@@ -2418,7 +2418,7 @@ fn dispatcher_blue_opens_advertised_categories_from_providers_once() {
 
 #[test]
 fn classic_settings_replaced_draft_reenters_live_footer_through_focus_engine() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let group = |nonce: u64, field: &str, title: &str| {
         let field = format!("settings.draft:{nonce}:pick:{field}");
         let save = format!("settings.draft:{nonce}:save");
@@ -2483,7 +2483,7 @@ fn classic_settings_replaced_draft_reenters_live_footer_through_focus_engine() {
 
 #[test]
 fn dispatcher_classic_search_back_restores_origin_in_the_actual_focus_engine() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let make = |revision, query: &str, ids: &[&str]| {
         let mut view = (*navigation_view("channels:category-a", revision,
             ids.iter().map(|id| navigation_row(id, OttAction::Play((*id).into()))).collect(),
@@ -2551,10 +2551,10 @@ fn submit_search_return_page(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, at
 
 fn search_return_page_input(channel_button: bool, direction: i32, edge: Edge, at: u32) -> InputEvent<u32> {
     if channel_button {
-        InputEvent { at: tick(at), source: plx_machine::machine::Source::RemoteFifo,
+        InputEvent { at: tick(at), source: ott_machine::machine::Source::RemoteFifo,
             kind: InputKind::Key { key: Key::Other, sym: 0,
-                wcode: if direction > 0 { plx_ui::consts::WCODE_CH_DOWN_KEY }
-                    else { plx_ui::consts::WCODE_CH_UP_KEY }, edge, at_edge: false } }
+                wcode: if direction > 0 { ott_ui::consts::WCODE_CH_DOWN_KEY }
+                    else { ott_ui::consts::WCODE_CH_UP_KEY }, edge, at_edge: false } }
     } else {
         let key_code = if direction > 0 { Key::Right } else { Key::Left };
         if edge == Edge::Up { key_up(key_code, tick(at)) } else { key(key_code, tick(at)) }
@@ -2563,7 +2563,7 @@ fn search_return_page_input(channel_button: bool, direction: i32, edge: Edge, at
 
 #[test]
 fn dispatcher_classic_search_paging_cancels_only_a_real_pending_return() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for channel_button in [false, true] {
         for direction in [-1, 1] {
             let (mut d, mut rig) = mount_snapshot_in_mode(
@@ -2599,7 +2599,7 @@ fn dispatcher_classic_search_paging_cancels_only_a_real_pending_return() {
 
 #[test]
 fn dispatcher_classic_paging_retires_a_pre_actions_search_bookmark() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for channel_button in [false, true] {
         let (mut d, mut rig) = mount_snapshot_in_mode(
             search_return_page_view(1, "", "channel-0"), UiMode::Classic);
@@ -2633,12 +2633,12 @@ mod shelf_tests;
 
 #[test]
 fn classic_play_pause_open_category_selection_once_without_transport_or_browse() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
-        for key_code in [plx_ui::consts::WCODE_PLAY, plx_ui::consts::WCODE_PAUSE, plx_ui::consts::WCODE_PLAYPAUSE] {
+        for key_code in [ott_ui::consts::WCODE_PLAY, ott_ui::consts::WCODE_PAUSE, ott_ui::consts::WCODE_PLAYPAUSE] {
             let (mut d, mut rig) = mount_snapshot_in_mode(classic_arrow_view(0, false), mode);
             let remote = |edge, ms| InputEvent { at: tick(ms),
-                source: plx_machine::machine::Source::RemoteFifo,
+                source: ott_machine::machine::Source::RemoteFifo,
                 kind: InputKind::Key { key: Key::Other, sym: 0, wcode: key_code, edge, at_edge: false } };
             frame(&mut d, &mut rig, 256, vec![remote(Edge::Down, 256)]);
             frame(&mut d, &mut rig, 272, vec![remote(Edge::Up, 272)]);
@@ -2656,7 +2656,7 @@ fn classic_play_pause_open_category_selection_once_without_transport_or_browse()
 
 #[test]
 fn pending_play_cover_blocks_hidden_list_and_back_restores_exact_selection() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (mode, source_title, display_label) in [UiMode::Classic, UiMode::Modern].into_iter().flat_map(|mode| [
         (mode, Some("123 Channel A"), "18  123 Channel A"),
         (mode, None, "007 Channel"),
@@ -2679,9 +2679,9 @@ fn pending_play_cover_blocks_hidden_list_and_back_restores_exact_selection() {
             frame(&mut d, &mut rig, ms, vec![key(code, tick(ms)), key_up(code, tick(ms))]);
         }
         let remote = |edge, ms| InputEvent { at: tick(ms),
-            source: plx_machine::machine::Source::RemoteFifo,
+            source: ott_machine::machine::Source::RemoteFifo,
             kind: InputKind::Key { key: Key::Other, sym: 0,
-                wcode: plx_ui::consts::WCODE_PLAYPAUSE, edge, at_edge: false } };
+                wcode: ott_ui::consts::WCODE_PLAYPAUSE, edge, at_edge: false } };
         frame(&mut d, &mut rig, 420, vec![remote(Edge::Down, 420), remote(Edge::Up, 420)]);
         frame(&mut d, &mut rig, 2200, vec![]);
         assert!(rig.actions.is_empty(), "covered list must not Play, preview or navigate");
@@ -2691,23 +2691,23 @@ fn pending_play_cover_blocks_hidden_list_and_back_restores_exact_selection() {
         let page = d.nav.tabs.stack.top_mut().unwrap();
         let screen = page.inst.as_mut().unwrap().screen.as_any_mut().unwrap().downcast_mut::<OttScreen>().unwrap();
         let cx = Cx { views: rig.mode, tick: tick(2200), measure: &rig.measure,
-            press: Default::default(), focus: plx_machine::machine::FocusRead { current, ..Default::default() },
+            press: Default::default(), focus: ott_machine::machine::FocusRead { current, ..Default::default() },
             owner: InputOwner::Entry(page.id) };
-        let mut draw = DrawFrame::new(&cx, plx_ui::Painter::root());
-        let (runs, waiting) = plx_ui::placeholder::capture_declared(||
-            plx_ui::draw_census::capture_runs(||
-                plx_ui::screen::record_stops_while_recording(|| {
-                    plx_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut draw));
+        let mut draw = DrawFrame::new(&cx, ott_ui::Painter::root());
+        let (runs, waiting) = ott_ui::placeholder::capture_declared(||
+            ott_ui::draw_census::capture_runs(||
+                ott_ui::screen::record_stops_while_recording(|| {
+                    ott_gfx::gfx::without_frame_clear(|| Screen::<TestHost>::draw(screen, &mut draw));
                 })));
-        assert_eq!(waiting.of(plx_ui::placeholder::Reason::WorkingReadout), 1,
+        assert_eq!(waiting.of(ott_ui::placeholder::Reason::WorkingReadout), 1,
             "the actual pending cover draws its loading spinner in {mode:?}");
         assert!(!runs.iter().any(|run| run.text == "Opening video…"), "center loading caption must be absent in {mode:?}");
         let expected_title = source_title.unwrap_or(display_label);
-        assert!(expected_title.is_empty() || runs.iter().any(|run| run.text == expected_title && run.at.y > Rect::FULL.h * 0.5 + plx_ui::widgets::Spinner::OTT_BOX * 0.5),
+        assert!(expected_title.is_empty() || runs.iter().any(|run| run.text == expected_title && run.at.y > Rect::FULL.h * 0.5 + ott_ui::widgets::Spinner::OTT_BOX * 0.5),
             "missing original channel title {expected_title:?} in {mode:?}");
         assert!(!runs.iter().any(|run| run.text.starts_with("18  ")),
             "the numbered catalogue label must not replace the source title in {mode:?}");
-        assert!(runs.iter().any(|run| run.text == "18" && run.at.y > Rect::FULL.h * 0.5 + plx_ui::widgets::Spinner::OTT_BOX * 0.5),
+        assert!(runs.iter().any(|run| run.text == "18" && run.at.y > Rect::FULL.h * 0.5 + ott_ui::widgets::Spinner::OTT_BOX * 0.5),
             "the known channel ordinal belongs in the footer in {mode:?}");
         assert!(draw.into_stops().is_empty(), "pending cover exposes no hidden list controls");
         frame(&mut d, &mut rig, 2216, vec![key(Key::Back, tick(2216)), key_up(Key::Back, tick(2216))]);
@@ -2723,8 +2723,8 @@ fn pending_play_cover_blocks_hidden_list_and_back_restores_exact_selection() {
 
 #[test]
 fn dispatcher_classic_footer_search_and_favorite_use_existing_context_actions() {
-    let _guard = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     for favorite in [false, true] {
         for action in ["nav:search", "nav:favorite"] {
             let (mut d, mut rig) = mount_snapshot_in_mode(discoverable_live_catalog(favorite), UiMode::Classic);
@@ -2757,7 +2757,7 @@ fn open_native_browse(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, ms: u32) 
 
 #[test]
 fn modern_native_provider_chain_cards_dispatch_canonical_container_actions_by_ok_and_pointer() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (page, action) in [
         ("providers", OttAction::SelectProvider("m3u".into())),
         ("profiles:m3u", OttAction::SelectProfile("profile-b".into())),
@@ -2797,7 +2797,7 @@ fn modern_native_provider_chain_cards_dispatch_canonical_container_actions_by_ok
 
 #[test]
 fn modern_mixed_cards_keep_management_and_disabled_controls_in_browse_without_fabricated_actions() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut disabled = navigation_row("disabled", OttAction::SelectProfile("disabled".into()));
     disabled.enabled = false;
     let view = navigation_view("profiles:m3u", 1, vec![
@@ -2813,7 +2813,7 @@ fn modern_mixed_cards_keep_management_and_disabled_controls_in_browse_without_fa
     assert!(screen.form.activate(disabled).is_none());
     assert!(screen.form.index_of(&"item:profile".into()).is_none(), "content is not duplicated as management");
     let rect = draw_pointer_map_with_activation(&mut d, &rig, &["item:manage"],
-        plx_ui::screen::Activate::Direct)[0];
+        ott_ui::screen::Activate::Direct)[0];
     click_header(&mut d, &mut rig, rect, ended + 16);
     assert_eq!(rig.actions, vec![OttAction::EditSetting("profile.add".into())]);
     assert!(!rig.actions.iter().any(|action| matches!(action,
@@ -2822,7 +2822,7 @@ fn modern_mixed_cards_keep_management_and_disabled_controls_in_browse_without_fa
 
 #[test]
 fn modern_container_details_back_refresh_and_source_replacement_keep_only_current_owner() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut first = navigation_row("first", OttAction::SelectCategory("first".into()));
     first.description = "First category synopsis".into();
     let mut second = navigation_row("second", OttAction::SelectCategory("second".into()));

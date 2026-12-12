@@ -26,8 +26,8 @@
 //! band is a plain value) the finding falls back to `/layout`, the layout root, so the violation is still
 //! reported.
 
-use plx_ui::consts::{EDGE_TOL, SCR_H, SCR_W};
-use plx_ui::Rect;
+use ott_ui::consts::{EDGE_TOL, SCR_H, SCR_W};
+use ott_ui::Rect;
 
 use super::compile::BandExtent;
 use super::lint::{ctx_for, named, LangCtx, StateCtx};
@@ -143,7 +143,7 @@ pub(super) const UNIT_ONLY: &[(&str, &str)] = &[];
 
 #[cfg(test)]
 mod tests {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::super::compile::{compile, CompileCtx, DrawOp};
     use super::super::lint::testing::{apply, assert_case};

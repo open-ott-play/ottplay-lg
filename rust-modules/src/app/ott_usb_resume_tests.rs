@@ -2,8 +2,8 @@
 //! its existing tests; these fixtures do not construct VerifiedRelocation.
 use super::*;
 use crate::app::ott_local_session::AuthorityRef;
-use plx_data::ott::favorites::{Document, Origin};
-use plx_data::ott::{CatalogEntry, MediaLocator, ProviderProfiles};
+use ott_data::ott::favorites::{Document, Origin};
+use ott_data::ott::{CatalogEntry, MediaLocator, ProviderProfiles};
 use serde_json::{json, Value};
 
 fn descriptor(root: &BoundSource, binding: &UsbBinding) -> FolderDescriptor {

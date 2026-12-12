@@ -1,16 +1,16 @@
 //! The four card shelves of [`super::DetailScreen`] (Related, the member collection, Extras and
-//! Cast), as content for `plx_ui::cards::Shelf`: each shelf's cards read over the published
+//! Cast), as content for `ott_ui::cards::Shelf`: each shelf's cards read over the published
 //! [`Detail`] and the page's element interning. The screen keeps what is not a card — the
 //! headings, the vertical flow, the focus groups and the press actions.
 use std::collections::HashMap;
 
-use plx_data::metadata::Detail;
-use plx_data::pms::PmsMovie;
-use plx_machine::machine::{EntryId, FocusKey, Host, Measure, PressRead};
-use plx_ui::cards::{self as ui_cards, RowStyle, TileLabel};
-use plx_ui::cards::{CardSource, Tile};
-use plx_ui::widgets::Art;
-use plx_ui::Painter;
+use ott_data::metadata::Detail;
+use ott_data::pms::PmsMovie;
+use ott_machine::machine::{EntryId, FocusKey, Host, Measure, PressRead};
+use ott_ui::cards::{self as ui_cards, RowStyle, TileLabel};
+use ott_ui::cards::{CardSource, Tile};
+use ott_ui::widgets::Art;
+use ott_ui::Painter;
 
 use super::{cast, collection, extras, related};
 use crate::registry::tile_facts;
@@ -186,7 +186,7 @@ impl<H: Host<Elem = u32>> CardSource<H> for Cards<'_> {
         }
         // The name sits on the slot's own centre, dropped by the focus pop alone: the tile's scale
         // less the press dip it was drawn with (only the pressed tile carries one).
-        let slot = ui_cards::tile_rect(i, plx_ui::consts::MARGIN_X, cast::SLOT, 0.0, 0.0,
+        let slot = ui_cards::tile_rect(i, ott_ui::consts::MARGIN_X, cast::SLOT, 0.0, 0.0,
             (RowStyle::CAST.w, RowStyle::CAST.h));
         let key = FocusKey { entry: self.entry, elem: CardSource::<H>::elem(self, i) };
         let pop = tile.scale / self.press.dip_of(&key);

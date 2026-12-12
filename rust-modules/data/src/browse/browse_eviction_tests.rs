@@ -141,7 +141,7 @@ fn an_edit_aimed_at_an_evicted_index_is_a_no_op() {
 
 #[test]
 fn the_three_sections_left_most_recently_keep_their_last_window_and_the_rest_keep_no_pages() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut state = BrowseState::default();
     seed_two_source_table_for_owner_test(&mut state);
     for key in 3..5 {
@@ -180,10 +180,10 @@ fn the_three_sections_left_most_recently_keep_their_last_window_and_the_rest_kee
 /// from the wanted rows survives its own landing because the focused slot is on it.
 #[test]
 fn the_grids_focus_index_reaches_the_landing_keep_rule() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("keep-focus", "127.0.0.1", 9, "synthetic", "fixture");
-    let client = plx_plex::plex::client_for(sid).unwrap();
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("keep-focus", "127.0.0.1", 9, "synthetic", "fixture");
+    let client = ott_plex::plex::client_for(sid).unwrap();
     let far = 100;
     let focus = far * PAGE + 3;
     for (sent, kept) in [(None, false), (Some(focus), true)] {
@@ -209,7 +209,7 @@ fn the_grids_focus_index_reaches_the_landing_keep_rule() {
         assert!(!held.is_empty() && held.len() <= MAX_LOADED, "the landing ran and evicted: {held:?}");
         assert_eq!(held.contains(&far), kept, "focus {sent:?}: the landed page's fate");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 impl SecItems {

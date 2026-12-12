@@ -58,13 +58,13 @@ fn joined(seen: &[(Instant, Vec<u8>)]) -> Vec<u8> {
 
 #[test]
 fn libcurl_binds_on_this_host_so_the_stream_tests_are_not_vacuous() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert!(curl_ready(), "no libcurl candidate binds on this host: every stream test skipped");
 }
 
 #[test]
 fn chunks_arrive_in_order_across_delays() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -95,7 +95,7 @@ fn chunks_arrive_in_order_across_delays() {
 
 #[test]
 fn cancel_returns_within_1500ms() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -122,7 +122,7 @@ fn cancel_returns_within_1500ms() {
 
 #[test]
 fn cancel_set_before_the_call_never_dials() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -139,7 +139,7 @@ fn cancel_set_before_the_call_never_dials() {
 
 #[test]
 fn idle_aborts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -157,7 +157,7 @@ fn idle_aborts() {
 
 #[test]
 fn pings_keep_alive() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -177,7 +177,7 @@ fn pings_keep_alive() {
 
 #[test]
 fn strict_tls_failure_is_transport() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -207,7 +207,7 @@ fn strict_tls_failure_is_transport() {
 /// *rung* after a body is `a_retry_rung_needs_a_stream_that_has_delivered_nothing`.)
 #[test]
 fn a_transport_failure_after_body_is_final_and_not_redialled() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -232,7 +232,7 @@ fn a_retry_rung_needs_a_stream_that_has_delivered_nothing() {
 
 #[test]
 fn non_2xx_is_status() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -246,7 +246,7 @@ fn non_2xx_is_status() {
 
 #[test]
 fn consumer_false_ends_the_stream() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -271,7 +271,7 @@ fn consumer_false_ends_the_stream() {
 
 #[test]
 fn unsupported_under_serial_tls() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }
@@ -323,7 +323,7 @@ fn a_fully_verified_attempt_has_no_key_to_confirm() {
 
 #[test]
 fn key_mode_delivers_bytes_only_for_the_remembered_key() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     if !curl_ready() {
         return;
     }

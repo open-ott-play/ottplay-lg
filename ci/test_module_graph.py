@@ -82,11 +82,11 @@ class Resolution(unittest.TestCase):
         self.assertEqual(found, {('crate', 'a', False)})
 
     def test_a_split_layer_crate_is_read_as_part_of_the_same_module_tree(self):
-        # `rust-modules/base/` (package `plx_base`) beside `rust-modules/src`: its modules are the
-        # crate's own modules again, and `plx_base::x::f` names `x` from any module of the app.
-        files = {'src/lib.rs': 'mod a; fn root() { plx_base::leaf::f(); }',
-                 'src/a.rs': 'use plx_base::leaf::g; fn h() { plx_base::dynlib!(); }',
-                 'base/Cargo.toml': '[package]\nname = "plx_base"\n',
+        # `rust-modules/base/` (package `ott_base`) beside `rust-modules/src`: its modules are the
+        # crate's own modules again, and `ott_base::x::f` names `x` from any module of the app.
+        files = {'src/lib.rs': 'mod a; fn root() { ott_base::leaf::f(); }',
+                 'src/a.rs': 'use ott_base::leaf::g; fn h() { ott_base::dynlib!(); }',
+                 'base/Cargo.toml': '[package]\nname = "ott_base"\n',
                  'base/src/lib.rs': 'pub mod leaf; pub mod dynlib;',
                  'base/src/leaf.rs': 'pub fn f() { crate::dynlib::x(); }',
                  'base/src/dynlib.rs': '#[macro_export]\nmacro_rules! dynlib { () => {} }'}
@@ -95,15 +95,15 @@ class Resolution(unittest.TestCase):
         found = {(module_graph.name(r.source), module_graph.name(r.target), r.test) for r in crate.refs}
         self.assertEqual(found, {('crate', 'leaf', False), ('a', 'leaf', False), ('a', 'dynlib', False),
                                  ('leaf', 'dynlib', False)})
-        self.assertEqual(sorted(crate.extern_crates), ['plx_base'])
+        self.assertEqual(sorted(crate.extern_crates), ['ott_base'])
 
     def test_a_mounted_layer_crate_is_one_module_of_the_tree(self):
-        # `rust-modules/ui/` (package `plx_ui`, `mount = "ui"`): its `lib.rs` is module `ui`, so the
-        # `crate::theme` written inside it and the `plx_ui::theme` written in the app both name
-        # `ui::theme`, and an exported macro invoked as `plx_ui::m!` names its defining module.
-        files = {'src/lib.rs': 'mod a; fn root() { plx_ui::theme::f(); plx_ui::m!(); }',
-                 'src/a.rs': 'use plx_ui::theme::g;',
-                 'ui/Cargo.toml': '[package]\nname = "plx_ui"\n\n[package.metadata.plx]\nmount = "ui"\n\n[features]\nx = []\n',
+        # `rust-modules/ui/` (package `ott_ui`, `mount = "ui"`): its `lib.rs` is module `ui`, so the
+        # `crate::theme` written inside it and the `ott_ui::theme` written in the app both name
+        # `ui::theme`, and an exported macro invoked as `ott_ui::m!` names its defining module.
+        files = {'src/lib.rs': 'mod a; fn root() { ott_ui::theme::f(); ott_ui::m!(); }',
+                 'src/a.rs': 'use ott_ui::theme::g;',
+                 'ui/Cargo.toml': '[package]\nname = "ott_ui"\n\n[package.metadata.plx]\nmount = "ui"\n\n[features]\nx = []\n',
                  'ui/src/lib.rs': 'pub mod theme; pub mod screen; fn root() { theme::f(); crate::screen::h(); }',
                  'ui/src/theme.rs': 'pub fn f() { crate::screen::h(); super::screen::h(); }',
                  'ui/src/screen.rs': '#[macro_export]\nmacro_rules! m { () => { $crate::theme::f() } }'}
@@ -113,7 +113,7 @@ class Resolution(unittest.TestCase):
         self.assertEqual(found, {('crate', 'ui::theme'), ('crate', 'ui::screen'), ('a', 'ui::theme'),
                                  ('ui', 'ui::theme'), ('ui', 'ui::screen'), ('ui::theme', 'ui::screen'),
                                  ('ui::screen', 'ui::theme')})
-        self.assertEqual(crate.mounts, {'plx_ui': ('ui',)})
+        self.assertEqual(crate.mounts, {'ott_ui': ('ui',)})
 
     def test_generic_arguments_start_their_own_path(self):
         found = refs({'lib.rs': LIB, 'a.rs': 'fn f() { crate::b::D::<crate::c::H>::new(); }',

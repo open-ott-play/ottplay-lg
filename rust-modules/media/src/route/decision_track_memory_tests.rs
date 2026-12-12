@@ -9,19 +9,19 @@
 use super::test_support::apply_plan;
 use super::test_support::*;
 use super::*;
-use plx_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
+use ott_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
 use super::prefs_door_tests::Parked;
 use crate::route::{memo_of_audio, memo_of_subtitle};
-use plx_plex::plex::session::prefs::ProfileList;
-use plx_plex::plex::session::{self as session, Preferences, Session};
+use ott_plex::plex::session::prefs::ProfileList;
+use ott_plex::plex::session::{self as session, Preferences, Session};
 
 const MACHINE: &str = "machine-tm";
 /// A plain numeric ratingKey: the one shape the show-preferences read accepts, so a resolve under
 /// test makes the same requests a real episode's does.
 const SHOW: &str = "4242";
 
-fn stream(id: i64, index: i64, lang: &str, codec: &str, channels: i64) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+fn stream(id: i64, index: i64, lang: &str, codec: &str, channels: i64) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         id,
         index,
         lang_code: lang.into(),
@@ -32,12 +32,12 @@ fn stream(id: i64, index: i64, lang: &str, codec: &str, channels: i64) -> plx_da
 }
 
 /// An embedded SRT, `index` in container order.
-fn srt(id: i64, index: i64, lang: &str, forced: bool, selected: bool) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream { forced, selected, ..stream(id, index, lang, "srt", 0) }
+fn srt(id: i64, index: i64, lang: &str, forced: bool, selected: bool) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream { forced, selected, ..stream(id, index, lang, "srt", 0) }
 }
 
 /// English (the file's default, PMS-selected) and Japanese, both E-AC3 5.1: either direct-plays.
-fn audio_pair() -> Vec<plx_data::metadata::Stream> {
+fn audio_pair() -> Vec<ott_data::metadata::Stream> {
     vec![eac3_track(), stream(36015, 2, "jpn", "eac3", 6)]
 }
 
@@ -62,8 +62,8 @@ mod through_build_stream {
     pub(super) struct Case {
         pub kind: &'static str,
         pub show_rk: &'static str,
-        pub audio: Vec<plx_data::metadata::Stream>,
-        pub subs: Vec<plx_data::metadata::Stream>,
+        pub audio: Vec<ott_data::metadata::Stream>,
+        pub subs: Vec<ott_data::metadata::Stream>,
         pub memory: Vec<TrackMemoryEntry>,
         pub fresh_play: bool,
         /// The account's subtitle rule `(language, mode, forced)`, standing in for plex.tv.
@@ -75,7 +75,7 @@ mod through_build_stream {
         /// `env.quality`; `None` keeps the process default (Original).
         pub quality: Option<Quality>,
         /// The link the client is recorded on; `None` leaves it unrecorded.
-        pub link: Option<plx_plex::plex::probe::Location>,
+        pub link: Option<ott_plex::plex::probe::Location>,
         /// The Part the resolve is asked to play, and the item's whole-stream bitrate in kbps.
         pub part: &'static str,
         pub bitrate: i64,
@@ -87,7 +87,7 @@ mod through_build_stream {
 
     impl Case {
         /// A fresh play of an episode of show [`SHOW`] whose item has `subs` and the audio pair.
-        pub fn episode(subs: Vec<plx_data::metadata::Stream>, memory: Vec<TrackMemoryEntry>) -> Case {
+        pub fn episode(subs: Vec<ott_data::metadata::Stream>, memory: Vec<TrackMemoryEntry>) -> Case {
             Case {
                 kind: "episode",
                 show_rk: SHOW,
@@ -155,12 +155,12 @@ mod through_build_stream {
     pub(super) fn resolve_in<T>(
         ps: &mut PlaybackSession, case: Case, then: impl FnOnce(&mut PlaybackSession, Plan) -> T,
     ) -> (T, Vec<String>, String) {
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             let started = std::time::Instant::now();
             let resolved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 resolve_on_this_thread(ps, case, then)
             }));
-            let appended = std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default();
+            let appended = std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default();
             let (out, requests) = match resolved {
                 Ok(value) => value,
                 Err(panic) => {
@@ -178,13 +178,13 @@ mod through_build_stream {
     fn resolve_on_this_thread<T>(
         ps: &mut PlaybackSession, case: Case, then: impl FnOnce(&mut PlaybackSession, Plan) -> T,
     ) -> (T, Vec<String>) {
-        assert!(plx_net::net::global_init());
+        assert!(ott_net::net::global_init());
         let (port, rx, server) = plan_pms(requests_expected(&case), case.mde);
-        let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", port, "token", "tm-client");
+        let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", port, "token", "tm-client");
         if let Some(link) = case.link {
-            plx_plex::plex::client_for(sid).expect("registered").set_link(link);
+            ott_plex::plex::client_for(sid).expect("registered").set_link(link);
         }
-        let mut env = ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        let mut env = ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
         env.direct_play_mode = case.mode;
         if let Some(quality) = case.quality {
             env.quality = quality;
@@ -197,17 +197,17 @@ mod through_build_stream {
         env.memory = case.memory;
         env.fresh_play = case.fresh_play;
         env.account_subtitles = case.account;
-        env.cached_item = Some(plx_data::metadata::PlayingItem {
+        env.cached_item = Some(ott_data::metadata::PlayingItem {
             kind: case.kind.into(),
             show_rk: case.show_rk.into(),
             bitrate: case.bitrate,
             ..fourk_item_with_subs(sid, case.audio, case.subs)
         });
-        let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", case.part, "hevc", "eac3", &env);
+        let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", case.part, "hevc", "eac3", &env);
         let plan = then(ps, plan);
         let requests = rx.recv_timeout(Duration::from_secs(15)).expect("PMS never saw the resolve");
         server.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         (plan, requests)
     }
 
@@ -333,7 +333,7 @@ fn forced_only_follows_the_audio_that_plays() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn a_server_selected_sidecar_beats_memory() {
-    let sidecar = plx_data::metadata::Stream {
+    let sidecar = ott_data::metadata::Stream {
         key: "/library/streams/9".into(),
         external: true,
         selected: true,
@@ -496,7 +496,7 @@ fn write_back_provenance_stand_in_has_no_audio_half() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn write_back_provenance_external_on_part_withholds_the_subtitle_half() {
-    let download = plx_data::metadata::Stream {
+    let download = ott_data::metadata::Stream {
         key: "/library/streams/9".into(),
         external: true,
         ..stream(9, 9, "eng", "srt", 0)
@@ -518,7 +518,7 @@ fn write_back_provenance_external_on_part_withholds_the_subtitle_half() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn write_back_provenance_a_selected_external_rung_two_cannot_see_withholds_the_subtitle_half() {
-    let download = plx_data::metadata::Stream {
+    let download = ott_data::metadata::Stream {
         key: "/library/streams/9".into(),
         external: true,
         selected: true,
@@ -612,7 +612,7 @@ fn assert_burned(plan: &Plan, requests: &[String], id: i64) {
     assert!(!plan.memory_note, "the subtitle is shown, so the menu has nothing to say");
 }
 
-fn two_subs() -> Vec<plx_data::metadata::Stream> {
+fn two_subs() -> Vec<ott_data::metadata::Stream> {
     vec![srt(55001, 3, "eng", false, false), srt(55002, 4, "spa", false, true)]
 }
 
@@ -648,10 +648,10 @@ fn the_log_a_resolve_returns_is_not_the_file_other_writers_append_to() {
     let _g = fresh_registry(&mut ps);
     let case = Case::episode(two_subs(), memory(None, Some(english_track())));
     let ((captured, shared), _, log) = resolve_in(&mut ps, case, |_, _plan| {
-        let captured = plx_base::eventlog::events_log();
+        let captured = ott_base::eventlog::events_log();
         let shared = std::thread::spawn(|| {
-            plx_base::eventlog::log("track-memory: applied subtitle (track 55001) [a foreign writer, regression test]");
-            plx_base::eventlog::events_log()
+            ott_base::eventlog::log("track-memory: applied subtitle (track 55001) [a foreign writer, regression test]");
+            ott_base::eventlog::events_log()
         })
         .join()
         .unwrap();
@@ -667,7 +667,7 @@ fn the_log_a_resolve_returns_is_not_the_file_other_writers_append_to() {
 #[cfg(feature = "devtriggers")]
 fn q_top_b_a_relay_burns_the_remembered_subtitle() {
     let mut case = Case::episode(two_subs(), memory(None, Some(english_track())));
-    case.link = Some(plx_plex::plex::probe::Location::Relay);
+    case.link = Some(ott_plex::plex::probe::Location::Relay);
     case.mde = MDE_TRANSCODE;
     case.extra = 1;
     let (plan, requests, _) = resolve_logged(case);
@@ -706,7 +706,7 @@ fn q_top_b_a_copy_remux_is_not_re_encoded_for_the_subtitle() {
 #[cfg(feature = "devtriggers")]
 fn q_top_b_a_side_reader_remux_draws_the_remembered_subtitle() {
     let mut case = Case::episode(two_subs(), memory(None, Some(english_track())));
-    case.link = Some(plx_plex::plex::probe::Location::Local);
+    case.link = Some(ott_plex::plex::probe::Location::Local);
     case.part = "/library/parts/36013/1/file.avi";
     case.bitrate = 7_400;
     case.mde = MDE_TRANSCODE_COPY;
@@ -745,10 +745,10 @@ fn q_top_b_direct_play_draws_the_remembered_subtitle_and_writes_it_back() {
 fn q_top_b_adaptive_hls_burns_the_remembered_subtitle() {
     let mut case = Case::episode(two_subs(), memory(None, Some(english_track())));
     case.quality = Some(Quality::Auto);
-    case.link = Some(plx_plex::plex::probe::Location::Remote);
+    case.link = Some(ott_plex::plex::probe::Location::Remote);
     case.extra = 3;
     let (plan, requests, _) = resolve_logged(case);
-    assert!(matches!(plan.contract.delivery, plx_plex::plex::TranscodeDelivery::FixedHls { .. }), "setup: HLS: {requests:?}");
+    assert!(matches!(plan.contract.delivery, ott_plex::plex::TranscodeDelivery::FixedHls { .. }), "setup: HLS: {requests:?}");
     assert_burned(&plan, &requests, 55001);
 }
 
@@ -757,8 +757,8 @@ fn q_top_b_adaptive_hls_burns_the_remembered_subtitle() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn q_top_b_the_commentary_stand_in_burn_carries_the_remembered_subtitle() {
-    let truehd = plx_data::metadata::Stream { default: true, selected: true, ..stream(1, 1, "eng", "truehd", 8) };
-    let commentary = plx_data::metadata::Stream { title: "Commentary".into(), ..stream(2, 2, "eng", "ac3", 2) };
+    let truehd = ott_data::metadata::Stream { default: true, selected: true, ..stream(1, 1, "eng", "truehd", 8) };
+    let commentary = ott_data::metadata::Stream { title: "Commentary".into(), ..stream(2, 2, "eng", "ac3", 2) };
     let mut case = Case::episode(two_subs(), memory(None, Some(english_track())));
     case.audio = vec![truehd, commentary];
     case.mde = MDE_TRANSCODE;
@@ -863,7 +863,7 @@ fn list(user: &str, account: &str, items: Vec<TrackMemoryEntry>) -> ProfileList<
 }
 
 fn tidy() {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     unseed_memory_for_test::<TrackMemoryEntry>();
 }
 
@@ -875,7 +875,7 @@ fn tidy() {
 /// `account_key("acct")`, the stamp the mirror seeded from that record carries.
 fn seat(session: &session::TempSession, user: &str) {
     let stamp = session.seated(user, "acct");
-    assert_eq!(stamp, plx_plex::plex::grant::account_key("acct"), "the seat's stamp is the fixture record's");
+    assert_eq!(stamp, ott_plex::plex::grant::account_key("acct"), "the seat's stamp is the fixture record's");
 }
 
 /// The capture: the snapshot carries THIS profile's entries for THIS server's machine, read through
@@ -888,16 +888,16 @@ fn the_snapshot_captures_this_profiles_memory_for_the_servers_machine() {
     let _g = fresh_registry(&mut ps);
     // The fixture's Drop unpublishes whatever profile this test published.
     let session = session::TempSession::new("track-memory-capture");
-    let stamp = plx_plex::plex::grant::account_key("acct");
+    let stamp = ott_plex::plex::grant::account_key("acct");
     let here = TrackMemoryEntry::new("machine-a", "10", None, Some(SubtitleMemo::Off));
     let there = TrackMemoryEntry::new("machine-b", "20", None, Some(SubtitleMemo::Off));
     let other_profile = TrackMemoryEntry::new("machine-a", "30", None, Some(SubtitleMemo::Off));
     let kids_here = TrackMemoryEntry::new("machine-a", "40", None, Some(SubtitleMemo::Off));
     let kids_there = TrackMemoryEntry::new("machine-b", "50", None, Some(SubtitleMemo::Off));
-    let sid_a = plx_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
-    let sid_b = plx_plex::plex::register_for_test("machine-b", "127.0.0.1", 32402, "tok", "cid-b");
+    let sid_a = ott_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
+    let sid_b = ott_plex::plex::register_for_test("machine-b", "127.0.0.1", 32402, "tok", "cid-b");
     let snapshot_memory = |ps: &PlaybackSession, sid| {
-        ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk").memory
+        ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk").memory
     };
 
     // Seated, so that what answers the first read is the mirror and not the seat gate (which has
@@ -912,7 +912,7 @@ fn the_snapshot_captures_this_profiles_memory_for_the_servers_machine() {
     ]));
     assert_eq!(snapshot_memory(&ps, sid_a), vec![here.clone()], "the owner: this profile, this machine");
     assert_eq!(snapshot_memory(&ps, sid_b), vec![there], "the other server's entries are its own");
-    assert!(!ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid_a, "rk").fresh_play,
+    assert!(!ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid_a, "rk").fresh_play,
         "a snapshot is nobody's fresh play");
 
     seat(&session, "kid");
@@ -933,12 +933,12 @@ fn track_memory_is_read_only_for_the_seated_profile() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let session = session::TempSession::new("track-memory-seat-gate");
-    let stamp = plx_plex::plex::grant::account_key("acct");
+    let stamp = ott_plex::plex::grant::account_key("acct");
     let entry = TrackMemoryEntry::new("machine-a", "10", None, Some(SubtitleMemo::Off));
-    let sid = plx_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
+    let sid = ott_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
     seed_memory_for_test::<TrackMemoryEntry>(&record_with(vec![list("", &stamp, vec![entry.clone()])]));
     let snapshot_memory = |ps: &PlaybackSession| {
-        ResolveEnv::snapshot(ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk").memory
+        ResolveEnv::snapshot(ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk").memory
     };
 
     session.watching("");
@@ -966,7 +966,7 @@ fn request(sid: ServerId, preview: bool) -> PlaybackRequest {
 }
 
 fn env_of(ps: &PlaybackSession, request: &PlaybackRequest, retry: Option<RetryContext>) -> ResolveEnv {
-    request_env(ps, plx_data::stores::metadata::MetadataStore::default().view(), request, retry)
+    request_env(ps, ott_data::stores::metadata::MetadataStore::default().view(), request, retry)
 }
 
 /// A viewer's launch is the one fresh play. Every retry, whichever caller built it, and every
@@ -1004,9 +1004,9 @@ fn a_retry_with_a_known_selection_drops_the_memory_and_one_without_keeps_it() {
     let _g = fresh_registry(&mut ps);
     let session = session::TempSession::new("track-memory-retry");
     seat(&session, "");
-    let sid = plx_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
+    let sid = ott_plex::plex::register_for_test("machine-a", "127.0.0.1", 32401, "tok", "cid-a");
     let entry = TrackMemoryEntry::new("machine-a", "10", None, Some(SubtitleMemo::Off));
-    seed_memory_for_test::<TrackMemoryEntry>(&record_with(vec![list("", &plx_plex::plex::grant::account_key("acct"), vec![entry.clone()])]));
+    seed_memory_for_test::<TrackMemoryEntry>(&record_with(vec![list("", &ott_plex::plex::grant::account_key("acct"), vec![entry.clone()])]));
     apply_plan(&mut ps, Plan { url: "http://fixture.invalid/ep.mkv".into(), sub_sid: 23, ..Default::default() }, "rk-ep");
 
     let fresh = env_of(&ps, &request(sid, false), None);
@@ -1029,10 +1029,10 @@ fn a_retry_with_a_known_selection_drops_the_memory_and_one_without_keeps_it() {
 fn the_landing_carries_the_show_the_kind_and_the_note() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let playing = plx_data::metadata::PlayingItem {
+    let playing = ott_data::metadata::PlayingItem {
         kind: "episode".into(),
         show_rk: SHOW.into(),
-        ..plx_data::metadata::PlayingItem::with_subs(Vec::new())
+        ..ott_data::metadata::PlayingItem::with_subs(Vec::new())
     };
     apply_plan(
         &mut ps,
@@ -1086,7 +1086,7 @@ fn remembered_anything(user: &str) -> Vec<TrackMemoryEntry> {
 
 /// What the FILE holds for `user`, once the storage worker has run the queued write.
 fn filed(user: &str) -> Vec<TrackMemoryEntry> {
-    let stamp = plx_plex::plex::grant::account_key("acct");
+    let stamp = ott_plex::plex::grant::account_key("acct");
     session::peek()
         .prefs
         .track_memory
@@ -1106,11 +1106,11 @@ fn sign_in_and_seat(session: &session::TempSession, user: &str) {
 /// Land a playback of `kind` / `show_rk` on a registered server (machine [`MACHINE`]). The plan names
 /// no Part, so a commit sends no selection PUT.
 fn land_playing(ps: &mut PlaybackSession, kind: &str, show_rk: &str) -> ServerId {
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
-    let playing = plx_data::metadata::PlayingItem {
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    let playing = ott_data::metadata::PlayingItem {
         kind: kind.into(),
         show_rk: show_rk.into(),
-        ..plx_data::metadata::PlayingItem::with_subs(Vec::new())
+        ..ott_data::metadata::PlayingItem::with_subs(Vec::new())
     };
     apply_plan(ps, Plan { sid, url: "http://fixture.invalid/ep.mkv".into(), playing: Some(playing), ..Default::default() }, "rk-ep");
     sid
@@ -1325,7 +1325,7 @@ fn a_pick_made_while_unseated_writes_nothing() {
 
     assert!(commit_audio_pick(&mut ps, CarriedAudio::named(36015, 1), Some(japanese_eac3())), "the route took the pick");
     commit_subtitle_pick(&mut ps, 0, 55001, true, Some(english_track()));
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(filed(""), Vec::<TrackMemoryEntry>::new(), "the file got nothing");
 
     seat(&session, "");
@@ -1375,7 +1375,7 @@ fn the_pick_reaches_the_file_only_through_the_guarded_door() {
     commit_audio_pick(&mut ps, CarriedAudio::named(36015, 1), Some(japanese_eac3()));
     assert_eq!(filed(""), Vec::<TrackMemoryEntry>::new(), "setup: the write is queued behind the parked worker, not applied in line");
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(
         filed(""),
         vec![TrackMemoryEntry::new(MACHINE, SHOW, Some(japanese_eac3()), None)],
@@ -1386,7 +1386,7 @@ fn the_pick_reaches_the_file_only_through_the_guarded_door() {
     commit_subtitle_pick(&mut ps, 0, 55001, true, Some(english_track()));
     session::save(&Session { client_id: "cid-2".into(), account_token: "acct".into(), ..Default::default() });
     parked.release();
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert_eq!(session::peek().client_id, "cid-2", "setup: the client id moved under the queued write");
     assert_eq!(filed(""), Vec::<TrackMemoryEntry>::new(), "the guard dropped the write; the new client's file has nothing");
     tidy_write(&mut ps);
@@ -1412,27 +1412,27 @@ fn a_pick_on_one_episode_is_what_the_next_episode_resolves_to() {
     let _g = fresh_registry(&mut ps);
     let session = session::TempSession::new("track-memory-chain");
     sign_in_and_seat(&session, "");
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     // E1: PlayQueue, MDE decision, two show reads, then the two selection PUTs the picks queue.
     // E2: PlayQueue, two show reads, the remux decision, its selection PUT.
     let (port, rx, server) = plan_pms_keyed(11, MDE_DIRECTPLAY, by_episode);
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", port, "token", "tm-client");
-    let store = plx_data::stores::metadata::MetadataStore::default();
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", port, "token", "tm-client");
+    let store = ott_data::stores::metadata::MetadataStore::default();
     let view = store.view();
     // A viewer's launch of `rk`, in the order `request_play_inner` does it: the outgoing item's live
     // selection is cleared, then the env is built (reading the memory off the mirror).
-    let resolve_episode = |ps: &PlaybackSession, rk: &str, part: &str, audio: Vec<plx_data::metadata::Stream>,
-                           subs: Vec<plx_data::metadata::Stream>, mode: DirectPlayMode| {
+    let resolve_episode = |ps: &PlaybackSession, rk: &str, part: &str, audio: Vec<ott_data::metadata::Stream>,
+                           subs: Vec<ott_data::metadata::Stream>, mode: DirectPlayMode| {
         reset_track_selection(sid, rk, None);
         let launch = PlaybackRequest { rk: rk.into(), part: part.into(), ..request(sid, false) };
         let mut env = request_env(ps, view, &launch, None);
         env.direct_play_mode = mode;
-        env.cached_item = Some(plx_data::metadata::PlayingItem {
+        env.cached_item = Some(ott_data::metadata::PlayingItem {
             kind: "episode".into(),
             show_rk: SHOW.into(),
             ..fourk_item_with_subs(sid, audio, subs)
         });
-        build_stream(&plx_base::task::OffFrame::for_test(), rk, part, "hevc", "eac3", &env)
+        build_stream(&ott_base::task::OffFrame::for_test(), rk, part, "hevc", "eac3", &env)
     };
 
     let e1_audio = audio_pair();
@@ -1449,7 +1449,7 @@ fn a_pick_on_one_episode_is_what_the_next_episode_resolves_to() {
     begin_track_selection(&mut ps, None);
     // E2's file has other ids for the same tracks. The snapshot reads the real mirror.
     let e2_audio = vec![
-        plx_data::metadata::Stream { id: 46014, ..eac3_track() },
+        ott_data::metadata::Stream { id: 46014, ..eac3_track() },
         stream(46015, 2, "jpn", "eac3", 6),
     ];
     let e2_subs = vec![srt(65001, 3, "eng", false, false), srt(65002, 4, "spa", false, true)];
@@ -1469,8 +1469,8 @@ fn a_pick_on_one_episode_is_what_the_next_episode_resolves_to() {
 // ---- C5: a remembered EXTERNAL subtitle selects this episode's same-language sidecar -------------
 
 /// A sidecar the app can draw (`sidecar_renderable`): external, an SRT, with the key it is fetched by.
-fn sidecar_stream(id: i64, lang: &str) -> plx_data::metadata::Stream {
-    plx_data::metadata::Stream {
+fn sidecar_stream(id: i64, lang: &str) -> ott_data::metadata::Stream {
+    ott_data::metadata::Stream {
         key: format!("/library/streams/{id}"),
         external: true,
         ..stream(id, 9, lang, "srt", 0)
@@ -1488,7 +1488,7 @@ fn english_sidecar_memo() -> SubtitleMemo {
 
 /// E2: PMS selected its Spanish track, and the English file beside it is a sidecar of its own.
 #[cfg(feature = "devtriggers")]
-fn e2_with_english_sidecar() -> Vec<plx_data::metadata::Stream> {
+fn e2_with_english_sidecar() -> Vec<ott_data::metadata::Stream> {
     vec![srt(55002, 4, "spa", false, true), sidecar_stream(55009, "eng")]
 }
 
@@ -1543,11 +1543,11 @@ fn c5_a_different_language_sidecar_is_not_selected() {
 #[test]
 #[cfg(feature = "devtriggers")]
 fn c5_a_forced_sidecar_is_not_the_full_one() {
-    let forced_sidecar = plx_data::metadata::Stream { forced: true, ..sidecar_stream(55011, "eng") };
+    let forced_sidecar = ott_data::metadata::Stream { forced: true, ..sidecar_stream(55011, "eng") };
     let subs = || vec![srt(55002, 4, "spa", false, true), forced_sidecar.clone()];
     let (full, _) = resolve(Case::episode(subs(), memory(None, Some(english_sidecar_memo()))));
     assert_eq!((full.memory_sidecar, full.sub_sid), (None, 55002), "the full memo declines the forced file");
-    let forced_memo = memo_of_subtitle(&plx_data::metadata::Stream { forced: true, ..sidecar_stream(41011, "eng") });
+    let forced_memo = memo_of_subtitle(&ott_data::metadata::Stream { forced: true, ..sidecar_stream(41011, "eng") });
     let (forced, _) = resolve(Case::episode(subs(), memory(None, Some(forced_memo))));
     assert_eq!(forced.memory_sidecar, Some(55011));
 }
@@ -1597,12 +1597,12 @@ fn c5_a_remembered_sidecar_rides_a_video_re_encode_as_a_burn() {
 fn c5_the_landing_selects_the_remembered_sidecar_from_the_playing_item() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
-    let pgs = plx_data::metadata::Stream { codec: "pgs".into(), ..sidecar_stream(55012, "eng") };
-    let item = || plx_data::metadata::PlayingItem {
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    let pgs = ott_data::metadata::Stream { codec: "pgs".into(), ..sidecar_stream(55012, "eng") };
+    let item = || ott_data::metadata::PlayingItem {
         kind: "episode".into(),
         show_rk: SHOW.into(),
-        ..plx_data::metadata::PlayingItem::with_subs(vec![
+        ..ott_data::metadata::PlayingItem::with_subs(vec![
             srt(55002, 4, "spa", false, false),
             sidecar_stream(55009, "eng"),
             pgs.clone(),
@@ -1646,7 +1646,7 @@ fn forced_only_memo() -> SubtitleMemo {
 /// One full English track and a forced track per language: what a feature film with a foreign-
 /// language passage carries. Container order is the id order, so the forced English track is the
 /// second subtitle (ordinal 1) and the forced Japanese one the third.
-fn forced_subs() -> Vec<plx_data::metadata::Stream> {
+fn forced_subs() -> Vec<ott_data::metadata::Stream> {
     vec![
         srt(55001, 3, "eng", false, false),
         srt(55003, 4, "eng", true, false),
@@ -1658,18 +1658,18 @@ fn forced_subs() -> Vec<plx_data::metadata::Stream> {
 /// the item's streams parked on the session for the audio follow and the names re-match, and
 /// subtitle `shown` (an index into `subs`; `None` = nothing) on screen.
 fn land_with_context(
-    ps: &mut PlaybackSession, subs: Vec<plx_data::metadata::Stream>, shown: Option<usize>, mode: SubMode,
+    ps: &mut PlaybackSession, subs: Vec<ott_data::metadata::Stream>, shown: Option<usize>, mode: SubMode,
 ) -> ServerId {
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
-    let item = plx_data::metadata::PlayingItem {
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    let item = ott_data::metadata::PlayingItem {
         kind: "episode".into(),
         show_rk: SHOW.into(),
         audio: audio_pair(),
         subs,
-        ..plx_data::metadata::PlayingItem::with_subs(Vec::new())
+        ..ott_data::metadata::PlayingItem::with_subs(Vec::new())
     };
     let sub_sid = shown.map_or(0, |i| item.subs[i].id);
-    let sub_render_ordinal = shown.map(|i| plx_data::metadata::sub_render_ordinal(&item.subs, i));
+    let sub_render_ordinal = shown.map(|i| ott_data::metadata::sub_render_ordinal(&item.subs, i));
     let track_ctx = Some(TrackContext::of_landing(&item, "eng", Some(&forced_only_memo())));
     let plan = Plan {
         sid,
@@ -1976,7 +1976,7 @@ fn the_audio_follow_on_a_transcode_is_one_rebuild_naming_the_new_subtitle() {
     let _g = fresh_registry(&mut idle);
     let (mut ps, _sid) =
         enhancement_test_session(EnhTestFixture { remux: Some(false), ..Default::default() });
-    let item = plx_data::metadata::PlayingItem { audio: audio_pair(), subs: forced_subs(), ..plx_data::metadata::PlayingItem::with_subs(Vec::new()) };
+    let item = ott_data::metadata::PlayingItem { audio: audio_pair(), subs: forced_subs(), ..ott_data::metadata::PlayingItem::with_subs(Vec::new()) };
     ps.track_ctx = Some(TrackContext::of_landing(&item, "eng", Some(&forced_only_memo())));
     ps.sub_mode = SubMode::ForcedOnly;
     set_subtitle(&mut ps, 55003);
@@ -2009,7 +2009,7 @@ fn land_mp4_forced_only(ps: &mut PlaybackSession) {
     // The resolve took its loopback server down with it. Seat the same machine again, so that a
     // memory write made after the landing would find the server the playing item is on: without it
     // "writes no memory" below would hold for the wrong reason.
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
     assert_eq!(sid, cur_sid(ps), "setup: the landing's server is registered again");
     assert_eq!(landed, 0, "setup: nothing names a forced track yet, so nothing is shown");
     assert_eq!(cur_sub_mode(ps), SubMode::ForcedOnly, "setup: and Forced only is the mode");
@@ -2080,7 +2080,7 @@ fn the_names_rematch_returns_what_it_committed() {
         shown
     })
     .0;
-    plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
     assert_eq!(shown, 55003, "setup: the flag drew the forced track");
     publish_container_names(&["", "Director's Commentary"]);
     assert_eq!(rematch_subtitle_with_names(&mut ps), Some(0), "the names say it is a commentary: nothing is shown");
@@ -2134,19 +2134,19 @@ fn a_transcode_landing_owes_no_names_rematch() {
 /// the first frame's names re-match is owed with the memo. E2 also has an embedded English track.
 #[cfg(feature = "devtriggers")]
 fn land_with_remembered_sidecar(ps: &mut PlaybackSession) -> ServerId {
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", 32401, "tok", "cid-tm");
     let memo = SubtitleMemo::Track(SubtitleTrackMemo {
         lang: "eng".into(),
         kind: "text".into(),
         external: true,
         ..Default::default()
     });
-    let item = plx_data::metadata::PlayingItem {
+    let item = ott_data::metadata::PlayingItem {
         kind: "episode".into(),
         show_rk: SHOW.into(),
         audio: audio_pair(),
         subs: vec![srt(55001, 3, "eng", false, false), srt(55002, 4, "spa", false, false), sidecar_stream(55009, "eng")],
-        ..plx_data::metadata::PlayingItem::with_subs(Vec::new())
+        ..ott_data::metadata::PlayingItem::with_subs(Vec::new())
     };
     let mut ctx = TrackContext::of_landing(&item, "eng", Some(&memo));
     ctx.owe_rematch(Some(&memo), 0);

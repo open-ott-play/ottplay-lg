@@ -74,11 +74,11 @@ pub trait Sink {
 /// the trait: `Canon` is the `machine` layer's, which this layer may name, while an impl written
 /// in `app` — whose layer owns neither the trait nor the type — would break the orphan rule
 /// (E0117) once the layers are crates.
-impl Sink for plx_machine::machine::Canon {
-    fn u32(&mut self, v: u32) { plx_machine::machine::Canon::u32(self, v); }
-    fn u64(&mut self, v: u64) { plx_machine::machine::Canon::u64(self, v); }
-    fn boolean(&mut self, v: bool) { plx_machine::machine::Canon::bool(self, v); }
-    fn text(&mut self, v: &str) { plx_machine::machine::Canon::str(self, v); }
+impl Sink for ott_machine::machine::Canon {
+    fn u32(&mut self, v: u32) { ott_machine::machine::Canon::u32(self, v); }
+    fn u64(&mut self, v: u64) { ott_machine::machine::Canon::u64(self, v); }
+    fn boolean(&mut self, v: bool) { ott_machine::machine::Canon::bool(self, v); }
+    fn text(&mut self, v: &str) { ott_machine::machine::Canon::str(self, v); }
 }
 
 impl Initial {
@@ -97,7 +97,7 @@ impl Initial {
     /// Restore the validated pre-work inputs into a fresh owner, never a mid-flight checkpoint or
     /// live mailbox. Runs before any `Bridge`/`Stores` exists (`app/boot.rs::construct()`), so it
     /// produces the `(PmsState, PmsAdapter)` pair rather than mutating anything global.
-    pub fn restore(&self, _mt: &plx_base::task::MainThread)
+    pub fn restore(&self, _mt: &ott_base::task::MainThread)
         -> Result<(super::PmsState, super::PmsAdapter), &'static str> {
         if !self.validate_boot() { return Err("Home initial state contains work or content"); }
         let state = super::PmsState {
@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn initial_contents_are_owned_round_trip_and_do_not_consume_arrivals() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut o = crate::pms::test_support::Owner::default();
         seed_for_test(&mut o.state, &o.adapter, 3, HubState::Ready);
         { o.state.srcs[0].fetching = true; o.state.srcs[0].seq = 19; o.state.srcs[0].retry_s = -0.0; o.state.srcs[0].retry_n = 4; }
@@ -250,7 +250,7 @@ mod tests {
 
     #[test]
     fn canonical_initial_state_includes_hidden_retry_and_request_fields() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut o = crate::pms::test_support::Owner::default();
         seed_for_test(&mut o.state, &o.adapter, 2, HubState::Ready);
         let initial = Initial::capture(&o.state, &o.adapter);

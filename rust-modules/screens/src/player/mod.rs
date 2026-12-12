@@ -40,21 +40,21 @@ mod multiview_tests;
 use std::borrow::Cow;
 
 use crate::registry::{AppFx, AppLike, PlayerLike, PlayerReq};
-use plx_ui::consts;
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::consts;
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     By, Canon, Cx, Edge, Effects, EntryId, Fx, FocusKey, GroupId, Handled, InputKind, InstanceId,
     LogicalState, Machine,
 };
-use plx_appkit::player_hud::geometry::{HudGeometry, GROUP_FAILURE, GROUP_ROW, GROUP_SCRUB, GROUP_TABS};
-use plx_appkit::player_hud::model::HudModel;
-use plx_appkit::player_hud::{self, ControlSlot, SubtitleBitmaps, motion::HudMotion};
-use plx_ui::screen::{
+use ott_appkit::player_hud::geometry::{HudGeometry, GROUP_FAILURE, GROUP_ROW, GROUP_SCRUB, GROUP_TABS};
+use ott_appkit::player_hud::model::HudModel;
+use ott_appkit::player_hud::{self, ControlSlot, SubtitleBitmaps, motion::HudMotion};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, FocusSource, Focusable, GroupKind, GroupSpec,
     HitSource, Hover, Link, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step, Stop,
 };
-use plx_appkit::up_next::Countdown;
-use plx_ui::Rect;
+use ott_appkit::up_next::Countdown;
+use ott_ui::Rect;
 
 use input::{HudState, Scrub};
 
@@ -142,7 +142,7 @@ pub struct PlayerScreen {
     /// The control row's focus springs, its label-width memo and the resume clock
     /// (`player_hud`'s `ROW_POP`/`MEMO`/`PLAY_AT`/`PAUSE_SEEN`).
     pub row: HudMotion,
-    window_footers: Option<Box<plx_appkit::multiview_chrome::WindowFooters>>,
+    window_footers: Option<Box<ott_appkit::multiview_chrome::WindowFooters>>,
     /// The Up Next auto-advance countdown (`up_next`'s `DEADLINE`/`CANCELLED`).
     pub up_next: Countdown,
     /// This frame's control-row occupant, sampled ONCE by the loop and pushed here (`slot()`'s own
@@ -152,7 +152,7 @@ pub struct PlayerScreen {
     pub slot: ControlSlot,
     /// Who owns the "pipeline is working" signal this frame — resolved once, after `player::pump`,
     /// and handed to both the transport and the read-out so they can never both light.
-    pub busy: plx_appkit::player_hud::Busy,
+    pub busy: ott_appkit::player_hud::Busy,
     /// A viewer-requested channel change keeps its information visible through acquisition.
     channel_change_hud: bool,
     /// Is the transport's MIDDLE drawn at all this frame? False while an Info card or Chapters
@@ -167,31 +167,31 @@ pub struct PlayerScreen {
     pub origin: Option<Origin>,
     render: PlayerRender,
     /// The page's one decision card: the sandbox repair's confirmation.
-    repair_alert: plx_ui::decision_alert::DecisionAlert,
+    repair_alert: ott_ui::decision_alert::DecisionAlert,
     repair_scroll: u32,
     reminder_sheet: bool,
-    reminder_prompt: Option<plx_data::ott::reminders::PromptToken>,
+    reminder_prompt: Option<ott_data::ott::reminders::PromptToken>,
     reminder_focus: bool,
-    reminder_notice: plx_ui::decision_alert::DecisionAlert,
+    reminder_notice: ott_ui::decision_alert::DecisionAlert,
     reminder_notice_until: Option<u32>,
     /// Passive application-volume feedback; never owns input or extends the transport HUD.
-    volume_notice: plx_ui::decision_alert::DecisionAlert,
+    volume_notice: ott_ui::decision_alert::DecisionAlert,
     volume_notice_until: Option<u32>,
     number_notice: bool,
     /// Notice lifetime is independent of the transport auto-hide timer.
     failure_up: bool,
     failure_until: Option<u32>,
     failure_dismissed: bool,
-    failure_attempt: Option<(Option<plx_media::route::PlaybackIdentity>, plx_media::player::FailureKind)>,
+    failure_attempt: Option<(Option<ott_media::route::PlaybackIdentity>, ott_media::player::FailureKind)>,
     /// The transport clocks' prewarm memo — a render resource, not logical state (`prepare`).
-    clock_warm: plx_appkit::player_hud::motion::ClockWarm,
+    clock_warm: ott_appkit::player_hud::motion::ClockWarm,
     /// **This frame's snapshot of everything the HUD's presentation reads from the player's
     /// globals** (`TX.paused`, the scrub target, the playhead, the duration, the subtitle picks).
     /// The app assigns it ONCE a frame, before `prepare` and `draw`; only those two read it.
     /// Key handling, the scrub arithmetic and the Tick keep sampling what they always did.
     pub model: HudModel,
     /// Paint-only pending channel facts; never consulted by input or transport.
-    pub pending_channel_display: Option<plx_data::metadata::NowPlaying>,
+    pub pending_channel_display: Option<ott_data::metadata::NowPlaying>,
     pub pending_channel_display_stamp: Option<(u64, u64, u64, bool)>,
 }
 
@@ -207,7 +207,7 @@ impl PlayerScreen {
             window_footers: Default::default(),
             up_next: Countdown::default(),
             slot: ControlSlot::Discs(player_hud::Controls::NONE),
-            busy: plx_appkit::player_hud::Busy::None,
+            busy: ott_appkit::player_hud::Busy::None,
             channel_change_hud: false,
             transport: true,
             hud_policy: HudPolicy::Normal,
@@ -215,17 +215,17 @@ impl PlayerScreen {
             origin: None,
             render: PlayerRender::default(),
             repair_alert: {
-                let mut alert = plx_ui::decision_alert::DecisionAlert::new();
-                alert.set_tone(plx_ui::decision_alert::Tone::Neutral);
+                let mut alert = ott_ui::decision_alert::DecisionAlert::new();
+                alert.set_tone(ott_ui::decision_alert::Tone::Neutral);
                 alert
             },
             repair_scroll: 0,
             reminder_sheet: false,
             reminder_prompt: None,
             reminder_focus: false,
-            reminder_notice: plx_ui::decision_alert::DecisionAlert::new(),
+            reminder_notice: ott_ui::decision_alert::DecisionAlert::new(),
             reminder_notice_until: None,
-            volume_notice: plx_ui::decision_alert::DecisionAlert::new(),
+            volume_notice: ott_ui::decision_alert::DecisionAlert::new(),
             volume_notice_until: None,
             number_notice: false,
             failure_up: false,
@@ -241,10 +241,10 @@ impl PlayerScreen {
 
     /// Apply the current Runtime's bounded effect without a second event queue.
     /// Lead notices never register input stops or extend the transport footer.
-    pub fn reminder_effect(&mut self, effect: plx_data::ott::reminders::Fx, now: u32) -> bool {
-        use plx_data::ott::reminders::Fx as ReminderFx;
-        use plx_ui::decision_alert::Answers;
-        use plx_platform::i18n::msg;
+    pub fn reminder_effect(&mut self, effect: ott_data::ott::reminders::Fx, now: u32) -> bool {
+        use ott_data::ott::reminders::Fx as ReminderFx;
+        use ott_ui::decision_alert::Answers;
+        use ott_platform::i18n::msg;
         match effect {
             ReminderFx::LeadNotice { record, minutes } => {
                 if self.repair_alert.visible() { return false; }
@@ -284,28 +284,28 @@ impl PlayerScreen {
     pub fn favorite_notice(&mut self, message: &'static str, now: u32) -> bool {
         if self.repair_alert.visible() { return false; }
         self.clear_volume_notice();
-        self.reminder_notice.open_notice(plx_platform::i18n::msg::ott_favorites_c(), vec![message.into()]);
+        self.reminder_notice.open_notice(ott_platform::i18n::msg::ott_favorites_c(), vec![message.into()]);
         self.reminder_notice_until = Some(now.wrapping_add(input::HUD_LINGER_MS));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         true
     }
 
     /// Show the chosen application volume, without claiming measured speaker output.
     /// Repeated changes update the shared passive card in place, never restarting its entrance.
-    pub fn volume_notice(&mut self, desired: plx_media::player::volume::DesiredVolume, now: u32) -> bool {
-        use plx_platform::i18n::msg;
+    pub fn volume_notice(&mut self, desired: ott_media::player::volume::DesiredVolume, now: u32) -> bool {
+        use ott_platform::i18n::msg;
         if self.repair_alert.visible() || self.reminder_notice.visible() { return false; }
         let body = if desired.muted() { msg::widgets_toggle_off().into() }
             else { format!("{}%", desired.level()).into() };
         if self.volume_notice.is_open() {
             self.volume_notice.reconcile_card(msg::widgets_tracks_audio_c(), vec![body],
-                plx_ui::decision_alert::Answers::One);
+                ott_ui::decision_alert::Answers::One);
         } else {
             self.volume_notice.open_notice(msg::widgets_tracks_audio_c(), vec![body]);
         }
         self.number_notice = false;
         self.volume_notice_until = Some(now.wrapping_add(VOLUME_NOTICE_MS));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         true
     }
 
@@ -317,9 +317,9 @@ impl PlayerScreen {
 
     /// Finite-video 1/3 seeks retain the bare-video policy. A visible live HUD
     /// does not prevent the separately source-bound channel number owner.
-    pub fn accepts_numeric_seek(&self, session: &plx_media::route::PlaybackSession, now: u32, paused: bool) -> bool {
+    pub fn accepts_numeric_seek(&self, session: &ott_media::route::PlaybackSession, now: u32, paused: bool) -> bool {
         self.accepts_channel_number() && !self.hud.visible(session, now, paused)
-            && !plx_appkit::player_hud::transport_hidden(session)
+            && !ott_appkit::player_hud::transport_hidden(session)
     }
 
     pub fn set_number_notice(&mut self, value: &Option<(String, String)>, now: u32) {
@@ -330,11 +330,11 @@ impl PlayerScreen {
         if self.repair_alert.visible() || self.reminder_notice.visible() { return; }
         let body = vec![number.clone().into(), title.clone().into()];
         if self.volume_notice.is_open() {
-            self.volume_notice.reconcile_card(plx_platform::i18n::msg::ott_channel_list_c(), body, plx_ui::decision_alert::Answers::One);
-        } else { self.volume_notice.open_notice(plx_platform::i18n::msg::ott_channel_list_c(), body); }
+            self.volume_notice.reconcile_card(ott_platform::i18n::msg::ott_channel_list_c(), body, ott_ui::decision_alert::Answers::One);
+        } else { self.volume_notice.open_notice(ott_platform::i18n::msg::ott_channel_list_c(), body); }
         self.number_notice = true;
         self.volume_notice_until = Some(now.wrapping_add(VOLUME_NOTICE_MS));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// Called only after the application accepts an explicit next/previous request.
@@ -350,12 +350,12 @@ impl PlayerScreen {
     /// Presentation consumes the application's source-fenced loading fact, never clears media errors.
     pub fn set_playback_feedback(&mut self, busy: player_hud::Busy, now: u32) {
         let acquiring = matches!(busy,
-            player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Working, _));
+            player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Working, _));
         // Restoring playback has no explicit CH press to raise its footer.
         // Enter the same bounded loading hold on a genuine pre-picture wait;
         // later ordinary rebuffering (Transport) must not reopen a hidden HUD.
         if acquiring && !matches!(self.busy,
-            player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Working, _))
+            player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Working, _))
             && !self.hud.dismissed {
             self.channel_change_hud = true;
         }
@@ -364,7 +364,7 @@ impl PlayerScreen {
             // A deliberate Back/dismiss remains authoritative even during a slow resolve.
             if !self.hud.dismissed { self.hud.extend_default(now); }
             if matches!(busy, player_hud::Busy::None
-                | player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Failed, _)) {
+                | player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Failed, _)) {
                 self.channel_change_hud = false;
             }
         }
@@ -398,14 +398,14 @@ impl PlayerScreen {
     /// half-written pair.
     pub fn publish(&self) {
         use std::sync::atomic::Ordering::Relaxed;
-        plx_media::player::TX.hud_until.store(self.hud.until, Relaxed);
+        ott_media::player::TX.hud_until.store(self.hud.until, Relaxed);
         // A reveal (LEFT/RIGHT on a hidden transport, `ScrubPress::Reveal`) has armed the gesture
         // with its preview on the playhead, but nothing has travelled: it is not yet a scrub, so
         // it is not published as one. `TX.scrub_ns >= 0` is what fades the title, control row and
         // tabs away and floats the card, and a tap that only raises the transport must not blink
         // them. The bar shows the same position either way (the seed IS the playhead); the ramp
         // retires `reveal` on real travel and the preview is published from that frame.
-        plx_media::player::TX.scrub_ns.store(self.published_scrub(), Relaxed);
+        ott_media::player::TX.scrub_ns.store(self.published_scrub(), Relaxed);
     }
 
     /// The scrub target [`publish`](Self::publish) writes to `TX.scrub_ns`, and so what the draw's
@@ -440,31 +440,31 @@ impl PlayerScreen {
     }
 
     /// Draw the image-subtitle display set — the render half this screen owns.
-    pub fn draw_subtitle_bitmap(&mut self, hud_up: bool, band: plx_appkit::player_hud::HudBand) {
-        plx_appkit::player_hud::draw_subtitle_bitmap(&mut self.render.subs, hud_up, band, &self.model);
+    pub fn draw_subtitle_bitmap(&mut self, hud_up: bool, band: ott_appkit::player_hud::HudBand) {
+        ott_appkit::player_hud::draw_subtitle_bitmap(&mut self.render.subs, hud_up, band, &self.model);
     }
 
     /// The transport, with this instance's own springs, memo and countdown. Paint only: what a
     /// pointer can hit is registered by [`Self::record_stops`], from this screen's `Focusable`.
     pub fn draw_hud(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         now: u32,
-        measure: &dyn plx_machine::machine::Measure,
-        meta: plx_data::metadata::MetadataView<'_>,
+        measure: &dyn ott_machine::machine::Measure,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
-        self.draw_hud_in_mode(ps, now, measure, meta, plx_machine::machine::UiMode::Modern);
+        self.draw_hud_in_mode(ps, now, measure, meta, ott_machine::machine::UiMode::Modern);
     }
 
     fn draw_hud_in_mode(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         now: u32,
-        measure: &dyn plx_machine::machine::Measure,
-        meta: plx_data::metadata::MetadataView<'_>,
-        mode: plx_machine::machine::UiMode,
+        measure: &dyn ott_machine::machine::Measure,
+        meta: ott_data::metadata::MetadataView<'_>,
+        mode: ott_machine::machine::UiMode,
     ) {
-        plx_appkit::player_hud::classic::draw_hud_for_display(
+        ott_appkit::player_hud::classic::draw_hud_for_display(
             ps,
             &self.model,
             &mut self.row,
@@ -511,7 +511,7 @@ impl PlayerScreen {
         let mut groups = Vec::new();
         self.groups_in(&geo, f.cx, &mut groups);
         for g in groups.iter().filter(|g| self.group_drawn(g.id, hud_drawn)) {
-            if g.id == GROUP_SCRUB && H::ui_mode(&f.cx.views) == plx_machine::machine::UiMode::Modern
+            if g.id == GROUP_SCRUB && H::ui_mode(&f.cx.views) == ott_machine::machine::UiMode::Modern
                 && !player_hud::modern::shows_timeline(&self.model, H::metadata(f.cx).now_playing()) { continue; }
             if g.id == GROUP_SCRUB && player_hud::classic::rail_domain(H::ui_mode(&f.cx.views),
                 &self.model, H::metadata(f.cx).now_playing()).is_read_only() { continue; }
@@ -526,7 +526,7 @@ impl PlayerScreen {
                 let elem = Self::elem_of(g.id, i);
                 let Some(p) = self.place_in(&geo, &elem, f.cx) else { continue };
                 f.stop(
-                    plx_ui::Painter::root(),
+                    ott_ui::Painter::root(),
                     Stop {
                         key: FocusKey { entry: self.entry, elem },
                         rect: p.rect,
@@ -552,7 +552,7 @@ impl PlayerScreen {
     }
 
     fn settle_failure_banner(&mut self, now: u32,
-        attempt: Option<(Option<plx_media::route::PlaybackIdentity>, plx_media::player::FailureKind)>) {
+        attempt: Option<(Option<ott_media::route::PlaybackIdentity>, ott_media::player::FailureKind)>) {
         let failed = attempt.is_some();
         if failed && (!self.failure_up || self.failure_attempt != attempt) {
             self.refresh_failure_banner(now);
@@ -597,7 +597,7 @@ impl PlayerScreen {
 
     /// **Everything this page draws from a CLOCK, folded into ONE value** (spec §8.3, §9).
     ///
-    /// The loop compares it with the previous frame's and raises `plx_machine::idle::invalidate()` when it
+    /// The loop compares it with the previous frame's and raises `ott_machine::idle::invalidate()` when it
     /// changes; `Player::note_clock` owns the comparison. This is what replaces the exemption the
     /// player route used to have from the present gate.
     ///
@@ -627,15 +627,15 @@ impl PlayerScreen {
     ///   is not repeated here.)
     /// * `busy` — the read-out appearing and vanishing, including the `Playing -> Error` edge with
     ///   the HUD auto-hidden, where nothing else in the frame moves at all.
-    pub fn clock_fingerprint(&self, ps: &plx_media::route::PlaybackSession, now: u32) -> u64 {
-        self.clock_fingerprint_in_mode(ps, now, plx_machine::machine::UiMode::Modern, None)
+    pub fn clock_fingerprint(&self, ps: &ott_media::route::PlaybackSession, now: u32) -> u64 {
+        self.clock_fingerprint_in_mode(ps, now, ott_machine::machine::UiMode::Modern, None)
     }
 
-    pub fn clock_fingerprint_in_mode(&self, ps: &plx_media::route::PlaybackSession, now: u32,
-        mode: plx_machine::machine::UiMode, playing: Option<&plx_data::metadata::NowPlaying>) -> u64 {
+    pub fn clock_fingerprint_in_mode(&self, ps: &ott_media::route::PlaybackSession, now: u32,
+        mode: ott_machine::machine::UiMode, playing: Option<&ott_data::metadata::NowPlaying>) -> u64 {
         use std::sync::atomic::Ordering::Relaxed;
         let playing = self.pending_channel_display.as_ref().or(playing);
-        let pos = plx_media::player::playpos_ns();
+        let pos = ott_media::player::playpos_ns();
         let hud_up = self.hud_up(ps, now);
         let mut h: u64 = 0;
         let mut mix = |v: u64| {
@@ -666,7 +666,7 @@ impl PlayerScreen {
             mix(u64::from(rate.is_some()));
             mix(rate.unwrap_or_default());
         }
-        if (mode == plx_machine::machine::UiMode::Classic
+        if (mode == ott_machine::machine::UiMode::Classic
             || playing.and_then(|now| now.ott.as_ref()).is_some_and(|ott| ott.live.is_some()))
             && self.hud_drawn(ps, now)
             && self.transport && !player_hud::readout_owns_frame(self.busy)
@@ -688,14 +688,14 @@ impl PlayerScreen {
         }
         if hud_up {
             mix(pos as u64);
-            mix(plx_media::player::seek_display_ns() as u64);
-            mix(plx_media::player::TX.scrub_ns.load(Relaxed) as u64);
+            mix(ott_media::player::seek_display_ns() as u64);
+            mix(ott_media::player::TX.scrub_ns.load(Relaxed) as u64);
             // the scrub's fades, card and knob clock: a frame is owed for as long as one runs
             if self.row.scrub_motion_animating(now) {
                 mix(u64::from(now));
             }
         }
-        mix(u64::from(plx_media::player::TX.paused.load(Relaxed)));
+        mix(u64::from(ott_media::player::TX.paused.load(Relaxed)));
         // …subtitles are NOT conditional: they are drawn on every frame of the route, HUD or no
         // HUD, which is exactly why a cue appearing had to become a report.
         mix(self.render.ass.fingerprint());
@@ -704,25 +704,25 @@ impl PlayerScreen {
         for v in [picture.x, picture.y, picture.width, picture.height] { mix(v as u64); }
         // the sidecar failure notice lapsing on the wall clock: nothing else on the screen moves
         // then, so the instant it expires still owes a frame
-        mix(u64::from(plx_media::player::sidecar::notice_shown()));
-        mix(plx_media::player::active_bitmap_key(pos).unwrap_or(0) as u64);
+        mix(u64::from(ott_media::player::sidecar::notice_shown()));
+        mix(ott_media::player::active_bitmap_key(pos).unwrap_or(0) as u64);
         mix(u64::from(hud_up));
         mix(u64::from(self.failure_banner_visible()));
         mix(u64::from(
             self.row
                 .since_play_ms(now)
-                .is_some_and(|d| d < plx_appkit::player_hud::PLAY_MARK_MS),
+                .is_some_and(|d| d < ott_appkit::player_hud::PLAY_MARK_MS),
         ));
         mix(match self.slot {
             ControlSlot::Discs(controls) => 4 + u64::from(controls.pair()) + 2 * u64::from(controls.previous) + 4 * u64::from(controls.next) + 8 * u64::from(controls.restart),
             ControlSlot::Skip(_) => 2,
             ControlSlot::UpNext(_) => 3,
         });
-        mix(match plx_appkit::player_hud::busy(ps) {
-            plx_appkit::player_hud::Busy::None => 1,
-            plx_appkit::player_hud::Busy::Transport => 2,
+        mix(match ott_appkit::player_hud::busy(ps) {
+            ott_appkit::player_hud::Busy::None => 1,
+            ott_appkit::player_hud::Busy::Transport => 2,
             // the caption is a `&'static CStr`: its ADDRESS is a stable identity for the message
-            plx_appkit::player_hud::Busy::Readout(k, c) => {
+            ott_appkit::player_hud::Busy::Readout(k, c) => {
                 4 ^ ((k as u64) << 32) ^ (c.as_ptr() as u64)
             }
         });
@@ -733,21 +733,21 @@ impl PlayerScreen {
     /// ([`HudPolicy::Hidden`], the Timing capsule) regardless of what the timer/dismissal say —
     /// gated HERE, not just at the draw call site, so [`Self::clock_fingerprint`] (which calls this
     /// too) sees the same answer the frame draws.
-    pub fn hud_up(&self, ps: &plx_media::route::PlaybackSession, now: u32) -> bool {
+    pub fn hud_up(&self, ps: &ott_media::route::PlaybackSession, now: u32) -> bool {
         // A source-fenced replacement can be resolving before the outgoing
         // decoder reports loading (or after its own HUD timer has expired).
         // This projection owns display only; dismissal and surface policy still
         // win, and clearing it restores the ordinary finite timer immediately.
         let pending = self.pending_channel_display.is_some() && !self.hud.dismissed;
         (pending || self.hud.visible(ps, now,
-            plx_media::player::TX.paused.load(std::sync::atomic::Ordering::Relaxed)))
+            ott_media::player::TX.paused.load(std::sync::atomic::Ordering::Relaxed)))
             && self.hud_policy != HudPolicy::Hidden
     }
 
     /// Complete an information close only for the playback the overlay captured.
-    pub fn hide_info(&mut self, ps: &plx_media::route::PlaybackSession,
-        source: &plx_media::route::PlaybackIdentity) -> bool {
-        if !plx_media::route::playback_identity_matches(ps, source) { return false; }
+    pub fn hide_info(&mut self, ps: &ott_media::route::PlaybackSession,
+        source: &ott_media::route::PlaybackIdentity) -> bool {
+        if !ott_media::route::playback_identity_matches(ps, source) { return false; }
         self.scrub.cancel();
         self.end_jump_gesture();
         self.hud.hide(false);
@@ -809,7 +809,7 @@ impl PlayerScreen {
 
     /// Does the caption block lift clear of the transport this frame? While the transport is up,
     /// or while a panel is being read over it.
-    fn subs_lift(&self, ps: &plx_media::route::PlaybackSession, now: u32) -> bool {
+    fn subs_lift(&self, ps: &ott_media::route::PlaybackSession, now: u32) -> bool {
         self.hud_up(ps, now) || self.hud_policy == HudPolicy::Lifted
     }
 
@@ -817,27 +817,27 @@ impl PlayerScreen {
     /// repair alert has the screen.
     pub fn reveal_multiview_footer(&mut self, slot: u8, now: u32) {
         self.window_footers.get_or_insert_with(Box::default).reveal(slot, now);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
-    fn draw_notices(&mut self, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_notices(&mut self, measure: &dyn ott_machine::machine::Measure) {
         if self.volume_notice.visible() && !self.repair_alert.visible() && !self.reminder_notice.visible() {
-            self.volume_notice.draw(plx_platform::i18n::msg::settings_cancel_c(),
-                plx_platform::i18n::msg::settings_cancel_c(), measure);
+            self.volume_notice.draw(ott_platform::i18n::msg::settings_cancel_c(),
+                ott_platform::i18n::msg::settings_cancel_c(), measure);
         }
         if self.repair_alert.visible() {
             self.repair_alert.draw_scrim();
-            let confirm = if self.reminder_sheet { plx_platform::i18n::msg::ott_reminder_switch_c() }
-                else { plx_platform::i18n::msg::widgets_repair_action_c() };
-            self.repair_alert.draw(plx_platform::i18n::msg::settings_cancel_c(), confirm, measure);
+            let confirm = if self.reminder_sheet { ott_platform::i18n::msg::ott_reminder_switch_c() }
+                else { ott_platform::i18n::msg::widgets_repair_action_c() };
+            self.repair_alert.draw(ott_platform::i18n::msg::settings_cancel_c(), confirm, measure);
         }
         if self.reminder_notice.visible() {
-            self.reminder_notice.draw(plx_platform::i18n::msg::settings_cancel_c(),
-                plx_platform::i18n::msg::settings_cancel_c(), measure);
+            self.reminder_notice.draw(ott_platform::i18n::msg::settings_cancel_c(),
+                ott_platform::i18n::msg::settings_cancel_c(), measure);
         }
     }
 
-    fn hud_drawn(&self, ps: &plx_media::route::PlaybackSession, now: u32) -> bool {
+    fn hud_drawn(&self, ps: &ott_media::route::PlaybackSession, now: u32) -> bool {
         self.subs_lift(ps, now) && !self.repair_alert.visible()
     }
 }
@@ -924,7 +924,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
         if self.repair_alert.visible() {
             match ev {
                 ScreenEvent::FocusMoved { to, .. } => {
-                    self.repair_alert.set_choice(if to.elem == REPAIR_CONFIRM { plx_ui::decision_alert::Choice::Destructive } else { plx_ui::decision_alert::Choice::Cancel });
+                    self.repair_alert.set_choice(if to.elem == REPAIR_CONFIRM { ott_ui::decision_alert::Choice::Destructive } else { ott_ui::decision_alert::Choice::Cancel });
                     return Handled::Yes;
                 }
                 ScreenEvent::PressCommit(_) => {
@@ -962,12 +962,12 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
         // repair sheet above also wins; only an explicit scene-selection offer
         // can take directions/confirmation from the ordinary transport.
         if let Some(frame) = H::multiview_offer(cx).filter(|frame| frame.state().input_owned
-            && cx.owner == plx_machine::machine::InputOwner::Entry(self.entry)) {
+            && cx.owner == ott_machine::machine::InputOwner::Entry(self.entry)) {
             match ev {
                 ScreenEvent::Input(input) => if let Some(event) = multiview_input(&frame, &input.kind) {
                     match event {
                         Some(WindowInput::Scene(event)) => {
-                            use plx_appkit::multiview_chrome::Event::*;
+                            use ott_appkit::multiview_chrome::Event::*;
                             let (ActivateSlot { slot, .. } | FocusSlot { slot, .. }
                                 | OpenWindowChannels { slot, .. } | OpenWindowMenu { slot, .. }) = event;
                             self.reveal_multiview_footer(slot, cx.tick.ms);
@@ -976,7 +976,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
                         Some(WindowInput::Info(slot)) => self.reveal_multiview_footer(slot, cx.tick.ms),
                         Some(WindowInput::Back) => {
                             if let Some(footers) = &mut self.window_footers { footers.dismiss(); }
-                            plx_machine::idle::invalidate();
+                            ott_machine::idle::invalidate();
                         }
                         None => {}
                     }
@@ -1057,10 +1057,10 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
                     Self::repair_focus(fx, GROUP_ROW);
                 }
                 self.render.ass.update(H::session(cx), tick.ms);
-                self.hud.settle(plx_media::player::loading(H::session(cx)));
+                self.hud.settle(ott_media::player::loading(H::session(cx)));
                 let attempt = player_hud::failure_row_drawn(self.busy).then(||
-                    (plx_media::route::playback_identity(H::session(cx)),
-                     plx_media::player::error_now(H::session(cx)).kind));
+                    (ott_media::route::playback_identity(H::session(cx)),
+                     ott_media::player::error_now(H::session(cx)).kind));
                 self.settle_failure_banner(tick.ms, attempt);
                 let stale = !H::session(cx).jail_load_blocked;
                 if self.repair_alert.visible() && !self.reminder_sheet && stale { self.repair_alert.close(); }
@@ -1118,7 +1118,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
                             .filter(|elem| !self.hidden_classic_control(cx, *elem));
                         if let Some(handled) = self.handle_ott_key(
                             ps, H::ott_player_offer(cx, input.source), focused, H::ui_mode(&cx.views),
-                            plx_appkit::info_panel::live_channel(H::metadata(cx)), *key, *sym, *wcode,
+                            ott_appkit::info_panel::live_channel(H::metadata(cx)), *key, *sym, *wcode,
                             *edge, *at_edge, fx,
                         ) { return handled; }
                         self.handle_key(
@@ -1162,16 +1162,16 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Machine<H> for PlayerScreen 
 /// `Some(None)` consumes a scene-selection edge without falling through to
 /// transport (key-up or a boundary); `None` leaves unrelated controls untouched.
 enum WindowInput {
-    Scene(plx_appkit::multiview_chrome::Event),
+    Scene(ott_appkit::multiview_chrome::Event),
     Info(u8),
     Back,
 }
 
-fn multiview_input(frame: &plx_appkit::multiview_chrome::ChromeFrame,
+fn multiview_input(frame: &ott_appkit::multiview_chrome::ChromeFrame,
     kind: &InputKind<u32>) -> Option<Option<WindowInput>>
 {
-    use plx_appkit::multiview_chrome::Input;
-    use plx_appkit::multiview_layout::{PointerAction, PointerMap};
+    use ott_appkit::multiview_chrome::Input;
+    use ott_appkit::multiview_layout::{PointerAction, PointerMap};
     match *kind {
         InputKind::Key { key, sym, wcode, edge, at_edge } => {
             let classified = consts::classify_input(key, sym, wcode);
@@ -1212,7 +1212,7 @@ fn multiview_input(frame: &plx_appkit::multiview_chrome::ChromeFrame,
 
 /// **Does this key press continue the relative-seek gesture in progress?** Every key but LEFT and
 /// RIGHT ends it ([`PlayerScreen::handle_key`] resets the burst), except OK on a control whose
-/// command is a seek: two seek controls pressed inside [`BURST_GAP_MS`](plx_appkit::player_hud::seek_jump::BURST_GAP_MS) are one gesture, and their steps
+/// command is a seek: two seek controls pressed inside [`BURST_GAP_MS`](ott_appkit::player_hud::seek_jump::BURST_GAP_MS) are one gesture, and their steps
 /// accumulate into one target.
 fn continues_seek_burst(key: consts::Key, command: Option<player_hud::command::HudCommand>) -> bool {
     key == consts::Key::Ok && matches!(command, Some(player_hud::command::HudCommand::Seek(_)))
@@ -1252,8 +1252,8 @@ impl PlayerScreen {
     fn repair_focus<H: AppLike>(fx: &mut Effects<'_, H>, group: GroupId) {
         fx.push(Fx::Deliver(
             fx.from(),
-            plx_machine::machine::Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-                focus: plx_ui::screen::FocusTarget::ContainerGroup(group),
+            ott_machine::machine::Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+                focus: ott_ui::screen::FocusTarget::ContainerGroup(group),
             })),
         ));
     }
@@ -1263,8 +1263,8 @@ impl PlayerScreen {
     fn seat_elem<H: AppLike>(&self, fx: &mut Effects<'_, H>, elem: u32) {
         fx.push(Fx::Deliver(
             fx.from(),
-            plx_machine::machine::Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-                focus: plx_ui::screen::FocusTarget::Elem(FocusKey { entry: self.entry, elem }),
+            ott_machine::machine::Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+                focus: ott_ui::screen::FocusTarget::Elem(FocusKey { entry: self.entry, elem }),
             })),
         ));
     }
@@ -1273,7 +1273,7 @@ impl PlayerScreen {
         self.repair_alert.dismiss();
         if self.reminder_sheet {
             if let Some(token) = self.reminder_prompt.take() {
-                if let plx_machine::machine::MachineId::Instance(reply) = fx.from() {
+                if let ott_machine::machine::MachineId::Instance(reply) = fx.from() {
                     fx.push(Fx::App(crate::registry::reminder_answer(reply, token, confirm)));
                 }
             }
@@ -1283,7 +1283,7 @@ impl PlayerScreen {
             Self::repair_focus(fx, GROUP_ROW);
         }
     }
-    fn repair_rect(&self, confirm: bool, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn repair_rect(&self, confirm: bool, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let (cancel, repair) = self.repair_alert.frames(measure);
         if confirm { repair } else { cancel }
     }
@@ -1304,7 +1304,7 @@ impl PlayerScreen {
     /// invisible timed-out scrub band committed a blind seek".
     fn pointer_seek_duration<H: PlayerLike + crate::registry::MetadataLike>(&self, cx: &Cx<'_, H>) -> i64 {
         let mode = H::ui_mode(&cx.views);
-        if mode == plx_machine::machine::UiMode::Modern {
+        if mode == ott_machine::machine::UiMode::Modern {
             return if player_hud::modern::shows_timeline(&self.model, H::metadata(cx).now_playing()) {
                 self.model.duration_ns.max(0)
             } else { 0 };
@@ -1321,7 +1321,7 @@ impl PlayerScreen {
         &mut self, cx: &Cx<'_, H>, hit: Option<u32>, x: f32, y: f32,
         fx: &mut Effects<'_, H>,
     ) -> Option<Handled> {
-        if H::ui_mode(&cx.views) != plx_machine::machine::UiMode::Classic || hit.is_some() {
+        if H::ui_mode(&cx.views) != ott_machine::machine::UiMode::Classic || hit.is_some() {
             return None;
         }
         if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0
@@ -1331,15 +1331,15 @@ impl PlayerScreen {
         if y >= Rect::FULL.h * 0.2 { return None; }
         // An unavailable or stale top-band request must not turn into a pause.
         let ps = H::session(cx);
-        if cx.owner != plx_machine::machine::InputOwner::Entry(self.entry)
+        if cx.owner != ott_machine::machine::InputOwner::Entry(self.entry)
             || self.hud_policy != HudPolicy::Normal || self.scrub.is_live()
             || self.transport_tap || cx.press.owner.is_some()
             || player_hud::failure_row_drawn(self.busy) {
             return Some(Handled::Yes);
         }
-        if let (Some(source), plx_machine::machine::MachineId::Instance(owner)) =
+        if let (Some(source), ott_machine::machine::MachineId::Instance(owner)) =
             (H::ott_catalog_offer(cx), fx.from()) {
-            if plx_media::route::playback_identity_matches(ps, &source) {
+            if ott_media::route::playback_identity_matches(ps, &source) {
                 self.end_jump_gesture();
                 Self::ask(fx, PlayerReq::OttAction(crate::registry::OttPlayerRequest {
                     owner, source: source.into(), action: crate::registry::OttPlayerAction::OpenMenu,
@@ -1360,7 +1360,7 @@ impl PlayerScreen {
         use player_hud::{ELEM_FAILURE_BASE, ELEM_FAILURE_END, ELEM_SCRUB, ELEM_TAB_BASE};
         let ps = H::session(cx);
         let seek_duration_ns = self.pointer_seek_duration(cx);
-        let failed = plx_appkit::player_hud::transport_hidden(ps);
+        let failed = ott_appkit::player_hud::transport_hidden(ps);
         let Some(elem) = hit else {
             // **A click that lands on no control at all toggles play/pause** — the `else` arm of
             // the old pointer block, and the reason clicking the PICTURE works: over full-screen
@@ -1449,7 +1449,7 @@ impl PlayerScreen {
         if !self.scrub.drag {
             return Handled::No;
         }
-        let dur = plx_media::player::duration_ns();
+        let dur = ott_media::player::duration_ns();
         if dur > 0 {
             self.scrub.ns = self.pointed_ns(&self.hud_geometry(cx), x, dur);
         }
@@ -1471,7 +1471,7 @@ impl PlayerScreen {
         }
         self.scrub.drag = false;
         if self.scrub.ns >= 0 {
-            plx_base::eventlog::log(&format!("scrub: pointer commit ns={}", self.scrub.ns));
+            ott_base::eventlog::log(&format!("scrub: pointer commit ns={}", self.scrub.ns));
             self.commit_scrub(false, fx);
         }
         self.scrub.disengage();
@@ -1485,12 +1485,12 @@ impl PlayerScreen {
     #[allow(clippy::too_many_arguments)]
     fn handle_ott_key<H: AppLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         offer: Option<crate::registry::OttPlayerOffer>,
         focused: Option<u32>,
-        mode: plx_machine::machine::UiMode,
+        mode: ott_machine::machine::UiMode,
         live_channel: bool,
-        canonical: plx_machine::machine::Key,
+        canonical: ott_machine::machine::Key,
         sym: u32,
         wcode: u32,
         edge: Edge,
@@ -1514,7 +1514,7 @@ impl PlayerScreen {
         let recovery_channel = offer.recovery_only && channel_step;
         let recovery_browse = offer.recovery_only && key == Key::Ok && offer.accept == Action::OpenCatalog;
         if offer.recovery_only && !recovery_channel && !recovery_browse { return None; }
-        if !offer.recovery_only && !offer.source.playback().is_some_and(|source| plx_media::route::playback_identity_matches(ps, source)) {
+        if !offer.recovery_only && !offer.source.playback().is_some_and(|source| ott_media::route::playback_identity_matches(ps, source)) {
             // A captured OTT command is not permission to control a replacement
             // source through the generic fallback. No offer is different: that
             // remains an ordinary player or desktop event.
@@ -1537,7 +1537,7 @@ impl PlayerScreen {
         // retain channel stepping; finite Local/Plex/portal arrows keep their
         // source-owned sequence behavior. Classic RIGHT retains its info cycle.
         let info_cycle = live_channel && !offer.seek_arrows
-            && (key == Key::Up || (mode == plx_machine::machine::UiMode::Classic
+            && (key == Key::Up || (mode == ott_machine::machine::UiMode::Classic
                 && key == (Key::Right { alt: false })));
         // On a live channel, the center/OK button is the channel-list command. Keep
         // that action available while the transport HUD is visible too: otherwise
@@ -1551,7 +1551,7 @@ impl PlayerScreen {
             actionable_hud_target_focused(self.slot, focused),
         );
         if direction_or_ok && self.hud.visible_at_press && !info_cycle && !open_catalog_on_ok && !recovery_browse
-            && !plx_appkit::player_hud::transport_hidden(ps) {
+            && !ott_appkit::player_hud::transport_hidden(ps) {
             return None;
         }
         let action = match key {
@@ -1584,14 +1584,14 @@ impl PlayerScreen {
         // Navigation/seek repeat uses the existing dispatcher cadence. OK keeps
         // its existing native one-action-per-press safety; unlike legacy raw
         // keydown repeats, a held OK never toggles repeatedly or arms a hidden control.
-        if plx_appkit::player_hud::transport_hidden(ps)
+        if ott_appkit::player_hud::transport_hidden(ps)
             && matches!(action, Action::SeekBackward | Action::SeekForward) {
             return Some(Handled::Yes);
         }
         if at_edge || edge == Edge::Up || (edge == Edge::Repeat && (key == Key::Ok || info_cycle)) {
             return Some(Handled::Yes);
         }
-        let plx_machine::machine::MachineId::Instance(owner) = fx.from() else {
+        let ott_machine::machine::MachineId::Instance(owner) = fx.from() else {
             return Some(Handled::Yes);
         };
         if !matches!(action, Action::SeekBackward | Action::SeekForward) {
@@ -1611,7 +1611,7 @@ impl PlayerScreen {
     /// guard below turns on it, and no slot holds a seek control until a package can place one.
     fn handle_key<H: AppLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         key: consts::Key,
         edge: Edge,
         at_edge: bool,
@@ -1619,7 +1619,7 @@ impl PlayerScreen {
         focused: Option<u32>,
         command: Option<player_hud::command::HudCommand>,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) -> Handled {
         use consts::Key;
         if edge == Edge::Down && !matches!(key, Key::Left { .. } | Key::Right { .. }) {
@@ -1633,7 +1633,7 @@ impl PlayerScreen {
         // A dead source has no transport, but its short notice owns no focus.
         // Source-bound OTT browse/channel requests were handled above. Only an
         // explicit ordinary Back/Stop leaves a generic failed playback.
-        if plx_appkit::player_hud::transport_hidden(ps) && !matches!(key, Key::Exit) {
+        if ott_appkit::player_hud::transport_hidden(ps) && !matches!(key, Key::Exit) {
             if edge == Edge::Down && matches!(key, Key::Back | Key::Stop) {
                 Self::ask(fx, PlayerReq::Exit);
             }
@@ -1694,7 +1694,7 @@ impl PlayerScreen {
                 Self::repair_focus(fx, GROUP_SCRUB);
                 self.scrub.ns = -1;
                 self.scrub.disengage();
-                self.hud.hide(plx_media::player::loading(ps));
+                self.hud.hide(ott_media::player::loading(ps));
                 self.publish();
                 Handled::Yes
             }
@@ -1876,7 +1876,7 @@ impl PlayerScreen {
     /// gesture and leave the target pending. **Nothing is committed here**; OK is the only thing
     /// that takes a key target.
     fn end_hold(&mut self, why: &str) {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "scrub: hold over ({why}), target {}s pending",
             self.scrub.ns / 1_000_000_000
         ));
@@ -1919,7 +1919,7 @@ impl PlayerScreen {
         if self.scrub.ns < 0 || self.scrub.drag || self.scrub.reveal {
             return None;
         }
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "scrub: target taken {}s",
             self.scrub.ns / 1_000_000_000
         ));
@@ -1934,7 +1934,7 @@ impl PlayerScreen {
     /// **BACK while a scrub is live**: the scrub is cancelled — no seek, the preview gone, the knob
     /// springs home (`knob_spring::KnobSpring`) — a pending key target is dropped the same way.
     fn key_back_scrub(&mut self, now: u32) {
-        plx_base::eventlog::log("scrub: BACK cancels the scrub");
+        ott_base::eventlog::log("scrub: BACK cancels the scrub");
         self.scrub.cancel();
         self.hud.extend_default(now);
         self.publish();
@@ -1944,14 +1944,14 @@ impl PlayerScreen {
     /// and neither does its release (`key_scrub_release`): the press moves the target, OK takes it.
     fn key_scrub_fresh<H: AppLike>(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         key: consts::Key,
         now: u32,
         fx: &mut Effects<'_, H>,
-        meta: plx_data::metadata::MetadataView<'_>,
+        meta: ott_data::metadata::MetadataView<'_>,
     ) {
         let fwd = matches!(key, consts::Key::Right { .. });
-        let dur = plx_media::player::duration_ns();
+        let dur = ott_media::player::duration_ns();
         // **A key-up then a key-down inside the bounce window is one hold, not two gestures.**
         // The key driver was measured doing exactly that mid-hold, and the old code committed the
         // seek on the `Up` and began again on the `Down`. Now the pending release is cancelled and
@@ -1959,7 +1959,7 @@ impl PlayerScreen {
         // lost-keyup net is told the remote's repeat delay has restarted.
         if self.scrub.key.bounce(now, fwd) {
             self.hud.extend_default(now);
-            plx_base::eventlog::log("scrub: key bounce merged (hold continues)");
+            ott_base::eventlog::log("scrub: key bounce merged (hold continues)");
             return;
         }
         // A key gesture SUPERSEDES a pointer one, and throws its preview away rather than hopping
@@ -1979,13 +1979,13 @@ impl PlayerScreen {
                 if dur > 0 {
                     self.scrub.begin(now, fwd);
                     self.scrub.reveal = true;
-                    self.scrub.ns = plx_media::player::intended_pos_ns(ps);
+                    self.scrub.ns = ott_media::player::intended_pos_ns(ps);
                 }
             }
             // Horizontal row travel is delegated to FocusEngine in handle_key.
             input::ScrubPress::Row => {}
             input::ScrubPress::Tabs => {
-                let max_tab = if plx_appkit::chapters_panel::has_chapters(meta) { 1 } else { 0 };
+                let max_tab = if ott_appkit::chapters_panel::has_chapters(meta) { 1 } else { 0 };
                 self.hud.nav.tab =
                     (self.hud.nav.tab + if fwd { 1 } else { -1 }).clamp(0, max_tab);
                 // the tab pill the engine holds follows, or OK would open the one just left
@@ -1999,7 +1999,7 @@ impl PlayerScreen {
                 // this package's first regression.
                 self.scrub.reveal = false; // a visible press is a real gesture whatever raised the HUD
                 if self.scrub.key.dir == 0 && self.scrub.ns < 0 {
-                    self.scrub.ns = plx_media::player::intended_pos_ns(ps);
+                    self.scrub.ns = ott_media::player::intended_pos_ns(ps);
                 }
                 if !self.scrub.key.engaged {
                     let step = if fwd { input::scrub_step_ns() } else { -input::scrub_step_ns() };
@@ -2026,7 +2026,7 @@ impl PlayerScreen {
                 // playback is already sitting on, for an OK to take with a full reopen + prime and
                 // a visible stall, out of a press the reveal rule promises moves nothing.
                 // `step_scrub_hold` clears it once there is real travel.
-                plx_base::eventlog::log("scrub: hold engaged (0x101 repeat)");
+                ott_base::eventlog::log("scrub: hold engaged (0x101 repeat)");
             }
         }
     }
@@ -2062,7 +2062,7 @@ impl PlayerScreen {
     /// * otherwise — a pointer drag's release ([`Self::handle_release`]): [`PlayerReq::CommitSeek`],
     ///   which seeks and holds a paused film paused (the pump opens the seek preroll when it
     ///   dispatches the seek under a viewer Pause and re-pauses on the landing,
-    ///   `plx_media::player::pump::settle_paused_seek`; the loop's arm for it is a bare
+    ///   `ott_media::player::pump::settle_paused_seek`; the loop's arm for it is a bare
     ///   `request_seek`).
     ///
     /// Clearing `ns` here rather than in the loop is the §2.3 half of the same change —
@@ -2105,7 +2105,7 @@ impl PlayerScreen {
             return;
         }
         let was = self.scrub.ns;
-        let dur = plx_media::player::duration_ns();
+        let dur = ott_media::player::duration_ns();
         let s = Scrub::clamp_target(was + self.scrub.key.advance_ns(now), dur);
         self.scrub.ns = s;
         // Real travel is what turns a reveal into a scrub — not the hold edge, which fires a beat
@@ -2128,7 +2128,7 @@ impl PlayerScreen {
     /// ([`Self::record_stops`]) ask once and read it through [`Self::groups_in`] and
     /// [`Self::place_in`]; the `Focusable` methods ask for their own.
     fn hud_geometry<H: PlayerLike + crate::registry::MetadataLike>(&self, cx: &Cx<'_, H>) -> HudGeometry {
-        let tabs = if plx_appkit::chapters_panel::has_chapters(H::metadata(cx)) { 2 } else { 1 };
+        let tabs = if ott_appkit::chapters_panel::has_chapters(H::metadata(cx)) { 2 } else { 1 };
         player_hud::classic::geometry_in_mode(self.slot, &self.row, tabs, cx.measure, H::ui_mode(&cx.views),
             (self.hud.nav.focus == GROUP_ROW).then_some(self.hud.nav.btn),
             H::metadata(cx).now_playing(), self.model.wall_now_s)
@@ -2137,7 +2137,7 @@ impl PlayerScreen {
     /// Classic advertises only geometry it paints. Read the layout, including
     /// contextual Skip/Up Next, rather than maintaining a second mode whitelist.
     fn hidden_classic_control<H: PlayerLike + crate::registry::MetadataLike>(&self, cx: &Cx<'_, H>, elem: u32) -> bool {
-        if H::ui_mode(&cx.views) != plx_machine::machine::UiMode::Classic { return false; }
+        if H::ui_mode(&cx.views) != ott_machine::machine::UiMode::Classic { return false; }
         match Self::hud_group_of(elem) {
             Some(GROUP_ROW) => {
                 let index = player_hud::row_index(elem).unwrap();
@@ -2168,9 +2168,9 @@ impl PlayerScreen {
         out: &mut Vec<GroupSpec>,
     ) {
         if self.repair_alert.visible() {
-            let len = match self.repair_alert.answers() { plx_ui::decision_alert::Answers::One => 1, _ => 2 };
+            let len = match self.repair_alert.answers() { ott_ui::decision_alert::Answers::One => 1, _ => 2 };
             out.push(GroupSpec { id: GROUP_REPAIR, kind: GroupKind::Row { wrap: false }, seat: Seat::First,
-                reachable: AxisMask::BOTH, edge: [EdgeRule::Stop; 4], extent: self.repair_rect(false, cx.measure).union(self.repair_rect(true, cx.measure)), len, elem: plx_ui::screen::ElemKind::Control });
+                reachable: AxisMask::BOTH, edge: [EdgeRule::Stop; 4], extent: self.repair_rect(false, cx.measure).union(self.repair_rect(true, cx.measure)), len, elem: ott_ui::screen::ElemKind::Control });
             return;
         }
         out.push(GroupSpec {
@@ -2181,12 +2181,12 @@ impl PlayerScreen {
             edge: [EdgeRule::Screen; 4],
             extent: geo.grab,
             len: 1,
-            elem: plx_ui::screen::ElemKind::Control,
+            elem: ott_ui::screen::ElemKind::Control,
         });
         // Every item of whatever occupies the row — the Up Next PAIR included, which is two
         // controls the D-pad walks and so two stops (`ControlSlot::item_rect`).
         let row_len = self.slot.items().max(1) as usize;
-        let classic = H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic;
+        let classic = H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic;
         if !classic || geo.items.iter().any(Option::is_some) { out.push(GroupSpec {
             id: GROUP_ROW,
             kind: GroupKind::Row { wrap: false },
@@ -2197,9 +2197,9 @@ impl PlayerScreen {
             edge: [EdgeRule::Screen, EdgeRule::Stop, EdgeRule::Stop, EdgeRule::Stop],
             extent: geo.row,
             len: row_len,
-            elem: plx_ui::screen::ElemKind::Control,
+            elem: ott_ui::screen::ElemKind::Control,
         }); }
-        let has_ch = plx_appkit::chapters_panel::has_chapters(H::metadata(cx));
+        let has_ch = ott_appkit::chapters_panel::has_chapters(H::metadata(cx));
         if !classic || geo.tabs.iter().any(Option::is_some) { out.push(GroupSpec {
             id: GROUP_TABS,
             kind: GroupKind::Row { wrap: false },
@@ -2208,7 +2208,7 @@ impl PlayerScreen {
             edge: [EdgeRule::Screen; 4],
             extent: geo.tabs[0].unwrap_or(Rect::FULL),
             len: if has_ch { 2 } else { 1 },
-            elem: plx_ui::screen::ElemKind::Control,
+            elem: ott_ui::screen::ElemKind::Control,
         }); }
 
     }
@@ -2240,7 +2240,7 @@ impl PlayerScreen {
             e if (ELEM_FAILURE_BASE..ELEM_FAILURE_END).contains(&e) => return None,
             _ => return None,
         };
-        let clip = if H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Modern
+        let clip = if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Modern
             && matches!(self.slot, ControlSlot::Discs(_)) && player_hud::row_index(*key).is_some() {
             geo.row
         } else { Rect::FULL };
@@ -2272,7 +2272,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Focusable<H> for PlayerScree
     }
     fn neighbour(&self, key: FocusKey<u32>, dir: Dir, cx: &Cx<'_, H>) -> Step<u32> {
         if self.repair_alert.is_open() {
-            let two = self.repair_alert.answers() == plx_ui::decision_alert::Answers::Two;
+            let two = self.repair_alert.answers() == ott_ui::decision_alert::Answers::Two;
             let elem = match (key.elem, dir) {
                 (REPAIR_CANCEL, Dir::Right) if two => REPAIR_CONFIRM,
                 (REPAIR_CONFIRM, Dir::Left) => REPAIR_CANCEL,
@@ -2283,7 +2283,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Focusable<H> for PlayerScree
         if self.hidden_classic_control(cx, key.elem) { return Step::Edge; }
         if let Some(index) = player_hud::row_index(key.elem) {
             let forward = match dir { Dir::Left => false, Dir::Right => true, _ => return Step::Edge };
-            if let Some(next) = plx_ui::focus::next_enabled_index(index as usize, self.slot.items() as usize, forward,
+            if let Some(next) = ott_ui::focus::next_enabled_index(index as usize, self.slot.items() as usize, forward,
                 |i| self.slot.enabled(i as i32) && !self.hidden_classic_control(cx, player_hud::control_elem(i as i32))) {
                 return Step::Move(FocusKey { entry: self.entry, elem: player_hud::control_elem(next as i32) });
             }
@@ -2309,7 +2309,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Focusable<H> for PlayerScree
             // the tab the user last stood on (Down from the scrubber returns to it), held to the
             // tabs this item has
             GROUP_TABS => {
-                let last = if plx_appkit::chapters_panel::has_chapters(H::metadata(cx)) { 1 } else { 0 };
+                let last = if ott_appkit::chapters_panel::has_chapters(H::metadata(cx)) { 1 } else { 0 };
                 player_hud::ELEM_TAB_BASE + self.hud.nav.tab.clamp(0, last) as u32
             }
             GROUP_FAILURE => player_hud::ELEM_FAILURE_BASE,
@@ -2348,7 +2348,7 @@ impl LogicalState for PlayerScreen {
         c.option(self.origin.as_ref(), |c, o| {
             c.u32(o.entry.0);
         });
-        c.bool(self.repair_alert.is_open()).bool(self.repair_alert.choice() == plx_ui::decision_alert::Choice::Destructive).u32(self.repair_scroll);
+        c.bool(self.repair_alert.is_open()).bool(self.repair_alert.choice() == ott_ui::decision_alert::Choice::Destructive).u32(self.repair_scroll);
         c.bool(self.reminder_sheet).bool(self.reminder_focus);
         c.option(self.reminder_prompt.as_ref(), |c, token| { c.str(&format!("{token:?}")); });
         c.option(self.reminder_notice_until.as_ref(), |c, until| { c.u32(*until); });
@@ -2424,14 +2424,14 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Screen<H> for PlayerScreen {
         let band = self.hud_geometry(f.cx).band();
         self.render.ass.draw(subs_lift, band, &self.model);
         if let Some(message) = self.render.ass.error() {
-            plx_appkit::player_hud::draw_subtitle_message(message, subs_lift, band, &self.model, f.cx.measure);
+            ott_appkit::player_hud::draw_subtitle_message(message, subs_lift, band, &self.model, f.cx.measure);
         }
         // a sidecar that produced nothing says so for a few seconds; the server burning the
         // selection draws it already, so no second notice then
-        if let Some(message) = plx_media::player::sidecar::notice()
-            .filter(|_| !plx_media::route::subtitles_burned(ps))
+        if let Some(message) = ott_media::player::sidecar::notice()
+            .filter(|_| !ott_media::route::subtitles_burned(ps))
         {
-            plx_appkit::player_hud::draw_subtitle_message(message, subs_lift, band, &self.model, f.cx.measure);
+            ott_appkit::player_hud::draw_subtitle_message(message, subs_lift, band, &self.model, f.cx.measure);
         }
         self.draw_subtitle_bitmap(subs_lift, band); // PGS/VobSub image subs
         // What a pointer can hit is registered AFTER the paint, by `record_stops`, from this
@@ -2462,7 +2462,7 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Screen<H> for PlayerScreen {
         let readout = if player_hud::failure_row_drawn(self.busy) && !self.failure_banner_visible() {
             player_hud::Busy::None
         } else { self.busy };
-        plx_appkit::player_hud::classic::draw_readout(ps, readout, now, 0, f.measure);
+        ott_appkit::player_hud::classic::draw_readout(ps, readout, now, 0, f.measure);
         self.draw_notices(f.measure);
         self.record_stops(f, hud_drawn);
     }
@@ -2474,10 +2474,10 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Screen<H> for PlayerScreen {
     /// from the shared caches. `SubtitleBitmaps` uploads one texture per rect of the active cue and
     /// deletes them itself, so it is the one thing on this screen whose bytes belong to this
     /// instance rather than to a pool.
-    fn render_report(&self) -> plx_ui::frame::RenderReport {
+    fn render_report(&self) -> ott_ui::frame::RenderReport {
         let bitmap = self.render.subs.render_report();
         let ass = self.render.ass.render_report();
-        plx_ui::frame::RenderReport { textures: bitmap.textures + ass.textures, bytes: bitmap.bytes + ass.bytes }
+        ott_ui::frame::RenderReport { textures: bitmap.textures + ass.textures, bytes: bitmap.bytes + ass.bytes }
     }
     fn focus_source(&self) -> FocusSource {
         FocusSource::Engine
@@ -2512,12 +2512,12 @@ impl<H: PlayerLike + crate::registry::MetadataLike> Screen<H> for PlayerScreen {
 #[cfg(test)]
 mod clock_animator_tests {
     use super::*;
-    use plx_media::player::machine::Player;
-    use plx_media::route::PlaybackSession;
+    use ott_media::player::machine::Player;
+    use ott_media::route::PlaybackSession;
 
     #[test]
     fn accepted_picture_change_invalidates_a_stationary_subtitle_frame() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let ps = PlaybackSession::default();
         let mut screen = PlayerScreen::new(EntryId(8));
         let before = screen.clock_fingerprint(&ps, 1000);
@@ -2534,22 +2534,22 @@ mod clock_animator_tests {
     ///
     /// Graded on `idle::take_local_damage`, which counts what this THREAD reported, rather than on
     /// `should_present`, which reads the process-wide `DIRTY`/`DAMAGE_GEN` that every unlocked
-    /// test repainting anything also moves — the flake `plx_machine::idle`'s own `LOCAL_DAMAGE` doc
+    /// test repainting anything also moves — the flake `ott_machine::idle`'s own `LOCAL_DAMAGE` doc
     /// describes, and which cost this test two red runs in six before it was written this way.
     /// The gate's own half is asserted once, below, where it cannot be made false by another
     /// thread: a spurious `invalidate` elsewhere can only make `should_present` MORE true.
     fn reported(pl: &mut Player, screen: &PlayerScreen, ps: &PlaybackSession, now: u32) -> bool {
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
         if pl.note_clock(screen.clock_fingerprint(ps, now)) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
-        plx_machine::idle::take_local_damage() > 0
+        ott_machine::idle::take_local_damage() > 0
     }
 
     /// Run the page to a standstill, so that a report below can only be this test's own doing.
     fn settled(pl: &mut Player, screen: &PlayerScreen, ps: &PlaybackSession, now: u32) {
-        plx_machine::idle::set_enabled(true);
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::set_enabled(true);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         for t in 0..4 {
             reported(pl, screen, ps, now + t);
         }
@@ -2562,7 +2562,7 @@ mod clock_animator_tests {
 
     /// The other half, asserted once per test: a report really does open the gate.
     fn presents(now: u32) -> bool {
-        plx_machine::idle::should_present(now)
+        ott_machine::idle::should_present(now)
     }
 
     /// **The MEDIA CLOCK class** — the scrub bar, the playhead, both clocks, the hold-to-scrub
@@ -2574,17 +2574,17 @@ mod clock_animator_tests {
     /// picture nobody draws is the gate turned off.
     #[test]
     fn a_moving_playhead_presents_a_frame_while_the_plane_is_unbound() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = PlaybackSession::IDLE;
         let mut pl = Player::new();
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
         screen.hud.extend(1_000, 60_000);
         assert!(screen.hud_up(&ps, 1_005), "the fixture: the scrub bar is on screen");
         assert!(!pl.video_plane_bound, "the window this test is about");
 
-        plx_media::player::SHARED.playpos_ns.store(0, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(0, std::sync::atomic::Ordering::Relaxed);
         settled(&mut pl, &screen, &ps, 1_000);
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .playpos_ns
             .store(500_000_000, std::sync::atomic::Ordering::Relaxed);
         assert!(
@@ -2592,17 +2592,17 @@ mod clock_animator_tests {
             "the playhead moved half a second: the scrub bar and both clocks must report",
         );
         assert!(presents(1_005), "…and a report is a frame");
-        plx_media::player::SHARED.playpos_ns.store(0, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(0, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// **The DEADLINE class** — the HUD's auto-hide. At `now == until` the whole transport leaves
     /// the screen, from a countdown, with nothing else in the frame moving at all.
     #[test]
     fn the_huds_auto_hide_deadline_presents_the_frame_it_expires_on() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = PlaybackSession::IDLE;
         let mut pl = Player::new();
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
         screen.hud.extend(2_000, 500); // on screen until 2_500
 
         assert!(screen.hud_up(&ps, 2_400), "the fixture: still up before the deadline");
@@ -2619,21 +2619,21 @@ mod clock_animator_tests {
     /// that no report was owed for it because the player route presented unconditionally.
     #[test]
     fn the_play_marks_two_second_expiry_presents_a_frame() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = PlaybackSession::IDLE;
         let mut pl = Player::new();
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
         // A resume edge at t=5s. Stamped directly rather than derived from `player::TX`, which
         // every playback test in the crate moves: what is under test is the CLOCK, not the
         // observer that reads the transport.
         screen.row.force_play_at_for_test(5_000);
         assert!(
-            screen.row.since_play_ms(5_100).is_some_and(|d| d < plx_appkit::player_hud::PLAY_MARK_MS),
+            screen.row.since_play_ms(5_100).is_some_and(|d| d < ott_appkit::player_hud::PLAY_MARK_MS),
             "the fixture: the Play mark is on screen",
         );
 
         settled(&mut pl, &screen, &ps, 5_100);
-        let after = 5_000 + plx_appkit::player_hud::PLAY_MARK_MS + 1;
+        let after = 5_000 + ott_appkit::player_hud::PLAY_MARK_MS + 1;
         assert!(
             reported(&mut pl, &screen, &ps, after),
             "the Play mark stopped being drawn on this frame: it must report",
@@ -2646,17 +2646,17 @@ mod clock_animator_tests {
     /// in that frame moves, and what the viewer would otherwise keep looking at is a black screen.
     #[test]
     fn a_read_out_appearing_presents_a_frame_while_the_plane_is_unbound() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = PlaybackSession::IDLE;
         let mut pl = Player::new();
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
-        screen.busy = plx_appkit::player_hud::Busy::None;
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
+        screen.busy = ott_appkit::player_hud::Busy::None;
 
         settled(&mut pl, &screen, &ps, 9_000);
         // The fingerprint reads `player_hud::busy(ps)` for itself rather than this field, so the
         // state has to move where the read-out reads it — the pipeline state the pump publishes.
-        plx_media::player::SHARED.pb_state.store(
-            plx_media::player::PlaybackState::Error as u8,
+        ott_media::player::SHARED.pb_state.store(
+            ott_media::player::PlaybackState::Error as u8,
             std::sync::atomic::Ordering::Relaxed,
         );
         assert!(
@@ -2664,8 +2664,8 @@ mod clock_animator_tests {
             "the failure read-out took the screen on this frame: it must report",
         );
         assert!(presents(9_005), "…and a report is a frame");
-        plx_media::player::SHARED.pb_state.store(
-            plx_media::player::PlaybackState::Idle as u8,
+        ott_media::player::SHARED.pb_state.store(
+            ott_media::player::PlaybackState::Idle as u8,
             std::sync::atomic::Ordering::Relaxed,
         );
     }
@@ -2674,8 +2674,8 @@ mod clock_animator_tests {
 #[cfg(test)]
 mod render_residency_tests {
     use super::*;
-    use plx_ui::frame::RenderReport;
-    use plx_appkit::player_hud::SubtitleBitmaps;
+    use ott_ui::frame::RenderReport;
+    use ott_appkit::player_hud::SubtitleBitmaps;
 
     /// **The player's own render is its image-subtitle display set, and only that** (§8.3 rule
     /// (c)). The picture is the hardware video plane, which is not ours at all; the HUD is drawn
@@ -2711,10 +2711,10 @@ mod travel_rig {
     use super::*;
     use crate::player::overlay_tests::TestHost;
     use crate::registry::AppFx;
-    use plx_machine::machine::{Delivery, InputEvent, InputOwner, MachineId, Source, Tick};
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_ui::focus::{FocusEngine, Outcome};
-    use plx_ui::screen::{Enter, FocusTarget};
+    use ott_machine::machine::{Delivery, InputEvent, InputOwner, MachineId, Source, Tick};
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_ui::focus::{FocusEngine, Outcome};
+    use ott_ui::screen::{Enter, FocusTarget};
     use std::collections::VecDeque;
 
     const INST: InstanceId = InstanceId(3);
@@ -2759,7 +2759,7 @@ mod travel_rig {
         /// without delivering the move: the page's cursor is whatever the test left it.
         pub(super) fn seat_on(&mut self, elem: u32) {
             let key = FocusKey { entry: self.entry, elem };
-            self.engine.set(self.owner(), key, Some(GROUP_ROW), plx_ui::screen::By::Restore);
+            self.engine.set(self.owner(), key, Some(GROUP_ROW), ott_ui::screen::By::Restore);
         }
 
         /// The element the engine holds focus on.
@@ -2795,7 +2795,7 @@ mod travel_rig {
                     at: Tick { ms, dt_us: 0 },
                     source: Source::Sdl,
                     kind: InputKind::Key {
-                        key: plx_machine::machine::Key::Other,
+                        key: ott_machine::machine::Key::Other,
                         sym,
                         wcode,
                         edge,
@@ -2816,7 +2816,7 @@ mod travel_rig {
             while let Some(ev) = queue.pop_front() {
                 let cx = self.cx();
                 let mut out = Vec::new();
-                let mut present = plx_machine::present::Present::new();
+                let mut present = ott_machine::present::Present::new();
                 let handled = page.step(
                     &ev,
                     &cx,
@@ -2889,13 +2889,13 @@ mod step_ladder_tests {
     use super::*;
     use crate::player::overlay_tests::TestHost;
     use crate::registry::AppFx;
-    use plx_ui::consts::{
+    use ott_ui::consts::{
         SDLK_DOWN, SDLK_RETURN, SDLK_UP, WCODE_BACK, WCODE_PAUSE, WCODE_PLAY, WCODE_PLAYPAUSE,
         WCODE_STOP,
     };
-    use plx_ui::fixture::FixtureMeasure;
+    use ott_ui::fixture::FixtureMeasure;
     use super::travel_rig::Rig;
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Cx, Edge, Effects, EntryId, Fx, Handled, InputEvent, InputKind, InputOwner, MachineId,
         Source, Tick,
     };
@@ -2918,10 +2918,10 @@ mod step_ladder_tests {
     /// for)` — the same shape `overlay_tests.rs::press` returns for the sibling surface.
     fn press(page: &mut PlayerScreen, sym: u32, wcode: u32, edge: Edge) -> (Handled, Vec<PlayerReq>) {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let ev = ScreenEvent::<TestHost>::Input(InputEvent {
             kind: InputKind::Key {
-                key: plx_machine::machine::Key::Other,
+                key: ott_machine::machine::Key::Other,
                 sym,
                 wcode,
                 edge,
@@ -2947,7 +2947,7 @@ mod step_ladder_tests {
 
     fn click(page: &mut PlayerScreen, elem: u32) -> (Handled, Vec<PlayerReq>) {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let ev = ScreenEvent::<TestHost>::Input(InputEvent {
             kind: InputKind::Click { x: 0.0, y: 0.0, hit: Some(elem) },
             at: Tick { ms: 1_000, dt_us: 0 },
@@ -2972,7 +2972,7 @@ mod step_ladder_tests {
     /// where nothing is pressed.
     fn tick(page: &mut PlayerScreen, ms: u32) {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
             &ScreenEvent::<TestHost>::Tick(Tick { ms, dt_us: 16_000 }),
             &cx(),
@@ -2982,17 +2982,17 @@ mod step_ladder_tests {
 
     #[test]
     fn numeric_notice_and_volume_keep_presentation_order() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         let number = Some(("2".into(), "Channel Two".into()));
-        let volume = plx_media::player::volume::DesiredVolume::new(55, true).unwrap();
+        let volume = ott_media::player::volume::DesiredVolume::new(55, true).unwrap();
         page.set_number_notice(&number, 100);
         assert!(page.number_notice);
         assert!(page.volume_notice(volume, 101));
         page.set_number_notice(&None, 102);
         assert!(page.volume_notice.is_open(), "old number cancellation must not hide newer volume");
         assert!(!page.number_notice);
-        assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), plx_platform::i18n::msg::widgets_toggle_off());
+        assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), ott_platform::i18n::msg::widgets_toggle_off());
         page.set_number_notice(&number, 103);
         assert!(page.number_notice);
         assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), "2");
@@ -3002,23 +3002,23 @@ mod step_ladder_tests {
 
     #[test]
     fn volume_notice_expires_after_last_change_without_revealing_the_hud() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         page.hud.hide(false);
         page.hud.nav.focus = GROUP_SCRUB;
         let before = (page.hud.until, page.hud.nav.focus, page.hud.nav.btn, page.hud.dismissed);
-        let volume = plx_media::player::volume::DesiredVolume::new(55, false).unwrap();
+        let volume = ott_media::player::volume::DesiredVolume::new(55, false).unwrap();
         assert!(page.volume_notice(volume, 100));
         assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), "55%");
         tick(&mut page, 2_099);
         assert!(page.volume_notice.is_open());
         assert!(page.volume_notice(volume.with_muted(true), 2_099));
-        assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), plx_platform::i18n::msg::widgets_toggle_off());
+        assert_eq!(page.volume_notice.body_for_test()[0].as_ref(), ott_platform::i18n::msg::widgets_toggle_off());
         tick(&mut page, 4_098);
         assert!(page.volume_notice.is_open());
-        plx_machine::idle::take_local_damage();
+        ott_machine::idle::take_local_damage();
         tick(&mut page, 4_099);
-        assert!(plx_machine::idle::take_local_damage() > 0, "expiry must wake a settled frame");
+        assert!(ott_machine::idle::take_local_damage() > 0, "expiry must wake a settled frame");
         assert!(!page.volume_notice.is_open());
         assert!(page.volume_notice_until.is_none());
         assert_eq!((page.hud.until, page.hud.nav.focus, page.hud.nav.btn, page.hud.dismissed), before);
@@ -3028,10 +3028,10 @@ mod step_ladder_tests {
 
     #[test]
     fn volume_notice_expiry_wraps_with_the_frame_clock() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         let now = u32::MAX - 999;
-        assert!(page.volume_notice(plx_media::player::volume::DesiredVolume::DEFAULT, now));
+        assert!(page.volume_notice(ott_media::player::volume::DesiredVolume::DEFAULT, now));
         tick(&mut page, 999);
         assert!(page.volume_notice.is_open());
         tick(&mut page, 1_000);
@@ -3066,9 +3066,9 @@ mod step_ladder_tests {
     /// the tabs remain.
     #[test]
     fn a_control_the_frame_does_not_draw_registers_no_stop() {
-        use plx_appkit::player_hud::ELEM_TAB_BASE;
-        use plx_ui::screen::DrawFrame;
-        let _g = plx_base::testlock::serial();
+        use ott_appkit::player_hud::ELEM_TAB_BASE;
+        use ott_ui::screen::DrawFrame;
+        let _g = ott_base::testlock::serial();
         for (transport, hud_drawn, want) in [
             (true, false, vec![]),
             (false, false, vec![]),
@@ -3077,7 +3077,7 @@ mod step_ladder_tests {
             let mut page = PlayerScreen::new(ENTRY);
             page.transport = transport;
             let cx = cx();
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut f, hud_drawn);
             let got: Vec<u32> = f.into_stops().iter().map(|s| s.key.elem).collect();
             assert_eq!(got, want, "transport={transport} hud_drawn={hud_drawn}");
@@ -3090,8 +3090,8 @@ mod step_ladder_tests {
     /// notice's text stayed on the last presented frame until something else drew.
     #[test]
     fn classic_wallclock_changes_report_on_paused_video_but_not_hidden_or_modern() {
-        use plx_machine::machine::UiMode;
-        let _g = plx_base::testlock::serial();
+        use ott_machine::machine::UiMode;
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY); let cx = cx(); let ps = TestHost::session(&cx);
         page.transport = true; page.hud.until = 10_000; page.hud.dismissed = false;
         page.model.paused = true; page.model.wall_now_s = Some(100);
@@ -3112,8 +3112,8 @@ mod step_ladder_tests {
 
     #[test]
     fn observed_media_rate_invalidates_only_the_visible_technical_footer() {
-        use plx_machine::machine::UiMode;
-        let _g = plx_base::testlock::serial();
+        use ott_machine::machine::UiMode;
+        let _g = ott_base::testlock::serial();
         for mode in [UiMode::Classic, UiMode::Modern] {
             let mut page = PlayerScreen::new(ENTRY); let cx = cx(); let ps = TestHost::session(&cx);
             page.transport = true; page.hud.until = 10_000; page.hud.dismissed = false;
@@ -3142,29 +3142,29 @@ mod step_ladder_tests {
 
     #[test]
     fn the_failure_notice_expiring_changes_the_clock_fingerprint() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let page = PlayerScreen::new(ENTRY);
         let cx = cx();
         let ps = TestHost::session(&cx);
-        plx_media::player::sidecar::reset();
+        ott_media::player::sidecar::reset();
         let quiet = page.clock_fingerprint(ps, 1_000);
-        plx_media::player::sidecar::fail_for_test(9, std::time::Duration::ZERO);
-        assert!(plx_media::player::sidecar::notice_shown());
+        ott_media::player::sidecar::fail_for_test(9, std::time::Duration::ZERO);
+        assert!(ott_media::player::sidecar::notice_shown());
         let shown = page.clock_fingerprint(ps, 1_000);
         assert_ne!(shown, quiet, "the notice appearing is a change");
-        plx_media::player::sidecar::fail_for_test(9, std::time::Duration::from_secs(7));
-        assert!(!plx_media::player::sidecar::notice_shown());
+        ott_media::player::sidecar::fail_for_test(9, std::time::Duration::from_secs(7));
+        assert!(!ott_media::player::sidecar::notice_shown());
         let expired = page.clock_fingerprint(ps, 1_000);
         assert_ne!(expired, shown, "the notice lapsing is a change");
         assert_eq!(expired, quiet, "and nothing else moved");
-        plx_media::player::sidecar::reset();
+        ott_media::player::sidecar::reset();
     }
 
     /// A text cue appearing or clearing reaches the frame gate through libass's own fingerprint
     /// (`AssSubtitles::fingerprint`), the only subtitle term besides the notice and the bitmaps.
     #[test]
     fn a_libass_cue_change_changes_the_clock_fingerprint() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         let cx = cx();
         let ps = TestHost::session(&cx);
@@ -3182,8 +3182,8 @@ mod step_ladder_tests {
     /// `hud_drawn`. `Lifted`, by contrast, draws and lifts.
     #[test]
     fn the_hidden_policy_withholds_the_transport_and_the_lift() {
-        use plx_ui::screen::DrawFrame;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::screen::DrawFrame;
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         page.transport = true;
         let cx = cx();
@@ -3193,7 +3193,7 @@ mod step_ladder_tests {
         page.set_hud_policy(HudPolicy::Hidden);
         assert!(!page.subs_lift(ps, 1_000), "captions must stay at SUB_BASE_Y under the capsule");
         assert!(!page.hud_drawn(ps, 1_000));
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut f, page.hud_drawn(ps, 1_000));
         let got: Vec<u32> = f.into_stops().iter().map(|s| s.key.elem).collect();
         assert_eq!(got, Vec::<u32>::new(), "no scrub/row/tab stop registers under the capsule");
@@ -3205,23 +3205,23 @@ mod step_ladder_tests {
     /// took those frames past 20 ms under an open Tracks/More popover (`HudPolicy::Lifted`).
     #[test]
     fn prepare_queues_the_transport_clocks_only_while_the_playbar_is_drawn() {
-        let _g = plx_base::testlock::serial();
-        plx_gfx::text::reset_prewarm_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_gfx::text::reset_prewarm_for_test();
         let mut budget = Budget::new();
         let cx = cx();
         let mut page = PlayerScreen::new(ENTRY);
         page.transport = true;
         page.set_hud_policy(HudPolicy::Hidden);
         Screen::<TestHost>::prepare(&mut page, &mut budget, &cx);
-        assert!(!plx_gfx::text::prewarm_pending(), "nothing is drawn under the capsule: nothing to warm");
+        assert!(!ott_gfx::text::prewarm_pending(), "nothing is drawn under the capsule: nothing to warm");
         page.set_hud_policy(HudPolicy::Lifted);
         page.transport = false;
         Screen::<TestHost>::prepare(&mut page, &mut budget, &cx);
-        assert!(!plx_gfx::text::prewarm_pending(), "an Info card owns the middle: no playbar, no clocks");
+        assert!(!ott_gfx::text::prewarm_pending(), "an Info card owns the middle: no playbar, no clocks");
         page.transport = true;
         Screen::<TestHost>::prepare(&mut page, &mut budget, &cx);
-        assert!(plx_gfx::text::prewarm_pending(), "the playbar's clocks were left for the draw to rasterise");
-        plx_gfx::text::reset_prewarm_for_test();
+        assert!(ott_gfx::text::prewarm_pending(), "the playbar's clocks were left for the draw to rasterise");
+        ott_gfx::text::reset_prewarm_for_test();
     }
 
     /// **The prewarm reads the scrub this frame's draw reads.** `self.model` is the app's snapshot of
@@ -3231,8 +3231,8 @@ mod step_ladder_tests {
     /// `Tick` before `prepare` has already advanced, is the value the draw publishes.
     #[test]
     fn prepare_warms_the_clocks_for_the_scrub_the_draw_will_show_not_last_frames() {
-        let _g = plx_base::testlock::serial();
-        plx_gfx::text::reset_prewarm_for_test();
+        let _g = ott_base::testlock::serial();
+        ott_gfx::text::reset_prewarm_for_test();
         const S: i64 = 1_000_000_000;
         let mut budget = Budget::new();
         let cx = cx();
@@ -3248,7 +3248,7 @@ mod step_ladder_tests {
         page.scrub.ns = -1;
         Screen::<TestHost>::prepare(&mut page, &mut budget, &cx);
         assert_eq!(page.clock_warm.warmed_for_test(), Some((10, 7_190)), "no scrub: the playhead's");
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
     }
 
     /// **However the capsule's surface closes, the transport stays down after it** (finding: a
@@ -3257,8 +3257,8 @@ mod step_ladder_tests {
     /// dismissed HUD; a later bound key raises it again as usual.
     #[test]
     fn the_capsule_leaving_leaves_the_transport_dismissed_however_it_closed() {
-        let _g = plx_base::testlock::serial();
-        let paused = plx_media::player::TX.paused.swap(true, std::sync::atomic::Ordering::Relaxed);
+        let _g = ott_base::testlock::serial();
+        let paused = ott_media::player::TX.paused.swap(true, std::sync::atomic::Ordering::Relaxed);
         let cx = cx();
         let ps = TestHost::session(&cx);
         let mut page = PlayerScreen::new(ENTRY);
@@ -3270,7 +3270,7 @@ mod step_ladder_tests {
         assert!(!page.hud_drawn(ps, 1_000), "and stays down once the capsule has left");
         page.hud.note_fresh_press(ps, 1_100, true);
         assert!(page.hud_drawn(ps, 1_100), "a bound key raises it again");
-        plx_media::player::TX.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::TX.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// **A fresh LEFT on the capsule while paused keeps the transport hidden.** The capsule's own
@@ -3279,8 +3279,8 @@ mod step_ladder_tests {
     /// per-frame `HudPolicy::Hidden` gate is what keeps it down, and this is the layer that draws it.
     #[test]
     fn a_fresh_press_on_the_capsule_while_paused_keeps_the_transport_hidden() {
-        let _g = plx_base::testlock::serial();
-        let paused = plx_media::player::TX.paused.swap(true, std::sync::atomic::Ordering::Relaxed);
+        let _g = ott_base::testlock::serial();
+        let paused = ott_media::player::TX.paused.swap(true, std::sync::atomic::Ordering::Relaxed);
         let cx = cx();
         let ps = TestHost::session(&cx);
         let mut page = PlayerScreen::new(ENTRY);
@@ -3292,7 +3292,7 @@ mod step_ladder_tests {
         assert!(!page.hud_up(ps, 1_000), "yet the transport stays hidden under the capsule");
         assert!(!page.hud_drawn(ps, 1_000));
         assert!(!page.subs_lift(ps, 1_000), "and the captions do not lift for it");
-        plx_media::player::TX.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::TX.paused.store(paused, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// **Issue #162's census: every control the D-pad can activate is clickable with the Magic
@@ -3307,17 +3307,17 @@ mod step_ladder_tests {
     /// judged at a point no control covers, since controls sit on top of its band by design.
     #[test]
     fn every_control_the_dpad_reaches_is_clickable_with_the_pointer_and_acts() {
-        use plx_data::metadata::{Marker, MarkerKind};
-        use plx_ui::hit::{pointer_gaps, HitMap, PointerKind};
-        use plx_machine::machine::FocusKey;
-        use plx_appkit::player_hud::{Busy, ControlSlot, ELEM_CONTROL_BASE, ELEM_SCRUB, ELEM_TAB_BASE};
-        use plx_ui::screen::{At, DrawFrame};
-        let _g = plx_base::testlock::serial();
+        use ott_data::metadata::{Marker, MarkerKind};
+        use ott_ui::hit::{pointer_gaps, HitMap, PointerKind};
+        use ott_machine::machine::FocusKey;
+        use ott_appkit::player_hud::{Busy, ControlSlot, ELEM_CONTROL_BASE, ELEM_SCRUB, ELEM_TAB_BASE};
+        use ott_ui::screen::{At, DrawFrame};
+        let _g = ott_base::testlock::serial();
         let marker = |kind| Marker { kind, start_ms: 1_000, end_ms: 2_000, final_seg: kind == MarkerKind::Credits };
-        let skip = player_hud::slot_for(Some(marker(MarkerKind::Intro)), false, plx_media::route::NextEpisodeMode::Countdown);
-        let up_next = player_hud::slot_for(Some(marker(MarkerKind::Credits)), true, plx_media::route::NextEpisodeMode::Countdown);
+        let skip = player_hud::slot_for(Some(marker(MarkerKind::Intro)), false, ott_media::route::NextEpisodeMode::Countdown);
+        let up_next = player_hud::slot_for(Some(marker(MarkerKind::Credits)), true, ott_media::route::NextEpisodeMode::Countdown);
         assert!(matches!(skip, ControlSlot::Skip(_)) && matches!(up_next, ControlSlot::UpNext(_)));
-        let failed = Busy::Readout(plx_ui::widgets::StatusKind::Failed, c"Playback failed");
+        let failed = Busy::Readout(ott_ui::widgets::StatusKind::Failed, c"Playback failed");
         let row = |n: u32| (0..n).map(|i| ELEM_CONTROL_BASE + i).collect::<Vec<_>>();
         let cases: [(&str, ControlSlot, Busy, Vec<u32>); 5] = [
             ("discs", ControlSlot::Discs(player_hud::Controls::NONE), Busy::None, [(2..5).map(|i| ELEM_CONTROL_BASE + i).collect::<Vec<_>>(), vec![ELEM_TAB_BASE]].concat()),
@@ -3335,7 +3335,7 @@ mod step_ladder_tests {
             // A finite, painted timeline: unknown-duration media deliberately has no pointer stop.
             page.model.duration_ns = 100_000_000_000;
             let cx = cx();
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut f, true);
             let mut map = HitMap::new();
             map.fill(f.into_stops());
@@ -3379,7 +3379,7 @@ mod step_ladder_tests {
     /// `key_pause`/`key_play`'s Route::Player arms.
     #[test]
     fn transport_keys_ask_for_the_shared_toggle() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for (wcode, want) in [
             (WCODE_PAUSE, Some(false)),
             (WCODE_PLAY, Some(true)),
@@ -3397,7 +3397,7 @@ mod step_ladder_tests {
     /// the Starfish/ACB seam — this is the request it is now reached through).
     #[test]
     fn stop_and_back_both_ask_to_exit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for wcode in [WCODE_STOP, WCODE_BACK] {
             let mut page = PlayerScreen::new(ENTRY);
             let (handled, reqs) = press(&mut page, 0, wcode, Edge::Down);
@@ -3412,7 +3412,7 @@ mod step_ladder_tests {
     /// second finds nothing on screen and leaves. STOP is not part of this: it always leaves.
     #[test]
     fn back_over_the_transport_hides_it_and_a_second_back_leaves() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         page.hud.nav.focus = GROUP_TABS; // parked on the tabs row, to see the ring come home
@@ -3436,15 +3436,15 @@ mod step_ladder_tests {
     /// up. The first BACK hides it (latched, and it ARMS the exit); the second leaves.
     #[test]
     fn back_leaves_a_stalled_load_on_the_second_press() {
-        use plx_media::player::PlaybackState::{Buffering, Resolving};
-        let _g = plx_base::testlock::serial();
+        use ott_media::player::PlaybackState::{Buffering, Resolving};
+        let _g = ott_base::testlock::serial();
         for busy in [Resolving, Buffering] {
-            let was = plx_media::player::swap_state_for_test(busy);
+            let was = ott_media::player::swap_state_for_test(busy);
             let mut page = PlayerScreen::new(ENTRY);
             let (handled, first) = bound_press(&mut page, 0, WCODE_BACK);
             let latched = (page.hud.dismissed, page.hud.exit_armed);
             let (_, second) = bound_press(&mut page, 0, WCODE_BACK);
-            plx_media::player::restore_state_for_test(was);
+            ott_media::player::restore_state_for_test(was);
             assert_eq!(handled, Handled::Yes);
             assert_eq!(first, vec![], "the first BACK over a {busy:?} load only hides the transport");
             assert_eq!(latched, (true, true), "{busy:?}: the hide is latched and arms the exit");
@@ -3456,12 +3456,12 @@ mod step_ladder_tests {
     /// transport on the first press; it must not end the film.
     #[test]
     fn back_during_a_seek_hides_rather_than_leaves() {
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Seeking);
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Seeking);
         let mut page = PlayerScreen::new(ENTRY);
         assert!(!page.scrub.is_live(), "the fixture: a committed seek leaves no live scrub");
         let (handled, reqs) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(handled, Handled::Yes);
         assert_eq!(reqs, vec![], "BACK during a seek must not leave the film");
         assert!(page.hud.dismissed, "BACK during a seek latches the hide");
@@ -3471,12 +3471,12 @@ mod step_ladder_tests {
     /// viewer who asked twice meant it.
     #[test]
     fn a_second_back_during_a_seek_leaves() {
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Seeking);
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Seeking);
         let mut page = PlayerScreen::new(ENTRY);
         let (_, first) = bound_press(&mut page, 0, WCODE_BACK);
         let (_, second) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(first, vec![], "the first BACK only hides");
         assert_eq!(second, vec![PlayerReq::Exit], "the second BACK leaves");
     }
@@ -3485,17 +3485,17 @@ mod step_ladder_tests {
     /// afterwards still costs two presses, because that viewer has not asked to leave.
     #[test]
     fn a_back_hide_in_play_does_not_arm_the_exit_for_a_later_rebuffer() {
-        use plx_media::player::PlaybackState::{Buffering, Playing};
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(Playing);
+        use ott_media::player::PlaybackState::{Buffering, Playing};
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(Playing);
         let mut page = PlayerScreen::new(ENTRY);
         page.hud.until = 5_000; // the transport is up and lingering
         let (_, hide) = bound_press(&mut page, 0, WCODE_BACK);
         let hidden = (page.hud.dismissed, page.hud.exit_armed);
-        plx_media::player::swap_state_for_test(Buffering);
+        ott_media::player::swap_state_for_test(Buffering);
         let (_, one) = bound_press(&mut page, 0, WCODE_BACK);
         let (_, two) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(hide, vec![], "the first BACK hides the transport");
         assert_eq!(hidden, (true, false), "…and, with nothing busy, arms nothing");
         assert_eq!(one, vec![], "one BACK over the rebuffer hides again");
@@ -3510,19 +3510,19 @@ mod step_ladder_tests {
     /// alone.
     #[test]
     fn a_busy_hide_stops_arming_the_exit_once_the_pipeline_settles() {
-        use plx_media::player::PlaybackState::{Buffering, Playing};
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(Buffering);
+        use ott_media::player::PlaybackState::{Buffering, Playing};
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(Buffering);
         let mut page = PlayerScreen::new(ENTRY);
         let (_, hide) = bound_press(&mut page, 0, WCODE_BACK);
         let armed = (page.hud.dismissed, page.hud.exit_armed);
-        plx_media::player::swap_state_for_test(Playing);
+        ott_media::player::swap_state_for_test(Playing);
         tick(&mut page, 2_000);
         let settled = (page.hud.dismissed, page.hud.exit_armed);
-        plx_media::player::swap_state_for_test(Buffering);
+        ott_media::player::swap_state_for_test(Buffering);
         let (_, one) = bound_press(&mut page, 0, WCODE_BACK);
         let (_, two) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(hide, vec![], "the first BACK over a Buffering load only hides the transport");
         assert_eq!(armed, (true, true), "the fixture: that busy hide armed the exit");
         assert_eq!(settled, (true, false), "a Tick over a settled pipeline drops the arming, not the hide");
@@ -3534,18 +3534,18 @@ mod step_ladder_tests {
     /// one BACK still only hides.
     #[test]
     fn an_up_hide_does_not_arm_the_exit_for_a_later_rebuffer() {
-        use plx_media::player::PlaybackState::{Buffering, Playing};
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(Playing);
+        use ott_media::player::PlaybackState::{Buffering, Playing};
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(Playing);
         let mut page = PlayerScreen::new(ENTRY);
         page.hud.until = 5_000;
         page.hud.nav.focus = GROUP_ROW; // on the control row, where UP hides
         let mut rig = Rig::on(&page, ENTRY);
         bound_travel(&mut rig, &mut page, SDLK_UP);
         let hidden = (page.hud.dismissed, page.hud.exit_armed);
-        plx_media::player::swap_state_for_test(Buffering);
+        ott_media::player::swap_state_for_test(Buffering);
         let (_, one) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(hidden, (true, false), "the fixture: UP hid the transport and armed nothing");
         assert_eq!(one, vec![], "one BACK over the rebuffer does not leave");
     }
@@ -3556,16 +3556,16 @@ mod step_ladder_tests {
     /// one can.
     #[test]
     fn an_up_hide_while_busy_does_not_arm_the_exit() {
-        use plx_media::player::PlaybackState::Buffering;
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(Buffering);
+        use ott_media::player::PlaybackState::Buffering;
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(Buffering);
         let mut page = PlayerScreen::new(ENTRY);
         page.hud.nav.focus = GROUP_ROW; // on the control row, where UP hides
         let mut rig = Rig::on(&page, ENTRY);
         bound_travel(&mut rig, &mut page, SDLK_UP);
         let hidden = (page.hud.dismissed, page.hud.exit_armed);
         let (_, one) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(hidden, (true, false), "the fixture: UP hid the transport over a Buffering load and armed nothing");
         assert_eq!(one, vec![], "one BACK after an UP-hide over a busy load does not leave");
     }
@@ -3574,8 +3574,8 @@ mod step_ladder_tests {
     /// move and another hide — not a request to leave.
     #[test]
     fn another_bound_press_between_the_backs_disarms_the_exit() {
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Buffering);
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Buffering);
         let mut page = PlayerScreen::new(ENTRY);
         let (_, first) = bound_press(&mut page, 0, WCODE_BACK);
         bound_press(&mut page, SDLK_DOWN, 0);
@@ -3584,7 +3584,7 @@ mod step_ladder_tests {
         let scrubbing = page.scrub.is_live();
         let (_, third) = bound_press(&mut page, 0, WCODE_BACK);
         let (_, fourth) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(first, vec![]);
         assert!(!scrubbing, "the fixture: DOWN started no scrub");
         assert_eq!(third, vec![], "a BACK after another key is a fresh first BACK");
@@ -3595,13 +3595,13 @@ mod step_ladder_tests {
     /// segment offer raising it (`raise_for_offer`) leaves the next BACK a first BACK again.
     #[test]
     fn a_segment_offer_between_the_backs_disarms_the_exit() {
-        let _g = plx_base::testlock::serial();
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Buffering);
+        let _g = ott_base::testlock::serial();
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Buffering);
         let mut page = PlayerScreen::new(ENTRY);
         let (_, first) = bound_press(&mut page, 0, WCODE_BACK);
         page.hud.raise_for_offer(1_000, 1);
         let (_, second) = bound_press(&mut page, 0, WCODE_BACK);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
         assert_eq!(first, vec![]);
         assert_eq!(second, vec![], "an offer put the transport back: this BACK is a first one");
     }
@@ -3609,7 +3609,7 @@ mod step_ladder_tests {
     /// STOP leaves even with the transport up, and BACK's key-up edge does nothing either way.
     #[test]
     fn stop_still_leaves_over_the_transport_and_back_acts_on_the_down_edge_only() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         let (_, reqs) = press(&mut page, 0, WCODE_STOP, Edge::Down);
@@ -3624,7 +3624,7 @@ mod step_ladder_tests {
     /// tabs; from either, the return trip goes back to the scrubber.
     #[test]
     fn updown_walks_the_huds_three_rows() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         let mut rig = Rig::on(&page, ENTRY);
@@ -3647,7 +3647,7 @@ mod step_ladder_tests {
     /// played — asks the app for that control's command. The page asks for nothing at key-down.
     #[test]
     fn ok_on_the_control_row_leaves_the_press_to_the_engine() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         page.hud.nav.focus = GROUP_ROW;
@@ -3655,7 +3655,7 @@ mod step_ladder_tests {
         let (handled, reqs) = rig.key(&mut page, SDLK_RETURN, 0, Edge::Down, 1_000);
         assert_eq!(handled, Handled::No);
         assert!(reqs.is_empty(), "key-down asks for nothing: {reqs:?}");
-        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(plx_machine::machine::PressId(1)));
+        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(ott_machine::machine::PressId(1)));
         let ordinal = rig.current().and_then(player_hud::row_index).expect("the engine is on a control");
         assert_eq!(page.hud.nav.btn, ordinal, "the commit seats the cursor where the engine is");
         assert_eq!(reqs, vec![PlayerReq::Command(page.slot.command(ordinal).expect("a disc"))]);
@@ -3667,14 +3667,14 @@ mod step_ladder_tests {
     /// what `countdown_may_run` reads.
     #[test]
     fn up_next_presses_its_two_fixed_ids_and_seats_the_cursor_on_the_pressed_one() {
-        use plx_appkit::up_next;
-        use plx_data::metadata::{Marker, MarkerKind};
-        let _g = plx_base::testlock::serial();
+        use ott_appkit::up_next;
+        use ott_data::metadata::{Marker, MarkerKind};
+        let _g = ott_base::testlock::serial();
         let credits = Marker { kind: MarkerKind::Credits, start_ms: 1_000, end_ms: 2_000, final_seg: true };
         for (id, ordinal) in [("watch_credits", up_next::BTN_CREDITS), ("play_next", up_next::BTN_NEXT)] {
             let mut page = PlayerScreen::new(ENTRY);
             fresh(&mut page);
-            page.slot = player_hud::slot_for(Some(credits), true, plx_media::route::NextEpisodeMode::Countdown);
+            page.slot = player_hud::slot_for(Some(credits), true, ott_media::route::NextEpisodeMode::Countdown);
             assert!(matches!(page.slot, ControlSlot::UpNext(_)));
             page.hud.nav.focus = GROUP_ROW;
             page.hud.nav.btn = up_next::PRIMARY_BTN;
@@ -3685,7 +3685,7 @@ mod step_ladder_tests {
             let (handled, reqs) = rig.key(&mut page, SDLK_RETURN, 0, Edge::Down, 1_000);
             assert_eq!(handled, Handled::No, "{id}: OK is the engine's press");
             assert!(reqs.is_empty(), "{id}: nothing is asked at key-down");
-            let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(plx_machine::machine::PressId(1)));
+            let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(ott_machine::machine::PressId(1)));
             assert_eq!(reqs, vec![PlayerReq::StandIn], "{id}");
             assert_eq!(page.hud.nav.btn, ordinal, "{id}: the cursor is on the pressed key");
         }
@@ -3695,16 +3695,16 @@ mod step_ladder_tests {
     /// the row changed under the press (a disc that has since lost its stop).
     #[test]
     fn a_press_that_commits_after_its_control_went_away_asks_for_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         page.slot = ControlSlot::Discs(player_hud::Controls::NONE);
         page.hud.nav.focus = GROUP_ROW;
         let mut rig = Rig::on(&page, ENTRY);
         rig.seat_on(player_hud::control_elem(player_hud::BTN_PREVIOUS));
-        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(plx_machine::machine::PressId(1)));
+        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(ott_machine::machine::PressId(1)));
         assert!(reqs.is_empty(), "{reqs:?}");
-        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(plx_machine::machine::PressId(2)));
+        let (_, reqs) = rig.deliver(&mut page, ScreenEvent::PressCommit(ott_machine::machine::PressId(2)));
         assert!(reqs.is_empty(), "{reqs:?}");
     }
 
@@ -3758,7 +3758,7 @@ mod step_ladder_tests {
     /// still on the scrubber, and OK there toggles play/pause instead of arming the offered pill.
     #[test]
     fn a_segment_offer_hands_ok_to_the_engine_only_once_it_is_re_seated() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         let mut rig = Rig::on(&page, ENTRY);
@@ -3780,7 +3780,7 @@ mod step_ladder_tests {
     /// now read off the element the engine holds.
     #[test]
     fn ok_on_the_tabs_row_opens_the_named_overlay() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         page.hud.nav.focus = GROUP_TABS;
@@ -3797,7 +3797,7 @@ mod step_ladder_tests {
     /// port of `key_ok`'s final `else` arm.
     #[test]
     fn ok_elsewhere_toggles_play_pause() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         fresh(&mut page);
         page.hud.nav.focus = GROUP_SCRUB;
@@ -3810,7 +3810,7 @@ mod step_ladder_tests {
     /// deferred press OK would — the pointer twin of `ok_on_the_control_row_leaves_the_press_to_the_engine`.
     #[test]
     fn a_click_on_a_disc_seats_the_ring_and_arms_the_press() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(ENTRY);
         let (handled, reqs) = click(&mut page, player_hud::ELEM_CONTROL_BASE + player_hud::BTN_AUDIO as u32);
         assert_eq!(handled, Handled::Yes);
@@ -3823,7 +3823,7 @@ mod step_ladder_tests {
     /// by the dispatcher's hit map lands on the same geometry the old bare pointer path did.
     #[test]
     fn the_scrubber_group_places_at_the_hit_testers_own_band() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let page = PlayerScreen::new(ENTRY);
         let placed = Focusable::<TestHost>::place(
             &page,
@@ -3841,7 +3841,7 @@ mod step_ladder_tests {
     /// bookkeeping to be internally consistent.
     #[test]
     fn every_declared_group_round_trips_through_group_of() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let page = PlayerScreen::new(ENTRY);
         let mut groups = Vec::new();
         Focusable::<TestHost>::groups(&page, &cx(), &mut groups);
@@ -3890,9 +3890,9 @@ mod scrub_ownership_tests {
     use super::*;
     use crate::player::overlay_tests::TestHost;
     use crate::registry::AppFx;
-    use plx_ui::consts::{SDLK_RETURN, SDLK_RIGHT, WCODE_BACK, WCODE_EXIT};
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_machine::machine::{
+    use ott_ui::consts::{SDLK_RETURN, SDLK_RIGHT, WCODE_BACK, WCODE_EXIT};
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::{
         Cx, Edge, Effects, EntryId, Fx, Handled, InputEvent, InputKind, InputOwner, MachineId,
         Source, Tick,
     };
@@ -3923,22 +3923,22 @@ mod scrub_ownership_tests {
         fn new(paused: bool) -> Self {
             use std::sync::atomic::Ordering::Relaxed;
             let was = Fixture(
-                plx_media::player::SHARED.duration_ns.load(Relaxed),
-                plx_media::player::SHARED.playpos_ns.load(Relaxed),
-                plx_media::player::TX.paused.load(Relaxed),
+                ott_media::player::SHARED.duration_ns.load(Relaxed),
+                ott_media::player::SHARED.playpos_ns.load(Relaxed),
+                ott_media::player::TX.paused.load(Relaxed),
             );
-            plx_media::player::SHARED.duration_ns.store(DUR, Relaxed);
-            plx_media::player::SHARED.playpos_ns.store(0, Relaxed);
-            plx_media::player::TX.paused.store(paused, Relaxed);
+            ott_media::player::SHARED.duration_ns.store(DUR, Relaxed);
+            ott_media::player::SHARED.playpos_ns.store(0, Relaxed);
+            ott_media::player::TX.paused.store(paused, Relaxed);
             was
         }
     }
     impl Drop for Fixture {
         fn drop(&mut self) {
             use std::sync::atomic::Ordering::Relaxed;
-            plx_media::player::SHARED.duration_ns.store(self.0, Relaxed);
-            plx_media::player::SHARED.playpos_ns.store(self.1, Relaxed);
-            plx_media::player::TX.paused.store(self.2, Relaxed);
+            ott_media::player::SHARED.duration_ns.store(self.0, Relaxed);
+            ott_media::player::SHARED.playpos_ns.store(self.1, Relaxed);
+            ott_media::player::TX.paused.store(self.2, Relaxed);
         }
     }
 
@@ -3951,9 +3951,9 @@ mod scrub_ownership_tests {
         // The app supplies this per-frame snapshot before rendering/input. Setting only the
         // decoder globals leaves the painted timeline unknown and correctly unclickable.
         page.model = HudModel {
-            duration_ns: plx_media::player::duration_ns(),
-            playpos_ns: plx_media::player::playpos_ns(),
-            paused: plx_media::player::TX.paused.load(std::sync::atomic::Ordering::Relaxed),
+            duration_ns: ott_media::player::duration_ns(),
+            playpos_ns: ott_media::player::playpos_ns(),
+            paused: ott_media::player::TX.paused.load(std::sync::atomic::Ordering::Relaxed),
             ..HudModel::default()
         };
         assert_eq!(page.model.duration_ns, DUR);
@@ -3962,7 +3962,7 @@ mod scrub_ownership_tests {
 
     fn run(page: &mut PlayerScreen, ev: ScreenEvent<TestHost>) -> (Handled, Vec<PlayerReq>) {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let handled = page.step(
             &ev,
             &cx(),
@@ -3994,7 +3994,7 @@ mod scrub_ownership_tests {
             page,
             ScreenEvent::Input(InputEvent {
                 kind: InputKind::Key {
-                    key: plx_machine::machine::Key::Other,
+                    key: ott_machine::machine::Key::Other,
                     sym,
                     wcode,
                     edge,
@@ -4031,13 +4031,13 @@ mod scrub_ownership_tests {
 
     /// A point on the current painted rail, proved clickable by the real stop registration.
     fn on_the_bar(page: &PlayerScreen, frac: f32) -> (f32, f32) {
-        use plx_ui::hit::{HitMap, PointerKind};
-        use plx_ui::screen::DrawFrame;
+        use ott_ui::hit::{HitMap, PointerKind};
+        use ott_ui::screen::DrawFrame;
         let cx = cx();
         let geometry = page.hud_geometry(&cx);
         let point = (geometry.playbar.x + geometry.playbar.w * frac, geometry.playbar.cy());
         assert!(geometry.grab.contains(point.0, point.1));
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut frame, true);
         let mut map = HitMap::new();
         map.fill(frame.into_stops());
@@ -4050,13 +4050,13 @@ mod scrub_ownership_tests {
 
     #[test]
     fn pointer_requires_presented_duration_even_when_decoder_duration_is_known() {
-        use plx_ui::screen::DrawFrame;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::screen::DrawFrame;
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
         page.model.duration_ns = 0;
         let cx = cx();
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut frame, true);
         assert!(!frame.into_stops().iter().any(|stop| stop.key.elem == player_hud::ELEM_SCRUB));
         // Even a stale hit from the prior frame must not admit a seek on an unknown timeline.
@@ -4076,7 +4076,7 @@ mod scrub_ownership_tests {
     /// because a timer coalesced it.
     #[test]
     fn one_right_tap_moves_the_target_and_ok_is_the_one_seek() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4089,7 +4089,7 @@ mod scrub_ownership_tests {
         assert!(seeks(reqs).is_empty(), "the release does not commit");
 
         let mut all = Vec::new();
-        for t in [1_020 + plx_appkit::player_hud::TAP_COMMIT_MS + 1, 3_000, 60_000] {
+        for t in [1_020 + ott_appkit::player_hud::TAP_COMMIT_MS + 1, 3_000, 60_000] {
             all.extend(seeks(tick(&mut page, t).1));
         }
         assert!(all.is_empty(), "no timer commits a key target: {all:?}");
@@ -4107,13 +4107,13 @@ mod scrub_ownership_tests {
     /// From 50 s of a 100 s film: a 60 s hop forward lands on the 3 s tail cap and one back on 0.
     #[test]
     fn a_press_hops_the_chosen_skip_interval_in_both_directions_and_clamps() {
-        use plx_plex::plex::session::SkipInterval;
-        use plx_ui::consts::SDLK_LEFT;
+        use ott_plex::plex::session::SkipInterval;
+        use ott_ui::consts::SDLK_LEFT;
         use std::sync::atomic::Ordering::Relaxed;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         const S: i64 = 1_000_000_000;
-        plx_media::player::SHARED.playpos_ns.store(50 * S, Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(50 * S, Relaxed);
         for (interval, fwd, back) in [
             (SkipInterval::Seconds5, 55 * S, 45 * S),
             (SkipInterval::Seconds10, 60 * S, 40 * S),
@@ -4150,7 +4150,7 @@ mod scrub_ownership_tests {
     /// (`ok_or_play_commits_the_target_and_the_film_plays_on_from_it`).
     #[test]
     fn a_scrub_seek_taken_while_paused_holds_the_pause() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(true);
         let mut page = page_on_the_bar();
 
@@ -4175,7 +4175,7 @@ mod scrub_ownership_tests {
     /// `Tick` now, beside the ramp it guards.
     #[test]
     fn a_held_direction_leaves_its_target_pending_on_release_and_on_the_lost_keyup_net() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
 
         // …the release that does arrive.
@@ -4189,7 +4189,7 @@ mod scrub_ownership_tests {
         let (_, reqs) = key(&mut page, SDLK_RIGHT, Edge::Up, 1_420);
         assert!(seeks(reqs).is_empty(), "the release waits out the key-bounce window first");
         let mut all = Vec::new();
-        for t in [1_420 + plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1, 5_000, 60_000] {
+        for t in [1_420 + ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1, 5_000, 60_000] {
             all.extend(seeks(tick(&mut page, t).1));
         }
         assert!(all.is_empty(), "a hold's release does not seek, now or ever: {all:?}");
@@ -4200,9 +4200,9 @@ mod scrub_ownership_tests {
         let mut page = page_on_the_bar();
         key(&mut page, SDLK_RIGHT, Edge::Down, 1_000);
         key(&mut page, SDLK_RIGHT, Edge::Repeat, 1_050);
-        let (_, reqs) = tick(&mut page, 1_050 + plx_appkit::player_hud::SCRUB_LOST_MS / 2);
+        let (_, reqs) = tick(&mut page, 1_050 + ott_appkit::player_hud::SCRUB_LOST_MS / 2);
         assert!(seeks(reqs).is_empty(), "inside the net's window the ramp just runs");
-        let (_, reqs) = tick(&mut page, 1_050 + plx_appkit::player_hud::SCRUB_LOST_MS + 1);
+        let (_, reqs) = tick(&mut page, 1_050 + ott_appkit::player_hud::SCRUB_LOST_MS + 1);
         assert!(seeks(reqs).is_empty(), "the repeats stopped without a keyup: let go, seek nothing");
         assert_eq!(page.scrub.key.dir, 0, "…and the gesture is over, not slewing forever");
         assert!(page.scrub.ns >= 0, "…with the target kept");
@@ -4217,7 +4217,7 @@ mod scrub_ownership_tests {
     /// lost-keyup net waits out the repeat delay the re-press restarts.
     #[test]
     fn a_key_bounce_mid_hold_continues_the_hold_instead_of_committing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4238,7 +4238,7 @@ mod scrub_ownership_tests {
 
         // The repeats do not resume for ~500 ms. The preview keeps moving, and the lost-keyup net
         // (400 ms) must not fire inside the restarted repeat delay.
-        let (_, reqs) = tick(&mut page, 2_051 + plx_appkit::player_hud::SCRUB_LOST_MS + 50);
+        let (_, reqs) = tick(&mut page, 2_051 + ott_appkit::player_hud::SCRUB_LOST_MS + 50);
         assert!(seeks(reqs).is_empty(), "the net waits out the restarted repeat delay");
         assert!(page.scrub.ns > before, "the preview kept slewing through the gap");
         key(&mut page, SDLK_RIGHT, Edge::Repeat, 2_560);
@@ -4248,7 +4248,7 @@ mod scrub_ownership_tests {
 
         // …and the real release, once, after the window: the hold is over and the target waits.
         key(&mut page, SDLK_RIGHT, Edge::Up, 3_020);
-        let (_, reqs) = tick(&mut page, 3_020 + plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1);
+        let (_, reqs) = tick(&mut page, 3_020 + ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1);
         assert!(seeks(reqs).is_empty(), "the release seeks nothing, however many times the key bounced");
         assert_eq!(page.scrub.key.dir, 0, "the hold is over");
         assert_eq!(page.scrub.ns, travelled, "…and the target is where the hold left it");
@@ -4261,7 +4261,7 @@ mod scrub_ownership_tests {
     /// still hits the lost-keyup net, just after the restarted repeat delay instead of before it.
     #[test]
     fn a_bounced_hold_whose_repeats_never_resume_still_hits_the_lost_keyup_net() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4271,7 +4271,7 @@ mod scrub_ownership_tests {
         tick(&mut page, 2_000);
         key(&mut page, SDLK_RIGHT, Edge::Up, 2_050);
         key(&mut page, SDLK_RIGHT, Edge::Down, 2_051);
-        let (_, reqs) = tick(&mut page, 2_051 + plx_appkit::player_hud::SCRUB_REPEAT_RESTART_MS + 1);
+        let (_, reqs) = tick(&mut page, 2_051 + ott_appkit::player_hud::SCRUB_REPEAT_RESTART_MS + 1);
         assert!(seeks(reqs).is_empty(), "no repeat ever came: let go, seeking nothing");
         assert_eq!(page.scrub.key.dir, 0);
         assert!(page.scrub.ns >= 0, "the target is kept");
@@ -4280,7 +4280,7 @@ mod scrub_ownership_tests {
     /// A press in the OTHER direction inside the window is not a bounce of the same key.
     #[test]
     fn an_opposite_press_inside_the_window_is_not_a_bounce() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4290,7 +4290,7 @@ mod scrub_ownership_tests {
         tick(&mut page, 2_000);
         key(&mut page, SDLK_RIGHT, Edge::Up, 2_050);
         let before = page.scrub.ns;
-        let (_, reqs) = key(&mut page, plx_ui::consts::SDLK_LEFT, Edge::Down, 2_051);
+        let (_, reqs) = key(&mut page, ott_ui::consts::SDLK_LEFT, Edge::Down, 2_051);
         assert!(seeks(reqs).is_empty(), "the RIGHT hold's release is real, but it seeks nothing");
         assert_eq!(page.scrub.key.dir, -1, "the new direction owns the gesture");
         assert!(!page.scrub.key.engaged, "…as a fresh press, not a continuation");
@@ -4303,7 +4303,7 @@ mod scrub_ownership_tests {
     /// committed later by a debounce that knows nothing about where it came from.
     #[test]
     fn a_direction_press_during_a_drag_discards_the_drags_preview() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4331,7 +4331,7 @@ mod scrub_ownership_tests {
     #[test]
     fn a_click_on_the_picture_toggles_play_pause_but_not_over_a_failure() {
         use std::sync::atomic::Ordering::Relaxed;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
 
@@ -4345,10 +4345,10 @@ mod scrub_ownership_tests {
 
         // …and not while a failure owns the frame: there is nothing to toggle, and the read-out's
         // one drawn target is its own escape.
-        let was = plx_media::player::SHARED.pb_state.load(Relaxed);
-        plx_media::player::SHARED
+        let was = ott_media::player::SHARED.pb_state.load(Relaxed);
+        ott_media::player::SHARED
             .pb_state
-            .store(plx_media::player::PlaybackState::Error as u8, Relaxed);
+            .store(ott_media::player::PlaybackState::Error as u8, Relaxed);
         let mut page = page_on_the_bar();
         let (handled, reqs) = pointer(
             &mut page,
@@ -4357,7 +4357,7 @@ mod scrub_ownership_tests {
         );
         assert_eq!(handled, Handled::Yes, "swallowed, as the old block's early return did");
         assert!(reqs.is_empty());
-        plx_media::player::SHARED.pb_state.store(was, Relaxed);
+        ott_media::player::SHARED.pb_state.store(was, Relaxed);
     }
 
     /// **The failure read-out's own two escapes, as the page's first test rather than a ladder
@@ -4372,12 +4372,12 @@ mod scrub_ownership_tests {
     #[test]
     fn failed_notice_never_owns_ok_and_explicit_back_still_exits() {
         use std::sync::atomic::Ordering::Relaxed;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
-        let was = plx_media::player::SHARED.pb_state.load(Relaxed);
-        plx_media::player::SHARED
+        let was = ott_media::player::SHARED.pb_state.load(Relaxed);
+        ott_media::player::SHARED
             .pb_state
-            .store(plx_media::player::PlaybackState::Error as u8, Relaxed);
+            .store(ott_media::player::PlaybackState::Error as u8, Relaxed);
 
         // The transient error has no default button. OK must never implicitly
         // leave the failed selected channel or toggle its dead transport.
@@ -4406,7 +4406,7 @@ mod scrub_ownership_tests {
         assert_eq!(handled, Handled::No, "EXIT falls through to the loop's own arm");
         assert!(reqs.is_empty());
 
-        plx_media::player::SHARED.pb_state.store(was, Relaxed);
+        ott_media::player::SHARED.pb_state.store(was, Relaxed);
     }
 
     /// **The failure table never offers more controls than the read-out's row has slots.** The
@@ -4416,9 +4416,9 @@ mod scrub_ownership_tests {
     /// table's own property test.
     #[test]
     fn the_failure_table_never_outgrows_the_read_outs_row() {
-        for (kind, cx, row) in plx_media::player::every_failure_row() {
+        for (kind, cx, row) in ott_media::player::every_failure_row() {
             assert!(
-                row.len() <= plx_ui::widgets::STATUS_ROW_MAX,
+                row.len() <= ott_ui::widgets::STATUS_ROW_MAX,
                 "{kind:?} {cx:?}: {row:?}"
             );
         }
@@ -4430,14 +4430,14 @@ mod scrub_ownership_tests {
     #[test]
     fn faded_chrome_is_not_hit_registered_during_a_scrub() {
         use std::sync::atomic::Ordering::Relaxed;
-        use plx_ui::screen::DrawFrame;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::screen::DrawFrame;
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
-        plx_media::player::TX.scrub_ns.store(-1, Relaxed);
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
+        ott_media::player::TX.scrub_ns.store(-1, Relaxed);
         let elems = |page: &PlayerScreen| {
             let cx = cx();
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut f, true);
             let mut v: Vec<u32> = f.into_stops().iter().map(|s| s.key.elem).collect();
             v.sort_unstable();
@@ -4451,17 +4451,17 @@ mod scrub_ownership_tests {
         assert!(before.contains(&(player_hud::ELEM_CONTROL_BASE + player_hud::BTN_SUBTITLES as u32)) && before.contains(&player_hud::ELEM_TAB_BASE));
         assert!(before.contains(&player_hud::ELEM_SCRUB));
 
-        plx_media::player::TX.scrub_ns.store(60_000_000_000, Relaxed);
+        ott_media::player::TX.scrub_ns.store(60_000_000_000, Relaxed);
         step(&mut page, 1_016);
         let during = elems(&page);
         assert_eq!(during, vec![player_hud::ELEM_SCRUB], "only the bar takes the pointer: {during:?}");
 
-        plx_media::player::TX.scrub_ns.store(-1, Relaxed);
+        ott_media::player::TX.scrub_ns.store(-1, Relaxed);
         step(&mut page, 2_000);
         assert_eq!(elems(&page), vec![player_hud::ELEM_SCRUB], "still hidden in the 150 ms wait");
         step(&mut page, 2_300);
         assert_eq!(elems(&page), before, "back, and clickable again");
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
     }
 
     /// **A reveal tap is not a scrub, so it does not blink the chrome.** LEFT/RIGHT on a HIDDEN
@@ -4472,9 +4472,9 @@ mod scrub_ownership_tests {
     #[test]
     fn a_reveal_tap_does_not_publish_a_live_scrub() {
         use std::sync::atomic::Ordering::Relaxed;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
         playhead(50 * S);
         let mut page = PlayerScreen::new(ENTRY);
         page.transport = true;
@@ -4484,7 +4484,7 @@ mod scrub_ownership_tests {
         key(&mut page, SDLK_RIGHT, Edge::Down, 1_000);
         page.publish();
         assert!(page.scrub.reveal && page.scrub.ns >= 0, "the fixture: a reveal is armed on the seed");
-        assert_eq!(plx_media::player::TX.scrub_ns.load(Relaxed), -1, "…but no scrub is published");
+        assert_eq!(ott_media::player::TX.scrub_ns.load(Relaxed), -1, "…but no scrub is published");
         for t in [1_000, 1_016, 1_100, 1_300] {
             step(&mut page, t);
             assert!(page.row.chrome_interactive(), "{t} ms: the chrome stays up, unfaded, and takes the pointer");
@@ -4494,7 +4494,7 @@ mod scrub_ownership_tests {
         let (_, reqs) = key(&mut page, SDLK_RIGHT, Edge::Up, 1_320);
         page.publish();
         assert!(seeks(reqs).is_empty());
-        assert_eq!(plx_media::player::TX.scrub_ns.load(Relaxed), -1);
+        assert_eq!(ott_media::player::TX.scrub_ns.load(Relaxed), -1);
 
         // …whereas a hold that really TRAVELS is a scrub, and is published as one
         let mut page = PlayerScreen::new(ENTRY);
@@ -4504,12 +4504,12 @@ mod scrub_ownership_tests {
         tick(&mut page, 2_400);
         page.publish();
         assert!(!page.scrub.reveal && page.scrub.ns > 50 * S, "the fixture: the hold travelled");
-        assert_eq!(plx_media::player::TX.scrub_ns.load(Relaxed), page.scrub.ns);
+        assert_eq!(ott_media::player::TX.scrub_ns.load(Relaxed), page.scrub.ns);
         step(&mut page, 2_416);
         assert!(!page.row.chrome_interactive(), "a travelled hold is a scrub: the chrome is away");
 
         page.transport_reset(true);
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
     }
 
     /// **(c) The scrubber's stop is a SEEK target, and a drag previews across it.**
@@ -4522,11 +4522,11 @@ mod scrub_ownership_tests {
     /// all, so pointer scrubbing was gone.
     #[test]
     fn session_eight_click_coordinates_need_a_presented_hud_not_a_pointer_gate_override() {
-        use plx_ui::hit::{HitMap, PointerKind};
-        use plx_ui::screen::DrawFrame;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::hit::{HitMap, PointerKind};
+        use ott_ui::screen::DrawFrame;
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
-        let was = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+        let was = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
         for y in [870.0, 890.0] {
             let mut page = page_on_the_bar();
             assert!(page.hud_geometry(&cx()).grab.contains(1400.0, y),
@@ -4534,7 +4534,7 @@ mod scrub_ownership_tests {
             page.hud.dismissed = true;
             let mut map = HitMap::new();
             let cx = cx();
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut f, false);
             map.fill(f.into_stops());
             map.swap();
@@ -4553,7 +4553,7 @@ mod scrub_ownership_tests {
             // A separate pm token lets a frame present the HUD before pd/ck. Register precisely
             // the stops the production draw uses, then keep D-pad hover suppression armed at the
             // SAME point: even with zero pointer travel, a click on a drawn control must work.
-            let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut f, true);
             map.fill(f.into_stops());
             map.swap();
@@ -4569,12 +4569,12 @@ mod scrub_ownership_tests {
             assert_eq!(seeks(key(&mut page, SDLK_RETURN, Edge::Up, 1_080).1),
                 vec![PlayerReq::CommitSeek(previewed)]);
         }
-        plx_media::player::restore_state_for_test(was);
+        ott_media::player::restore_state_for_test(was);
     }
 
     #[test]
     fn a_click_on_the_scrubber_seeks_and_a_drag_previews_before_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
         let tol = DUR / 1_000; // 100 ms: the band's own f32 arithmetic, not a behaviour
@@ -4627,7 +4627,7 @@ mod scrub_ownership_tests {
     /// to where the scrub started" tell the origin from zero, and one gesture's origin from the
     /// next one's.
     fn playhead(ns: i64) {
-        plx_media::player::SHARED.playpos_ns.store(ns, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(ns, std::sync::atomic::Ordering::Relaxed);
     }
 
     fn back(page: &mut PlayerScreen, ms: u32) -> (Handled, Vec<PlayerReq>) {
@@ -4649,7 +4649,7 @@ mod scrub_ownership_tests {
     /// BACK did not mean "hide the HUD" or "leave".
     #[test]
     fn back_cancels_a_hold_in_progress() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -4678,7 +4678,7 @@ mod scrub_ownership_tests {
     /// or from any timer, and the knob goes home.
     #[test]
     fn back_cancels_a_pending_target() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         for at in [1_200, 30_000] {
@@ -4698,7 +4698,7 @@ mod scrub_ownership_tests {
     /// nothing.
     #[test]
     fn back_cancels_a_seated_drag() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -4716,7 +4716,7 @@ mod scrub_ownership_tests {
     /// With the scrub cancelled, the NEXT BACK is the ordinary one: it hides the transport.
     #[test]
     fn a_second_back_after_a_cancel_has_its_normal_meaning() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         let mut page = page_on_the_bar();
         key(&mut page, SDLK_RIGHT, Edge::Down, 1_000);
@@ -4731,7 +4731,7 @@ mod scrub_ownership_tests {
     /// film's drag release are the two ways a scrub commits on a playing film.
     #[test]
     fn back_after_a_commit_has_its_normal_meaning_and_seeks_nowhere() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -4750,7 +4750,7 @@ mod scrub_ownership_tests {
         key(&mut page, SDLK_RIGHT, Edge::Repeat, 1_050);
         tick(&mut page, 1_400);
         key(&mut page, SDLK_RIGHT, Edge::Up, 1_420);
-        tick(&mut page, 1_420 + plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1);
+        tick(&mut page, 1_420 + ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1);
         let at = 3_000;
         assert_eq!(seeks(key(&mut page, SDLK_RETURN, Edge::Down, at).1).len(), 1, "the fixture: OK committed the hold");
         playhead(30 * S);
@@ -4772,7 +4772,7 @@ mod scrub_ownership_tests {
     /// …and a BACK that finds NO transport on screen leaves, as it always did.
     #[test]
     fn back_on_a_hidden_transport_after_a_commit_leaves() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -4789,14 +4789,14 @@ mod scrub_ownership_tests {
     #[test]
     fn taps_move_the_target_and_commit_nothing() {
         for paused in [false, true] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _f = Fixture::new(paused);
             playhead(50 * S);
             let mut page = page_on_the_bar();
             key(&mut page, SDLK_RIGHT, Edge::Down, 1_000);
             key(&mut page, SDLK_RIGHT, Edge::Up, 1_020);
             let mut all = Vec::new();
-            for t in [1_020 + plx_appkit::player_hud::TAP_COMMIT_MS + 1, 3_000, 20_000, 120_000] {
+            for t in [1_020 + ott_appkit::player_hud::TAP_COMMIT_MS + 1, 3_000, 20_000, 120_000] {
                 all.extend(seeks(tick(&mut page, t).1));
             }
             assert!(all.is_empty(), "paused {paused}: no timer commits a target: {all:?}");
@@ -4816,7 +4816,7 @@ mod scrub_ownership_tests {
     /// hide.
     #[test]
     fn a_pending_target_keeps_the_transport_up_while_the_film_plays() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -4846,7 +4846,7 @@ mod scrub_ownership_tests {
     #[test]
     fn a_hold_leaves_its_target_pending_on_release() {
         for paused in [false, true] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _f = Fixture::new(paused);
             playhead(50 * S);
             let mut page = page_on_the_bar();
@@ -4857,7 +4857,7 @@ mod scrub_ownership_tests {
             assert!(travelled > 60 * S, "the fixture: the hold travelled");
             key(&mut page, SDLK_RIGHT, Edge::Up, 1_420);
             let mut all = Vec::new();
-            for t in [1_420 + plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1, 5_000, 60_000] {
+            for t in [1_420 + ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS + 1, 5_000, 60_000] {
                 all.extend(seeks(tick(&mut page, t).1));
             }
             assert!(all.is_empty(), "paused {paused}: {all:?}");
@@ -4871,9 +4871,9 @@ mod scrub_ownership_tests {
     /// playing one), one request and nothing else; PAUSE does not take it.
     #[test]
     fn ok_or_play_commits_the_target_and_the_film_plays_on_from_it() {
-        use plx_ui::consts::{WCODE_PAUSE, WCODE_PLAY, WCODE_PLAYPAUSE};
+        use ott_ui::consts::{WCODE_PAUSE, WCODE_PLAY, WCODE_PLAYPAUSE};
         for paused in [false, true] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _f = Fixture::new(paused);
             playhead(50 * S);
             let pending = || {
@@ -4912,7 +4912,7 @@ mod scrub_ownership_tests {
     /// arm and the app's performer both call it. PAUSE (`Some(false)`) never takes the target.
     #[test]
     fn the_toggle_play_command_takes_a_pending_target_exactly_as_the_play_keys_do() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let pending = || {
@@ -4938,7 +4938,7 @@ mod scrub_ownership_tests {
     #[test]
     fn back_drops_a_pending_target_without_a_seek() {
         for paused in [false, true] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _f = Fixture::new(paused);
             playhead(50 * S);
             let mut page = page_on_the_bar();
@@ -4956,8 +4956,8 @@ mod scrub_ownership_tests {
     /// Skip offer raising the control row, the control row's own press, and a teardown.
     #[test]
     fn whatever_else_takes_the_page_cancels_the_target_and_never_commits_it() {
-        use plx_ui::consts::{SDLK_DOWN, SDLK_UP};
-        let _g = plx_base::testlock::serial();
+        use ott_ui::consts::{SDLK_DOWN, SDLK_UP};
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(false);
         playhead(50 * S);
         let pending = || {
@@ -4995,7 +4995,7 @@ mod scrub_ownership_tests {
         let mut page = pending();
         {
             let mut out = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             page.arm_control_row(&mut Effects::<TestHost>::new(&mut out, MachineId::Instance(INST), &mut present));
         }
         settled(&mut page, "the control row's press");
@@ -5010,7 +5010,7 @@ mod scrub_ownership_tests {
     #[test]
     fn a_drag_release_commits_a_playing_film_plays_on_and_a_paused_one_stays_paused() {
         for paused in [false, true] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _f = Fixture::new(paused);
             playhead(50 * S);
             let mut page = page_on_the_bar();
@@ -5027,7 +5027,7 @@ mod scrub_ownership_tests {
     /// restored"), and BACK during the drag cancels it.
     #[test]
     fn a_paused_drag_commits_and_stays_paused_and_back_cancels_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(true);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -5049,7 +5049,7 @@ mod scrub_ownership_tests {
     #[test]
     fn a_pending_target_survives_the_film_being_paused_or_resumed_another_way() {
         use std::sync::atomic::Ordering::Relaxed;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _f = Fixture::new(true);
         playhead(50 * S);
         let mut page = page_on_the_bar();
@@ -5057,10 +5057,10 @@ mod scrub_ownership_tests {
         key(&mut page, SDLK_RIGHT, Edge::Up, 1_020);
         tick(&mut page, 2_000);
         assert_eq!(page.scrub.ns, 60 * S);
-        plx_media::player::TX.paused.store(false, Relaxed);
+        ott_media::player::TX.paused.store(false, Relaxed);
         tick(&mut page, 2_100);
         assert_eq!(page.scrub.ns, 60 * S, "resumed: the target stays");
-        plx_media::player::TX.paused.store(true, Relaxed);
+        ott_media::player::TX.paused.store(true, Relaxed);
         tick(&mut page, 2_200);
         assert_eq!(page.scrub.ns, 60 * S, "paused again: the target stays");
         let (_, reqs) = key(&mut page, SDLK_RETURN, Edge::Down, 2_300);
@@ -5070,41 +5070,41 @@ mod scrub_ownership_tests {
 #[cfg(test)]
 mod repair_confirmation_tests {
     use super::*;
-    use plx_machine::machine::{Host, InputEvent, InputOwner, MachineId, PressId, Source, Tick};
+    use ott_machine::machine::{Host, InputEvent, InputOwner, MachineId, PressId, Source, Tick};
     struct TestHost;
     impl Host for TestHost {
-        type Arg = plx_ui::fixture::FixtureArg;
+        type Arg = ott_ui::fixture::FixtureArg;
         type Fx = AppFx;
         type Msg = crate::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = &'a plx_media::route::PlaybackSession;
-        type Init = plx_ui::fixture::FixtureArg;
+        type Views<'a> = &'a ott_media::route::PlaybackSession;
+        type Init = ott_ui::fixture::FixtureArg;
         type Memory = crate::registry::PageMemory;
     }
     impl PlayerLike for TestHost {
-        fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views }
+        fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views }
     }
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
     impl crate::registry::MetadataLike for TestHost {
-        fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+        fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
             test_store().view()
         }
     }
-    fn context(ps: &plx_media::route::PlaybackSession, elem: Option<u32>) -> Cx<'_, TestHost> {
-        let mut cx = Cx { views: ps, tick: Tick::default(), measure: &plx_ui::fixture::FixtureMeasure,
+    fn context(ps: &ott_media::route::PlaybackSession, elem: Option<u32>) -> Cx<'_, TestHost> {
+        let mut cx = Cx { views: ps, tick: Tick::default(), measure: &ott_ui::fixture::FixtureMeasure,
             focus: Default::default(), press: Default::default(), owner: InputOwner::Entry(EntryId(1)) };
         cx.focus.current = elem.map(|elem| FocusKey { entry: EntryId(1), elem });
         cx
     }
-    fn deliver(page: &mut PlayerScreen, ps: &plx_media::route::PlaybackSession, elem: Option<u32>, ev: ScreenEvent<TestHost>) -> Vec<PlayerReq> {
+    fn deliver(page: &mut PlayerScreen, ps: &ott_media::route::PlaybackSession, elem: Option<u32>, ev: ScreenEvent<TestHost>) -> Vec<PlayerReq> {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(&ev, &context(ps, elem), &mut Effects::new(&mut out, MachineId::Instance(InstanceId(1)), &mut present));
         for effect in &out {
             if let Fx::Deliver(MachineId::Instance(id), _) = &effect.fx {
@@ -5114,7 +5114,7 @@ mod repair_confirmation_tests {
         out.into_iter().filter_map(|e| match e.fx { Fx::App(AppFx::Player(req)) => Some(req), _ => None }).collect()
     }
     fn key_event(sym: u32, wcode: u32) -> ScreenEvent<TestHost> {
-        ScreenEvent::Input(InputEvent { kind: InputKind::Key { key: plx_machine::machine::Key::Other, sym, wcode, edge: Edge::Down, at_edge: false }, at: Tick::default(), source: Source::Sdl })
+        ScreenEvent::Input(InputEvent { kind: InputKind::Key { key: ott_machine::machine::Key::Other, sym, wcode, edge: Edge::Down, at_edge: false }, at: Tick::default(), source: Source::Sdl })
     }
     fn click_event(hit: Option<u32>) -> ScreenEvent<TestHost> {
         ScreenEvent::Input(InputEvent {
@@ -5123,52 +5123,52 @@ mod repair_confirmation_tests {
             source: Source::Sdl,
         })
     }
-    fn blocked() -> plx_media::route::PlaybackSession {
-        let mut ps = plx_media::route::PlaybackSession::IDLE;
+    fn blocked() -> ott_media::route::PlaybackSession {
+        let mut ps = ott_media::route::PlaybackSession::IDLE;
         ps.jail_load_blocked = true;
         ps
     }
     #[test]
     #[cfg(feature = "devtriggers")]
     fn jail_fixture_keeps_permission_refusal_without_offering_repair() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // The `failtest` trigger is armed in a PRIVATE trigger root, never in the shared runtime
         // root: that is the bare `/tmp` on a host test run, and another process's player tests
         // read `plxnative-failtest` there (`player_hud::busy`), so arming it for the length of this
         // test turned their click on the picture into a click on a failed playback.
-        plx_base::devtrig::with_private_triggers(|| {
-            let path = plx_base::devtrig::path("failtest");
+        ott_base::devtrig::with_private_triggers(|| {
+            let path = ott_base::devtrig::path("failtest");
             std::fs::write(&path, "jail").unwrap();
-            let mut ps = plx_media::route::PlaybackSession::IDLE;
-            plx_media::route::reset_player_control_for_test(&ps);
-            let hardware_verdict = plx_platform::tv::sandbox::blocks_native_video();
-            plx_media::player::failure_fixture(&mut ps);
+            let mut ps = ott_media::route::PlaybackSession::IDLE;
+            ott_media::route::reset_player_control_for_test(&ps);
+            let hardware_verdict = ott_platform::tv::sandbox::blocks_native_video();
+            ott_media::player::failure_fixture(&mut ps);
             let mut page = PlayerScreen::new(EntryId(1));
-            assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[plx_media::player::FailureAction::Back]);
+            assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[ott_media::player::FailureAction::Back]);
             assert_eq!(deliver(&mut page, &ps, None, key_event(0, consts::WCODE_BACK)), vec![PlayerReq::Exit]);
             assert!(!page.repair_alert.is_open(), "a permission refusal must not offer device modification");
             assert!(deliver(&mut page, &ps, Some(REPAIR_CANCEL), ScreenEvent::Tick(Tick { ms: 16, dt_us: 16_000 })).is_empty());
             assert!(!page.repair_alert.is_open(), "Tick must not resurrect the removed repair action");
-            assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[plx_media::player::FailureAction::Back]);
+            assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[ott_media::player::FailureAction::Back]);
             assert!(ps.jail_load_blocked);
-            assert_eq!(plx_platform::tv::sandbox::blocks_native_video(), hardware_verdict, "the fixture must not alter the cached hardware verdict");
+            assert_eq!(ott_platform::tv::sandbox::blocks_native_video(), hardware_verdict, "the fixture must not alter the cached hardware verdict");
             ps.jail_load_blocked = false;
             deliver(&mut page, &ps, None, ScreenEvent::Tick(Tick { ms: 32, dt_us: 16_000 }));
             assert!(!page.repair_alert.is_open(), "retiring the refusal must not open a confirmation");
             std::fs::write(&path, "tv").unwrap();
-            plx_media::player::failure_fixture(&mut ps);
+            ott_media::player::failure_fixture(&mut ps);
             assert!(!ps.jail_load_blocked, "other failure fixtures must not claim a jail refusal");
         });
     }
 
     #[test]
     fn permission_refusal_offers_only_exit_for_keyboard_and_pointer() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = blocked();
-        plx_media::route::reset_player_control_for_test(&ps);
+        ott_media::route::reset_player_control_for_test(&ps);
         let mut page = PlayerScreen::new(EntryId(1));
         page.busy = player_hud::busy(&ps);
-        assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[plx_media::player::FailureAction::Back]);
+        assert_eq!(player_hud::FailureReadout::now(&ps).actions(), &[ott_media::player::FailureAction::Back]);
         assert!(!page.group_drawn(GROUP_FAILURE, true), "a text notice owns no focus group");
         assert!(!page.group_drawn(GROUP_REPAIR, true));
         assert_eq!(deliver(&mut page, &ps, None, key_event(0, consts::WCODE_BACK)), vec![PlayerReq::Exit]);
@@ -5178,9 +5178,9 @@ mod repair_confirmation_tests {
     }
     #[test]
     fn stale_repair_controls_cannot_modify_device_or_block_exit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let ps = blocked();
-        plx_media::route::reset_player_control_for_test(&ps);
+        ott_media::route::reset_player_control_for_test(&ps);
         let mut page = PlayerScreen::new(EntryId(1));
         for elem in [REPAIR_CANCEL, REPAIR_CONFIRM] {
             assert!(deliver(&mut page, &ps, Some(elem), ScreenEvent::PressCommit(PressId(1))).is_empty());
@@ -5197,11 +5197,11 @@ mod repair_confirmation_tests {
     /// `player` may not name `screens`. The attempt is the `Player` machine's, not the screen's.
     #[test]
     fn repair_survives_screen_and_session_recreation_and_rejects_stale_completions() {
-        use plx_platform::tv::sandbox::{Failure, State};
-        let mut player = plx_media::player::machine::Player::new();
+        use ott_platform::tv::sandbox::{Failure, State};
+        let mut player = ott_media::player::machine::Player::new();
         let token = player.repair.begin(true).unwrap();
         assert!(!player.repair.complete(token + 1, Ok(())));
-        player.session = plx_media::route::PlaybackSession::IDLE;
+        player.session = ott_media::route::PlaybackSession::IDLE;
         let _replacement = PlayerScreen::new(EntryId(9));
         assert_eq!(player.repair.state(), State::Running);
         assert_eq!(player.repair.begin(true), None);
@@ -5212,12 +5212,12 @@ mod repair_confirmation_tests {
     }
     #[test]
     fn accepted_attempt_hides_forward_action_after_screen_recreation() {
-        let _g = plx_base::testlock::serial();
-        for state in [plx_platform::tv::sandbox::State::Running, plx_platform::tv::sandbox::State::Repaired, plx_platform::tv::sandbox::State::Failed(plx_platform::tv::sandbox::Failure::Timeout)] {
+        let _g = ott_base::testlock::serial();
+        for state in [ott_platform::tv::sandbox::State::Running, ott_platform::tv::sandbox::State::Repaired, ott_platform::tv::sandbox::State::Failed(ott_platform::tv::sandbox::Failure::Timeout)] {
             let mut ps = blocked(); ps.repair_status = state;
-            plx_media::route::reset_player_control_for_test(&ps);
-            let row = plx_appkit::player_hud::FailureReadout::now(&ps).actions().to_vec();
-            assert!(!row.contains(&plx_media::player::FailureAction::Repair), "{state:?}: {row:?}");
+            ott_media::route::reset_player_control_for_test(&ps);
+            let row = ott_appkit::player_hud::FailureReadout::now(&ps).actions().to_vec();
+            assert!(!row.contains(&ott_media::player::FailureAction::Repair), "{state:?}: {row:?}");
             let mut page = PlayerScreen::new(EntryId(1));
             // OK performs the row's first control, which is no longer the repair question: with
             // Repair gone the row is only Back
@@ -5231,8 +5231,8 @@ mod repair_confirmation_tests {
 mod reminder_tests {
     use super::*;
     use crate::player::overlay_tests::TestHost;
-    use plx_data::ott::reminders::{Book, Context, Document, Fx as ReminderFx, PromptToken};
-    use plx_machine::machine::MachineId;
+    use ott_data::ott::reminders::{Book, Context, Document, Fx as ReminderFx, PromptToken};
+    use ott_machine::machine::MachineId;
 
     fn prompt() -> (ReminderFx, PromptToken) {
         let document = Document::parse(br#"{"version":1,"records":[{"key":{"source_id":"source","channel_id":"channel","programme_id":"programme","start_s":200},"end_s":800,"title":"Programme"}]}"#).unwrap();
@@ -5245,12 +5245,12 @@ mod reminder_tests {
 
     #[test]
     fn reminder_answer_emits_current_token_once_and_never_repairs_sandbox() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (effect, token) = prompt();
         let mut page = PlayerScreen::new(EntryId(1));
         assert!(page.reminder_effect(effect, 10));
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::<TestHost>::new(&mut out, MachineId::Instance(InstanceId(7)), &mut present);
         page.repair_answer(true, &mut fx);
         page.repair_answer(true, &mut fx);
@@ -5267,7 +5267,7 @@ mod reminder_tests {
 
     #[test]
     fn lead_card_keeps_footer_focus_and_sandbox_confirmation_untouched() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (effect, _) = prompt();
         let ReminderFx::PromptSwitch { record, .. } = effect else { unreachable!() };
         let mut page = PlayerScreen::new(EntryId(1));
@@ -5283,7 +5283,7 @@ mod reminder_tests {
 
     #[test]
     fn close_effect_and_teardown_remove_only_the_current_reminder() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (effect, token) = prompt();
         let mut page = PlayerScreen::new(EntryId(1));
         page.reminder_effect(effect, 100);
@@ -5299,7 +5299,7 @@ mod reminder_tests {
 
     #[test]
     fn an_existing_sandbox_dialog_cannot_be_replaced_by_a_programme() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (effect, _) = prompt();
         let mut page = PlayerScreen::new(EntryId(1));
         page.repair_alert.open(c"Existing repair");
@@ -5311,22 +5311,22 @@ mod reminder_tests {
 
     #[test]
     fn clearing_an_absent_volume_notice_does_not_invalidate_repeatedly() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(EntryId(1));
-        plx_machine::idle::take_local_damage();
+        ott_machine::idle::take_local_damage();
         for _ in 0..3 { page.clear_volume_notice(); }
-        assert_eq!(plx_machine::idle::take_local_damage(), 0);
-        assert!(page.volume_notice(plx_media::player::volume::DesiredVolume::DEFAULT, 100));
+        assert_eq!(ott_machine::idle::take_local_damage(), 0);
+        assert!(page.volume_notice(ott_media::player::volume::DesiredVolume::DEFAULT, 100));
         page.clear_volume_notice();
-        assert!(plx_machine::idle::take_local_damage() > 0);
+        assert!(ott_machine::idle::take_local_damage() > 0);
         for _ in 0..3 { page.clear_volume_notice(); }
-        assert_eq!(plx_machine::idle::take_local_damage(), 0);
+        assert_eq!(ott_machine::idle::take_local_damage(), 0);
     }
 
     #[test]
     fn volume_notice_yields_to_reminders_favorites_and_confirmations() {
-        let _guard = plx_base::testlock::serial();
-        let volume = plx_media::player::volume::DesiredVolume::DEFAULT;
+        let _guard = ott_base::testlock::serial();
+        let volume = ott_media::player::volume::DesiredVolume::DEFAULT;
         let mut page = PlayerScreen::new(EntryId(1));
         assert!(page.volume_notice(volume, 10));
         assert!(page.favorite_notice("Added to Favorites", 20));
@@ -5356,7 +5356,7 @@ mod reminder_tests {
 
     #[test]
     fn favorite_notice_does_not_open_or_extend_the_transport_footer() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(EntryId(1));
         let before = (page.hud.until, page.hud.nav.focus, page.hud.nav.btn);
         assert!(page.favorite_notice("Added to Favorites", 100));
@@ -5369,7 +5369,7 @@ mod reminder_tests {
 
     #[test]
     fn favorite_notice_cannot_replace_an_existing_confirmation() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut page = PlayerScreen::new(EntryId(1));
         page.repair_alert.open(c"Existing repair");
         assert!(!page.favorite_notice("Removed from Favorites", 100));
@@ -5383,42 +5383,42 @@ mod reminder_tests {
 #[cfg(test)]
 mod classic_geometry_stop_tests {
     use super::*;
-    use plx_machine::machine::{Host, FontScale, TypographyMeasure, UiMode, InputOwner};
+    use ott_machine::machine::{Host, FontScale, TypographyMeasure, UiMode, InputOwner};
     struct ModeHost;
     impl Host for ModeHost {
-        type Arg = plx_ui::fixture::FixtureArg;
+        type Arg = ott_ui::fixture::FixtureArg;
         type Fx = crate::registry::AppFx;
         type Msg = crate::registry::AppMsg;
         type Elem = u32;
-        type Views<'a> = (UiMode, &'a plx_media::route::PlaybackSession, plx_data::metadata::MetadataView<'a>);
-        type Init = plx_ui::fixture::FixtureArg;
+        type Views<'a> = (UiMode, &'a ott_media::route::PlaybackSession, ott_data::metadata::MetadataView<'a>);
+        type Init = ott_ui::fixture::FixtureArg;
         type Memory = crate::registry::PageMemory;
         fn ui_mode(views: &Self::Views<'_>) -> UiMode { views.0 }
     }
     impl PlayerLike for ModeHost {
-        fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.1 }
+        fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.1 }
     }
     impl crate::registry::MetadataLike for ModeHost {
-        fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.2 }
+        fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.2 }
     }
     #[test]
     fn volume_notice_keeps_classic_and_modern_pointer_and_focus_stops() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         for mode in [UiMode::Classic, UiMode::Modern] {
-            let cx = Cx::<ModeHost> { views: (mode, plx_media::route::idle_session_for_test(), store.view()),
-                tick: Default::default(), measure: &plx_ui::fixture::FixtureMeasure,
+            let cx = Cx::<ModeHost> { views: (mode, ott_media::route::idle_session_for_test(), store.view()),
+                tick: Default::default(), measure: &ott_ui::fixture::FixtureMeasure,
                 press: Default::default(), focus: Default::default(), owner: InputOwner::Entry(EntryId(1)) };
             let mut page = PlayerScreen::new(EntryId(1));
-            let mut before = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let mut before = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut before, false);
             assert!(before.into_stops().is_empty());
             let mut groups_before = Vec::new();
             page.groups(&cx, &mut groups_before);
-            let modal_before = plx_ui::popover::any_open();
-            assert!(page.volume_notice(plx_media::player::volume::DesiredVolume::DEFAULT, 100));
-            assert_eq!(plx_ui::popover::any_open(), modal_before, "notice is not an input owner");
-            let mut after = DrawFrame::new(&cx, plx_ui::Painter::root());
+            let modal_before = ott_ui::popover::any_open();
+            assert!(page.volume_notice(ott_media::player::volume::DesiredVolume::DEFAULT, 100));
+            assert_eq!(ott_ui::popover::any_open(), modal_before, "notice is not an input owner");
+            let mut after = DrawFrame::new(&cx, ott_ui::Painter::root());
             page.record_stops(&mut after, false);
             assert!(after.into_stops().is_empty(), "notice cannot add pointer targets");
             let mut groups_after = Vec::new();
@@ -5431,24 +5431,24 @@ mod classic_geometry_stop_tests {
 
     #[test]
     fn classic_pointer_stops_and_focus_use_the_reported_shifted_geometry() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         for scale in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             for mode in [UiMode::Classic, UiMode::Modern] {
-                let cx = Cx::<ModeHost> { views: (mode, plx_media::route::idle_session_for_test(), store.view()),
+                let cx = Cx::<ModeHost> { views: (mode, ott_media::route::idle_session_for_test(), store.view()),
                     tick: Default::default(), measure: &measure, press: Default::default(),
                     focus: Default::default(), owner: InputOwner::Entry(EntryId(1)) };
                 let mut page = PlayerScreen::new(EntryId(1)); page.transport = true;
                 if mode == UiMode::Modern { page.model.duration_ns = 120_000_000_000; }
                 let geometry = page.hud_geometry(&cx);
                 // Text prewarming deliberately does not publish pointer stops.
-                let mut prewarm = DrawFrame::new(&cx, plx_ui::Painter::recording());
+                let mut prewarm = DrawFrame::new(&cx, ott_ui::Painter::recording());
                 page.record_stops(&mut prewarm, true);
                 assert!(prewarm.into_stops().is_empty());
                 // Exercise the same visible-pass stop registration as the hit map.
-                let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+                let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
                 page.record_stops(&mut frame, true);
                 let stops = frame.into_stops();
                 let scrub = stops.iter().find(|stop| stop.key.elem == player_hud::ELEM_SCRUB).unwrap();
@@ -5465,27 +5465,27 @@ mod classic_geometry_stop_tests {
     }
     #[test]
     fn live_dvr_first_click_uses_painted_decoder_domain_and_readonly_guide_cannot_seek() {
-        use plx_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttNowNext, OttGuideProgramme};
-        use plx_machine::machine::{Effects, MachineId};
+        use ott_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttNowNext, OttGuideProgramme};
+        use ott_machine::machine::{Effects, MachineId};
         use std::sync::atomic::Ordering::Relaxed;
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         struct RestorePlayerState { duration_ns: i64, hud_until: u32, scrub_ns: i64 }
         impl Drop for RestorePlayerState {
             fn drop(&mut self) {
-                plx_media::player::SHARED.duration_ns.store(self.duration_ns, Relaxed);
-                plx_media::player::TX.hud_until.store(self.hud_until, Relaxed);
-                plx_media::player::TX.scrub_ns.store(self.scrub_ns, Relaxed);
+                ott_media::player::SHARED.duration_ns.store(self.duration_ns, Relaxed);
+                ott_media::player::TX.hud_until.store(self.hud_until, Relaxed);
+                ott_media::player::TX.scrub_ns.store(self.scrub_ns, Relaxed);
             }
         }
         let _restore = RestorePlayerState {
-            duration_ns: plx_media::player::duration_ns(),
-            hud_until: plx_media::player::TX.hud_until.load(Relaxed),
-            scrub_ns: plx_media::player::TX.scrub_ns.load(Relaxed),
+            duration_ns: ott_media::player::duration_ns(),
+            hud_until: ott_media::player::TX.hud_until.load(Relaxed),
+            scrub_ns: ott_media::player::TX.scrub_ns.load(Relaxed),
         };
         const DECODER: i64 = 120_000_000_000;
-        plx_media::player::SHARED.duration_ns.store(DECODER, Relaxed);
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
-        store.run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(NowPlaying {
+        ott_media::player::SHARED.duration_ns.store(DECODER, Relaxed);
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
+        store.run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(NowPlaying {
             ott: Some(OttNowPlaying { archive: None, collection_label: "Channel A".into(), confirmed_start_unix_ms: None,
                 next: None, art: None, live: Some(OttLivePlaying { channel_title: "Channel A".into(), ordinal: Some(7),
                     guide: Some(OttNowNext { now_s: 150, current: Some(OttGuideProgramme { title: "One hour programme".into(),
@@ -5494,21 +5494,21 @@ mod classic_geometry_stop_tests {
             season: 0, index: 0, summary: String::new(), year: 0, dur_ms: 0,
             rating: String::new(), thumb: String::new(), detail_rk: String::new(),
         })));
-        let measure = plx_ui::fixture::FixtureMeasure;
-        let cx = Cx::<ModeHost> { views: (UiMode::Classic, plx_media::route::idle_session_for_test(), store.view()),
+        let measure = ott_ui::fixture::FixtureMeasure;
+        let cx = Cx::<ModeHost> { views: (UiMode::Classic, ott_media::route::idle_session_for_test(), store.view()),
             tick: Default::default(), measure: &measure, press: Default::default(), focus: Default::default(),
             owner: InputOwner::Entry(EntryId(1)) };
         let mut page = PlayerScreen::new(EntryId(1)); page.transport = true;
         page.model.duration_ns = DECODER; page.model.playpos_ns = DECODER / 4; page.model.wall_now_s = Some(150);
         let geometry = page.hud_geometry(&cx);
-        let commands = plx_ui::draw_census::capture(|| plx_ui::record_walk(||
+        let commands = ott_ui::draw_census::capture(|| ott_ui::record_walk(||
             page.draw_hud_in_mode(cx.views.1, 1_000, &measure, store.view(), UiMode::Classic)));
         assert!(commands.iter().any(|(_, rect)| (rect.x - geometry.playbar.x).abs() < 0.01
             && (rect.y - geometry.playbar.y).abs() < 0.01
             && (rect.w - geometry.playbar.w * 0.25).abs() < 0.01
             && (rect.h - geometry.playbar.h).abs() < 0.01), "paint must use 30/120 decoder domain, not 50/3600 guide domain");
         assert_eq!(page.pointer_seek_duration(&cx), DECODER);
-        let mut out = Vec::new(); let mut present = plx_machine::present::Present::new();
+        let mut out = Vec::new(); let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::<ModeHost>::new(&mut out, MachineId::Instance(InstanceId(1)), &mut present);
         page.handle_click(&cx, Some(player_hud::ELEM_SCRUB), geometry.playbar.cx(), 1_000, &mut fx);
         assert!(page.scrub.drag); assert_eq!(page.scrub.ns, DECODER / 2);
@@ -5516,23 +5516,23 @@ mod classic_geometry_stop_tests {
         page.publish();
         page.model.duration_ns = 0; page.model.scrub_ns = -1;
         assert!(!page.scrub.is_live());
-        assert_eq!(plx_media::player::TX.scrub_ns.load(Relaxed), -1);
+        assert_eq!(ott_media::player::TX.scrub_ns.load(Relaxed), -1);
         assert_eq!(page.pointer_seek_duration(&cx), 0);
         page.handle_click(&cx, Some(player_hud::ELEM_SCRUB), geometry.playbar.cx(), 1_000, &mut fx);
         assert!(!page.scrub.drag, "stale seek hit cannot turn the read-only guide into a seek");
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording()); page.record_stops(&mut frame, true);
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording()); page.record_stops(&mut frame, true);
         assert!(!frame.into_stops().iter().any(|stop| stop.key.elem == player_hud::ELEM_SCRUB));
     }
 
     #[test]
     fn modern_focused_caption_keeps_pointer_and_focus_on_the_same_visible_rail() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         for scale in [100, 150, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             for active in [player_hud::BTN_SUBTITLES, player_hud::BTN_AUDIO, player_hud::BTN_MORE] {
-                let cx = Cx::<ModeHost> { views: (UiMode::Modern, plx_media::route::idle_session_for_test(), store.view()),
+                let cx = Cx::<ModeHost> { views: (UiMode::Modern, ott_media::route::idle_session_for_test(), store.view()),
                     tick: Default::default(), measure: &measure, press: Default::default(),
                     focus: Default::default(), owner: InputOwner::Entry(EntryId(1)) };
                 let mut page = PlayerScreen::new(EntryId(1)); page.transport = true;
@@ -5546,7 +5546,7 @@ mod classic_geometry_stop_tests {
                 let placed = Focusable::<ModeHost>::place(&page, &key, &cx, At::Drawn).unwrap();
                 assert_eq!(placed.rect, focused);
                 assert_eq!(placed.clip, geometry.row);
-                let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+                let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
                 page.record_stops(&mut frame, true);
                 let stops = frame.into_stops();
                 let stop = stops.iter().find(|stop| stop.key.elem == key).unwrap();
@@ -5566,8 +5566,8 @@ mod classic_geometry_stop_tests {
 
     #[test]
     fn modern_live_boundary_invalidates_only_its_visible_information_band() {
-        use plx_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttNowNext, OttGuideProgramme};
-        let _guard = plx_base::testlock::serial();
+        use ott_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttNowNext, OttGuideProgramme};
+        let _guard = ott_base::testlock::serial();
         let playing = NowPlaying {
             ott: Some(OttNowPlaying { live: Some(OttLivePlaying { channel_title: "Fixture channel".into(), ordinal: None,
                 guide: Some(OttNowNext { now_s: 100,
@@ -5578,7 +5578,7 @@ mod classic_geometry_stop_tests {
             season: 0, index: 0, summary: String::new(), year: 0, dur_ms: 0,
             rating: String::new(), thumb: String::new(), detail_rk: String::new(),
         };
-        let ps = plx_media::route::idle_session_for_test();
+        let ps = ott_media::route::idle_session_for_test();
         let mut page = PlayerScreen::new(EntryId(1));
         page.transport = true; page.hud.until = 10_000; page.hud.dismissed = false; page.model.paused = true;
         page.model.wall_now_s = Some(100);
@@ -5596,20 +5596,20 @@ mod classic_geometry_stop_tests {
 
     #[test]
     fn modern_unknown_duration_has_no_invisible_seek_hit_target() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
-        let measure = plx_ui::fixture::FixtureMeasure;
-        let cx = Cx::<ModeHost> { views: (UiMode::Modern, plx_media::route::idle_session_for_test(), store.view()),
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
+        let measure = ott_ui::fixture::FixtureMeasure;
+        let cx = Cx::<ModeHost> { views: (UiMode::Modern, ott_media::route::idle_session_for_test(), store.view()),
             tick: Default::default(), measure: &measure, press: Default::default(),
             focus: Default::default(), owner: InputOwner::Entry(EntryId(1)) };
         let mut page = PlayerScreen::new(EntryId(1)); page.transport = true;
         page.model.duration_ns = 0;
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut frame, true);
         assert!(!frame.into_stops().iter().any(|stop| stop.key.elem == player_hud::ELEM_SCRUB));
         assert_eq!(page.pointer_seek_duration(&cx), 0);
         page.model.duration_ns = 120_000_000_000;
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut frame, true);
         assert!(frame.into_stops().iter().any(|stop| stop.key.elem == player_hud::ELEM_SCRUB));
         assert_eq!(page.pointer_seek_duration(&cx), page.model.duration_ns);
@@ -5630,9 +5630,9 @@ mod compact_failure_notice_tests {
     use super::*;
     #[test]
     fn compact_failure_auto_hides_and_new_attempt_or_input_redisplays_it() {
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
-        screen.busy = player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Failed, c"Playback failed");
-        let first = Some((None, plx_media::player::FailureKind::MediaSource));
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
+        screen.busy = player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Failed, c"Playback failed");
+        let first = Some((None, ott_media::player::FailureKind::MediaSource));
         screen.settle_failure_banner(u32::MAX - 2_000, first.clone());
         assert!(screen.failure_banner_visible());
         screen.settle_failure_banner(2_998, first.clone());
@@ -5643,22 +5643,22 @@ mod compact_failure_notice_tests {
         assert!(screen.failure_banner_visible());
         screen.settle_failure_banner(8_000, first);
         assert!(!screen.failure_banner_visible());
-        screen.settle_failure_banner(8_001, Some((None, plx_media::player::FailureKind::TvPipeline)));
+        screen.settle_failure_banner(8_001, Some((None, ott_media::player::FailureKind::TvPipeline)));
         assert!(screen.failure_banner_visible(), "a different failure is a new notice even without an idle frame");
         assert!(!player_hud::readout_owns_frame(screen.busy));
     }
     #[test]
     fn transient_error_never_registers_buttons_or_retains_failure_focus_after_hide() {
         use crate::player::overlay_tests::TestHost;
-        use plx_ui::screen::{At, Focusable};
-        let mut screen = PlayerScreen::new(plx_machine::machine::EntryId(1));
-        screen.busy = player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Failed, c"Playback failed");
-        let attempt = Some((None, plx_media::player::FailureKind::MediaSource));
+        use ott_ui::screen::{At, Focusable};
+        let mut screen = PlayerScreen::new(ott_machine::machine::EntryId(1));
+        screen.busy = player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Failed, c"Playback failed");
+        let attempt = Some((None, ott_media::player::FailureKind::MediaSource));
         screen.settle_failure_banner(1_000, attempt.clone());
         assert!(screen.failure_banner_visible());
-        let _lock = plx_base::testlock::serial();
-        let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &plx_ui::fixture::FixtureMeasure,
-            focus: Default::default(), press: Default::default(), owner: plx_machine::machine::InputOwner::Entry(screen.entry) };
+        let _lock = ott_base::testlock::serial();
+        let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &ott_ui::fixture::FixtureMeasure,
+            focus: Default::default(), press: Default::default(), owner: ott_machine::machine::InputOwner::Entry(screen.entry) };
         for key in player_hud::ELEM_FAILURE_BASE..player_hud::ELEM_FAILURE_END {
             assert!(Focusable::<TestHost>::group_of(&screen, &key, &cx).is_none());
             assert!(Focusable::<TestHost>::place(&screen, &key, &cx, At::Drawn).is_none());

@@ -46,7 +46,7 @@
 //! the plan is about 958 KiB (`ui/frame/render_set.rs`). 958 / 64 is 14.96, so the ceiling is 14
 //! admitted Loads, under the ratio rather than on it. Do not quote 14 as a television result.
 
-use plx_plex::plex::ServerId;
+use ott_plex::plex::ServerId;
 
 /// Admitted Loads per process, from the source arithmetic above. Not a device measurement.
 pub const CYCLE_BUDGET: u32 = 14;
@@ -443,7 +443,7 @@ pub fn defer_media_join(loading: bool, thread_finished: bool) -> bool {
     loading && !thread_finished
 }
 
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// `/tmp/plxnative-nopreview` — disable background trailer autoplay. Latched: `enabled()`
     /// runs on `preview_tick`'s every-frame path (via `blocked`) while the detail hero holds
     /// focus, and a `devtrig::flag` read is a `stat(2)` syscall per call.
@@ -1095,10 +1095,10 @@ mod tests {
     #[test]
     #[cfg(feature = "hostsim")]
     fn seek_refuses_and_touches_no_user_seek_bookkeeping_with_no_live_preview() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         assert!(!pa.is_live(), "test requires an empty native-session slot");
         let before = crate::player::TX.seek_reqs.load(std::sync::atomic::Ordering::Relaxed);
@@ -1176,7 +1176,7 @@ mod tests {
 
     #[test]
     fn a_relay_link_is_not_a_direct_play() {
-        let policy = plx_plex::plex::link_policy(Some(plx_plex::plex::probe::Location::Relay));
+        let policy = ott_plex::plex::link_policy(Some(ott_plex::plex::probe::Location::Relay));
         assert!(!accepts_direct_play(policy.direct_play, true, false));
         assert!(accepts_direct_play(true, true, false));
         assert!(!accepts_direct_play(true, true, true));

@@ -19,17 +19,17 @@ fn search_is_advertised_only_by_the_projected_runtime_capability() {
     // Stable interned keys reserve identities; only the current capability advertises actions.
     let search = screen.keys["nav:search"];
     assert!(screen.form.index_of_key(RowKey(search)).is_none());
-    assert!(!screen.header(&plx_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
+    assert!(!screen.header(&ott_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
     assert!(effects(|fx| screen.activate(search, false, fx)).is_empty());
     screen.install(searchable(1, ""));
     assert_eq!(screen.keys["nav:search"], search);
-    assert!(screen.header(&plx_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
+    assert!(screen.header(&ott_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
     let changes = effects(|fx| screen.activate(search, false, fx));
     assert!(changes.iter().any(|x| matches!(&x.fx,
         Fx::App(AppFx::Ott(OttOut::Action { action: OttAction::BeginSearch, .. })))));
     screen.install(snapshot(2, &["first"]));
     assert!(screen.form.index_of_key(RowKey(search)).is_none());
-    assert!(!screen.header(&plx_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
+    assert!(!screen.header(&ott_ui::fixture::FixtureMeasure).unwrap().stops.iter().any(|(key, _)| *key == search));
     assert!(effects(|fx| screen.activate(search, false, fx)).is_empty());
 }
 
@@ -125,8 +125,8 @@ fn replacing_search_with_setting_cancels_the_search_protocol_only() {
 fn search_labels_fit_every_shipped_language() {
     let mut failures = Vec::new();
     let width = RouteLayout::screen().sectioned_table().w;
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for favorites in [false, true] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             let mut view = (*searchable(1, "")).clone();
@@ -174,9 +174,9 @@ fn clear_search_is_a_typed_action_and_disappears_after_clearing() {
 
 #[test]
 fn search_caption_and_navigation_detail_preserve_the_exact_scope_in_every_locale() {
-    let _serial = plx_base::testlock::serial();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    let _serial = ott_base::testlock::serial();
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for favorites in [false, true] {
             let scope = if favorites { msg::ott_favorites() } else { "My folder · Drama" };
             let search = OttSearch { query: "needle".into(), scope: scope.into() };
@@ -198,14 +198,14 @@ fn search_caption_and_navigation_detail_preserve_the_exact_scope_in_every_locale
                 key: String::new(), title: if favorites { String::new() } else { scope.into() }, value: String::new(),
                 secret: false, limit: 256,
             }))));
-            assert_eq!(screen.view(&plx_ui::fixture::FixtureMeasure).header.title, expected);
+            assert_eq!(screen.view(&ott_ui::fixture::FixtureMeasure).header.title, expected);
         }
     }
 }
 
 #[test]
 fn search_label_origin_tracks_application_copy_and_user_scope() {
-    use plx_ui::table::Origin;
+    use ott_ui::table::Origin;
     for (page, scope, origin) in [
         ("favorites:owner", "Favorites", Origin::App),
         ("channels:owner", "", Origin::App),
@@ -226,29 +226,29 @@ impl Host for SearchReturnHost {
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
-    type Views<'a> = plx_machine::machine::UiMode;
+    type Views<'a> = ott_machine::machine::UiMode;
     type Init = crate::registry::AppArg;
     type Memory = PageMemory;
-    fn ui_mode(mode: &plx_machine::machine::UiMode) -> plx_machine::machine::UiMode { *mode }
+    fn ui_mode(mode: &ott_machine::machine::UiMode) -> ott_machine::machine::UiMode { *mode }
 }
-fn return_step(screen: &mut OttScreen, mode: plx_machine::machine::UiMode,
+fn return_step(screen: &mut OttScreen, mode: ott_machine::machine::UiMode,
     event: ScreenEvent<SearchReturnHost>) -> Vec<OttAction> {
     let mut cx = Cx::<SearchReturnHost> { views: mode, tick: Default::default(),
-        measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     // A snapshot may precede reconciliation of the old Actions/header focus.
     cx.focus.current = screen.keys.get("nav:search").map(|elem| FocusKey { entry: EntryId(1), elem: *elem });
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     screen.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
-    assert_eq!(screen.classic_mode, mode == plx_machine::machine::UiMode::Classic);
+    assert_eq!(screen.classic_mode, mode == ott_machine::machine::UiMode::Classic);
     output.into_iter().filter_map(|event| match event.fx {
         Fx::App(AppFx::Ott(OttOut::Action { action, .. })) => Some(action), _ => None,
     }).collect()
 }
 fn return_key(key: Key, edge: Edge) -> ScreenEvent<SearchReturnHost> {
-    ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(),
-        source: plx_machine::machine::Source::RemoteFifo,
+    ScreenEvent::Input(ott_machine::machine::InputEvent { at: Default::default(),
+        source: ott_machine::machine::Source::RemoteFifo,
         kind: InputKind::Key { key, sym: 0, wcode: 0, edge, at_edge: false } })
 }
 fn return_view(page: &str, revision: u64, query: &str, ids: &[&str]) -> Arc<OttView> {
@@ -260,7 +260,7 @@ fn return_view(page: &str, revision: u64, query: &str, ids: &[&str]) -> Arc<OttV
     Arc::new(view)
 }
 fn return_editor(screen: &mut OttScreen, session: u64) {
-    return_step(screen, plx_machine::machine::UiMode::Classic,
+    return_step(screen, ott_machine::machine::UiMode::Classic,
         ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
             session, kind: OttEditorKind::Search, text_policy: OttTextPolicy::Predictive,
             key: String::new(), title: "Fixture category".into(), value: "needle".into(),
@@ -268,7 +268,7 @@ fn return_editor(screen: &mut OttScreen, session: u64) {
         }))));
 }
 fn return_submit(screen: &mut OttScreen, page: &str, revision: u64, session: u64) {
-    let mode = plx_machine::machine::UiMode::Classic;
+    let mode = ott_machine::machine::UiMode::Classic;
     let save = screen.keys["edit:save"];
     assert!(matches!(return_step(screen, mode, ScreenEvent::Activate(save)).as_slice(),
         [OttAction::SubmitSearch { session: actual, .. }] if *actual == session));
@@ -279,7 +279,7 @@ fn return_submit(screen: &mut OttScreen, page: &str, revision: u64, session: u64
     assert!(screen.editor.is_none());
 }
 fn return_results(page: &str) -> OttScreen {
-    let mode = plx_machine::machine::UiMode::Classic;
+    let mode = ott_machine::machine::UiMode::Classic;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     // Simulate Actions -> admitted catalogue publication -> Search editor. The
     // old header focus in return_step must not become the return destination.
@@ -301,8 +301,8 @@ fn return_results(page: &str) -> OttScreen {
 
 #[test]
 fn classic_search_back_waits_for_clear_and_restores_stable_origin_after_reorder() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     for page in ["channels:category-a", "favorites:mixed"] {
         let mut screen = return_results(page);
         assert_eq!(return_step(&mut screen, mode, return_key(Key::Back, Edge::Down)), [OttAction::ClearSearch]);
@@ -325,8 +325,8 @@ fn classic_search_back_waits_for_clear_and_restores_stable_origin_after_reorder(
 
 #[test]
 fn classic_search_requery_cancel_and_failed_submit_keep_first_origin() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     for cancel in [false, true] {
         let page = "channels:category-a";
         let mut screen = return_results(page);
@@ -358,8 +358,8 @@ fn classic_search_requery_cancel_and_failed_submit_keep_first_origin() {
 
 #[test]
 fn classic_search_back_respects_inner_surfaces_and_direct_clear_keeps_current_focus() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     let page = "channels:category-a";
     let mut screen = return_results(page);
     let details = screen.keys["nav:description"];
@@ -380,8 +380,8 @@ fn classic_search_back_respects_inner_surfaces_and_direct_clear_keeps_current_fo
 
 #[test]
 fn classic_search_back_drops_missing_origin_and_pending_restore_after_user_input() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     let page = "channels:category-a";
     for moved in [false, true] {
         let mut screen = return_results(page);
@@ -389,7 +389,7 @@ fn classic_search_back_drops_missing_origin_and_pending_restore_after_user_input
         if moved {
             let last = screen.keys["item:last"];
             return_step(&mut screen, mode, ScreenEvent::FocusMoved { from: None,
-                to: FocusKey { entry: EntryId(1), elem: last }, by: plx_ui::screen::By::Dir });
+                to: FocusKey { entry: EntryId(1), elem: last }, by: ott_ui::screen::By::Dir });
         }
         let rows: &[&str] = if moved { &["first", "origin", "last"] } else { &["last", "first"] };
         let mut cleared = (*return_view(page, 4, "", rows)).clone();
@@ -402,13 +402,13 @@ fn classic_search_back_drops_missing_origin_and_pending_restore_after_user_input
 
 #[test]
 fn classic_search_origin_cannot_cross_source_category_mode_or_leave() {
-    let _serial = plx_base::testlock::serial();
-    let classic = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let classic = ott_machine::machine::UiMode::Classic;
     for change in 0..4 {
         let page = "channels:category-a";
         let mut screen = return_results(page);
         let mut replacement = (*return_view(page, 4, "needle", &["first", "last"])).clone();
-        let mode = if change == 2 { plx_machine::machine::UiMode::Modern } else { classic };
+        let mode = if change == 2 { ott_machine::machine::UiMode::Modern } else { classic };
         match change {
             0 => replacement.preview_context = Some("new-source".into()),
             1 => replacement.page_id = "channels:category-b".into(),
@@ -428,8 +428,8 @@ fn classic_search_origin_cannot_cross_source_category_mode_or_leave() {
 
 #[test]
 fn classic_empty_search_visible_back_reuses_clear_and_retries_without_losing_origin() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     let page = "channels:category-a";
     let mut screen = return_results(page);
     return_step(&mut screen, mode, ScreenEvent::App(AppMsg::OttSnapshot(return_view(page, 4, "missing", &[]))));
@@ -448,8 +448,8 @@ fn classic_empty_search_visible_back_reuses_clear_and_retries_without_losing_ori
 
 #[test]
 fn classic_actions_return_then_deliberate_selection_does_not_reuse_old_search_origin() {
-    let _serial = plx_base::testlock::serial();
-    let mode = plx_machine::machine::UiMode::Classic;
+    let _serial = ott_base::testlock::serial();
+    let mode = ott_machine::machine::UiMode::Classic;
     let page = "channels:category-a";
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     return_step(&mut screen, mode, ScreenEvent::App(AppMsg::OttSnapshot(
@@ -462,7 +462,7 @@ fn classic_actions_return_then_deliberate_selection_does_not_reuse_old_search_or
         return_view(page, 3, "", &["first", "origin", "last"]))));
     let last = screen.keys["item:last"];
     return_step(&mut screen, mode, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: last }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: last }, by: ott_ui::screen::By::Dir });
     return_editor(&mut screen, 81);
     return_submit(&mut screen, page, 4, 81);
     return_step(&mut screen, mode, return_key(Key::Back, Edge::Down));

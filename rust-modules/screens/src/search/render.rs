@@ -1,12 +1,12 @@
 //! Paint from the instance and its retained frame views. No live Search/roster/focus reads.
 use super::*;
 use crate::registry::tile_facts;
-use plx_data::search::scope::{ScopeSource, SourceScopeSnapshot};
-use plx_ui::consts::{MARGIN_X, SCR_H};
-use plx_ui::label::{HAlign, Label, VAlign};
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{Art, Button, StatusKind, StatusOverlay};
-use plx_ui::{theme, Env, Painter, View};
+use ott_data::search::scope::{ScopeSource, SourceScopeSnapshot};
+use ott_ui::consts::{MARGIN_X, SCR_H};
+use ott_ui::label::{HAlign, Label, VAlign};
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{Art, Button, StatusKind, StatusOverlay};
+use ott_ui::{theme, Env, Painter, View};
 use std::ffi::{CStr, CString};
 
 const CARET_W: f32 = 5.0;
@@ -23,7 +23,7 @@ pub(super) struct Resources {
     head_w: f32,
     scope: Option<SourceScopeSnapshot>,
     scope_line: Option<CString>,
-    recents: Option<plx_data::search::recents::RecentsSnapshot>,
+    recents: Option<ott_data::search::recents::RecentsSnapshot>,
     recent_runs: Vec<CString>,
     titles: [CString; 5],
     count_keys: [Option<(Kind, usize)>; 5],
@@ -48,7 +48,7 @@ impl Resources {
             self.query = q.into();
             self.caret = caret;
             self.run = if q.trim().is_empty() {
-                plx_platform::i18n::msg::browse_search_placeholder_c().into()
+                ott_platform::i18n::msg::browse_search_placeholder_c().into()
             } else {
                 cstring(q)
             };
@@ -90,7 +90,7 @@ impl Resources {
                 .map(|term| {
                     cstring(&elide(
                         term,
-                        820.0 - 2.0 * plx_ui::table::CONTENT_X,
+                        820.0 - 2.0 * ott_ui::table::CONTENT_X,
                         theme::size::HEADLINE,
                         true,
                         cx.measure,
@@ -100,7 +100,7 @@ impl Resources {
             self.recents = Some(recents.clone());
         }
         let keys = count_keys(H::search(cx).shelves());
-        for (i, kind) in plx_data::search::KINDS.iter().enumerate() {
+        for (i, kind) in ott_data::search::KINDS.iter().enumerate() {
             if self.titles[i].is_empty() {
                 self.titles[i] = cstring(kind.title());
             }
@@ -123,7 +123,7 @@ impl Resources {
 /// `shelves()` is compact: a kind with no results has no shelf at all. Filing counts by position in
 /// that list put every count after a missing kind one slot early, so a search with no TV Shows
 /// headed its Episodes shelf with the Cast & Crew count ("Episodes 2 people").
-fn count_keys(shelves: &[plx_data::search::Shelf]) -> [Option<(Kind, usize)>; 5] {
+fn count_keys(shelves: &[ott_data::search::Shelf]) -> [Option<(Kind, usize)>; 5] {
     let mut keys = [None; 5];
     for shelf in shelves {
         keys[layout::ordinal(shelf.kind) as usize] = Some((shelf.kind, shelf.items.len()));
@@ -133,8 +133,8 @@ fn count_keys(shelves: &[plx_data::search::Shelf]) -> [Option<(Kind, usize)>; 5]
 
 pub(super) fn draw<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>) {
     {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
     let p = f.painter.alpha(f.page_alpha);
     screen.ground.draw(p, Rect::FULL);
@@ -148,7 +148,7 @@ pub(super) fn draw<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '
     for (i, row) in screen.rows.iter().enumerate() {
         let Some((frame, shelf)) = screen.row_frame(f.cx, i) else { continue };
         let top = frame.y - layout::HEAD_TO_ROW;
-        if !plx_ui::on_axis(
+        if !ott_ui::on_axis(
             top,
             layout::block_h(row.kind, shelf.under_band()),
             SCR_H,
@@ -163,7 +163,7 @@ pub(super) fn draw<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '
         } else {
             c""
         };
-        plx_ui::cards::draw_heading_c(
+        ott_ui::cards::draw_heading_c(
             p,
             title,
             &screen.render.counts[slot],
@@ -193,9 +193,9 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
     let blank = data.query.trim().is_empty();
     let hot = screen.hot.pos;
     let ink = if blank {
-        theme::cross(plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY), plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), hot)
+        theme::cross(ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY), ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), hot)
     } else {
-        theme::cross(plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), ink_target(screen.editing), hot)
+        theme::cross(ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), ink_target(screen.editing), hot)
     };
     let (run_dx, caret_dx) = run_layout(
         data.run_w,
@@ -203,10 +203,10 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
         rect.w,
         screen.editing,
     );
-    let (cap_top, cap_base) = plx_ui::typography::text_cap_band(theme::size::HERO, 1);
+    let (cap_top, cap_base) = ott_ui::typography::text_cap_band(theme::size::HERO, 1);
     let pad = descent_pad(
         rect.h,
-        plx_ui::typography::text_height(theme::size::HERO, 1),
+        ott_ui::typography::text_height(theme::size::HERO, 1),
         cap_top,
         cap_base,
     );
@@ -215,7 +215,7 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
         Label::new(data.run.as_ptr(), theme::size::HERO, ink)
             .bold()
             .draw(p, Rect::new(rect.x + run_dx, rect.y, rect.w, rect.h));
-        let text_y = plx_ui::typography::text_vcenter_y(theme::size::HERO, 1, rect.cy());
+        let text_y = ott_ui::typography::text_vcenter_y(theme::size::HERO, 1, rect.cy());
         if caret_shown(screen.editing, screen.blink_us < super::BLINK_US) {
             p.rect(
                 Rect::new(
@@ -225,26 +225,26 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
                     cap_base - cap_top,
                 ),
                 0.0,
-                plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
-                plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
+                ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY),
                 0.0,
             );
         }
         if ghost_shown(&data.query) {
-            let y = plx_ui::typography::baseline_y(theme::size::BODY, 0, theme::size::HERO, 1, text_y);
+            let y = ott_ui::typography::baseline_y(theme::size::BODY, 0, theme::size::HERO, 1, text_y);
             p.text(
-                plx_platform::i18n::msg::browse_search_one_more_c().as_ptr(),
+                ott_platform::i18n::msg::browse_search_one_more_c().as_ptr(),
                 rect.x + caret_dx + CARET_W + GHOST_GAP,
                 y,
                 theme::size::BODY,
-                theme::cross(plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY), plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), hot),
+                theme::cross(ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY), ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), hot),
                 0,
                 0,
             );
         }
     }
     if let Some(line) = &data.scope_line {
-        Label::new(line.as_ptr(), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY)).draw(
+        Label::new(line.as_ptr(), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY)).draw(
             p,
             Rect::new(
                 rect.x,
@@ -260,17 +260,17 @@ fn field<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: 
 fn recents<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p: Painter) {
     let env = Env::inert();
     Label::new(
-        plx_platform::i18n::msg::browse_search_recents_c().as_ptr(),
+        ott_platform::i18n::msg::browse_search_recents_c().as_ptr(),
         theme::size::CAPTION,
-        plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+        ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
     )
     .draw(
         p,
         Rect::new(
-            MARGIN_X + plx_ui::table::CONTENT_X,
+            MARGIN_X + ott_ui::table::CONTENT_X,
             layout::CONTENT_TOP - screen.stack.scroll(),
             0.0,
-            plx_ui::table::HDR_H,
+            ott_ui::table::HDR_H,
         ),
     );
     let shown = screen.recents.len().min(layout::RECENT_CAP);
@@ -286,14 +286,14 @@ fn recents<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p
         if focused {
             p.rrect(
                 Rect::new(
-                    rect.x + plx_ui::table::SIDE,
-                    rect.y + plx_ui::table::PILL_INSET,
-                    rect.w - 2.0 * plx_ui::table::SIDE,
-                    rect.h - 2.0 * plx_ui::table::PILL_INSET,
+                    rect.x + ott_ui::table::SIDE,
+                    rect.y + ott_ui::table::PILL_INSET,
+                    rect.w - 2.0 * ott_ui::table::SIDE,
+                    rect.h - 2.0 * ott_ui::table::PILL_INSET,
                 ),
-                plx_ui::table::PILL_RAD,
-                plx_ui::table::PILL_RAD,
-                plx_ui::palette::color(plx_ui::palette::Role::Selection, theme::ACCENT),
+                ott_ui::table::PILL_RAD,
+                ott_ui::table::PILL_RAD,
+                ott_ui::palette::color(ott_ui::palette::Role::Selection, theme::ACCENT),
             );
         }
         let Some(run) = screen.render.recent_runs.get(index) else {
@@ -303,20 +303,20 @@ fn recents<H: SearchLike>(screen: &SearchScreen, f: &mut DrawFrame<'_, '_, H>, p
             run.as_ptr(),
             theme::size::HEADLINE,
             if focused {
-                plx_ui::palette::color(plx_ui::palette::Role::SelectionText, theme::ACCENT_INK)
+                ott_ui::palette::color(ott_ui::palette::Role::SelectionText, theme::ACCENT_INK)
             } else {
-                plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY)
+                ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY)
             },
         )
         .bold()
         .draw(
             p,
-            Rect::new(rect.x + plx_ui::table::CONTENT_X, rect.y, 0.0, rect.h),
+            Rect::new(rect.x + ott_ui::table::CONTENT_X, rect.y, 0.0, rect.h),
         );
         stop(screen, *elem, ElemKind::Bare, f, p);
     }
     let rect = layout::clear(shown, screen.stack.scroll(), f.cx.measure);
-    Button::new(plx_platform::i18n::msg::browse_search_clear_c().as_ptr(), theme::size::BODY, rect)
+    Button::new(ott_platform::i18n::msg::browse_search_clear_c().as_ptr(), theme::size::BODY, rect)
         .focused(f.cx.focus.current == Some(screen.key(CLEAR)))
         .draw(&env, p);
     stop(screen, CLEAR, ElemKind::Control, f, p);
@@ -333,8 +333,8 @@ fn empty<H: SearchLike>(screen: &SearchScreen, f: &DrawFrame<'_, '_, H>, p: Pain
     let mut rect = layout::empty_band(screen.editing);
     rect.y -= screen.stack.scroll();
     if empty == EmptyState::Fault {
-        StatusOverlay::new(rect, plx_platform::i18n::msg::browse_search_failed_c(), StatusKind::Failed)
-            .reason(plx_platform::i18n::msg::browse_search_failed_detail_c())
+        StatusOverlay::new(rect, ott_platform::i18n::msg::browse_search_failed_c(), StatusKind::Failed)
+            .reason(ott_platform::i18n::msg::browse_search_failed_detail_c())
             .draw(&Env::inert(), p);
         return;
     }
@@ -342,7 +342,7 @@ fn empty<H: SearchLike>(screen: &SearchScreen, f: &DrawFrame<'_, '_, H>, p: Pain
     let statement = if empty == EmptyState::NoResults {
         let shell =
             f.cx.measure
-                .width_str(&plx_platform::i18n::msg::browse_search_no_results(""), theme::size::TITLE, true);
+                .width_str(&ott_platform::i18n::msg::browse_search_no_results(""), theme::size::TITLE, true);
         no_results_line(&elide(
             screen.draft.query().trim(),
             1200.0 - shell,
@@ -351,17 +351,17 @@ fn empty<H: SearchLike>(screen: &SearchScreen, f: &DrawFrame<'_, '_, H>, p: Pain
             f.cx.measure,
         ))
     } else {
-        plx_platform::i18n::msg::browse_search_not_yet().into()
+        ott_platform::i18n::msg::browse_search_not_yet().into()
     };
     let statement = cstring(&statement);
     let hh = f.cx.measure.cap_h(theme::size::CAPTION);
     let sh = f.cx.measure.cap_h(theme::size::TITLE);
     let (header_y, statement_y) = empty_pair(rect, hh, sh);
-    Label::new(header.as_ptr(), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
+    Label::new(header.as_ptr(), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
         .h(HAlign::Center)
         .v(VAlign::CapTop)
         .draw(p, Rect::new(rect.x, header_y, rect.w, 0.0));
-    Label::new(statement.as_ptr(), theme::size::TITLE, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_HEADING))
+    Label::new(statement.as_ptr(), theme::size::TITLE, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_HEADING))
         .bold()
         .h(HAlign::Center)
         .v(VAlign::CapTop)
@@ -371,7 +371,7 @@ fn empty<H: SearchLike>(screen: &SearchScreen, f: &DrawFrame<'_, '_, H>, p: Pain
 /// The empty state's two cap tops: the header's band over the statement's, one MD apart, the pair
 /// centred in `area`. `Item` is the search's own row type here, so the stack's is named by its path.
 pub(super) fn empty_pair(area: Rect, header_h: f32, statement_h: f32) -> (f32, f32) {
-    let items = [plx_ui::hstack::Item::new(header_h), plx_ui::hstack::Item::new(statement_h)];
+    let items = [ott_ui::hstack::Item::new(header_h), ott_ui::hstack::Item::new(statement_h)];
     let pair = VStack::new(
         &items,
         theme::space::MD,
@@ -415,8 +415,8 @@ fn stop<H: SearchLike>(
     if !f.records_stops() {
         return;
     }
-    use plx_ui::screen::{Activate, Hover, Stop};
-    let Some(placed) = <SearchScreen as plx_ui::screen::Focusable<H>>::place(screen, &elem, f.cx, plx_ui::screen::At::Drawn) else {
+    use ott_ui::screen::{Activate, Hover, Stop};
+    let Some(placed) = <SearchScreen as ott_ui::screen::Focusable<H>>::place(screen, &elem, f.cx, ott_ui::screen::At::Drawn) else {
         return;
     };
     f.stop(
@@ -444,9 +444,9 @@ fn elide(
     width: f32,
     size: i32,
     bold: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> String {
-    plx_gfx::text::elide_by(text, width, false, |s| {
+    ott_gfx::text::elide_by(text, width, false, |s| {
         measure.width(&cstring(s), size, bold)
     })
 }
@@ -478,7 +478,7 @@ fn run_caret_w(blank: bool, head_w: f32) -> f32 {
 
 fn ghost_shown(q: &str) -> bool {
     let n = q.trim().chars().count();
-    n > 0 && n + 1 == plx_data::search::MIN_QUERY
+    n > 0 && n + 1 == ott_data::search::MIN_QUERY
 }
 
 fn caret_shown(editing: bool, phase_on: bool) -> bool {
@@ -491,9 +491,9 @@ fn descent_pad(box_h: f32, full_h: f32, cap_top: f32, cap_base: f32) -> f32 {
 
 fn ink_target(editing: bool) -> [f32; 4] {
     if editing {
-        plx_ui::palette::color(plx_ui::palette::Role::Text, theme::FIELD_EDITING_INK)
+        ott_ui::palette::color(ott_ui::palette::Role::Text, theme::FIELD_EDITING_INK)
     } else {
-        plx_ui::palette::color(plx_ui::palette::Role::Text, theme::FIELD_WAITING_INK)
+        ott_ui::palette::color(ott_ui::palette::Role::Text, theme::FIELD_WAITING_INK)
     }
 }
 
@@ -504,8 +504,8 @@ enum EmptyState {
     Fault,
 }
 
-fn empty_state(state: plx_data::search::State, has_shelves: bool) -> Option<EmptyState> {
-    use plx_data::search::State;
+fn empty_state(state: ott_data::search::State, has_shelves: bool) -> Option<EmptyState> {
+    use ott_data::search::State;
     match state {
         State::Idle => Some(EmptyState::NotYet),
         State::Searching => None,
@@ -516,19 +516,19 @@ fn empty_state(state: plx_data::search::State, has_shelves: bool) -> Option<Empt
 
 fn header_of(state: EmptyState) -> &'static CStr {
     match state {
-        EmptyState::NoResults => plx_platform::i18n::msg::browse_search_results_c(),
-        _ => plx_platform::i18n::msg::browse_search_recents_c(),
+        EmptyState::NoResults => ott_platform::i18n::msg::browse_search_results_c(),
+        _ => ott_platform::i18n::msg::browse_search_recents_c(),
     }
 }
 
 fn no_results_line(q: &str) -> String {
-    plx_platform::i18n::msg::browse_search_no_results(q)
+    ott_platform::i18n::msg::browse_search_no_results(q)
 }
 
 fn source_label(source: &ScopeSource) -> String {
     if source.household {
         return if source.name.is_empty() {
-            plx_platform::i18n::msg::browse_search_your_server().into()
+            ott_platform::i18n::msg::browse_search_your_server().into()
         } else {
             source.name.clone()
         };
@@ -543,15 +543,15 @@ fn source_label(source: &ScopeSource) -> String {
     } else if !source.handle.is_empty() {
         source.handle.clone()
     } else {
-        plx_platform::i18n::msg::browse_search_shared_server().into()
+        ott_platform::i18n::msg::browse_search_shared_server().into()
     }
 }
 fn join(names: &[String]) -> String {
     match names {
         [] => String::new(),
         [one] => one.clone(),
-        [a, b] => plx_platform::i18n::msg::browse_search_join(a, b),
-        _ => plx_platform::i18n::msg::browse_search_join(&names[..names.len() - 1].join(", "), names.last().unwrap()),
+        [a, b] => ott_platform::i18n::msg::browse_search_join(a, b),
+        _ => ott_platform::i18n::msg::browse_search_join(&names[..names.len() - 1].join(", "), names.last().unwrap()),
     }
 }
 fn name_set(sources: &[&ScopeSource]) -> String {
@@ -580,9 +580,9 @@ fn name_set(sources: &[&ScopeSource]) -> String {
         .map(|source| source_label(source))
         .collect();
     names.push(if libraries > 0 {
-        plx_platform::i18n::msg::browse_search_shared_libraries(libraries as i64)
+        ott_platform::i18n::msg::browse_search_shared_libraries(libraries as i64)
     } else {
-        plx_platform::i18n::msg::browse_search_shared_sources(shares.len() as i64)
+        ott_platform::i18n::msg::browse_search_shared_sources(shares.len() as i64)
     });
     join(&names)
 }
@@ -592,7 +592,7 @@ fn scope_text(sources: &[ScopeSource]) -> Option<String> {
     }
     let (live, down): (Vec<_>, Vec<_>) = sources.iter().partition(|source| source.live);
     if down.is_empty() {
-        let mut line = plx_platform::i18n::msg::browse_search_searching(&name_set(&live));
+        let mut line = ott_platform::i18n::msg::browse_search_searching(&name_set(&live));
         let mut shares = live
             .iter()
             .filter(|source| !source.household && !source.handle.is_empty());
@@ -604,9 +604,9 @@ fn scope_text(sources: &[ScopeSource]) -> Option<String> {
         }
         Some(line)
     } else if live.is_empty() {
-        Some(plx_platform::i18n::msg::browse_search_unreachable(&name_set(&down)))
+        Some(ott_platform::i18n::msg::browse_search_unreachable(&name_set(&down)))
     } else {
-        Some(plx_platform::i18n::msg::browse_search_partial(&name_set(&live), &name_set(&down)))
+        Some(ott_platform::i18n::msg::browse_search_partial(&name_set(&live), &name_set(&down)))
     }
 }
 
@@ -616,7 +616,7 @@ mod tests {
 
     #[test]
     fn translated_count_messages_follow_belarusian_grammar_with_separate_number_formatting() {
-        use plx_platform::i18n::{LocaleContext, Preference, msg};
+        use ott_platform::i18n::{LocaleContext, Preference, msg};
         let be = LocaleContext::resolve(Preference::Be, None, Some("en-US"), None, None);
         for (count, expected) in [(0, "0 вынікаў"), (1, "1 вынік"), (2, "2 вынікі"),
             (11, "11 вынікаў"), (21, "21 вынік"), (22, "22 вынікі"), (12345, "12,345 вынікаў")] {
@@ -631,7 +631,7 @@ mod tests {
 
     #[test]
     fn translated_search_templates_preserve_user_values_and_sentence_order() {
-        use plx_platform::i18n::{LocaleContext, Preference, msg};
+        use ott_platform::i18n::{LocaleContext, Preference, msg};
         let be = LocaleContext::resolve(Preference::Be, None, None, None, None);
         assert_eq!(msg::browse_search_no_results_in(&be, "Кіна {query}"), "Няма вынікаў для «Кіна {query}»");
         let es = LocaleContext::resolve(Preference::Es, None, None, None, None);
@@ -640,11 +640,11 @@ mod tests {
         assert_eq!(msg::browse_search_placeholder_c_in(&be).to_str().unwrap(), "Пошук у вашай бібліятэцы");
     }
 
-    use plx_data::search::{Item, Kind, State};
+    use ott_data::search::{Item, Kind, State};
 
     fn own(name: &str) -> ScopeSource {
         ScopeSource {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             name: name.into(),
             libraries: Vec::new(),
             handle: String::new(),
@@ -657,7 +657,7 @@ mod tests {
     }
     fn share(lib: &str, handle: &str) -> ScopeSource {
         ScopeSource {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             name: "a-hostname".into(),
             libraries: vec![lib.into()],
             handle: handle.into(),
@@ -675,7 +675,7 @@ mod tests {
     /// does: named when it has a name, "your server" when it does not.
     fn household(name: &str) -> ScopeSource {
         ScopeSource {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             name: name.into(),
             libraries: Vec::new(),
             handle: String::new(),
@@ -696,7 +696,7 @@ mod tests {
 
     #[test]
     fn a_count_sits_under_its_own_kind_when_an_earlier_kind_found_nothing() {
-        let shelf = |kind, n| plx_data::search::Shelf { epoch: 0, window: Default::default(),
+        let shelf = |kind, n| ott_data::search::Shelf { epoch: 0, window: Default::default(),
             kind,
             items: (0..n).map(|_| Item::Media(Default::default())).collect(),
         };
@@ -1099,27 +1099,27 @@ mod tests {
 
     #[test]
     fn the_heading_states_its_count_and_annotates_only_a_borrowed_source() {
-        use plx_ui::cards::HEADING_SOURCE_PAD;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::cards::HEADING_SOURCE_PAD;
+        let _g = ott_base::testlock::serial();
         // PAINTED through the call Search's result rows make, read back run by run, left to right
         let runs = |title: &str, count: &str, source: &str, alpha: f32| {
             let (t, c, s) = (cs(title), cs(count), cs(source));
-            let mut out = plx_ui::draw_census::capture_runs(|| {
-                plx_ui::cards::draw_heading_c(
-                    plx_ui::Painter::recording(),
+            let mut out = ott_ui::draw_census::capture_runs(|| {
+                ott_ui::cards::draw_heading_c(
+                    ott_ui::Painter::recording(),
                     &t,
                     &c,
                     &s,
                     MARGIN_X,
                     100.0,
                     alpha,
-                    &plx_ui::widgets::LegacyMeasure,
+                    &ott_ui::widgets::LegacyMeasure,
                 );
             });
             out.sort_by(|a, b| a.at.x.total_cmp(&b.at.x));
             out
         };
-        let gaps_are_the_pad = |runs: &[plx_ui::draw_census::Run]| {
+        let gaps_are_the_pad = |runs: &[ott_ui::draw_census::Run]| {
             for pair in runs.windows(2) {
                 let gap = pair[1].at.x - (pair[0].at.x + pair[0].at.w);
                 assert!((gap - HEADING_SOURCE_PAD).abs() < 0.5, "{} -> {}: {gap}", pair[0].text, pair[1].text);
@@ -1150,11 +1150,11 @@ mod tests {
     #[test]
     fn a_still_or_headshot_caption_names_a_borrowed_source_last() {
         use crate::registry::captions::still_label;
-        let lines = |l: &plx_ui::cards::TileLabel| {
+        let lines = |l: &ott_ui::cards::TileLabel| {
             let text = |c: &Option<std::ffi::CString>| c.as_ref().map(|c| c.to_string_lossy().into_owned());
             [text(&l.title), text(&l.caption)]
         };
-        let ep = plx_data::pms::PmsMovie {
+        let ep = ott_data::pms::PmsMovie {
             kind: 3,
             title: "A Grand Day Out".into(),
             show_title: "Wallace & Gromit".into(),
@@ -1168,7 +1168,7 @@ mod tests {
             lines(&still_label(&ep, false, "friend")),
             [Some("A Grand Day Out".into()), Some("11/4/1989 \u{b7} friend".into())]
         );
-        let undated = plx_data::pms::PmsMovie {
+        let undated = ott_data::pms::PmsMovie {
             kind: 3,
             season_index: 1,
             ep_index: 3,
@@ -1186,17 +1186,17 @@ mod tests {
     /// the time it lands (`search::CollectionHit::from_tag`).
     #[test]
     fn a_thumbless_collection_hit_reaches_the_card_as_a_neutral_collection_row() {
-        let full = Item::Collection(plx_data::search::CollectionHit {
-            item: plx_data::pms::PmsMovie { title: "Shorts".into(), kind: plx_data::pms::KIND_COLLECTION,
+        let full = Item::Collection(ott_data::search::CollectionHit {
+            item: ott_data::pms::PmsMovie { title: "Shorts".into(), kind: ott_data::pms::KIND_COLLECTION,
                 ..Default::default() },
             tag: 7,
         });
         assert!(matches!(tile_art(Kind::Collection, &full),
-            Art::Poster(Some(m)) if m.kind == plx_ui::tile::TileKind::Collection && m.thumb.is_empty()
+            Art::Poster(Some(m)) if m.kind == ott_ui::tile::TileKind::Collection && m.thumb.is_empty()
                 && m.title == "Shorts"));
-        let with_art = Item::Collection(plx_data::search::CollectionHit {
-            item: plx_data::pms::PmsMovie { thumb: "/library/metadata/50007/thumb/1".into(),
-                kind: plx_data::pms::KIND_COLLECTION, ..Default::default() },
+        let with_art = Item::Collection(ott_data::search::CollectionHit {
+            item: ott_data::pms::PmsMovie { thumb: "/library/metadata/50007/thumb/1".into(),
+                kind: ott_data::pms::KIND_COLLECTION, ..Default::default() },
             tag: 7,
         });
         assert!(matches!(tile_art(Kind::Collection, &with_art),

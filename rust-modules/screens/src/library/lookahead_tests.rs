@@ -2,8 +2,8 @@
 // spy [`Source`]. The store half (what a lookahead claim may evict) is graded in
 // `app/adapters/poster.rs`; here: WHICH cards are asked for, WHEN, and that the asking ends.
 use super::*;
-use plx_machine::machine::PosterKey;
-use plx_ui::tex::{Source, Warm};
+use ott_machine::machine::PosterKey;
+use ott_ui::tex::{Source, Warm};
 use std::cell::RefCell;
 use std::collections::HashSet;
 
@@ -54,14 +54,14 @@ impl Source for Spy {
 }
 
 fn reset(budget: usize) {
-    plx_ui::tex::install(&Spy);
+    ott_ui::tex::install(&Spy);
     LOG.with(|l| *l.borrow_mut() = Log { budget, ..Default::default() });
 }
 
 /// The rows a card draw would paint at `scroll`.
 fn visible_rows(layout: &Layout, scroll: f32) -> (usize, usize) {
     let (lo, hi) = layout.visible_rows(scroll);
-    let on = |row: usize| plx_ui::cards::paint_visible(plx_ui::Painter::root(), Rect::new(
+    let on = |row: usize| ott_ui::cards::paint_visible(ott_ui::Painter::root(), Rect::new(
         layout.cell_x(0), layout.row_y(row, scroll), layout.card_w(), layout.card_h()), 1.0, false);
     ((lo..hi).find(|&r| on(r)).unwrap(), (lo..hi).rev().find(|&r| on(r)).unwrap())
 }
@@ -78,7 +78,7 @@ fn frames(page: &mut LibraryScreen, fixture: &Fixture, n: usize, ahead: usize) {
 
 #[test]
 fn with_no_trigger_lookahead_is_three_rows_and_prepare_reaches_the_source() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     reset(usize::MAX);
     assert_eq!(lookahead::rows_for(None), 3, "no plxnative-lookahead trigger: the default depth");
     assert_eq!(lookahead::rows(), lookahead::rows_for(None), "unit tests never read the host's trigger file");
@@ -86,9 +86,9 @@ fn with_no_trigger_lookahead_is_three_rows_and_prepare_reaches_the_source() {
     let mut page = fixture.screen();
     let scroll = page.layout.row_reveal(20);
     page.pair.detail.set_geometry(page.layout, scroll, page.layout, scroll);
-    let mut budget = plx_ui::frame::Budget::new();
+    let mut budget = ott_ui::frame::Budget::new();
     for _ in 0..60 {
-        <parts::GridPart as plx_ui::screen::Part<HostFixture>>::prepare(&mut page.pair.detail, &mut budget, &fixture.cx(None));
+        <parts::GridPart as ott_ui::screen::Part<HostFixture>>::prepare(&mut page.pair.detail, &mut budget, &fixture.cx(None));
     }
     let cols = page.layout.cols();
     let rows = claimed_rows(cols, "/poster/");
@@ -97,7 +97,7 @@ fn with_no_trigger_lookahead_is_three_rows_and_prepare_reaches_the_source() {
 
 #[test]
 fn a_zero_depth_is_off_and_asks_for_nothing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     reset(usize::MAX);
     let fixture = Fixture::art_listing(false);
     let mut page = fixture.screen();
@@ -112,7 +112,7 @@ fn a_zero_depth_is_off_and_asks_for_nothing() {
 
 #[test]
 fn an_at_rest_grid_warms_a_bounded_set_nearest_row_first_then_goes_quiet() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for episodes in [false, true] {
         reset(usize::MAX);
         let fixture = Fixture::art_listing(episodes);
@@ -136,7 +136,7 @@ fn an_at_rest_grid_warms_a_bounded_set_nearest_row_first_then_goes_quiet() {
 
         let rows = claimed_rows(cols, prefix);
         assert_eq!(rows.len(), 3 * cols, "two rows ahead plus one behind, no more");
-        assert!(rows.len() <= plx_ui::tex::AHEAD_SET_MAX);
+        assert!(rows.len() <= ott_ui::tex::AHEAD_SET_MAX);
         assert_eq!(rows[..cols], vec![last + 1; cols][..], "the nearest row completes before the next starts");
         let set: HashSet<_> = rows.iter().copied().collect();
         assert_eq!(set, HashSet::from([last + 1, last + 2, first - 1]), "ahead in the travel direction, one behind");
@@ -152,7 +152,7 @@ fn an_at_rest_grid_warms_a_bounded_set_nearest_row_first_then_goes_quiet() {
 
 #[test]
 fn a_moving_grid_asks_for_nothing_and_the_travel_direction_picks_the_side() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     reset(usize::MAX);
     let fixture = Fixture::art_listing(false);
     let mut page = fixture.screen();
@@ -183,7 +183,7 @@ fn a_moving_grid_asks_for_nothing_and_the_travel_direction_picks_the_side() {
 
 #[test]
 fn a_source_with_no_slot_to_give_ends_the_asking_one_ask_per_frame() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     reset(5);
     let fixture = Fixture::art_listing(false);
     let mut page = fixture.screen();
@@ -206,15 +206,15 @@ fn a_source_with_no_slot_to_give_ends_the_asking_one_ask_per_frame() {
 /// The lookahead warms exactly the key the card's draw resolves, or it fills a slot nothing hits.
 #[test]
 fn the_lookahead_asks_for_the_key_the_card_draw_resolves() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for episodes in [false, true] {
         reset(usize::MAX);
         let fixture = Fixture::art_listing(episodes);
         let view = fixture.listing.view();
         for i in [0usize, 7, 431] {
             let art = parts::grid_art(view.item(i).unwrap());
-            plx_ui::widgets::resolve_card_art(plx_ui::Painter::root(), Rect::new(0.0, 0.0, 250.0, 375.0), &art);
-            let (srv, path, w, h) = plx_ui::widgets::card_art_request(&art).unwrap();
+            ott_ui::widgets::resolve_card_art(ott_ui::Painter::root(), Rect::new(0.0, 0.0, 250.0, 375.0), &art);
+            let (srv, path, w, h) = ott_ui::widgets::card_art_request(&art).unwrap();
             let drawn = LOG.with(|l| l.borrow_mut().probes.pop().unwrap());
             assert_eq!(drawn, (srv, path.to_string(), w, h), "episodes={episodes} card {i}");
         }
@@ -230,13 +230,13 @@ fn the_depth_is_three_rows_unless_a_trigger_that_parses_says_otherwise() {
     assert_eq!(lookahead::rows_for(Some("2")), 2);
 }
 
-/// The source protects the `plx_ui::tex::ON_SCREEN_ART_MAX` most recently used slots from a
+/// The source protects the `ott_ui::tex::ON_SCREEN_ART_MAX` most recently used slots from a
 /// lookahead claim (`poster.rs`, `AHEAD_PROTECT`) because the claim runs in `prepare`, before any
 /// draw of the frame: this is the number of cards the grid can show at once, at every scroll
 /// position, for both grid shapes.
 #[test]
 fn no_scroll_position_shows_more_cards_than_the_source_protects() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for episodes in [false, true] {
         reset(usize::MAX);
         let fixture = Fixture::art_listing(episodes);
@@ -248,8 +248,8 @@ fn no_scroll_position_shows_more_cards_than_the_source_protects() {
             most = most.max((hi - lo + 1) * layout.cols());
             scroll += 7.0;
         }
-        assert!(most > 0 && most <= plx_ui::tex::ON_SCREEN_ART_MAX,
-            "episodes={episodes}: the grid shows {most} cards at once; the source protects {}", plx_ui::tex::ON_SCREEN_ART_MAX);
+        assert!(most > 0 && most <= ott_ui::tex::ON_SCREEN_ART_MAX,
+            "episodes={episodes}: the grid shows {most} cards at once; the source protects {}", ott_ui::tex::ON_SCREEN_ART_MAX);
     }
 }
 

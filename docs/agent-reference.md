@@ -138,8 +138,8 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   count, capped at 8) parallelises it for the host `cargo test` recipes (`check-cargo-unit-default`,
   `check-cargo-unit-hostsim`, `test-fast`, `test-crate`, `test-hostsim`, `build-bench`) through
   `CARGO_BUILD_RUSTFLAGS`. Measured 2026-10-05 on an M4 (10 cores) on nightly, `make build-bench`
-  non-incremental edit-rebuilds, medians of 5: `plx_base` leaf 20.1 s to 17.8 s, `plx_ui` 10.7 to
-  7.8, `plx_screens` 8.3 to 5.7, app 4.8 to 2.9; the incremental `test-fast` loop is unchanged
+  non-incremental edit-rebuilds, medians of 5: `ott_base` leaf 20.1 s to 17.8 s, `ott_ui` 10.7 to
+  7.8, `ott_screens` 8.3 to 5.7, app 4.8 to 2.9; the incremental `test-fast` loop is unchanged
   within noise. It costs about 20% more CPU-seconds to finish sooner. It used to be on by default;
   the host suites now run on the pinned STABLE toolchain, whose rustc rejects every `-Z` flag, so the
   default is 0 and `make RUST_TOOLCHAIN=nightly HOST_THREADS=8 test-fast` is the way to ask for it. A
@@ -219,7 +219,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   what the user can reach, which is the only class that is tracked rather than accepted; `--sites` lists every hit with its class.
   CI runs the three cargo targets plus those two as five parallel jobs
   (`host-lint`, `host-unit-default`, `host-unit-hostsim`, `host-python`, `host-python-harness`) behind an aggregator named
-  `host checks (NOT a device gate)`; `ci/test_ci_split.py` pins that no gate falls between them. The cargo half runs `cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens`
+  `host checks (NOT a device gate)`; `ci/test_ci_split.py` pins that no gate falls between them. The cargo half runs `cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens`
   **twice: once on the default feature set and once with `--features hostsim`**, which is not a
   duplicate run. The host feed seam (`player/ffi_host.rs`) exists ONLY in the hostsim
   configuration, so every test that drives an access unit through `sf_feed` is compiled out of the
@@ -230,7 +230,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   **The 14 test binaries run side by side, not one after another.** `cargo test` executes the
   binaries it builds serially, so after the workspace split the suite's wall time was the SUM of
   the per-crate times and one slow binary set it: measured 2026-10-05, 78.8 s sequential, of which
-  `plx_media` alone was 28.7 s because `route::decision::plan_tests::unconfirmed_profile_5_forbids_copy_before_mde`
+  `ott_media` alone was 28.7 s because `route::decision::plan_tests::unconfirmed_profile_5_forbids_copy_before_mde`
   held `testlock::serial()` for 16 s (its mock PMS waited out an 8 s deadline per loop pass for a
   fourth request that never comes; every other test in that binary that takes `serial()` (190 call sites) queued
   behind it). In the single pre-split binary that wait overlapped with everything else, which is why the
@@ -243,7 +243,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   subdirectory (honoured by the `hostsim` pass only: `paths::ENV_STEERABLE` is off in the default
   pass, which resolves the runtime root to `/tmp`) and its own EMPTY `TMPDIR` that the binary must
   leave empty (a fixture that leaks `$TMPDIR/<name>-<pid>` fails the run; per-process scratch uses
-  `plx_base::testscratch::process_dir`, removed at exit), and prints every binary's whole output,
+  `ott_base::testscratch::process_dir`, removed at exit), and prints every binary's whole output,
   including its literal `test result:` line.
   It keeps the gate honest: every binary runs even after a failure (exit 101 if any failed), a
   package that produced no test executable, or a build that reported none, is an error, and a
@@ -252,8 +252,8 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   filtered out` and exits 0 for a mistyped name. `ci/test_cargo_test_parallel.py` pins those. CI is
   unchanged: its unit jobs call the same make targets. Measured the same day on the 10-core Mac
   (binaries already built): 78.8 s sequential -> 17.9 s with 4 jobs and 14 s with 6 or more, after
-  the fixes to the 16 s test and to `plx_plex`'s TEST-NET connect-timeout test. The remaining long
-  pole is `plx_media`'s chain of `serial()` tests (about 12 s end to end even alone).
+  the fixes to the 16 s test and to `ott_plex`'s TEST-NET connect-timeout test. The remaining long
+  pole is `ott_media`'s chain of `serial()` tests (about 12 s end to end even alone).
 - `make lint` — three **named** clippy lints (`ifs_same_cond`, `same_functions_in_if_condition`,
   `if_same_then_else`) over the whole crate, `-A clippy::all` first so nothing else can *fail* the
   gate (rustc's own warnings still print). It exists for one bug class the unit suite cannot reach:
@@ -262,7 +262,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   SDL event loop where no host test can see it. Needs the **clippy component of the pinned toolchain** (`make setup-rust` installs it with
   `--profile minimal --component clippy`).
 - `make test-fast [T=filter]` — **opt-in** incremental inner loop: the same default-feature
-  `cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens` as `check-cargo-unit-default` (throwaway runtime root, telemetry env), but
+  `cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens` as `check-cargo-unit-default` (throwaway runtime root, telemetry env), but
   with `CARGO_INCREMENTAL=1` in its own `rust-modules/target-fast` (gitignored). `T=route::`
   is the test-name filter, handed to every one of the 14 test binaries; each prints its own libtest
   `test result:` line (the counts are per crate, never one total), followed by the wrapper's summary line. Use it for a long series of
@@ -275,15 +275,15 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   `CARGO_INCREMENTAL=0` only when `.git` is a file; the main checkout keeps its cache);
   `ci/test_test_fast.py` pins that the `check*` and `lint` recipes never name `CARGO_INCREMENTAL=1`
   or `target-fast`, and that `tools/cargo-seed.py` and `tools/build-gc.sh` treat the dir correctly.
-- `make test-crate C=plx_ui [T=filter] [DEPS=1]` — **test what you touched**: builds and runs only
-  the named crate's lib tests (several crates: `C='plx_ui plx_plex'`; the application crate is
-  `C=app`; `plx_` is optional) in the SAME `target-fast` tree and with the same environment as
+- `make test-crate C=ott_ui [T=filter] [DEPS=1]` — **test what you touched**: builds and runs only
+  the named crate's lib tests (several crates: `C='ott_ui ott_plex'`; the application crate is
+  `C=app`; `ott_` is optional) in the SAME `target-fast` tree and with the same environment as
   `test-fast`. An edit in a low crate makes `test-fast` rebuild and relink every dependent's test
   binary; this builds the one crate. `DEPS=1` adds the workspace crates that DIRECTLY depend on it,
   read from `cargo metadata` (`tools/test-crate.py`; no list kept anywhere). **The features are the
   point**: the application crate's defaults (`devtriggers`, `devtools`, `threadcheck`) are what turn
   on the dev surface in every layer, and cargo unifies features only across the packages it is asked
-  to build, so a bare `cargo test -p plx_plex` runs 458 tests where the suite runs 466. The tool
+  to build, so a bare `cargo test -p ott_plex` runs 458 tests where the suite runs 466. The tool
   reads the full suite's resolution (`--unit-graph`, nothing compiled) and passes each feature the
   full build enables on the selected crate and on the crates it names in its `Cargo.toml` as
   explicit `--features crate/feature` flags. Cargo only lets `--features` address those, so a
@@ -291,9 +291,9 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   second variant the first time you switch crates; each variant is cached after that.
   Refused under `RELEASE=1`. `ci/test_test_crate.py` pins the command shape against a fake cargo.
   Measured 2026-10-05, 10-core Mac, medians of 3, one appended comment per run (the incremental
-  tree warm; "build only" is `T=` naming no test): an edit in `plx_base` costs `make test-fast`
-  27.2 s (10.0 s build only) and `make test-crate C=plx_base` 1.7 s (1.2 s build only); an edit in
-  `plx_screens` costs 22.7 s (3.4 s) and 8.3 s (3.1 s); `DEPS=1` on `plx_base` pulls in the
+  tree warm; "build only" is `T=` naming no test): an edit in `ott_base` costs `make test-fast`
+  27.2 s (10.0 s build only) and `make test-crate C=ott_base` 1.7 s (1.2 s build only); an edit in
+  `ott_screens` costs 22.7 s (3.4 s) and 8.3 s (3.1 s); `DEPS=1` on `ott_base` pulls in the
   application crate and costs 24.2 s. **`cargo-nextest` was measured and is not used**: 33-40 s for
   the same suite against the wrapper's 14 s (it runs each of the 5758 tests in its own process), and
   one of its three runs failed `account_to_settings_never_unfreezes_the_host`, a test that fails
@@ -302,9 +302,9 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   process. Adopting it would also need the tool on every machine and CI job.
 - `make test-hostsim [C=<crate>] [T=filter]` — the `hostsim`-feature unit tests
   (`#[cfg(all(test, feature = "hostsim"))]`: the application crate's `app/run.rs`
-  `lifecycle_regression_tests`, the player-return rig; `plx_media`'s `player/engine.rs`, `pump.rs`,
+  `lifecycle_regression_tests`, the player-return rig; `ott_media`'s `player/engine.rs`, `pump.rs`,
   `route/decision.rs`), which `test-fast` and `test-crate` do not build. `C` names the crate under
-  test, spelled as for `test-crate` (`C=plx_media`, `C=media`; several allowed) and defaulting to
+  test, spelled as for `test-crate` (`C=ott_media`, `C=media`; several allowed) and defaulting to
   the application crate (`C=app`); it changes nothing else, so there is one recipe, one managed dir
   and one `--require-match` for all of them. It runs `cargo test --lib -p <crate> --features
   hostsim` on the pinned toolchain through `$(UNIT_RUN)`, with a fresh `PLXNATIVE_RUNTIME_DIR` (the
@@ -312,8 +312,8 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   `--require-match`: a `T=` that matches no test exits 1 instead of reporting `0 passed` and
   passing, which includes a correctly spelled test that lives in another crate than `C`. The
   features are the crate's own plus `hostsim`, not the application crate's defaults that the full
-  suite unifies in (the gap `test-crate` exists to close, `plx_plex` 458 tests against 466): for
-  `C=plx_media` that made no difference, 1839 passed / 60 ignored, the line `make check`'s hostsim
+  suite unifies in (the gap `test-crate` exists to close, `ott_plex` 458 tests against 466): for
+  `C=ott_media` that made no difference, 1839 passed / 60 ignored, the line `make check`'s hostsim
   pass prints for the crate (measured 2026-10-19); another crate with `devtriggers`-gated tests
   would run fewer. It is **incremental, by design**, in its own `rust-modules/target-hostsim`
   (gitignored), for the reason `test-fast` is: the Makefile's measured policy keeps shared and
@@ -321,7 +321,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   `test-fast` cannot run. `test-fast`'s measured edit-rebuild (~10 s against 31-32 s) is for the
   14-crate default-feature suite, not this one-package build, and so is its ~2.7 GB; this tree was
   1.7 GB after a cold build of `lifecycle_regression_tests` (62 tests, 31 s wall, 2026-10-19), and
-  2.9 GB once `C=plx_media` had run too, because a layer crate built alone compiles a second
+  2.9 GB once `C=ott_media` had run too, because a layer crate built alone compiles a second
   feature variant of the shared dependencies into the same dir. `make disk` lists the tree, and
   `tools/build-gc.sh --incremental` (cache only) or `--lanes` (whole tree), or `rm -rf
   rust-modules/target-hostsim`, reclaims it. It replaces the former hand-run recipe that pointed
@@ -345,12 +345,12 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
 - **CI build health** — four tools keep the build from growing unnoticed, and none of them is a
   device gate.
   - *Timings artifact.* `host-unit-default` compiles the test binary in its own step with
-    `cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --no-run --timings`, then `make check-cargo-unit-default` runs against what that
+    `cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --no-run --timings`, then `make check-cargo-unit-default` runs against what that
     built (`--timings` is not part of cargo's fingerprint: checked 2026-10-02 by building with and
     without it and getting `Fresh` for `plxnative-modules` both ways, so the step moves the compile
     rather than adding one). Download `cargo-timings-host-unit-default` from the run page
     ("Artifacts", kept 14 days) and open `cargo-timing.html`: it names the crates on the critical
-    path. Locally: `cd rust-modules && cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --no-run --timings` writes
+    path. Locally: `cd rust-modules && cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --no-run --timings` writes
     `target/cargo-timings/cargo-timing.html`.
   - *Trends.* `tools/ci-durations.py [--runs 30] [--recent 5] [--json]` reads the last 30 successful
     `main` runs of CI and Simulator CI through `gh api` and prints, per job, the median and p90 and
@@ -429,10 +429,10 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   before/after table instead of an ad-hoc scratch-script number. It prints a Markdown table (median /
   min / max over `--runs`, default 3, the scenarios interleaved round by round) and, with `--json`,
   a machine-readable document (git sha, `rustc -V` of the pinned toolchain, host, per-run load and swap). Rows:
-  a **no-op** host test build (`cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --no-run`; it reports from cargo's JSON `fresh`
+  a **no-op** host test build (`cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --no-run`; it reports from cargo's JSON `fresh`
   flag whether the app crate was rebuilt and flags a recompile as UNEXPECTED, the
   `ci/test_build_not_always_dirty.py` hazard); an **edit-rebuild** after appending a comment to a
-  leaf file of each crate (`plx_base`'s `cbuf.rs`, `plx_machine`'s `landgate.rs`, `plx_platform`'s `devcaps.rs`, `plx_gfx`'s `overdraw.rs`, `plx_net`'s `stream_redirect.rs`, `plx_ui`'s `dwell.rs`, `plx_plex`'s `retry.rs`, `plx_telemetry`'s `window.rs`, `plx_data`'s `tape.rs`, `plx_session`'s `scripted.rs`, `plx_media`'s `units.rs`, `plx_appkit`'s `skip_pill.rs`, `plx_screens`'s `clock_readout.rs`, the application's `coldstart.rs`) and to a hub (`plx_ui`'s `lib.rs`), non-incremental (`CARGO_INCREMENTAL=0`, the
+  leaf file of each crate (`ott_base`'s `cbuf.rs`, `ott_machine`'s `landgate.rs`, `ott_platform`'s `devcaps.rs`, `ott_gfx`'s `overdraw.rs`, `ott_net`'s `stream_redirect.rs`, `ott_ui`'s `dwell.rs`, `ott_plex`'s `retry.rs`, `ott_telemetry`'s `window.rs`, `ott_data`'s `tape.rs`, `ott_session`'s `scripted.rs`, `ott_media`'s `units.rs`, `ott_appkit`'s `skip_pill.rs`, `ott_screens`'s `clock_readout.rs`, the application's `coldstart.rs`) and to a hub (`ott_ui`'s `lib.rs`), non-incremental (`CARGO_INCREMENTAL=0`, the
   default `target`) and incremental (`CARGO_INCREMENTAL=1`, `target-fast`; skipped with a note when
   that tree is absent unless `--cold`); the **unit suite** run on a warm tree, through the same
   `tools/cargo-test-parallel.py` wrapper the Makefile's recipes use (`UNIT_RUN` in `print-bench-config`), with its `test
@@ -448,7 +448,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   `make` one. It runs under the same machine-wide lock as `make check`,
   EXCLUSIVELY (it waits for every running check, and no new `make check` starts while it waits or
   runs, so its numbers never share the machine), refuses `RELEASE=1`, never touches
-  the TV and never cleans a target dir. It edits `cbuf.rs` and `plx_ui`'s `lib.rs` only while a row is being
+  the TV and never cleans a target dir. It edits `cbuf.rs` and `ott_ui`'s `lib.rs` only while a row is being
   timed, refuses to start if either has uncommitted changes, restores the original bytes and mtime in a
   `finally` and verifies with `git diff --quiet` at the end (exit 3 if not); a cargo failure stops
   the run, prints the table so far and exits 1. A first run in a fresh checkout includes an untimed
@@ -479,7 +479,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
   Every day at 04:17 UTC, and on `gh workflow run build-bench.yml` (a same-day run replaces that day's
   record; `-f only=noop,leaf` narrows it), GitHub-hosted macOS runners build main's tip and time, with
   this benchmark, on three runners side by side: the `base` leg (a no-op host build and the
-  edit-rebuild of `plx_base` and `plx_ui`), the `top` leg (the edit-rebuild of `plx_screens` and the
+  edit-rebuild of `ott_base` and `ott_ui`), the `top` leg (the edit-rebuild of `ott_screens` and the
   app crate, and the unit suite), each the median of 3 runs with min and max, and the `gate` job,
   `make check` once with its cargo and python branches (the opt-in scenario: `make build-bench
   ARGS='--only check --runs 1'` times it locally; it runs `check-unlocked`, because the benchmark
@@ -907,7 +907,7 @@ the pinned Sentry Native cross-build), and `sshpass` (Homebrew; deploy/run use y
 - **`LAB=1`** adds a THIRD cargo feature, `lab-diagnostics` — the **Cloud Lab bridge** that gets
   logs off and app-level commands onto a television in **LG Cloud Test Lab**, where there is no
   ssh, no console, no stdout and no way to download a file, so the entire `/tmp` trigger surface
-  and every recipe in this file is unreachable. In a lab build `plx_base::eventlog::log` also feeds a bounded in-memory ring (4000
+  and every recipe in this file is unreachable. In a lab build `ott_base::eventlog::log` also feeds a bounded in-memory ring (4000
   records / 768 KiB), a configured remote key or a **Send diagnostics** row in the account /
   player-overflow menu snapshots it together with `player::Diag`, `webos` and `devcaps`, scrubs it
   again, gzips it and POSTs it over **pinned** TLS to `tools/plxnative-lab` on the dev Mac. An
@@ -1143,7 +1143,7 @@ few thin upward references once closed one strongly connected component of top-l
 holding 44 of them; the module-layer migration (`docs/module-layers.md`) cut it to 13 by step L14
 (`ci/module-cycle-baseline.json` has the current set), which is this tool's coarse view of edges
 the layer gate allows: it sees `diag` as one node, while `diag::{zlib,spans,heartbeat}` sit in a lower
-layer (`ui` left this graph when it became `plx_ui`). The gate does not untangle it; it stops it absorbing more modules. It builds the module graph from production code only (the
+layer (`ui` left this graph when it became `ott_ui`). The gate does not untangle it; it stops it absorbing more modules. It builds the module graph from production code only (the
 module tree walked from `lib.rs`, `#[cfg(test)]` items and test-only files skipped, comments and
 strings blanked; the docstring lists what it cannot see), compares the cycle's members with
 `ci/module-cycle-baseline.json`, and **fails** when a module outside the baseline lands on a cycle
@@ -1180,29 +1180,29 @@ every thin back-edge with `file:line` (the work list for breaking it up); `--dot
   `/tmp/plxnative-freeze=<seconds>` (1 to 120) stalls the MAIN thread on purpose, once, on the
   eighth heartbeat, to exercise the freeze probe (`dev::freeze_on_purpose`; the trigger file is
   removed when it fires). A real freeze is a 5 s stall of the loop in the foreground: the watchdog
-  (`plx_base::task::watchdog`) sends `SIGUSR2` to the main thread, `freeze_handler` in
+  (`ott_base::task::watchdog`) sends `SIGUSR2` to the main thread, `freeze_handler` in
   `src/crashtrace.c` writes a `*** FREEZE` record, and the next launch reports it
   (`telemetry::crashreport`). The app is never stopped. A default (`threadcheck`) build aborts the
   stalled main thread at 2 s, before the 5 s probe, unless `/tmp/plxnative-guard` contains `log`:
   write `log` there before launching, or no freeze report is produced.
 - `rust-modules/src/` — the app core (Rust): `app/` (`mod.rs` the `run_application` shim + `struct App`, `boot.rs` the bring-up, `run.rs` the frame loop and its phase functions, `events.rs`/`input.rs` the input decode and key ladders, `lifecycle.rs`, `playback.rs`, `content.rs`, `bridge.rs` the seam onto the container and the ONE navigation vocabulary, `words.rs` the heartbeat's `route=`/`overlay=` alphabet — `nav.rs` is gone with `enum Route` since restructure phase 12), `system.rs` (wayland),
-  and, in the media layer (`rust-modules/media/`, crate `plx_media`, which the application links),
+  and, in the media layer (`rust-modules/media/`, crate `ott_media`, which the application links),
   `player/` (buffer-feed engine + worker threads — **`rust-modules/media/src/player/CLAUDE.md` is the
   playback deep-dive; read it before touching playback**), `ff.rs` (THE demuxer — the **bundled,
   pinned** libavformat shipped beside the binary, *not* the TV's), `aq.rs` (the AU pipeline behind
-  `plx_net`'s HTTP socket, `rust-modules/net/src/stream.rs`; libcurl/TLS is `rust-modules/net/src/net.rs`),
-  `curlio.rs`, `hls.rs`, `abr/` and `route/`; and the Plex layer (`rust-modules/plex/`, crate `plx_plex`: `plex/` and `http.rs` — **its own
+  `ott_net`'s HTTP socket, `rust-modules/net/src/stream.rs`; libcurl/TLS is `rust-modules/net/src/net.rs`),
+  `curlio.rs`, `hls.rs`, `abr/` and `route/`; and the Plex layer (`rust-modules/plex/`, crate `ott_plex`: `plex/` and `http.rs` — **its own
   `rust-modules/plex/src/plex/CLAUDE.md`**, which the rest of this file never pointed at: read it before
   adding a PMS query, and before assuming there is one server. There is a REGISTRY behind
   `client()` now — the app can hold a friend's shared server beside your own, each with its own
   token, `ratingKey` space and watch state. `docs/shared-servers.md` is the design note).
-- `rust-modules/ui/src/` (workspace crate `plx_ui`) — **the UI, as a shared design system**: `theme.rs` tokens, the retui core
+- `rust-modules/ui/src/` (workspace crate `ott_ui`) — **the UI, as a shared design system**: `theme.rs` tokens, the retui core
   (`lib.rs` `Painter`/`View`), reusable components (`widgets.rs`/`table.rs`/`label.rs`/`icons.rs`),
   and, since phase 9 (Player was the last), no legacy screens at all — every route mounts an owned
-  screen under `screens/` (`rust-modules/screens/src/`, workspace crate `plx_screens`). The player's drawing/state modules (`appkit/player_hud/`,
+  screen under `screens/` (`rust-modules/screens/src/`, workspace crate `ott_screens`). The player's drawing/state modules (`appkit/player_hud/`,
   `track_menu.rs`, `info_panel.rs`, `chapters_panel.rs`, `up_next.rs`, `more_menu.rs`,
   `timing_capsule.rs`, `skip_pill.rs`) and the Sources row model (`appkit/source_list.rs`) live in
-  `rust-modules/appkit/src/` (workspace crate `plx_appkit`), the layer between `ui/` and `screens/` for
+  `rust-modules/appkit/src/` (workspace crate `ott_appkit`), the layer between `ui/` and `screens/` for
   widgets several screens share — they name application types, so not `ui/`, and the `sibling` gate keeps them out of
   `screens/`. **`rust-modules/ui/src/CLAUDE.md` is the
   contribution guide — read it before touching UI: use tokens + components, never inline colors,
@@ -1219,13 +1219,13 @@ every thin back-edge with `file:line` (the work list for breaking it up); `--dot
   `getaddrinfo`, walks either address family, and speaks cleartext. `aq.rs` — one-producer/
   one-consumer AU FIFO with byte-cap backpressure. Both are Rust ports of the deleted C headers;
   the hand-rolled `mkv.rs` demuxer they fed is retired — `ff.rs` is the only demux path.)
-- `rust-modules/base/src/eventlog/` (`scrub.rs`, `ring.rs`) with `rust-modules/telemetry/src/diag/` (crate `plx_telemetry`) — **the redaction pass and the diagnostic plumbing every off-device
-  report shares**. `scrub.rs` is the one that matters and it is **UNGATED**: `plx_base::eventlog::log` runs
+- `rust-modules/base/src/eventlog/` (`scrub.rs`, `ring.rs`) with `rust-modules/telemetry/src/diag/` (crate `ott_telemetry`) — **the redaction pass and the diagnostic plumbing every off-device
+  report shares**. `scrub.rs` is the one that matters and it is **UNGATED**: `ott_base::eventlog::log` runs
   `scrub_local` on every line in every build, so credentials, hosts, bare addresses, Plex GUIDs,
   search queries and this household's names are rewritten **before the write**, not on the way out.
   **Two exits, differing in exactly one respect** — `scrub` (network) may DROP a line it cannot
   make safe; `scrub_local` (disk) may only rewrite one, because a line silently vanishing from the
-  primary debugging surface is worse than a leaky one. `eventlog/ring.rs` and `diag/zlib.rs` (both in `plx_base`) stay feature-gated to
+  primary debugging surface is worse than a leaky one. `eventlog/ring.rs` and `diag/zlib.rs` (both in `ott_base`) stay feature-gated to
   their consumer. Lifted out of `lab/` on 2026-08-29 — which also fixed the fact that the 31
   assertions guarding this function **never ran in `make check`**, `lab/` being wholly behind a
   feature the default gate does not build.
@@ -1260,7 +1260,7 @@ every thin back-edge with `file:line` (the work list for breaking it up); `--dot
   Escape hatch: write `log` into `/tmp/plxnative-guard` before launch (sim: instance runtime root).
   This boot-latched DIAG trigger requires `devtriggers`, keeps the picker unchanged and downgrades
   both fatal paths to logs plus warnings. Release builds contain none of these new dev paths.
-- `rust-modules/data/src/stores/` (crate `plx_data`) — **the data stores behind ONE vocabulary and ONE step** (restructure
+- `rust-modules/data/src/stores/` (crate `ott_data`) — **the data stores behind ONE vocabulary and ONE step** (restructure
   phase 4, 2026-09-07; `docs/stores-as-machines.md`): `StoreCmd` is the complete set of mutations
   of `browse`/`pms`/`metadata`/`search`/`person`/`viewstate`. Browse, Hubs, Metadata, Person,
   Search and ViewState are physically owned per `Bridge` by `Stores`: `BrowseStore` owns its
@@ -1295,7 +1295,7 @@ every thin back-edge with `file:line` (the work list for breaking it up); `--dot
   must still be able to SIGN IN. That table is frozen to the oldest supported set:
   `curl_multi_poll`/`curl_multi_wakeup` resolve on the dev Mac, are absent on the dev television,
   and first appear at webOS 7.4.0 — so binding them would have emptied this table on four of the
-  nine gated releases. The sixth is `plx_base::diag::zlib` (`rust-modules/base/src/diag/zlib.rs`), which binds **one** symbol — `compress2` — in
+  nine gated releases. The sixth is `ott_base::diag::zlib` (`rust-modules/base/src/diag/zlib.rs`), which binds **one** symbol — `compress2` — in
   a table of its own so that a television without libz degrades to an uncompressed upload rather
   than emptying anybody else's table; it exists only in a `lab-diagnostics` build, which is not the
   default set, so an ordinary binary really does have five. (**ACB** is the same idea but not this
@@ -1843,7 +1843,7 @@ behaviour; real GL copies, glyphs and presentation still need a device capture w
 There **is** a host unit suite, and it is not the real gate — both halves matter, and conflating
 them is how this section used to be wrong in three files at once.
 
-**Tier 1 — `make check` (host).** `cd rust-modules && cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens` (a bare `cargo test --lib` runs the application crate only and skips every layer crate: `plx_base`, `plx_machine`, `plx_platform`, `plx_gfx`, `plx_net`, `plx_ui`, `plx_plex`, `plx_telemetry`, `plx_data`, `plx_session`, `plx_media`, `plx_appkit`, `plx_screens`) runs the whole
+**Tier 1 — `make check` (host).** `cd rust-modules && cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens` (a bare `cargo test --lib` runs the application crate only and skips every layer crate: `ott_base`, `ott_machine`, `ott_platform`, `ott_gfx`, `ott_net`, `ott_ui`, `ott_plex`, `ott_telemetry`, `ott_data`, `ott_session`, `ott_media`, `ott_appkit`, `ott_screens`) runs the whole
 host suite on the dev Mac, no TV involved — and `make check` runs it a SECOND time under
 `--features hostsim`, because the host feed seam only exists there and the tests that need it are
 compiled out of the first pass (see the build section). **Treat every test COUNT in this section as
@@ -1852,7 +1852,7 @@ documented 59 before that, which was five times stale before anyone noticed — 
 of this paragraph was stale within one *commit*, because two agents were adding tests to the same
 batch that documented it. Three numbers have now rotted here, so do not add a fourth: the only
 count worth having is the one you take yourself, with
-`cd rust-modules && cargo test --lib -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens -- --list | grep -c ': test'`. **The per-module counts
+`cd rust-modules && cargo test --lib -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens -- --list | grep -c ': test'`. **The per-module counts
 below have the same disease and are worse**, because a stale one reads as precise rather than round
 — several were written when the module was a third its present size, and two bullets have now
 outlived the file they named: `ui/home.rs` (retired to `screens/home/`) and `route.rs` (split in
@@ -1912,7 +1912,7 @@ you get without waking a television. What it covers today, by module:
   kernels. A socket assertion that passes here is evidence about macOS, not about the TV.
   **(3) Some app async seams remain process-wide**, so some tests are serialized rather than parallel:
   `metadata.rs`'s test that drives `set_current_for_test` still takes
-  `plx_base::testlock::serial()` (one lock per test binary: `plx_data`'s tests and the application's each have their own) — not because its own state is global any more (`MetadataState` and
+  `ott_base::testlock::serial()` (one lock per test binary: `ott_data`'s tests and the application's each have their own) — not because its own state is global any more (`MetadataState` and
   `MetadataAdapter`, detail and season mailboxes included, are per-owner fields now, like the other
   five stores), but because `set_current_for_test`'s `assert_held` enforces the SAME
   lock the genuinely-still-global seams (route's play mailbox, the player's SHARED block) also
@@ -1981,7 +1981,7 @@ last where the header puts it before `type`, so `type_` read `flags` and on 64-b
 one word past the end of the struct.
 **Two macOS-host traps that read as your change being broken.** (1) **`make sim-macos-shot` HANGS on a
 settled screen** — `SIM_FRAME` is a count of *presented* frames (`shot.rs`, and `app.rs` says the
-same at the `shot` token: "presented frames only accrue when something repaints"), and `plx_machine::idle`
+same at the `shot` token: "presented frames only accrue when something repaints"), and `ott_machine::idle`
 gates presents, so a screen that settles before frame N never reaches N. Arm
 `plxnative-noidle` in the instance root first; three agents lost time to this in one day. (2) macOS
 `libSDL2` is **sdl2-compat forwarding into SDL3**, so pushing a synthetic **`SDL_TEXTINPUT`** through
@@ -1999,14 +1999,14 @@ and the panel is **OFF by default for every device run, `--fps*` and `profile-tv
 is in a living room). The panel is only the backlight: `turnOffScreen` darkens the picture and the
 app keeps presenting at full rate. Nothing in the app reads the panel state (a search of
 `rust-modules/` and `src/` for `tvpower`, `turnOffScreen`, `screenOn` and `getPowerState` finds no app
-code), and `plx_machine::idle` gates presents on the UI's own changes ("nothing on screen changed, so
+code), and `ott_machine::idle` gates presents on the UI's own changes ("nothing on screen changed, so
 don't repaint it"), not on the physical panel. The owner on 2026-10-24: "This is just a backlight …
 keep the screen off". Measured that day on the dev TV (Home `grid-pong` fps scene, release build):
 panel OFF gave 73 presented frames per cycle at 59.9 fps and 9 missed refreshes in cycles 2-60;
 panel ON controls gave 73 frames per cycle at 59.6-59.9 fps and 8, 13 and 14 misses, so the panel
 state changes neither pacing nor misses. `tests/run.py --fps --mock` therefore asserts `screen off`
 before every scene (`--panel on` lights it for a run someone wants to watch). This replaces the
-2026-10 form ("ON for every smoothness / fps run, because a dark panel lets `plx_machine::idle` hold
+2026-10 form ("ON for every smoothness / fps run, because a dark panel lets `ott_machine::idle` hold
 presents back"), which that measurement contradicts, and the 2026-09-07 form before it ("panel OFF for fps
 too, rendering continues with the LCD off"), which named the same-session screen-on vs screen-off
 `fps=` comparison as owed — the 2026-10-24 measurement is that comparison. **Capture with the panel
@@ -2161,13 +2161,13 @@ path. Never run only this one before a release. `tests/README.md` has the tier t
   nothing (verified live; `time=1` too), which is exactly what makes this look already handled.
   Don't make the reset conditional again to save the pre-seed close: the wandering seek-tier
   failures were this, not the player.
-- **A settled non-player screen STOPS PRESENTING** (`plx_machine::idle`, the whole-frame present gate). The
+- **A settled non-player screen STOPS PRESENTING** (`ott_machine::idle`, the whole-frame present gate). The
   loop keeps running at full rate — input, pumps and every `*_update` are untouched, so key latency
   and timers are unchanged — but `glViewport`…`SDL_GL_SwapWindow` is skipped while nothing is
   moving, and a 2s keepalive bounds staleness. This is NOT the dirty-RECTANGLE tracking
-  `plx_ui`'s `lib.rs` rejects: when a frame does run it is the same immediate-mode full redraw it always
+  `ott_ui`'s `lib.rs` rejects: when a frame does run it is the same immediate-mode full redraw it always
   was. Motion is detected exactly (both `gfx::spring*` integrators report), and discrete changes
-  call `plx_machine::idle::invalidate()` — **a new async landing that repaints must add a call there**, or
+  call `ott_machine::idle::invalidate()` — **a new async landing that repaints must add a call there**, or
   it arrives invisibly until the next keypress. **So must anything that animates from a CLOCK
   rather than a spring** — a millisecond ramp, a phase, a countdown — since `note_spring` cannot see
   it, through one of two doors: `idle::invalidate()` when what it changes is content,
@@ -2430,7 +2430,7 @@ path. Never run only this one before a release. `tests/README.md` has the tier t
   drive it over committed product fixtures. Supported stores receive recorded results with
   resource execution denied; unsupported domains fail closed. The historical phase-11 driver
   instead fetched live while constraining the frame a result was OBSERVED on
-  (`plx_machine::landgate`, spec §3.3 step 3): every landing SITE —
+  (`ott_machine::landgate`, spec §3.3 step 3): every landing SITE —
   Home's hubs and each legacy pump's mailbox take — consumes through a schedule of `(frame,
   arrivals)` pairs per store, an early arrival WAITS for its frame, the due frame polls for a
   bounded moment, and late/extra/missing ride the summary as `land_diffs`. Before it, flow 12's

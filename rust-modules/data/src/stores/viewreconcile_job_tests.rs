@@ -4,7 +4,7 @@
 //! to the flight that was waiting for it.
 
 use super::*;
-use plx_machine::landgate::Gate;
+use ott_machine::landgate::Gate;
 
 const KEY: ClientKey = ClientKey { instance: 7, token: 3 };
 
@@ -63,14 +63,14 @@ fn a_pump_sends_one_read_per_server_naming_the_client_it_decided_on() {
     owe(&mut store, 1, &["9"]);
 
     pump(&mut store, true, &holding(&[0, 1]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["1", "2"]), job(&store, 2, 1, &["9"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["1", "2"]), job(&store, 2, 1, &["9"])]);
     assert_eq!(store.flights_for_test(), 2);
     assert!(store.pending_for_test().is_empty(), "the queued items left with their batches");
 
     owe(&mut store, 0, &["1"]); // asked for while its read is out: dirty, not a second read
     assert_eq!(store.dirty_for_test(), [item(0, "1")]);
     pump(&mut store, true, &holding(&[0, 1]));
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
 }
 
 /// The seasons and shows a leaf's answer named ride in the same batch as the leaves, after them:
@@ -82,7 +82,7 @@ fn parents_ride_in_the_leaves_batch_after_the_leaves() {
     store.pending_parents.extend([item(0, "2"), item(0, "1")]);
 
     pump(&mut store, true, &holding(&[0]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["3", "2", "1"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["3", "2", "1"])]);
 }
 
 /// A write queued or out holds every read in the queue: a read's stamp is taken when it is sent.
@@ -92,11 +92,11 @@ fn a_write_in_flight_sends_nothing() {
     owe(&mut store, 0, &["1"]);
 
     pump(&mut store, false, &holding(&[0]));
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
     assert_eq!(store.pending_for_test(), [item(0, "1")], "the item waits");
 
     pump(&mut store, true, &holding(&[0]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["1"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 0, &["1"])]);
 }
 
 /// A server that holds no client has nowhere to read from: its batch is dropped, no
@@ -108,7 +108,7 @@ fn a_server_without_a_client_drops_its_batch_and_the_others_are_still_sent() {
     owe(&mut store, 1, &["9"]);
 
     pump(&mut store, true, &holding(&[1]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 1, &["9"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 1, 1, &["9"])]);
     assert_eq!(store.flights_for_test(), 1, "no flight for the dropped batch");
     assert!(store.pending_for_test().is_empty(), "the dropped batch is not kept");
     assert_eq!(store.retry_cd, 0, "dropping a batch starts no wait");
@@ -135,17 +135,17 @@ fn a_refused_flight_posts_not_started_and_the_next_pump_requeues_it() {
     assert_eq!(store.flights_for_test(), 0, "the refusal settled the flight");
     assert_eq!(store.pending_for_test(), [item(0, "3"), item(0, "4")]);
     assert_eq!(store.pending_parents, [item(0, "2"), item(0, "1")], "the parents go back where they came from");
-    plx_machine::assert_fx!(store.take_jobs(), []);
+    ott_machine::assert_fx!(store.take_jobs(), []);
     assert_eq!(store.retry_cd, RETRY_FRAMES - 1, "the pump that took the refusal counted its own frame of the wait");
 
     // The wait runs its course with the registry unchanged; then the same batch goes out again,
     // as a new flight.
     for _ in 1..RETRY_FRAMES {
         pump(&mut store, true, &holding(&[0]));
-        plx_machine::assert_fx!(store.take_jobs(), []);
+        ott_machine::assert_fx!(store.take_jobs(), []);
     }
     pump(&mut store, true, &holding(&[0]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 2, 0, &["3", "4", "2", "1"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 2, 0, &["3", "4", "2", "1"])]);
 }
 
 /// An item asked for again while its read was out is already coming back with that read's items:
@@ -216,7 +216,7 @@ fn a_job_emitted_before_a_reset_answers_into_the_retired_adapter() {
     assert_eq!(landings(&store), 0, "the replacement's mailbox never sees the answer");
     owe(&mut store, 0, &["1"]);
     pump(&mut store, true, &holding(&[0]));
-    plx_machine::assert_fx!(store.take_jobs(), [job(&store, 2, 0, &["1"])]);
+    ott_machine::assert_fx!(store.take_jobs(), [job(&store, 2, 0, &["1"])]);
 }
 
 /// A job the step sent and nobody has taken yet survives the reset on the outbox, as the other
@@ -268,17 +268,17 @@ fn a_refused_flight_does_not_starve_the_dump_mode_landing() {
 /// step reads the new answer.
 #[test]
 fn a_key_mismatch_at_launch_requeues_and_the_next_kick_asks_the_new_client() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Registry;
     impl Drop for Registry {
         fn drop(&mut self) {
-            plx_base::task::drain_workers_for_test();
-            plx_plex::plex::reset_servers_for_test();
+            ott_base::task::drain_workers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _registry = Registry;
-    plx_plex::plex::reset_servers_for_test();
-    let id = plx_plex::plex::register_for_test("rig", "127.0.0.1", 9, "t", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let id = ott_plex::plex::register_for_test("rig", "127.0.0.1", 9, "t", "cid");
     let mut store = ViewReconcileStore::default();
     store.enqueue([(id, "1".to_string())]);
     let clients = super::rig::registry_keys();
@@ -287,9 +287,9 @@ fn a_key_mismatch_at_launch_requeues_and_the_next_kick_asks_the_new_client() {
     let asked_with = sent.req.server().1;
     assert_eq!(Some(asked_with), clients.key(id));
 
-    plx_plex::plex::client_for(id).expect("registered").set_token("rotated");
+    ott_plex::plex::client_for(id).expect("registered").set_token("rotated");
     super::rig::start(sent, port);
-    plx_base::task::drain_workers_for_test();
+    ott_base::task::drain_workers_for_test();
     assert_eq!(landings(&store), 1, "the refusal is the flight's answer; no read ran");
 
     let clients = super::rig::registry_keys();

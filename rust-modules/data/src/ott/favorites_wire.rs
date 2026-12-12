@@ -3,7 +3,7 @@
 //! A Commit effect is never an acknowledgement: reply only after finish_commit.
 
 use super::favorites::{Document, Favorite, Locator};
-use plx_base::{b64, sha256};
+use ott_base::{b64, sha256};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeSet, HashMap};

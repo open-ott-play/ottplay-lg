@@ -37,7 +37,7 @@
 //! closes the panel), and Timing together with Style is omitted
 //! during an ordinary transcode, which burns captions into the picture where no client-side offset
 //! or style can reach. That omission now holds only while no subtitle is on: once the server draws
-//! the selected subtitle ([`plx_media::route::subtitle_presenter`] says `ServerBurn`: a remux that
+//! the selected subtitle ([`ott_media::route::subtitle_presenter`] says `ServerBurn`: a remux that
 //! cannot carry an embedded track, this app's own audio-enhancement burn, a quality-limited
 //! re-encode), both rows stay visible — dim, inert, with a one-line reason (`Row::note`) saying
 //! why the server is drawing it — rather than being found simply gone. An external sidecar over a
@@ -49,9 +49,9 @@
 //! its own row, and Off is not checked. Its value is the language of what it draws (else the playing
 //! audio's), bounded (`sub_layout::forced_only_readout`) so a long name never clips the row's own
 //! words. OK commits [`TrackCommit::SubtitleForcedOnly`]: the forced track for the audio that plays
-//! ([`plx_media::route::forced_only_pick`], with the container's track names) or nothing; for audio
+//! ([`ott_media::route::forced_only_pick`], with the container's track names) or nothing; for audio
 //! that names no language it matches in the language the session fell back to
-//! ([`plx_media::route::forced_only_lang`]), as the resolve does. OK on the row that is already the
+//! ([`ott_media::route::forced_only_lang`]), as the resolve does. OK on the row that is already the
 //! mode recommits what is on screen and writes nothing.
 //!
 //! **A Plex pick is the show's memory, and the menu says when the route cannot honour it.** An explicit
@@ -103,16 +103,16 @@
 //! page waits for the same addressed admission as a root pick before dismissal. A page whose
 //! listing is gone (the language left the offered list) pops to the root ([`TrackMenuState::pages_hold`]); a language page that drops to a
 //! single track stays open, and popping it lands on that track's direct row.
-use plx_data::metadata;
-use plx_data::metadata::sub_layout::{self, LangId, OtherLang, RowBadge, RowTarget, SubHeader, SubModel, SubRow, SubTrack};
-use plx_data::metadata::track_label;
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
-use plx_media::player::text_style::{TextAppearance, TextBackground, TextColor, TextFont, TextOutline};
-use plx_ui::frame::Budget;
-use plx_ui::geom::IndexElem;
-use plx_machine::machine::{Canon, Cx, EntryId, FocusKey, GroupId, Host, Measure};
-use plx_ui::popover::Popover;
-use plx_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
+use ott_data::metadata;
+use ott_data::metadata::sub_layout::{self, LangId, OtherLang, RowBadge, RowTarget, SubHeader, SubModel, SubRow, SubTrack};
+use ott_data::metadata::track_label;
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_media::player::text_style::{TextAppearance, TextBackground, TextColor, TextFont, TextOutline};
+use ott_ui::frame::Budget;
+use ott_ui::geom::IndexElem;
+use ott_machine::machine::{Canon, Cx, EntryId, FocusKey, GroupId, Host, Measure};
+use ott_ui::popover::Popover;
+use ott_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
 #[path = "track_feedback.rs"]
 mod feedback;
 #[path = "track_locale.rs"]
@@ -123,16 +123,16 @@ use locale::{AudioPresentation, SubtitlePresentation};
 mod locale_tests;
 pub use feedback::{TrackCommitFailure, TrackCommitOutcome, TrackCommitSource};
 
-use plx_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::page_stack::{
+use ott_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::page_stack::{
     self, popover_group_of, popover_groups, popover_neighbour, popover_place,
     popover_register_stops, popover_seat, PageStack, PopoverPanel,
 };
-use plx_ui::panel_motion::PanelMotion;
-use plx_ui::table::{Badge, Row, Section, TableView};
-use plx_ui::table_screen::BAND_BASE;
-use plx_ui::theme;
-use plx_ui::{Painter, Rect};
+use ott_ui::panel_motion::PanelMotion;
+use ott_ui::table::{Badge, Row, Section, TableView};
+use ott_ui::table_screen::BAND_BASE;
+use ott_ui::theme;
+use ott_ui::{Painter, Rect};
 use std::os::raw::c_int;
 
 #[path = "external_track_menu.rs"]
@@ -149,7 +149,7 @@ mod hls_track_menu;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrackRow {
     /// An Audio-tab track row — the index into the playing item's audio list
-    /// ([`plx_data::metadata::PlayingItem::audio`]).
+    /// ([`ott_data::metadata::PlayingItem::audio`]).
     Audio(usize),
     /// Position in the retained HLS rendition catalog, never an AVStream index.
     HlsAudio(usize),
@@ -242,7 +242,7 @@ impl StyleField {
     }
 
     fn label(self) -> &'static str {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         match self {
             Self::Size => msg::widgets_tracks_style_size(),
             Self::Position => msg::widgets_tracks_style_position(),
@@ -274,8 +274,8 @@ impl StyleField {
             Self::Position => subtitle_position_label(SubtitlePosition::from_index(i as u8)),
             Self::Color => tone_label(SubtitleTone::from_index(i as u8)),
             Self::Font => match TextFont::from_index(i as u8) {
-                TextFont::InterBold => plx_platform::i18n::msg::widgets_tracks_font_bold(),
-                TextFont::InterRegular => plx_platform::i18n::msg::widgets_tracks_font_regular(),
+                TextFont::InterBold => ott_platform::i18n::msg::widgets_tracks_font_bold(),
+                TextFont::InterRegular => ott_platform::i18n::msg::widgets_tracks_font_regular(),
             },
             Self::TextColor => text_color_label(TextColor::from_index(i as u8)),
             Self::Outline => outline_label(TextOutline::from_index(i as u8)),
@@ -285,7 +285,7 @@ impl StyleField {
 }
 
 fn text_color_label(color: TextColor) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match color {
         TextColor::White => msg::widgets_tracks_tone_white(),
         TextColor::Yellow => msg::widgets_tracks_color_yellow(),
@@ -298,7 +298,7 @@ fn text_color_label(color: TextColor) -> &'static str {
 }
 
 fn outline_label(outline: TextOutline) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match outline {
         TextOutline::None => msg::widgets_tracks_outline_none(),
         TextOutline::Thin => msg::widgets_tracks_outline_thin(),
@@ -309,7 +309,7 @@ fn outline_label(outline: TextOutline) -> &'static str {
 }
 
 fn background_label(background: TextBackground) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match background {
         TextBackground::Transparent => msg::widgets_tracks_background_transparent(),
         TextBackground::Quarter => msg::widgets_tracks_background_quarter(),
@@ -345,15 +345,15 @@ impl TrackPage {
     /// model, [`TrackMenuState::other`]).
     fn title(self, other: &[OtherLang]) -> String {
         match self {
-            Self::Style => plx_platform::i18n::msg::widgets_tracks_style().to_string(),
+            Self::Style => ott_platform::i18n::msg::widgets_tracks_style().to_string(),
             Self::Picker(field) => field.label().to_string(),
-            Self::OtherLanguages => plx_platform::i18n::msg::widgets_tracks_other_languages().to_string(),
+            Self::OtherLanguages => ott_platform::i18n::msg::widgets_tracks_other_languages().to_string(),
             Self::Language(stream) => {
                 other.iter().find(|o| o.id.stream == stream).map(|o| o.name.clone()).unwrap_or_default()
             }
-            Self::Search => plx_platform::i18n::msg::widgets_tracks_search_open().to_string(),
-            Self::SearchLanguage => plx_platform::i18n::msg::widgets_tracks_search_language().to_string(),
-            Self::CommitFailure => plx_platform::i18n::msg::widgets_tracks_commit_title().to_string(),
+            Self::Search => ott_platform::i18n::msg::widgets_tracks_search_open().to_string(),
+            Self::SearchLanguage => ott_platform::i18n::msg::widgets_tracks_search_language().to_string(),
+            Self::CommitFailure => ott_platform::i18n::msg::widgets_tracks_commit_title().to_string(),
         }
     }
 
@@ -416,14 +416,14 @@ type TrackTable = FormTable<TrackRow, (), TrackPage>;
 /// [`TrackMenuState::enh_state`]'s answer: the Audio tab's Boost/Loudness offer as displayed, the
 /// route it rides, the reason it is disabled, and the live subtitle effect its note names.
 type EnhState = (
-    Option<plx_plex::plex::AudioEnhancements>,
-    Option<plx_media::route::EnhancementRoute>,
-    Option<plx_media::route::DisabledReason>,
-    plx_media::route::SubtitleEffect,
+    Option<ott_plex::plex::AudioEnhancements>,
+    Option<ott_media::route::EnhancementRoute>,
+    Option<ott_media::route::DisabledReason>,
+    ott_media::route::SubtitleEffect,
 );
 
 /// **The preferred room beside the opener** — what decides which SIDE the panel opens on
-/// (`plx_ui::popover::anchor_panel`'s `need_h`). It is the same on every page, so a drill-in never
+/// (`ott_ui::popover::anchor_panel`'s `need_h`). It is the same on every page, so a drill-in never
 /// flips under the viewer. Longer track lists and the two-line Style page scroll within that
 /// side's available room. Classic has 710 px above its row, so it always opens upward.
 /// `pub(crate)` because the HUD lint
@@ -434,13 +434,13 @@ pub(crate) const NEED_H: f32 = 600.0;
 /// [`NEED_H`] decides, `PLAYER_MENU_GAP` away, inside `SAFE`. The live panel ([`table_natural`]), the
 /// overscan audit ([`overscan_rects`]) and the HUD lint (`hud_format::lint_menus`) all place through
 /// it, so none can drift from another.
-pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> plx_ui::popover::Anchored {
-    plx_ui::popover::anchor_panel(
+pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> ott_ui::popover::Anchored {
+    ott_ui::popover::anchor_panel(
         anchor,
         size,
         NEED_H,
         theme::layout::PLAYER_MENU_GAP,
-        plx_ui::popover::Placement::PLAYER_MENU,
+        ott_ui::popover::Placement::PLAYER_MENU,
     )
 }
 
@@ -454,8 +454,8 @@ pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> plx_ui::popover::An
 fn table_natural(
     table: &TableView,
     anchor: Rect,
-    measure: &dyn plx_machine::machine::Measure,
-) -> plx_ui::popover::Anchored {
+    measure: &dyn ott_machine::machine::Measure,
+) -> ott_ui::popover::Anchored {
     let pw = table.menu_panel_width(measure);
     // A note row wraps, so its line count depends on the width: it is resolved HERE, against the
     // same `measure` and `pw` the panel is sized with, so no caller (`update`, hit-testing,
@@ -491,8 +491,8 @@ impl SubRenderer {
     fn note(self) -> Option<&'static str> {
         match self {
             Self::Text => None,
-            Self::Image => Some(plx_platform::i18n::msg::widgets_tracks_style_image_note()),
-            Self::Styled => Some(plx_platform::i18n::msg::widgets_tracks_style_styled_note()),
+            Self::Image => Some(ott_platform::i18n::msg::widgets_tracks_style_image_note()),
+            Self::Styled => Some(ott_platform::i18n::msg::widgets_tracks_style_styled_note()),
         }
     }
 }
@@ -510,11 +510,11 @@ struct SubSig {
     renderer: SubRenderer,
     transcoding: bool,
     /// who draws the subtitle: what Timing and Style are gated and explained by
-    presenter: plx_media::route::SubtitlePresenter,
-    enhancement: Option<plx_media::route::EnhancementRoute>,
-    effect: plx_media::route::SubtitleEffect,
+    presenter: ott_media::route::SubtitlePresenter,
+    enhancement: Option<ott_media::route::EnhancementRoute>,
+    effect: ott_media::route::SubtitleEffect,
     /// the show's remembered subtitle was chosen for this play and the route shows none of it
-    /// ([`plx_media::route::cur_memory_note`]): the root says why
+    /// ([`ott_media::route::cur_memory_note`]): the root says why
     memory_note: bool,
     /// Forced only is the mode, with the language its row reads out
     /// ([`sub_layout::forced_only_readout`]); `None` off the mode. The row's check, the single
@@ -532,9 +532,9 @@ impl SubSig {
     }
 
     /// Why the server draws the subtitle, when it does.
-    fn server_burn(&self) -> Option<plx_media::route::BurnReason> {
+    fn server_burn(&self) -> Option<ott_media::route::BurnReason> {
         match self.presenter {
-            plx_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
+            ott_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
             _ => None,
         }
     }
@@ -550,14 +550,14 @@ pub struct TrackMenuState {
     active_sub: c_int, // -1 = Off, else index into the playing item's subs list
     /// One immutable non-Plex catalog and its acknowledged selections. Its opaque
     /// identity, never a URL or invented Plex stream ID, binds outgoing choices.
-    external: Option<plx_media::route::ExternalTracks>,
-    hls: Option<plx_media::route::HlsTrackCatalog>,
-    /// Forced only is the mode ([`plx_media::route::cur_sub_mode`]). `active_sub` is then the
+    external: Option<ott_media::route::ExternalTracks>,
+    hls: Option<ott_media::route::HlsTrackCatalog>,
+    /// Forced only is the mode ([`ott_media::route::cur_sub_mode`]). `active_sub` is then the
     /// forced track it drew (or -1 when none matched) and is NOT what the root checks: the
     /// checkmark sits on the Forced only row alone ([`Self::checked_sub`]).
     forced_only: bool,
     /// The language Forced only falls back to when the audio names none
-    /// ([`plx_media::route::forced_only_lang`]) as of the last open or poll. `on_ok` has no
+    /// ([`ott_media::route::forced_only_lang`]) as of the last open or poll. `on_ok` has no
     /// session, so a pick matches and remembers by this copy; its own Forced only pick moves it.
     forced_lang: String,
     /// Both tabs' rows, declared once each as a [`TrackForm`] and resolved by [`TrackRow`]
@@ -584,7 +584,7 @@ pub struct TrackMenuState {
     position: SubtitlePosition,
     /// External geometry/tone saved by the owner. Presence selects acknowledged-only picks;
     /// the panel never guesses persistence completion or polls process-wide preferences.
-    native_preferences: Option<plx_media::route::NativeSubtitlePreferences>,
+    native_preferences: Option<ott_media::route::NativeSubtitlePreferences>,
     /// Last acknowledged plain-text appearance from the playback owner. An
     /// unacknowledged request never changes the checked row or later requests.
     appearance: TextAppearance,
@@ -615,21 +615,21 @@ pub struct TrackMenuState {
     /// [`Self::offset_ms`]/[`Self::tone`] — a run of toggle presses inside one open counts from
     /// what THIS panel last drew, and [`Self::rebuild`] is the only writer, on every (re)build of
     /// the Audio tab (`new`/`focus_tab`).
-    enhance_shown: Option<plx_plex::plex::AudioEnhancements>,
+    enhance_shown: Option<ott_plex::plex::AudioEnhancements>,
     /// The route [`Self::enhance_shown`] would take, kept alongside it (`Some` iff `enhance_shown`
     /// is `Some`) — the Audio tab's consequence note (M7: a burned subtitle, a dropped Dolby Vision
     /// declaration) reads the flavour, not just whether the toggle is on.
-    enhance_route: Option<plx_media::route::EnhancementRoute>,
+    enhance_route: Option<ott_media::route::EnhancementRoute>,
     /// Why the toggle is drawn dim with a reason instead of offered — `Some` only when the owner's
     /// "hidden stays ONLY for no Plex Pass" direction (2026-09-29) applies a plain-language reason
     /// instead of the older silent absence (I1/I2 now covers the Plex-Pass gate alone).
     /// `None` together with [`Self::enhance_shown`]'s `None` means the rows are HIDDEN entirely.
-    enhance_disabled: Option<plx_media::route::DisabledReason>,
+    enhance_disabled: Option<ott_media::route::DisabledReason>,
     /// What is on screen right now (M7) — read alongside [`Self::enhance_route`] purely for the
     /// Audio tab's consequence NOTE, which needs to tell "no subtitle" apart from "an unaffected
-    /// sidecar" even though [`enhancement_availability`](plx_media::route::EnhancementAvailability)
-    /// folds both into the same [`plx_media::route::EnhancementRoute::Remux`].
-    enhance_subtitle_effect: plx_media::route::SubtitleEffect,
+    /// sidecar" even though [`enhancement_availability`](ott_media::route::EnhancementAvailability)
+    /// folds both into the same [`ott_media::route::EnhancementRoute::Remux`].
+    enhance_subtitle_effect: ott_media::route::SubtitleEffect,
     /// The Audio tab's focused row identity, banked across a live rows-VANISH: the enhancement
     /// offer can drop for a poll or two on a route change this menu never asked for (a subtitle
     /// switched on mid-play, a momentary refusal) and return before the viewer presses anything.
@@ -641,10 +641,10 @@ pub struct TrackMenuState {
     /// [`TrackMenuPart::reconcile`]) landed on, which names an unrelated track once the enhancement
     /// rows are back. `None` once consumed, or when nothing needs remembering.
     sticky_audio_target: Option<TrackRow>,
-    /// The card's resize and the page slide ([`plx_ui::panel_motion`]): the layout target is
+    /// The card's resize and the page slide ([`ott_ui::panel_motion`]): the layout target is
     /// cached there, the top/left edges spring to it, and a push or pop slides the two pages.
     motion: PanelMotion,
-    /// The owner token of the background queue this menu parked ([`plx_gfx::text::park_prewarm_as_background`]).
+    /// The owner token of the background queue this menu parked ([`ott_gfx::text::park_prewarm_as_background`]).
     /// [`Drop`] clears the queue only while it is still this menu's: a dismissed menu lives on
     /// through its fade-out (`ModalStack`'s `Closing`), and a Tracks menu reopened inside that
     /// fade has parked its own queue by the time the old one drops.
@@ -653,7 +653,7 @@ pub struct TrackMenuState {
     /// ([`Self::set_search`]); `None` when the host offers no search, which also hides the root's
     /// Search row. The panel never performs the search: it reads this and answers
     /// [`TrackOk::Search`] for the screen to send.
-    search: Option<plx_data::subsearch::SubSearchSnapshot>,
+    search: Option<ott_data::subsearch::SubSearchSnapshot>,
     /// THIS panel watched a download in flight (Sending/Waiting), so an Installed landing is its
     /// own to auto-select. Cleared when handed over ([`Self::take_search_commit`]), so a landing
     /// republished every frame commits once. The store keeps Installed after the panel closes;
@@ -671,7 +671,7 @@ pub struct TrackMenuState {
     anchor: Rect,
     /// The side of [`Self::anchor`] the panel took, as of the last placement: where its rise
     /// comes from.
-    side: std::cell::Cell<plx_ui::popover::Side>,
+    side: std::cell::Cell<ott_ui::popover::Side>,
 }
 
 /// **What the track menu DECIDED**, for the loop to perform (spec §2.2).
@@ -693,13 +693,13 @@ pub struct TrackMenuState {
 pub enum TrackCommit {
     /// The frozen `CarriedAudio` snapshot for the picked row (issue #266), built via
     /// `CarriedAudio::from_stream` from the exact `metadata::Stream` the row was drawn from.
-    Audio { carried: plx_media::route::CarriedAudio, memo: Option<plx_plex::plex::session::prefs::AudioMemo> },
+    Audio { carried: ott_media::route::CarriedAudio, memo: Option<ott_plex::plex::session::prefs::AudioMemo> },
     /// The Audio tab's Boost dialog / Normalize loudness toggle rows (issue #266): the full
     /// preference after the flip, so the loop's `player::request_audio_enhancement` has both
     /// bits regardless of which row was pressed. Built from [`TrackMenuState::enhance_shown`],
     /// never re-derived from `ps` here — the panel owns its own rows, not the playback (see this
     /// enum's own doc).
-    AudioEnhancement(plx_plex::plex::AudioEnhancements),
+    AudioEnhancement(ott_plex::plex::AudioEnhancements),
     /// `sidecar_key` is `Some` when the pick is an EXTERNAL text subtitle the client can draw
     /// on direct play (`metadata::Stream::sidecar_renderable`): it has no demuxer ordinal
     /// (`render_ordinal` is -1), so `route::commit_subtitle_and_sidecar` hands it to `player::sidecar`
@@ -714,7 +714,7 @@ pub enum TrackCommit {
         stream_id: i64,
         sidecar_key: Option<String>,
         sidecar_codec: String,
-        memo: Option<plx_plex::plex::session::prefs::SubtitleMemo>,
+        memo: Option<ott_plex::plex::session::prefs::SubtitleMemo>,
     },
     /// **Forced only** (FO): the panel matched the forced track in the
     /// playing audio's language (`render_ordinal`/`stream_id`, `-1`/`0` when the item has none),
@@ -740,8 +740,8 @@ pub enum TrackCommit {
     TextAppearance(TextAppearance),
     /// A choice bound to one external playback catalog. The owner admits it through
     /// `route::apply_external_track`; it must never use the Plex commit path.
-    External(plx_media::route::ExternalTrackChoice),
-    Hls(plx_media::route::HlsTrackChoice),
+    External(ott_media::route::ExternalTrackChoice),
+    Hls(ott_media::route::HlsTrackChoice),
     /// The caption's timing offset in ms (`player::set_subtitle_offset`) — produced by the Timing
     /// capsule overlay (plan §4), not by this panel: the Timing ROW here only opens that capsule
     /// ([`TrackOk::OpenTiming`]). The variant stays here because `TrackCommit` is the one
@@ -773,7 +773,7 @@ pub enum TrackOk {
     Inert,
     /// A subtitle-search command for the screen to send to the store. The panel stays open: a
     /// search or a download is watched, not fired and forgotten.
-    Search(plx_data::subsearch::SubSearchCmd),
+    Search(ott_data::subsearch::SubSearchCmd),
 }
 
 impl Drop for TrackMenuState {
@@ -789,7 +789,7 @@ impl TrackMenuState {
     /// catalog share this release site; a newer owner's queue remains untouched.
     fn retire_background_prewarm(&mut self) {
         if let Some(owner) = self.background_owner.take() {
-            plx_gfx::text::clear_background_prewarm_owned(owner);
+            ott_gfx::text::clear_background_prewarm_owned(owner);
         }
     }
 
@@ -797,7 +797,7 @@ impl TrackMenuState {
     /// pick a specific tab this way; the plain open path passes 0. `yours` is "your languages" in
     /// preference order (pref, playing audio, current subtitle) — see [`Self::yours`].
     pub fn new(
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
         tab: c_int,
         yours: Vec<String>,
@@ -810,14 +810,14 @@ impl TrackMenuState {
     /// the root under a live panel; a closing panel's refresh is what kept a fading Tracks surface
     /// alive past its hand-off (`tracks_to_timing_hands_off_without_stacking_a_second_surface`).
     pub fn new_with(
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
         tab: c_int,
         yours: Vec<String>,
         offer_search: bool,
     ) -> Self {
-        let appearance = plx_media::route::subtitle_text_appearance(ps);
-        let native_preferences = plx_media::route::native_subtitle_preferences(ps);
+        let appearance = ott_media::route::subtitle_text_appearance(ps);
+        let native_preferences = ott_media::route::native_subtitle_preferences(ps);
         let mut s = TrackMenuState {
             commit_feedback: Default::default(),
             tab,
@@ -830,10 +830,10 @@ impl TrackMenuState {
             form: TrackTable::new(BAND_BASE),
             audio_presentation: AudioPresentation::default(),
             subtitle_presentation: None,
-            offset_ms: plx_media::player::subtitle_offset_ms(),
-            tone: native_preferences.map_or_else(plx_media::player::subtitle_tone, |p| p.tone),
-            size: native_preferences.map_or_else(plx_media::route::subtitle_size, |p| p.size),
-            position: native_preferences.map_or_else(plx_media::route::subtitle_position, |p| p.position),
+            offset_ms: ott_media::player::subtitle_offset_ms(),
+            tone: native_preferences.map_or_else(ott_media::player::subtitle_tone, |p| p.tone),
+            size: native_preferences.map_or_else(ott_media::route::subtitle_size, |p| p.size),
+            position: native_preferences.map_or_else(ott_media::route::subtitle_position, |p| p.position),
             native_preferences,
             appearance,
             pages: PageStack::new(),
@@ -845,15 +845,15 @@ impl TrackMenuState {
             enhance_shown: None,
             enhance_route: None,
             enhance_disabled: None,
-            enhance_subtitle_effect: plx_media::route::SubtitleEffect::None,
+            enhance_subtitle_effect: ott_media::route::SubtitleEffect::None,
             sticky_audio_target: None,
             motion: PanelMotion::new(),
             background_owner: None,
-            search: offer_search.then(|| plx_data::subsearch::SubSearchSnapshot::idle(0)),
+            search: offer_search.then(|| ott_data::subsearch::SubSearchSnapshot::idle(0)),
             search_watching: false,
             item_sidecars: Vec::new(),
             anchor: crate::player_hud::classic::frame_geometry().row,
-            side: std::cell::Cell::new(plx_ui::popover::Side::Above),
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
         };
         s.form.table.min_panel_w = theme::layout::PLAYER_MENU_MIN_W;
         s.sync_item(ps, meta);
@@ -1004,14 +1004,14 @@ impl TrackMenuState {
     /// flagged default is checked. Free function (no `&self`) so both [`Self::sync_item`] (on
     /// every open) and the live poll below (PR #309 field report) derive the SAME pair the same
     /// way — the desync that report caught was exactly two readers of this answer drifting apart.
-    fn derive_active(ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> (c_int, c_int) {
+    fn derive_active(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> (c_int, c_int) {
         (Self::derive_active_audio(ps, meta), Self::derive_active_sub(ps, meta))
     }
 
     /// The Audio tab's half of [`Self::derive_active`].
-    fn derive_active_audio(ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> c_int {
+    fn derive_active_audio(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> c_int {
         let Some(t) = tracks(meta) else { return 0 };
-        let asid = plx_media::route::cur_audio_sid(ps);
+        let asid = ott_media::route::cur_audio_sid(ps);
         (asid > 0)
             .then(|| t.audio.iter().position(|s| s.id == asid))
             .flatten()
@@ -1021,9 +1021,9 @@ impl TrackMenuState {
 
     /// The Subtitles tab's half of [`Self::derive_active`] — what the live poll scans alone, the
     /// audio half being discarded there.
-    fn derive_active_sub(ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> c_int {
+    fn derive_active_sub(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> c_int {
         let Some(t) = tracks(meta) else { return -1 };
-        let ssid = plx_media::route::cur_sub_sid(ps);
+        let ssid = ott_media::route::cur_sub_sid(ps);
         (ssid > 0)
             .then(|| t.subs.iter().position(|s| s.id == ssid))
             .flatten()
@@ -1034,13 +1034,13 @@ impl TrackMenuState {
     /// [`Self::derive_active`] on every open — the menu can never show a stale or desynced
     /// checkmark at the moment it appears. Deliberately does NOT touch `tab`:
     /// [`TrackMenuState::new`] sets it directly.
-    fn sync_item(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
-        if let Some(catalog) = plx_media::route::hls_track_catalog(ps) {
+    fn sync_item(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
+        if let Some(catalog) = ott_media::route::hls_track_catalog(ps) {
             self.install_hls_catalog(catalog);
             return;
         }
         self.hls = None;
-        if let Some(catalog) = plx_media::route::external_tracks(ps) {
+        if let Some(catalog) = ott_media::route::external_tracks(ps) {
             self.install_external_catalog(catalog.clone());
             return;
         }
@@ -1049,21 +1049,21 @@ impl TrackMenuState {
         self.active_audio = audio;
         self.active_sub = sub;
         self.forced_only = Self::derive_forced_only(ps);
-        self.forced_lang = plx_media::route::forced_only_lang(ps).to_string();
+        self.forced_lang = ott_media::route::forced_only_lang(ps).to_string();
         self.read_item_sidecars(meta);
     }
 
     /// Is the playback in Forced only? The route owns that fact (`cur_sub_mode`): the drawn forced
     /// track's stream id alone cannot tell it from a pick of that same track.
-    fn derive_forced_only(ps: &plx_media::route::PlaybackSession) -> bool {
-        plx_media::route::cur_sub_mode(ps) == plx_media::route::SubMode::ForcedOnly
+    fn derive_forced_only(ps: &ott_media::route::PlaybackSession) -> bool {
+        ott_media::route::cur_sub_mode(ps) == ott_media::route::SubMode::ForcedOnly
     }
 
     /// The language the Forced only row reads out while it is the mode: the drawn track's, else the
     /// playing audio's ([`sub_layout::forced_only_readout`]); for audio that names no language, the
     /// one the mode fell back to, named by a track of the item that carries it. `None` off the mode.
     fn forced_readout(
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
         active: c_int,
         forced: bool,
@@ -1073,7 +1073,7 @@ impl TrackMenuState {
 
     /// Retain provenance separately from the translated Unknown fallback.
     fn forced_readout_source<'a>(
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'a>,
         active: c_int,
     ) -> Option<&'a metadata::Stream> {
@@ -1081,7 +1081,7 @@ impl TrackMenuState {
         let drawn = item.and_then(|t| t.subs.get(usize::try_from(active).ok()?));
         let audio = item.and_then(|t| t.audio.get(usize::try_from(Self::derive_active_audio(ps, meta)).ok()?));
         let audio_lang = audio.map_or("", |a| a.lang_code.as_str());
-        let language = plx_media::route::forced_only_language(audio_lang, plx_media::route::forced_only_lang(ps));
+        let language = ott_media::route::forced_only_language(audio_lang, ott_media::route::forced_only_lang(ps));
         let stand_in = (drawn.is_none() && language != audio_lang)
             .then(|| item.and_then(|t| t.subs.iter().chain(&t.audio).find(|s| metadata::lang_matches(language, &s.lang_code))))
             .flatten();
@@ -1118,10 +1118,10 @@ impl TrackMenuState {
     /// holds ([`SubSig::page_availability`]: the renderer, or whether Style is shown / locked), so a
     /// Style page never outlives the renderer or the lock its Size and Position rows were built for
     /// while a track list or enhancement change it does not read leaves it alone.
-    fn poll_subtitle_state(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
+    fn poll_subtitle_state(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
         let live_sub = Self::derive_active_sub(ps, meta);
         let live_forced = Self::derive_forced_only(ps);
-        let live_lang = plx_media::route::forced_only_lang(ps);
+        let live_lang = ott_media::route::forced_only_lang(ps);
         if self.forced_lang != live_lang {
             self.forced_lang = live_lang.to_string();
         }
@@ -1188,7 +1188,7 @@ impl TrackMenuState {
     /// item. [`Self::layout`] stores the same value it builds from.
     fn sub_sig_for(
         &self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
         active: c_int,
         forced_only: Option<String>,
@@ -1206,11 +1206,11 @@ impl TrackMenuState {
             subs,
             active,
             renderer,
-            transcoding: plx_media::route::is_transcoding(ps),
-            presenter: plx_media::route::subtitle_presenter(ps),
+            transcoding: ott_media::route::is_transcoding(ps),
+            presenter: ott_media::route::subtitle_presenter(ps),
             enhancement,
             effect,
-            memory_note: plx_media::route::cur_memory_note(ps),
+            memory_note: ott_media::route::cur_memory_note(ps),
             forced_only,
         }
     }
@@ -1308,7 +1308,7 @@ impl TrackMenuState {
     /// Show `tab` (0=Audio, 1=Subtitles) on a menu that is ALREADY open — the second disc pressed
     /// while the first one's tab is showing. Same body as the LEFT/RIGHT arm below, which is why
     /// that arm calls this rather than repeating it.
-    pub fn focus_tab(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, tab: c_int) {
+    pub fn focus_tab(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, tab: c_int) {
         if tab != self.tab {
             self.tab = tab;
             self.rebuild(ps, meta, tab, false); // swap the whole list → snap the pill, no long glide
@@ -1332,14 +1332,14 @@ impl TrackMenuState {
                 Some(TrackRow::HlsAudio(i)) => return self.pick_hls_track(i),
                 Some(TrackRow::HlsSubtitle(i)) => return self.pick_hls_subtitle(Some(i)),
                 Some(TrackRow::SubOff) => return self.pick_hls_subtitle(None),
-                Some(TrackRow::Audio(i)) => return self.pick_external_track(plx_media::ff::inspect::TrackKind::Audio, Some(i)),
-                Some(TrackRow::Sub(i)) => return self.pick_external_track(plx_media::ff::inspect::TrackKind::Subtitle, Some(i)),
+                Some(TrackRow::Audio(i)) => return self.pick_external_track(ott_media::ff::inspect::TrackKind::Audio, Some(i)),
+                Some(TrackRow::Sub(i)) => return self.pick_external_track(ott_media::ff::inspect::TrackKind::Subtitle, Some(i)),
                 Some(TrackRow::Timing | TrackRow::Style | TrackRow::OpenField(_) | TrackRow::Choice(_, _)) if tab != 0 => {}
                 _ => return TrackOk::Inert,
             }
         }
         if self.external.is_some() {
-            use plx_media::ff::inspect::TrackKind;
+            use ott_media::ff::inspect::TrackKind;
             match focused {
                 Some(TrackRow::Audio(i)) => return self.pick_external_track(TrackKind::Audio, Some(i)),
                 Some(TrackRow::Sub(i)) => return self.pick_external_track(TrackKind::Subtitle, Some(i)),
@@ -1362,7 +1362,7 @@ impl TrackMenuState {
                     TrackOk::Inert
                 }
                 target @ (Some(TrackRow::Boost) | Some(TrackRow::Loudness)) => {
-                    let mut a = self.enhance_shown.unwrap_or(plx_plex::plex::AudioEnhancements::NONE);
+                    let mut a = self.enhance_shown.unwrap_or(ott_plex::plex::AudioEnhancements::NONE);
                     if target == Some(TrackRow::Boost) {
                         a.boost_dialog = !a.boost_dialog;
                     } else {
@@ -1376,8 +1376,8 @@ impl TrackMenuState {
                             a.normalize_loudness
                         });
                     }
-                    plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-                        feature: plx_telemetry::diag::schema::Feature::AudioEnhancement,
+                    ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+                        feature: ott_telemetry::diag::schema::Feature::AudioEnhancement,
                     });
                     TrackOk::Commit { commit: TrackCommit::AudioEnhancement(a), keep_open: true }
                 }
@@ -1394,13 +1394,13 @@ impl TrackMenuState {
                             let ord = tracks(meta)
                                 .map(|t| metadata::audio_ordinal(&t.audio, i))
                                 .unwrap_or(pick);
-                            plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-                                feature: plx_telemetry::diag::schema::Feature::AudioTrack,
+                            ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+                                feature: ott_telemetry::diag::schema::Feature::AudioTrack,
                             });
                             return TrackOk::Commit {
                                 commit: TrackCommit::Audio {
-                                    carried: plx_media::route::CarriedAudio::from_stream(s, ord),
-                                    memo: changed.then(|| tracks(meta).and_then(|t| plx_media::route::memo_of_audio(&t.audio, i))).flatten(),
+                                    carried: ott_media::route::CarriedAudio::from_stream(s, ord),
+                                    memo: changed.then(|| tracks(meta).and_then(|t| ott_media::route::memo_of_audio(&t.audio, i))).flatten(),
                                 },
                                 keep_open: false,
                             };
@@ -1436,7 +1436,7 @@ impl TrackMenuState {
             TrackRow::SubForcedOnly => self.commit_forced_only(meta),
             TrackRow::Sub(i) => self.commit_sub(i as c_int, meta),
             TrackRow::SearchHit(i) => self.search_download(i),
-            TrackRow::SearchRetry => TrackOk::Search(plx_data::subsearch::SubSearchCmd::Retry),
+            TrackRow::SearchRetry => TrackOk::Search(ott_data::subsearch::SubSearchCmd::Retry),
             TrackRow::LangChoice(i) => self.pick_search_language(i),
             _ => TrackOk::Inert,
         }
@@ -1449,7 +1449,7 @@ impl TrackMenuState {
     pub fn commit_sub_track(&mut self, i: usize, meta: metadata::MetadataView<'_>) -> TrackOk {
         if self.hls.is_some() { return TrackOk::Inert; }
         if self.external.is_some() {
-            return self.pick_external_track(plx_media::ff::inspect::TrackKind::Subtitle, Some(i));
+            return self.pick_external_track(ott_media::ff::inspect::TrackKind::Subtitle, Some(i));
         }
         self.commit_sub(i as c_int, meta)
     }
@@ -1462,13 +1462,13 @@ impl TrackMenuState {
     fn commit_sub(&mut self, new_sub: c_int, meta: metadata::MetadataView<'_>) -> TrackOk {
         if self.hls.is_some() { return TrackOk::Inert; }
         if self.external.is_some() {
-            return self.pick_external_track(plx_media::ff::inspect::TrackKind::Subtitle,
+            return self.pick_external_track(ott_media::ff::inspect::TrackKind::Subtitle,
                 usize::try_from(new_sub).ok());
         }
         // Leaving Forced only is a change even onto the stream it drew (the forced track's own row)
         // or onto nothing (Off while no forced track matched): the index is the same, the state is
         // not.
-        let changed = plx_media::route::subtitle_pick_changed(self.active_sub, new_sub, self.forced_only);
+        let changed = ott_media::route::subtitle_pick_changed(self.active_sub, new_sub, self.forced_only);
         self.active_sub = new_sub;
         self.forced_only = false;
         // the client renderer takes the EMBEDDED-subtitle ordinal (what the demuxer
@@ -1479,8 +1479,8 @@ impl TrackMenuState {
             .map(|t| metadata::sub_render_ordinal(&t.subs, new_sub as usize))
             .unwrap_or(-1);
         if changed {
-            plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-                feature: plx_telemetry::diag::schema::Feature::SubtitleTrack,
+            ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+                feature: ott_telemetry::diag::schema::Feature::SubtitleTrack,
             });
         }
         let sidecar = tracks(meta)
@@ -1499,11 +1499,11 @@ impl TrackMenuState {
                 memo: if !changed {
                     None
                 } else if new_sub < 0 {
-                    Some(plx_plex::plex::session::prefs::SubtitleMemo::Off)
+                    Some(ott_plex::plex::session::prefs::SubtitleMemo::Off)
                 } else {
                     tracks(meta)
                         .and_then(|t| t.subs.get(new_sub as usize))
-                        .map(plx_media::route::memo_of_subtitle)
+                        .map(ott_media::route::memo_of_subtitle)
                 },
             },
             keep_open: false,
@@ -1512,7 +1512,7 @@ impl TrackMenuState {
 
     /// **OK on Forced only**: match the forced track for the audio that plays, commit it (or
     /// nothing, when the item has none) and hold the mode. The match is the route's own
-    /// ([`plx_media::route::forced_only_pick`]) over the container's names, in the language the
+    /// ([`ott_media::route::forced_only_pick`]) over the container's names, in the language the
     /// resolve would use: the audio's, else the one the session fell back to ([`Self::forced_lang`]).
     /// So the row and the next episode choose by one rule. The language remembered is the drawn
     /// track's, else that same language.
@@ -1529,8 +1529,8 @@ impl TrackMenuState {
         let audio_lang = audio.map_or("", |a| a.lang_code.as_str());
         let picked = if changed {
             item.and_then(|t| {
-                let names = plx_media::player::SHARED.track_names_lenient();
-                plx_media::route::forced_only_pick(&t.subs, &names, audio_lang, &self.forced_lang)
+                let names = ott_media::player::SHARED.track_names_lenient();
+                ott_media::route::forced_only_pick(&t.subs, &names, audio_lang, &self.forced_lang)
             })
         } else {
             usize::try_from(self.active_sub).ok()
@@ -1540,14 +1540,14 @@ impl TrackMenuState {
             Some((i, metadata::sub_render_ordinal(&t.subs, i), t.subs.get(i)?))
         });
         let lang = drawn
-            .map_or_else(|| plx_media::route::forced_only_language(audio_lang, &self.forced_lang), |(.., s)| s.lang_code.as_str())
+            .map_or_else(|| ott_media::route::forced_only_language(audio_lang, &self.forced_lang), |(.., s)| s.lang_code.as_str())
             .to_string();
         self.active_sub = drawn.map_or(-1, |(i, ..)| i as c_int);
         self.forced_only = true;
         if changed {
             self.forced_lang = lang.clone();
-            plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-                feature: plx_telemetry::diag::schema::Feature::SubtitleTrack,
+            ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+                feature: ott_telemetry::diag::schema::Feature::SubtitleTrack,
             });
         }
         TrackOk::Commit {
@@ -1639,7 +1639,7 @@ impl TrackMenuState {
         rung as usize
     }
 
-    fn sync_native_preferences(&mut self, preferences: Option<plx_media::route::NativeSubtitlePreferences>) {
+    fn sync_native_preferences(&mut self, preferences: Option<ott_media::route::NativeSubtitlePreferences>) {
         if self.native_preferences == preferences {
             return;
         }
@@ -1689,7 +1689,7 @@ impl TrackMenuState {
                 let current = tracks.iter().find(|t| active >= 0 && t.i == active as usize);
                 let value = match current {
                     Some(t) => in_lang_label(t),
-                    None => plx_platform::i18n::msg::widgets_tracks_count(tracks.len() as i64),
+                    None => ott_platform::i18n::msg::widgets_tracks_count(tracks.len() as i64),
                 };
                 let row = Row::new(lang.name.clone()).value(value).checked(current.is_some());
                 sec.item(TrackRow::OpenLang(lang.id), RowKind::Nav(TrackPage::Language(lang.id.stream)), (), row)
@@ -1709,7 +1709,7 @@ impl TrackMenuState {
     }
 
     /// The hits of the search on screen, or none.
-    fn search_hits(&self) -> &[plx_data::subsearch::SubHit] {
+    fn search_hits(&self) -> &[ott_data::subsearch::SubHit] {
         self.search.as_ref().map_or(&[], |s| s.hits.as_slice())
     }
 
@@ -1718,11 +1718,11 @@ impl TrackMenuState {
     /// none found, or the failure — so the empty answer and the fault never read alike, and no
     /// failure is ever drawn as an alarm (`ui/src/CLAUDE.md`: failure read-outs are never red).
     fn search_form(&self) -> TrackForm {
-        use plx_data::subsearch::{DownloadPhase, SearchFailure, SearchStatus};
-        use plx_platform::i18n::msg;
+        use ott_data::subsearch::{DownloadPhase, SearchFailure, SearchStatus};
+        use ott_platform::i18n::msg;
         let Some(s) = self.search.as_ref() else { return Form::new() };
         let busy = s.download.busy();
-        let lang = if s.lang.is_empty() { String::new() } else { plx_plex::plex::languages::label(&s.lang).to_string() };
+        let lang = if s.lang.is_empty() { String::new() } else { ott_plex::plex::languages::label(&s.lang).to_string() };
         // a language change mid-download is refused by the store, so the row is inert meanwhile
         let mut top = FormSection::new("")
             .item(
@@ -1802,7 +1802,7 @@ impl TrackMenuState {
     /// Inert while a download is busy, and on the row already installed or requested — or already
     /// on the item ([`Self::hit_on_item`]), which would list the subtitle twice.
     fn search_download(&self, i: usize) -> TrackOk {
-        use plx_data::subsearch::DownloadPhase;
+        use ott_data::subsearch::DownloadPhase;
         let Some(s) = self.search.as_ref() else { return TrackOk::Inert };
         if s.download.busy() || i >= s.hits.len() || self.hit_on_item(&s.hits[i]) {
             return TrackOk::Inert;
@@ -1812,13 +1812,13 @@ impl TrackMenuState {
                 return TrackOk::Inert;
             }
         }
-        TrackOk::Search(plx_data::subsearch::SubSearchCmd::Download { gen: s.gen, hit: i })
+        TrackOk::Search(ott_data::subsearch::SubSearchCmd::Download { gen: s.gen, hit: i })
     }
 
     /// Does the playing item already carry this hit as a sidecar — the same release name and
     /// language, as [`metadata::Stream::is_sidecar_release`] reads them? Adding it again would list
     /// one subtitle twice, so such a row reads Added and is inert.
-    fn hit_on_item(&self, h: &plx_data::subsearch::SubHit) -> bool {
+    fn hit_on_item(&self, h: &ott_data::subsearch::SubHit) -> bool {
         self.item_sidecars.iter().any(|s| s.is_sidecar_release(&h.title, &h.language_code))
     }
 
@@ -1834,9 +1834,9 @@ impl TrackMenuState {
         s.lang = lang.to_string();
         s.hits.clear();
         s.failure = None;
-        s.status = plx_data::subsearch::SearchStatus::Searching;
+        s.status = ott_data::subsearch::SearchStatus::Searching;
         self.pop_to_page();
-        TrackOk::Search(plx_data::subsearch::SubSearchCmd::SetLanguage(lang.to_string()))
+        TrackOk::Search(ott_data::subsearch::SubSearchCmd::SetLanguage(lang.to_string()))
     }
 
     /// Pop the top page onto the PAGE beneath it (never onto the root, which needs the session to
@@ -1860,7 +1860,7 @@ impl TrackMenuState {
     /// without the offer ignores this, so the root is never rebuilt under a live — or closing —
     /// panel. A change refreshes the Search or language page in place, focus kept by id, so a
     /// landing never moves the row the viewer is on.
-    pub fn set_search(&mut self, search: plx_data::subsearch::SubSearchSnapshot) {
+    pub fn set_search(&mut self, search: ott_data::subsearch::SubSearchSnapshot) {
         if self.hls.is_some() || self.external.is_some() || self.search.is_none() || self.search.as_ref() == Some(&search) {
             return;
         }
@@ -1890,7 +1890,7 @@ impl TrackMenuState {
     pub fn take_search_commit(&mut self) -> Option<(metadata::Stream, TrackCommit)> {
         if self.hls.is_some() || self.external.is_some() { return None; }
         let s = self.search.as_ref()?;
-        let plx_data::subsearch::DownloadPhase::Installed { hit, stream } = &s.download else { return None };
+        let ott_data::subsearch::DownloadPhase::Installed { hit, stream } = &s.download else { return None };
         if !std::mem::take(&mut self.search_watching) {
             return None;
         }
@@ -1915,13 +1915,13 @@ impl TrackMenuState {
             sidecar_key: sidecar.then(|| stream.key.clone()),
             sidecar_codec: if sidecar { stream.codec.clone() } else { String::new() },
             // A subtitle the viewer fetched is the viewer's pick too: remembered by what it is.
-            memo: Some(plx_media::route::memo_of_subtitle(&sub)),
+            memo: Some(ott_media::route::memo_of_subtitle(&sub)),
         };
         Some((sub, commit))
     }
 
     /// The search snapshot the panel holds — for the screen's auto-select step.
-    pub fn search(&self) -> Option<&plx_data::subsearch::SubSearchSnapshot> {
+    pub fn search(&self) -> Option<&ott_data::subsearch::SubSearchSnapshot> {
         self.search.as_ref()
     }
 
@@ -2005,7 +2005,7 @@ impl TrackMenuState {
 
     /// Pop the top page: the page beneath comes back exactly as it was left — the opener focused
     /// by id, the scroll reinstated ([`FormTable::restore`]). `false` at the root (nothing popped).
-    pub fn pop(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> bool {
+    pub fn pop(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> bool {
         let Some(saved) = self.pages.pop() else { return false };
         let leaving = page_stack::leave_page(&mut self.form);
         self.motion.begin_slide(leaving, -1.0);
@@ -2029,7 +2029,7 @@ impl TrackMenuState {
     }
 
     /// **LEFT**: pop a sub-page, else (on a root) the tab switch as before.
-    pub fn on_left(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
+    pub fn on_left(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
         if !self.pop(ps, meta) {
             self.focus_tab(ps, meta, 0);
         }
@@ -2037,7 +2037,7 @@ impl TrackMenuState {
 
     /// **RIGHT**: on a Nav row it enters — the same as OK, and inert on a disabled one at the form
     /// layer — else the tab switch as before.
-    pub fn on_right(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
+    pub fn on_right(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) {
         let sel = self.form.table.sel.max(0) as usize;
         if matches!(self.form.binding_at(sel).map(|b| &b.kind), Some(RowKind::Nav(_))) {
             if let Some(Activation::Push(dest)) = self.form.activate(sel) {
@@ -2050,17 +2050,17 @@ impl TrackMenuState {
 
     /// The plain-language reason a `Disabled` pair is drawn dim (owner direction, 2026-09-29): every
     /// gate but "no Plex Pass" now says why instead of vanishing.
-    fn enh_reason_text(reason: plx_media::route::DisabledReason) -> String {
-        use plx_media::route::DisabledReason;
+    fn enh_reason_text(reason: ott_media::route::DisabledReason) -> String {
+        use ott_media::route::DisabledReason;
         match reason {
-            DisabledReason::NotAnalyzed => plx_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed(),
-            DisabledReason::DolbyVisionUnusable => plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable(),
-            DisabledReason::DolbyVisionSubtitle => plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle(),
-            DisabledReason::NotOriginalQuality => plx_platform::i18n::msg::widgets_tracks_enh_reason_quality(),
-            DisabledReason::ForcedDirectPlay => plx_platform::i18n::msg::widgets_tracks_enh_reason_forced(),
-            DisabledReason::ServerConverting => plx_platform::i18n::msg::widgets_tracks_enh_reason_converting(),
-            DisabledReason::NotCopyable => plx_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable(),
-            DisabledReason::ServerRefused => plx_platform::i18n::msg::widgets_tracks_enh_reason_refused(),
+            DisabledReason::NotAnalyzed => ott_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed(),
+            DisabledReason::DolbyVisionUnusable => ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable(),
+            DisabledReason::DolbyVisionSubtitle => ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle(),
+            DisabledReason::NotOriginalQuality => ott_platform::i18n::msg::widgets_tracks_enh_reason_quality(),
+            DisabledReason::ForcedDirectPlay => ott_platform::i18n::msg::widgets_tracks_enh_reason_forced(),
+            DisabledReason::ServerConverting => ott_platform::i18n::msg::widgets_tracks_enh_reason_converting(),
+            DisabledReason::NotCopyable => ott_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable(),
+            DisabledReason::ServerRefused => ott_platform::i18n::msg::widgets_tracks_enh_reason_refused(),
         }
         .to_string()
     }
@@ -2068,14 +2068,14 @@ impl TrackMenuState {
     /// The plain-language consequence note an `Offered` pair carries (M7) — `None` for the
     /// ordinary case (no subtitle on screen), since there is nothing to say.
     fn enh_note_text(
-        route: plx_media::route::EnhancementRoute,
-        subtitle_effect: plx_media::route::SubtitleEffect,
+        route: ott_media::route::EnhancementRoute,
+        subtitle_effect: ott_media::route::SubtitleEffect,
     ) -> Option<String> {
-        use plx_media::route::{EnhancementRoute, SubtitleEffect};
+        use ott_media::route::{EnhancementRoute, SubtitleEffect};
         match route {
-            EnhancementRoute::Burn => Some(plx_platform::i18n::msg::widgets_tracks_enh_note_burn().to_string()),
+            EnhancementRoute::Burn => Some(ott_platform::i18n::msg::widgets_tracks_enh_note_burn().to_string()),
             EnhancementRoute::Remux if subtitle_effect == SubtitleEffect::Sidecar => {
-                Some(plx_platform::i18n::msg::widgets_tracks_enh_note_sidecar().to_string())
+                Some(ott_platform::i18n::msg::widgets_tracks_enh_note_sidecar().to_string())
             }
             EnhancementRoute::Remux => None,
         }
@@ -2088,7 +2088,7 @@ impl TrackMenuState {
     /// idiom the Subtitles tab's Timing/Style pair uses, plus an optional non-selectable note (an
     /// inert slot: it takes a layout row and has no identity). Mirrors [`Self::layout`] for the
     /// Subtitles tab.
-    fn audio_form(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> TrackForm {
+    fn audio_form(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> TrackForm {
         if self.hls.is_some() { return self.hls_form(0); }
         if self.external.is_some() { return self.external_form(0); }
         self.audio_presentation = AudioPresentation::capture(ps, meta);
@@ -2097,7 +2097,7 @@ impl TrackMenuState {
     }
 
     /// The background warmer does not replace the visible tab's retained facts.
-    fn audio_form_for(&self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, enh: EnhState) -> TrackForm {
+    fn audio_form_for(&self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, enh: EnhState) -> TrackForm {
         if self.hls.is_some() { return self.hls_form(0); }
         if self.external.is_some() { return self.external_form(0); }
         self.audio_form_presented(&AudioPresentation::capture(ps, meta), enh)
@@ -2105,7 +2105,7 @@ impl TrackMenuState {
 
     fn audio_form_presented(&self, input: &AudioPresentation, enh: EnhState) -> TrackForm {
         let (enhance_shown, enhance_route, enhance_disabled, enhance_subtitle_effect) = enh;
-        let mut sec = FormSection::new(plx_platform::i18n::msg::widgets_tracks_audio());
+        let mut sec = FormSection::new(ott_platform::i18n::msg::widgets_tracks_audio());
         let Some(rows) = input.rows.as_ref() else { return Form::new().section(sec) };
         for (i, input) in rows.iter().enumerate() {
             sec = sec.item(TrackRow::Audio(i), RowKind::Choice, (), input.row(i as c_int == self.active_audio()));
@@ -2117,13 +2117,13 @@ impl TrackMenuState {
                     TrackRow::Boost,
                     RowKind::Toggle,
                     (),
-                    Row::new(plx_platform::i18n::msg::widgets_tracks_boost_dialog()).toggle(shown.boost_dialog),
+                    Row::new(ott_platform::i18n::msg::widgets_tracks_boost_dialog()).toggle(shown.boost_dialog),
                 )
                 .item(
                     TrackRow::Loudness,
                     RowKind::Toggle,
                     (),
-                    Row::new(plx_platform::i18n::msg::widgets_tracks_normalize_loudness()).toggle(shown.normalize_loudness),
+                    Row::new(ott_platform::i18n::msg::widgets_tracks_normalize_loudness()).toggle(shown.normalize_loudness),
                 );
             if let Some(route) = enhance_route {
                 if let Some(note) = Self::enh_note_text(route, enhance_subtitle_effect) {
@@ -2140,13 +2140,13 @@ impl TrackMenuState {
                     TrackRow::Boost,
                     RowKind::Toggle,
                     (),
-                    Row::new(plx_platform::i18n::msg::widgets_tracks_boost_dialog()).toggle(false).dim(true),
+                    Row::new(ott_platform::i18n::msg::widgets_tracks_boost_dialog()).toggle(false).dim(true),
                 )
                 .item(
                     TrackRow::Loudness,
                     RowKind::Toggle,
                     (),
-                    Row::new(plx_platform::i18n::msg::widgets_tracks_normalize_loudness()).toggle(false).dim(true),
+                    Row::new(ott_platform::i18n::msg::widgets_tracks_normalize_loudness()).toggle(false).dim(true),
                 )
                 .note(Self::enh_reason_text(reason));
             form = form.section(enh);
@@ -2158,7 +2158,7 @@ impl TrackMenuState {
     /// (`metadata::sub_layout::sub_sections`) is asked, so what a row IS can never disagree with
     /// what was drawn. Also stores the [`SubSig`] and renderer the root is built from, for the
     /// poll and the Style page's locks.
-    fn layout(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> TrackForm {
+    fn layout(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> TrackForm {
         if self.hls.is_some() { return self.hls_form(1); }
         if self.external.is_some() { return self.external_form(1); }
         // M7 follow-up: while the live route is actually burning a subtitle in, Timing and Style
@@ -2190,25 +2190,25 @@ impl TrackMenuState {
     /// The Subtitles root's form and the model it was built from, storing nothing: [`Self::layout`]
     /// keeps what it needs from the model, [`Self::warm_other_tab`] only draws the form.
     fn sub_root_form(
-        &self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, forced: Option<&str>,
+        &self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, forced: Option<&str>,
     ) -> (TrackForm, SubModel, locale::RegionLabels) {
-        let presenter = plx_media::route::subtitle_presenter(ps);
+        let presenter = ott_media::route::subtitle_presenter(ps);
         let burn = match presenter {
-            plx_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
+            ott_media::route::SubtitlePresenter::ServerBurn(why) => Some(why),
             _ => None,
         };
         // Timing/Style apply to a subtitle the app draws (direct play, or over a remux) and are
         // shown dimmed with the reason when the server burns it; a transcode with none selected
         // omits them.
-        let show_timing = !plx_media::route::is_transcoding(ps)
-            || presenter != plx_media::route::SubtitlePresenter::None;
+        let show_timing = !ott_media::route::is_transcoding(ps)
+            || presenter != ott_media::route::SubtitlePresenter::None;
         let (model, regions) = self.sub_model(ps, meta, show_timing);
         let mut form = table_form(
             &model,
             self.active_sub,
             self.offset_ms,
             burn,
-            plx_media::route::cur_memory_note(ps),
+            ott_media::route::cur_memory_note(ps),
             forced,
         );
         if self.search.is_some() {
@@ -2218,7 +2218,7 @@ impl TrackMenuState {
                 TrackRow::OpenSearch,
                 RowKind::Nav(TrackPage::Search),
                 (),
-                Row::new(plx_platform::i18n::msg::widgets_tracks_search_open()),
+                Row::new(ott_platform::i18n::msg::widgets_tracks_search_open()),
             ));
         }
         (form, model, regions)
@@ -2227,10 +2227,10 @@ impl TrackMenuState {
     /// The Subtitles model for the current item and route — the one place the root and the pages
     /// behind it are asked for, so what the root's Other languages row promises and what its page
     /// lists come from the same answer.
-    fn sub_model(&self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, show_timing: bool) -> (SubModel, locale::RegionLabels) {
+    fn sub_model(&self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, show_timing: bool) -> (SubModel, locale::RegionLabels) {
         let subs: &[metadata::Stream] = tracks(meta).map(|t| t.subs.as_slice()).unwrap_or(&[]);
         let offered = visible_subs(ps, meta);
-        let names = plx_media::player::SHARED.track_names.lock().unwrap();
+        let names = ott_media::player::SHARED.track_names.lock().unwrap();
         let regions = SubtitlePresentation::regions(subs, &offered, &names);
         (sub_layout::sub_sections(subs, &offered, &names, &self.yours, show_timing), regions)
     }
@@ -2239,13 +2239,13 @@ impl TrackMenuState {
     /// off the live route in one place — [`Self::rebuild`] and [`Self::update`] both need exactly
     /// this triple, and computing it once here keeps them from independently re-deriving it (and
     /// risking disagreement).
-    fn enh_state(ps: &plx_media::route::PlaybackSession) -> EnhState {
-        use plx_media::route::EnhancementAvailability;
-        let subtitle_effect = plx_media::route::live_subtitle_effect(ps);
-        match plx_media::route::menu_enhancement_availability(ps) {
+    fn enh_state(ps: &ott_media::route::PlaybackSession) -> EnhState {
+        use ott_media::route::EnhancementAvailability;
+        let subtitle_effect = ott_media::route::live_subtitle_effect(ps);
+        match ott_media::route::menu_enhancement_availability(ps) {
             EnhancementAvailability::Hidden => (None, None, None, subtitle_effect),
             EnhancementAvailability::Offered(route) => (
-                Some(plx_media::route::displayed_audio_enhancements(ps)),
+                Some(ott_media::route::displayed_audio_enhancements(ps)),
                 Some(route),
                 None,
                 subtitle_effect,
@@ -2254,7 +2254,7 @@ impl TrackMenuState {
         }
     }
 
-    fn rebuild(&mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, tab: c_int, slide: bool) {
+    fn rebuild(&mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>, tab: c_int, slide: bool) {
         if self.hls.is_some() {
             let form = self.hls_form(tab);
             let keep = self.selected_hls_row();
@@ -2306,11 +2306,11 @@ impl TrackMenuState {
     /// below — landing on the checked track — is exactly the existing open/switch behaviour.
     fn rebuild_audio(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
-        enhance_shown: Option<plx_plex::plex::AudioEnhancements>,
-        enhance_route: Option<plx_media::route::EnhancementRoute>,
-        enhance_disabled: Option<plx_media::route::DisabledReason>,
-        enhance_subtitle_effect: plx_media::route::SubtitleEffect,
+        ps: &ott_media::route::PlaybackSession,
+        enhance_shown: Option<ott_plex::plex::AudioEnhancements>,
+        enhance_route: Option<ott_media::route::EnhancementRoute>,
+        enhance_disabled: Option<ott_media::route::DisabledReason>,
+        enhance_subtitle_effect: ott_media::route::SubtitleEffect,
         meta: metadata::MetadataView<'_>,
         slide: bool,
     ) {
@@ -2346,7 +2346,7 @@ impl TrackMenuState {
     /// `draw` and the focus queries so scrolling math matches. Cached against the table's
     /// [`TableView::layout_rev`]: text is measured when the table changed, not once per caller per
     /// frame. What is on screen is [`Self::shown_rect`], which springs toward this.
-    fn panel_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn panel_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.motion.natural(self.form.table.layout_rev(), || {
             let placed = table_natural(&self.form.table, self.anchor, measure);
             self.side.set(placed.side);
@@ -2356,7 +2356,7 @@ impl TrackMenuState {
 
     /// The card as it is drawn this frame: its top and left edges on their springs toward
     /// [`Self::panel_rect`], the bottom and right on the anchor.
-    fn shown_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn shown_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.motion.shown(self.panel_rect(measure))
     }
 
@@ -2378,13 +2378,13 @@ impl TrackMenuState {
     pub fn update(
         &mut self,
         dt: f32,
-        measure: &dyn plx_machine::machine::Measure,
-        ps: &plx_media::route::PlaybackSession,
+        measure: &dyn ott_machine::machine::Measure,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
     ) {
-        let appearance = plx_media::route::subtitle_text_appearance(ps);
+        let appearance = ott_media::route::subtitle_text_appearance(ps);
         self.sync_text_appearance(appearance);
-        self.sync_native_preferences(plx_media::route::native_subtitle_preferences(ps));
+        self.sync_native_preferences(ott_media::route::native_subtitle_preferences(ps));
         if self.pages.top() == Some(TrackPage::CommitFailure) {
             // Keep the addressed failure visible; Back rebuilds the current underlying page.
         } else if self.poll_hls_catalog(ps, meta) {
@@ -2419,7 +2419,7 @@ impl TrackMenuState {
     /// `prepare` runs after the mount on the same frame and before the presenting side's drain
     /// (`app::run::prepare_window`), so the strings are resident before the draw. Idempotent per
     /// table layout, like `update`'s own walk; queues only, uploads nothing.
-    pub fn warm_open(&self, measure: &dyn plx_machine::machine::Measure) {
+    pub fn warm_open(&self, measure: &dyn ott_machine::machine::Measure) {
         self.motion.warm_open(&self.form.table, || self.panel_rect(measure), measure);
     }
 
@@ -2436,21 +2436,21 @@ impl TrackMenuState {
     /// drops it ([`Drop`]).
     fn warm_other_tab(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         if self.background_owner.is_some()
             || !self.pages.is_empty()
             || self.motion.transitioning()
-            || plx_gfx::text::prewarm_pending()
+            || ott_gfx::text::prewarm_pending()
         {
             return;
         }
         // The whole recording part is speculative to the recorder (spec §5): the form's layout
         // asks the measure about a page no frame draws, and a replay must answer 0.0 for a key
         // its recording lacks instead of refusing on it.
-        let owner = plx_ui::rec::speculative(|| {
+        let owner = ott_ui::rec::speculative(|| {
             let form = if self.hls.is_some() {
                 self.hls_form(if self.tab == 0 { 1 } else { 0 })
             } else if self.external.is_some() {
@@ -2470,7 +2470,7 @@ impl TrackMenuState {
         self.background_owner = Some(owner);
     }
 
-    pub fn draw(&mut self, appear: f32, measure: &dyn plx_machine::machine::Measure) {
+    pub fn draw(&mut self, appear: f32, measure: &dyn ott_machine::machine::Measure) {
         // The appear fade/rise — the container drives the phase and the appear spring. The dim
         // over the video plane is the container's too (`PlayerOverlayScreen::scrim`,
         // `theme::underlay::DIM_PLAYER`), painted at the end of the player's page pass.
@@ -2589,14 +2589,14 @@ fn n_audio(meta: metadata::MetadataView<'_>) -> c_int {
 }
 /// Subtitle rows offered on this route: text sidecars can be drawn on direct play;
 /// all sidecars are offered during transcoding, when the server burns them.
-fn visible_subs(ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> Vec<usize> {
+fn visible_subs(ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>) -> Vec<usize> {
     tracks(meta)
         .map(|t| {
             t.subs
                 .iter()
                 .enumerate()
                 .filter(|(_, s)| {
-                    !s.external || s.sidecar_renderable() || plx_media::route::is_transcoding(ps)
+                    !s.external || s.sidecar_renderable() || ott_media::route::is_transcoding(ps)
                 })
                 .map(|(i, _)| i)
                 .collect()
@@ -2607,19 +2607,19 @@ fn visible_subs(ps: &plx_media::route::PlaybackSession, meta: metadata::Metadata
 /// Resolve the typed tone at the UI boundary; persisted values and technical logs stay stable.
 fn tone_label(tone: SubtitleTone) -> &'static str {
     match tone {
-        SubtitleTone::White => plx_platform::i18n::msg::widgets_tracks_tone_white(),
-        SubtitleTone::Silver => plx_platform::i18n::msg::widgets_tracks_tone_silver(),
-        SubtitleTone::LightGrey => plx_platform::i18n::msg::widgets_tracks_tone_light_grey(),
-        SubtitleTone::Grey => plx_platform::i18n::msg::widgets_tracks_tone_grey(),
-        SubtitleTone::DarkGrey => plx_platform::i18n::msg::widgets_tracks_tone_dark_grey(),
-        SubtitleTone::Charcoal => plx_platform::i18n::msg::widgets_tracks_tone_charcoal(),
+        SubtitleTone::White => ott_platform::i18n::msg::widgets_tracks_tone_white(),
+        SubtitleTone::Silver => ott_platform::i18n::msg::widgets_tracks_tone_silver(),
+        SubtitleTone::LightGrey => ott_platform::i18n::msg::widgets_tracks_tone_light_grey(),
+        SubtitleTone::Grey => ott_platform::i18n::msg::widgets_tracks_tone_grey(),
+        SubtitleTone::DarkGrey => ott_platform::i18n::msg::widgets_tracks_tone_dark_grey(),
+        SubtitleTone::Charcoal => ott_platform::i18n::msg::widgets_tracks_tone_charcoal(),
     }
 }
 
 /// The localized name of a caption size rung — the one place both the player's Style pages and
 /// Settings' Playback read it.
 pub fn subtitle_size_label(size: SubtitleSize) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match size {
         SubtitleSize::Small => msg::settings_playback_subtitle_size_small(),
         SubtitleSize::Medium => msg::settings_playback_subtitle_size_medium(),
@@ -2631,7 +2631,7 @@ pub fn subtitle_size_label(size: SubtitleSize) -> &'static str {
 
 /// The localized name of a caption position rung, shared like [`subtitle_size_label`].
 pub fn subtitle_position_label(position: SubtitlePosition) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     match position {
         SubtitlePosition::Low => msg::settings_playback_subtitle_position_low(),
         SubtitlePosition::Middle => msg::settings_playback_subtitle_position_middle(),
@@ -2642,12 +2642,12 @@ pub fn subtitle_position_label(position: SubtitlePosition) -> &'static str {
 /// An offset as localized signed seconds to the tenth (`appkit::timing_capsule::offset_seconds_in`,
 /// the one offset formatter).
 fn format_offset(ms: i64) -> String {
-    crate::timing_capsule::offset_seconds_in(ms, true, plx_platform::i18n::current())
+    crate::timing_capsule::offset_seconds_in(ms, true, ott_platform::i18n::current())
 }
 
 // ---- section building ----
-use plx_data::metadata::friendly_codec; // the ONE codec→display-name map (shared with the Info card)
-use plx_data::metadata::track_label::Kind;
+use ott_data::metadata::friendly_codec; // the ONE codec→display-name map (shared with the Info card)
+use ott_data::metadata::track_label::Kind;
 
 /// The sub-line under an audio track, saying so when the server would convert it: a track the TV
 /// cannot decode ("AAC 7.1" here) plays through the server's remux with only its audio converted,
@@ -2659,15 +2659,15 @@ use plx_data::metadata::track_label::Kind;
 /// cannot decode instead of mixing it down) says it plays in stereo, since the descriptor ("DTS 5.1")
 /// would otherwise promise a layout the downmix does not keep; the server mark outranks it. Always ONE line: the
 /// longest label is graded against the panel by `converted_audio_sub_lines_fit_the_panel_in_every_language`.
-fn audio_conversion(ps: &plx_media::route::PlaybackSession, s: &metadata::Stream) -> (bool, bool) {
-    let converted = plx_media::route::audio_converted_by_server(ps, &s.codec, s.channels, s.sampling_rate);
-    let in_app = plx_platform::devcaps::app_decode_mixes_down(s.channels)
-        && plx_media::route::audio_decoded_in_app(ps, &s.codec, s.channels, s.sampling_rate);
+fn audio_conversion(ps: &ott_media::route::PlaybackSession, s: &metadata::Stream) -> (bool, bool) {
+    let converted = ott_media::route::audio_converted_by_server(ps, &s.codec, s.channels, s.sampling_rate);
+    let in_app = ott_platform::devcaps::app_decode_mixes_down(s.channels)
+        && ott_media::route::audio_decoded_in_app(ps, &s.codec, s.channels, s.sampling_rate);
     (converted, in_app)
 }
 
 #[cfg(test)]
-fn audio_sub_line(ps: &plx_media::route::PlaybackSession, sub: String, s: &metadata::Stream) -> String {
+fn audio_sub_line(ps: &ott_media::route::PlaybackSession, sub: String, s: &metadata::Stream) -> String {
     let (converted, in_app) = audio_conversion(ps, s);
     audio_sub_line_for(sub, converted, in_app)
 }
@@ -2677,9 +2677,9 @@ fn audio_sub_line_for(sub: String, converted: bool, decoded_in_app: bool) -> Str
     if sub.is_empty() {
         sub
     } else if converted {
-        plx_platform::i18n::msg::widgets_tracks_converted_by_server(&sub)
+        ott_platform::i18n::msg::widgets_tracks_converted_by_server(&sub)
     } else if decoded_in_app {
-        plx_platform::i18n::msg::widgets_tracks_decoded_in_app_stereo(&sub)
+        ott_platform::i18n::msg::widgets_tracks_decoded_in_app_stereo(&sub)
     } else {
         sub
     }
@@ -2692,8 +2692,8 @@ fn audio_descriptor(codec: &str, layout: &str, channels: i64) -> String {
         channel_short(layout)
     } else if channels > 0 {
         match channels {
-            1 => plx_platform::i18n::msg::widgets_tracks_mono().to_string(),
-            2 => plx_platform::i18n::msg::widgets_tracks_stereo().to_string(),
+            1 => ott_platform::i18n::msg::widgets_tracks_mono().to_string(),
+            2 => ott_platform::i18n::msg::widgets_tracks_stereo().to_string(),
             n => format!("{}.{}", n - 1, if n >= 6 { 1 } else { 0 }),
         }
     } else {
@@ -2711,8 +2711,8 @@ fn audio_descriptor(codec: &str, layout: &str, channels: i64) -> String {
 fn channel_short(layout: &str) -> String {
     let base = layout.split('(').next().unwrap_or(layout).trim();
     match base {
-        "mono" => plx_platform::i18n::msg::widgets_tracks_mono().to_string(),
-        "stereo" => plx_platform::i18n::msg::widgets_tracks_stereo().to_string(),
+        "mono" => ott_platform::i18n::msg::widgets_tracks_mono().to_string(),
+        "stereo" => ott_platform::i18n::msg::widgets_tracks_stereo().to_string(),
         other => other.to_string(),
     }
 }
@@ -2723,15 +2723,15 @@ fn channel_short(layout: &str) -> String {
 /// The languages a subtitle search can be asked in: the account picker's list (`plex::languages`)
 /// narrowed to plain TWO-letter codes, the only form PMS accepts (`docs/pms-api.md` §8) — a region
 /// variant (`en-GB`) folds onto the same search and would only repeat a row.
-pub fn search_languages() -> Vec<&'static plx_plex::plex::languages::Language> {
-    plx_plex::plex::languages::picker().filter(|l| l.code.len() == 2).collect()
+pub fn search_languages() -> Vec<&'static ott_plex::plex::languages::Language> {
+    ott_plex::plex::languages::picker().filter(|l| l.code.len() == 2).collect()
 }
 
 fn row_badge(b: &RowBadge) -> Badge {
     match b {
         RowBadge::Forced => Badge::Forced,
         RowBadge::Sdh => Badge::Sdh,
-        RowBadge::External => Badge::Text(plx_platform::i18n::msg::widgets_tracks_external_badge().to_string()),
+        RowBadge::External => Badge::Text(ott_platform::i18n::msg::widgets_tracks_external_badge().to_string()),
         RowBadge::Codec(c) => Badge::Text((*c).to_string()),
     }
 }
@@ -2745,7 +2745,7 @@ fn flat_row(t: &SubTrack, active_sub: c_int) -> Row {
         parts.push(t.detail.clone());
     }
     if let Some(n) = t.ordinal {
-        parts.push(plx_platform::i18n::msg::widgets_tracks_track_ordinal(n as i64));
+        parts.push(ott_platform::i18n::msg::widgets_tracks_track_ordinal(n as i64));
     }
     if !parts.is_empty() {
         row = row.detail(parts.join(" \u{b7} "));
@@ -2776,7 +2776,7 @@ fn in_lang_row(t: &SubTrack, active_sub: c_int) -> Row {
 /// A track's label inside its language: the source (+ "Track N" if needed), or the kind word for a
 /// nameless one. Also the value a language's drill-in reads out for its active variant.
 fn in_lang_label(t: &SubTrack) -> String {
-    let nth = t.ordinal.map(|n| plx_platform::i18n::msg::widgets_tracks_track_ordinal(n as i64));
+    let nth = t.ordinal.map(|n| ott_platform::i18n::msg::widgets_tracks_track_ordinal(n as i64));
     if !t.detail.is_empty() {
         match &nth {
             Some(n) => format!("{} \u{b7} {}", t.detail, n),
@@ -2802,7 +2802,7 @@ fn in_lang_label(t: &SubTrack) -> String {
 /// track lives behind it — a check and that track's language).
 ///
 /// `burn` (M7 follow-up, widened): while the server draws the subtitle into the picture
-/// ([`plx_media::route::subtitle_presenter`] is `ServerBurn`, with that reason), Timing and Style do nothing — the text is already in the pixels — so they are DISABLED (dim,
+/// ([`ott_media::route::subtitle_presenter`] is `ServerBurn`, with that reason), Timing and Style do nothing — the text is already in the pixels — so they are DISABLED (dim,
 /// focusable so the viewer can read why, inert under OK and RIGHT at the form layer) and one
 /// non-selectable [`FormSection::note`] naming why (by the burn's reason) follows Style, the same "visible, dim, plain
 /// reason" idiom the Audio tab's own Boost dialog / Normalize loudness rows use when THEY are
@@ -2823,11 +2823,11 @@ fn table_form(
     model: &SubModel,
     active_sub: c_int,
     offset_ms: i64,
-    burn: Option<plx_media::route::BurnReason>,
+    burn: Option<ott_media::route::BurnReason>,
     memory_note: bool,
     forced_only: Option<&str>,
 ) -> TrackForm {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     // the track the rows check: the drawn one, unless Forced only holds the checkmark
     let checked_sub = if forced_only.is_some() { -1 } else { active_sub };
     let active_other =
@@ -2886,10 +2886,10 @@ fn table_form(
                         .item(id, RowKind::Nav(TrackPage::Style), (), Row::new(msg::widgets_tracks_style()))
                         .disabled(burn.is_some());
                     match burn {
-                        Some(plx_media::route::BurnReason::AudioConversion) => {
+                        Some(ott_media::route::BurnReason::AudioConversion) => {
                             out.note(msg::widgets_tracks_sub_burn_audio())
                         }
-                        Some(plx_media::route::BurnReason::Quality) => out.note(msg::widgets_tracks_sub_burn_quality()),
+                        Some(ott_media::route::BurnReason::Quality) => out.note(msg::widgets_tracks_sub_burn_quality()),
                         None => out,
                     }
                 }
@@ -2899,22 +2899,22 @@ fn table_form(
     })
 }
 
-/// The panel at its WIDEST ([`plx_ui::table::MENU_MAX_W`], the shared cap — either tab may hug
-/// up to it) and TALLEST, for the overscan audit ([`plx_ui::consts::SAFE`]) — placed by the
+/// The panel at its WIDEST ([`ott_ui::table::MENU_MAX_W`], the shared cap — either tab may hug
+/// up to it) and TALLEST, for the overscan audit ([`ott_ui::consts::SAFE`]) — placed by the
 /// same placer as the live panel, beside classic's anchor, with the height of the whole room (the
 /// measured height comes from a `TableView` no host test can measure).
 #[cfg(any(test, feature = "test-support"))]
 pub fn overscan_rects(out: &mut Vec<(&'static str, Rect)>) {
-    let pw = plx_ui::table::MENU_MAX_W;
-    let placed = place_panel(crate::player_hud::classic::frame_geometry().row, (pw, plx_ui::consts::SCR_H));
+    let pw = ott_ui::table::MENU_MAX_W;
+    let placed = place_panel(crate::player_hud::classic::frame_geometry().row, (pw, ott_ui::consts::SCR_H));
     out.push(("track menu panel (widest)", placed.rect));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_media::player::TrackNames;
-    use plx_ui::table::TableView;
+    use ott_media::player::TrackNames;
+    use ott_ui::table::TableView;
 
     /// The focus element of the `i`-th Audio row — a test names a row by its identity, never by
     /// where it happens to sit.
@@ -2935,7 +2935,7 @@ mod tests {
     ) -> (Vec<Section>, Vec<Option<TrackRow>>) {
         let yours: Vec<String> = yours.iter().map(|y| y.to_string()).collect();
         let model = sub_layout::sub_sections(subs, offered, names, &yours, show_timing);
-        let mut built = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut built = FormTable::new(ott_ui::table_screen::BAND_BASE);
         built.set(table_form(&model, active_sub, offset_ms, None, false, None), None);
         let ids = (0..built.table.n_rows() as usize).map(|i| built.id_at(i).copied()).collect();
         (std::mem::take(&mut built.table.sections).into_vec(), ids)
@@ -2943,9 +2943,9 @@ mod tests {
 
     /// A store with `subs` installed as the playing item's subtitle list. `pub(super)`:
     /// `enhancement_menu_tests` below reuses it for the Subtitles tab under a live Burn (M7).
-    pub(super) fn store_with(subs: Vec<metadata::Stream>) -> plx_data::stores::metadata::MetadataStore {
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
+    pub(super) fn store_with(subs: Vec<metadata::Stream>) -> ott_data::stores::metadata::MetadataStore {
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
             metadata::PlayingItem::with_subs(subs)
         ))));
         store
@@ -2954,11 +2954,11 @@ mod tests {
     /// A store with `audio` installed as the playing item's audio list — the audio-tab
     /// counterpart to [`store_with`]. `pub(super)`: `enhancement_menu_tests` below builds the
     /// same fixture shape for the Audio tab's DSP toggle rows (issue #266 PR 4).
-    pub(super) fn store_with_audio(audio: Vec<metadata::Stream>) -> plx_data::stores::metadata::MetadataStore {
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+    pub(super) fn store_with_audio(audio: Vec<metadata::Stream>) -> ott_data::stores::metadata::MetadataStore {
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         let mut item = metadata::PlayingItem::with_subs(Vec::new());
         item.audio = audio;
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         store
     }
 
@@ -3094,11 +3094,11 @@ mod tests {
 
     /// **Every Subtitles-panel row fits the panel in every shipped language** — the grouped
     /// layout's section words, the kind fallbacks, the "Track N" ordinal and a region name beside
-    /// each badge, against [`MENU_MAX_W`](plx_ui::table::MENU_MAX_W), measured with the device's whole-pixel advances. (A source is
+    /// each badge, against [`MENU_MAX_W`](ott_ui::table::MENU_MAX_W), measured with the device's whole-pixel advances. (A source is
     /// server text and may elide; the fixture's sources are short so only app text is judged.)
     #[test]
     fn every_subtitles_row_fits_the_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut subs = vec![
             stream(1, 0, "Russian", "rus", "forced, DVD R5"),
             stream(2, 1, "Russian", "rus", "Netflix"),
@@ -3120,11 +3120,11 @@ mod tests {
                 sub_layout(&subs, &offered, &names, &["rus"], 1, true, -60_000);
             let mut table = TableView::new();
             table.set_sections(sections, 0, false);
-            out.extend(table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-            out.extend(table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+            out.extend(table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             out.extend(table.app_fit_failures_hugged(language.tag()));
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// **The pseudo-locale sweep of the grouped Subtitles panel**: every header, accessory, label,
@@ -3132,7 +3132,7 @@ mod tests {
     /// accented vowels), the fixture's own server values, or letter-free.
     #[test]
     fn every_app_owned_subtitles_string_comes_from_the_catalog() {
-        let _pseudo = plx_platform::i18n::pseudo_on_this_thread_for_test();
+        let _pseudo = ott_platform::i18n::pseudo_on_this_thread_for_test();
         // a title's own "Commentary" stays its source (the mock strips no commentary word), so it
         // is server text here like the rest
         let server = ["Russian", "Spanish", "Portuguese", "Netflix", "DVD R5", "Commentary"];
@@ -3212,11 +3212,11 @@ mod tests {
 
     #[test]
     fn targets_map_flat_rows_to_off_sub_timing_and_style_in_drawn_order() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        plx_media::player::set_subtitle_offset(0);
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let store = store_with(vec![plx_data::metadata::Stream {
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        ott_media::player::set_subtitle_offset(0);
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let store = store_with(vec![ott_data::metadata::Stream {
             id: 1,
             index: 0,
             lang: "English".into(),
@@ -3235,11 +3235,11 @@ mod tests {
 
     #[test]
     fn a_rebuild_lands_on_the_checked_sub_inside_a_multitrack_group() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 1,
                 index: 0,
                 lang: "Russian".into(),
@@ -3248,7 +3248,7 @@ mod tests {
                 title: "iTunes".into(),
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2,
                 index: 1,
                 lang: "Russian".into(),
@@ -3269,9 +3269,9 @@ mod tests {
     /// the panel's layout changed (it resolved to Style and committed nothing).
     #[test]
     fn sub_track_for_target_finds_tracks_and_skips_off_timing_and_color() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![
             stream(1, 0, "English", "eng", "A"),
             stream(2, 1, "French", "fra", "B"),
@@ -3291,13 +3291,13 @@ mod tests {
     /// "yours", so both land flat under "Subtitles"), then the headerless Timing/Style section.
     #[test]
     fn sidecar_and_settings_rows_map_to_their_own_commits_in_one_menu() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        plx_media::player::set_subtitle_offset(0);
-        plx_media::player::restore_subtitle_tone(SubtitleTone::White);
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        ott_media::player::set_subtitle_offset(0);
+        ott_media::player::restore_subtitle_tone(SubtitleTone::White);
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 41,
                 index: 0,
                 lang: "English".into(),
@@ -3305,7 +3305,7 @@ mod tests {
                 codec: "srt".into(),
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 42,
                 index: 1,
                 lang: "French".into(),
@@ -3340,8 +3340,8 @@ mod tests {
                     stream_id: 42,
                     sidecar_key: Some("/library/streams/42.srt".into()),
                     sidecar_codec: "srt".into(),
-                    memo: Some(plx_plex::plex::session::prefs::SubtitleMemo::Track(
-                        plx_plex::plex::session::prefs::SubtitleTrackMemo {
+                    memo: Some(ott_plex::plex::session::prefs::SubtitleMemo::Track(
+                        ott_plex::plex::session::prefs::SubtitleTrackMemo {
                             lang: "fre".into(),
                             kind: "text".into(),
                             external: true,
@@ -3379,11 +3379,11 @@ mod tests {
 
     #[test]
     fn timing_returns_open_timing_once_a_subtitle_is_active_and_is_inert_while_off() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        plx_media::player::set_subtitle_offset(0);
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let store = store_with(vec![plx_data::metadata::Stream {
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        ott_media::player::set_subtitle_offset(0);
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let store = store_with(vec![ott_data::metadata::Stream {
             id: 1,
             index: 0,
             lang: "English".into(),
@@ -3459,9 +3459,9 @@ mod tests {
     /// forced every caller to reassemble by hand.
     #[test]
     fn audio_commit_carries_carried_audio() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with_audio(vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 10,
                 index: 0,
                 codec: "aac".into(),
@@ -3469,7 +3469,7 @@ mod tests {
                 default: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 20,
                 index: 1,
                 codec: "eac3".into(),
@@ -3488,7 +3488,7 @@ mod tests {
             outcome,
             TrackOk::Commit {
                 commit: TrackCommit::Audio {
-                    carried: plx_media::route::CarriedAudio {
+                    carried: ott_media::route::CarriedAudio {
                         sid: 20,
                         ordinal: 1,
                         codec: "eac3".into(),
@@ -3498,7 +3498,7 @@ mod tests {
                         sample_rate: 0,
                         bit_depth: 0,
                     },
-                    memo: Some(plx_plex::plex::session::prefs::AudioMemo {
+                    memo: Some(ott_plex::plex::session::prefs::AudioMemo {
                         codec: "eac3".into(),
                         channels: 8,
                         ..Default::default()
@@ -3515,11 +3515,11 @@ mod tests {
     /// commentary-ness and all.
     #[test]
     fn a_pick_commits_the_descriptor_to_remember() {
-        use plx_plex::plex::session::prefs::SubtitleMemo;
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        use ott_plex::plex::session::prefs::SubtitleMemo;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![
-            plx_data::metadata::Stream { id: 41, index: 0, lang: "English".into(), lang_code: "eng".into(), codec: "srt".into(), ..Default::default() },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream { id: 41, index: 0, lang: "English".into(), lang_code: "eng".into(), codec: "srt".into(), ..Default::default() },
+            ott_data::metadata::Stream {
                 id: 42,
                 index: 1,
                 lang: "Spanish".into(),
@@ -3555,11 +3555,11 @@ mod tests {
     /// after it is written as before.
     #[test]
     fn an_ok_that_changes_no_subtitle_commits_without_a_memo() {
-        use plx_plex::plex::session::prefs::SubtitleMemo;
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        use ott_plex::plex::session::prefs::SubtitleMemo;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![
-            plx_data::metadata::Stream { id: 41, index: 0, lang: "English".into(), lang_code: "eng".into(), codec: "srt".into(), ..Default::default() },
-            plx_data::metadata::Stream { id: 42, index: 1, lang: "Spanish".into(), lang_code: "spa".into(), codec: "srt".into(), ..Default::default() },
+            ott_data::metadata::Stream { id: 41, index: 0, lang: "English".into(), lang_code: "eng".into(), codec: "srt".into(), ..Default::default() },
+            ott_data::metadata::Stream { id: 42, index: 1, lang: "Spanish".into(), lang_code: "spa".into(), codec: "srt".into(), ..Default::default() },
         ]);
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into(), "spa".into()]);
         let commit_of = |menu: &mut TrackMenuState, row: i32| {
@@ -3580,8 +3580,8 @@ mod tests {
     /// A same-target manual intent clears only audio temporary provenance, without a memo.
     #[test]
     fn audio_reselecting_the_active_row_commits_intent_without_memory() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let store = store_with_audio(vec![plx_data::metadata::Stream {
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let store = store_with_audio(vec![ott_data::metadata::Stream {
             id: 10,
             index: 0,
             codec: "aac".into(),
@@ -3600,9 +3600,9 @@ mod tests {
     #[test]
     fn audio_targets_map_one_row_per_track_with_no_enhancement() {
         for n in [0usize, 1, 3] {
-            let ps = plx_media::route::PlaybackSession::IDLE;
+            let ps = ott_media::route::PlaybackSession::IDLE;
             let audio = (0..n)
-                .map(|i| plx_data::metadata::Stream {
+                .map(|i| ott_data::metadata::Stream {
                     id: 10 + i as i64,
                     index: i as i64,
                     codec: "aac".into(),
@@ -3629,13 +3629,13 @@ mod tests {
 mod enhancement_menu_tests {
     use super::*;
     use super::tests::store_with_audio;
-    use plx_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture};
+    use ott_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture};
 
     /// One playing audio track — enough for `tracks(meta)` to be `Some` so `build_audio` does not
     /// take its "no playing item" early return. The enhancement offer itself is driven entirely by
     /// the `PlaybackSession` (`EnhTestFixture`), never by this store.
-    fn one_track_store() -> plx_data::stores::metadata::MetadataStore {
-        store_with_audio(vec![plx_data::metadata::Stream {
+    fn one_track_store() -> ott_data::stores::metadata::MetadataStore {
+        store_with_audio(vec![ott_data::metadata::Stream {
             id: 501,
             index: 0,
             codec: "ac3".into(),
@@ -3647,17 +3647,17 @@ mod enhancement_menu_tests {
 
     /// Build the Audio tab against `route`. Caller holds `testlock::serial()` — `EnhTestFixture`
     /// touches the process-global server registry and (when `in_flight`) `PLAYER_CONTROL`.
-    fn audio_tab(route: EnhTestFixture) -> (TrackMenuState, plx_media::route::PlaybackSession) {
+    fn audio_tab(route: EnhTestFixture) -> (TrackMenuState, ott_media::route::PlaybackSession) {
         let (ps, _sid) = enhancement_test_session(route);
         let store = one_track_store();
         let menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         (menu, ps)
     }
 
-    fn teardown(ps: &plx_media::route::PlaybackSession) {
+    fn teardown(ps: &ott_media::route::PlaybackSession) {
         reset_player_control_for_test(ps);
-        plx_media::route::restore_quality(plx_media::route::Quality::Original);
-        plx_plex::plex::reset_servers_for_test();
+        ott_media::route::restore_quality(ott_media::route::Quality::Original);
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// **The other tab's warm is speculative to the recorder** (spec §5): its form build and
@@ -3665,16 +3665,16 @@ mod enhancement_menu_tests {
     /// 0.0 instead of refusing.
     #[test]
     fn the_background_warm_is_not_charged_against_a_strict_replay() {
-        use plx_ui::rec::{Measurements, TableMeasure};
-        let _g = plx_base::testlock::serial();
-        plx_gfx::text::reset_prewarm_for_test();
+        use ott_ui::rec::{Measurements, TableMeasure};
+        let _g = ott_base::testlock::serial();
+        ott_gfx::text::reset_prewarm_for_test();
         let (mut menu, ps) = audio_tab(EnhTestFixture::default());
         let store = one_track_store();
         let replay = Measurements::Replay(TableMeasure::new(std::collections::HashMap::new()));
         menu.warm_other_tab(&ps, store.view(), &replay);
         assert!(menu.background_owner.is_some(), "premise: the warm ran");
         assert_eq!(replay.drain(), Ok(Vec::new()), "the warm's queries are not strict replay queries");
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         teardown(&ps);
     }
 
@@ -3683,20 +3683,20 @@ mod enhancement_menu_tests {
     /// one has parked its own warm.
     #[test]
     fn a_closing_menus_drop_keeps_the_newer_menus_background_queue() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
-        plx_gfx::text::reset_prewarm_for_test();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
+        ott_gfx::text::reset_prewarm_for_test();
         let (mut old, ps) = audio_tab(EnhTestFixture::default());
         let store = one_track_store();
         old.warm_other_tab(&ps, store.view(), &M);
-        assert!(plx_gfx::text::background_prewarm_pending(), "premise: the old menu parked a warm");
+        assert!(ott_gfx::text::background_prewarm_pending(), "premise: the old menu parked a warm");
         let mut new = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         new.warm_other_tab(&ps, store.view(), &M);
         drop(old);
-        assert!(plx_gfx::text::background_prewarm_pending(), "the old menu's drop wiped the new menu's queue");
+        assert!(ott_gfx::text::background_prewarm_pending(), "the old menu's drop wiped the new menu's queue");
         drop(new);
-        assert!(!plx_gfx::text::background_prewarm_pending(), "the current owner clears on drop");
-        plx_gfx::text::reset_prewarm_for_test();
+        assert!(!ott_gfx::text::background_prewarm_pending(), "the current owner clears on drop");
+        ott_gfx::text::reset_prewarm_for_test();
         teardown(&ps);
     }
 
@@ -3704,9 +3704,9 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_rows_absent_no_pass() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) =
-            audio_tab(EnhTestFixture { pass: plx_plex::plex::serverinfo::Subscription::No, ..Default::default() });
+            audio_tab(EnhTestFixture { pass: ott_plex::plex::serverinfo::Subscription::No, ..Default::default() });
         assert_eq!(menu.enhance_shown, None);
         assert_eq!(menu.form.table.sections.len(), 1, "track list only — no second section at all");
         teardown(&ps);
@@ -3714,9 +3714,9 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_rows_absent_unknown_subscription() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
-            pass: plx_plex::plex::serverinfo::Subscription::Unknown,
+            pass: ott_plex::plex::serverinfo::Subscription::Unknown,
             ..Default::default()
         });
         assert_eq!(menu.enhance_shown, None);
@@ -3727,11 +3727,11 @@ mod enhancement_menu_tests {
     /// a viewer either way — Disabled(NotAnalyzed), not Hidden (owner direction, 2026-09-29).
     #[test]
     fn enh_rows_disabled_incapable_track() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { carried_capable: Some(false), ..Default::default() });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotAnalyzed));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotAnalyzed));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed());
         teardown(&ps);
     }
 
@@ -3740,13 +3740,13 @@ mod enhancement_menu_tests {
     /// (`copied_video_dv`), and a copy keeps it.
     #[test]
     fn enh_rows_offered_dv_is_plain_remux() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { dv_declared: true, ..Default::default() });
-        assert_eq!(menu.enhance_route, Some(plx_media::route::EnhancementRoute::Remux));
+        assert_eq!(menu.enhance_route, Some(ott_media::route::EnhancementRoute::Remux));
         assert!(menu.enhance_shown.is_some());
         let last = menu.form.table.sections[1].rows.last().unwrap();
-        assert_ne!(last.label, plx_platform::i18n::msg::widgets_tracks_enh_note_burn());
-        assert_ne!(last.label, plx_platform::i18n::msg::widgets_tracks_enh_note_sidecar());
+        assert_ne!(last.label, ott_platform::i18n::msg::widgets_tracks_enh_note_burn());
+        assert_ne!(last.label, ott_platform::i18n::msg::widgets_tracks_enh_note_sidecar());
         assert_eq!(menu.form.table.sections[1].rows.len(), 2, "the two DSP toggles and no note row");
         teardown(&ps);
     }
@@ -3756,12 +3756,12 @@ mod enhancement_menu_tests {
     /// Hidden (owner direction, 2026-09-29).
     #[test]
     fn enh_rows_disabled_dv_unusable_base() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { dv_base_unusable: true, ..Default::default() });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::DolbyVisionUnusable));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::DolbyVisionUnusable));
         assert_eq!(menu.enhance_shown, None);
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable());
         teardown(&ps);
     }
 
@@ -3770,15 +3770,15 @@ mod enhancement_menu_tests {
     /// viewer to turn subtitles off to use it.
     #[test]
     fn enh_rows_disabled_dv_with_embedded_subtitle() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             dv_declared: true,
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..Default::default()
         });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::DolbyVisionSubtitle));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::DolbyVisionSubtitle));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle());
         teardown(&ps);
     }
 
@@ -3786,15 +3786,15 @@ mod enhancement_menu_tests {
     /// encode that burns it in, and the toggle stays enabled with a plain-language note.
     #[test]
     fn enh_rows_offered_embedded_subtitle_burns() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..Default::default()
         });
-        assert_eq!(menu.enhance_route, Some(plx_media::route::EnhancementRoute::Burn));
+        assert_eq!(menu.enhance_route, Some(ott_media::route::EnhancementRoute::Burn));
         assert!(menu.enhance_shown.is_some());
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_note_burn());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_note_burn());
         teardown(&ps);
     }
 
@@ -3802,15 +3802,15 @@ mod enhancement_menu_tests {
     /// still an ordinary remux, with a reassuring note.
     #[test]
     fn enh_rows_offered_sidecar_subtitle_unaffected() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Sidecar,
+            subtitle_effect: ott_media::route::SubtitleEffect::Sidecar,
             ..Default::default()
         });
-        assert_eq!(menu.enhance_route, Some(plx_media::route::EnhancementRoute::Remux));
+        assert_eq!(menu.enhance_route, Some(ott_media::route::EnhancementRoute::Remux));
         assert!(menu.enhance_shown.is_some());
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_note_sidecar());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_note_sidecar());
         teardown(&ps);
     }
 
@@ -3818,28 +3818,28 @@ mod enhancement_menu_tests {
     /// may say "only at Original quality"; M7: visible-and-dim, not hidden.
     #[test]
     fn enh_rows_disabled_hls_under_auto_blames_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             remux: Some(false),
-            quality: plx_media::route::Quality::Auto,
+            quality: ott_media::route::Quality::Auto,
             ..Default::default()
         });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotOriginalQuality));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotOriginalQuality));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_quality());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_quality());
         teardown(&ps);
     }
 
     #[test]
     fn enh_rows_disabled_fixed_rung_blames_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             remux: Some(false),
             base_present: false,
-            quality: plx_media::route::Quality::P720,
+            quality: ott_media::route::Quality::P720,
             ..Default::default()
         });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotOriginalQuality));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotOriginalQuality));
         teardown(&ps);
     }
 
@@ -3847,30 +3847,30 @@ mod enhancement_menu_tests {
     /// Original. A non-copy route under Original must never blame the quality.
     #[test]
     fn enh_rows_disabled_under_original_never_blames_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for fixture in [
             EnhTestFixture {
                 base_present: false,
-                declined: Some(plx_media::route::OriginalDeclined::Relay),
+                declined: Some(ott_media::route::OriginalDeclined::Relay),
                 ..Default::default()
             },
             EnhTestFixture {
                 base_present: false,
-                declined: Some(plx_media::route::OriginalDeclined::VideoNeedsConverting),
+                declined: Some(ott_media::route::OriginalDeclined::VideoNeedsConverting),
                 ..Default::default()
             },
             EnhTestFixture {
                 base_present: false,
-                declined: Some(plx_media::route::OriginalDeclined::TrackPickDropped),
+                declined: Some(ott_media::route::OriginalDeclined::TrackPickDropped),
                 ..Default::default()
             },
             EnhTestFixture { base_present: false, ..Default::default() },
         ] {
             let (menu, ps) = audio_tab(fixture);
-            assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotCopyable));
+            assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotCopyable));
             let note = menu.form.table.sections[1].rows.last().unwrap();
-            assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable());
-            assert_ne!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_quality());
+            assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable());
+            assert_ne!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_quality());
             teardown(&ps);
         }
     }
@@ -3879,15 +3879,15 @@ mod enhancement_menu_tests {
     /// the quality in force is the honest reason.
     #[test]
     fn enh_rows_disabled_after_a_dropped_pick_under_auto_blames_quality() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             remux: Some(false),
             base_present: false,
-            quality: plx_media::route::Quality::Auto,
-            declined: Some(plx_media::route::OriginalDeclined::TrackPickDropped),
+            quality: ott_media::route::Quality::Auto,
+            declined: Some(ott_media::route::OriginalDeclined::TrackPickDropped),
             ..Default::default()
         });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotOriginalQuality));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotOriginalQuality));
         teardown(&ps);
     }
 
@@ -3895,26 +3895,26 @@ mod enhancement_menu_tests {
     /// its own state there (the burn note) rather than a converting reason.
     #[test]
     fn enh_rows_under_a_burn_explain_the_burn_not_a_conversion() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for fixture in [
             EnhTestFixture {
-                subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-                applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+                subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+                applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
                 applied_burn: true,
                 ..Default::default()
             },
             EnhTestFixture {
-                subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+                subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
                 remux: Some(false),
                 ..Default::default()
             },
         ] {
             let (menu, ps) = audio_tab(fixture);
-            assert!(plx_media::route::original_is_converted(&ps), "the picture is re-encoded");
-            assert_eq!(menu.enhance_route, Some(plx_media::route::EnhancementRoute::Burn));
+            assert!(ott_media::route::original_is_converted(&ps), "the picture is re-encoded");
+            assert_eq!(menu.enhance_route, Some(ott_media::route::EnhancementRoute::Burn));
             assert_eq!(menu.enhance_disabled, None);
             let note = menu.form.table.sections[1].rows.last().unwrap();
-            assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_note_burn());
+            assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_note_burn());
             teardown(&ps);
         }
     }
@@ -3923,46 +3923,46 @@ mod enhancement_menu_tests {
     /// "Original · Converted" and the note agrees (one fact).
     #[test]
     fn enh_rows_disabled_while_the_server_converts() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { remux: Some(false), ..Default::default() });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::ServerConverting));
-        assert!(plx_media::route::original_is_converted(&ps));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::ServerConverting));
+        assert!(ott_media::route::original_is_converted(&ps));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_converting());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_converting());
         teardown(&ps);
     }
 
     /// Force Direct Play never computes an `auto_original` candidate; the note names the setting.
     #[test]
     fn enh_rows_disabled_forced() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             base_present: false,
-            quality: plx_media::route::Quality::Auto,
-            declined: Some(plx_media::route::OriginalDeclined::ForcedDirectPlay),
+            quality: ott_media::route::Quality::Auto,
+            declined: Some(ott_media::route::OriginalDeclined::ForcedDirectPlay),
             ..Default::default()
         });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::ForcedDirectPlay));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::ForcedDirectPlay));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_forced());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_forced());
         teardown(&ps);
     }
 
     #[test]
     fn enh_rows_disabled_refused() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { refused: true, ..Default::default() });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::ServerRefused));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::ServerRefused));
         let note = menu.form.table.sections[1].rows.last().unwrap();
-        assert_eq!(note.label, plx_platform::i18n::msg::widgets_tracks_enh_reason_refused());
+        assert_eq!(note.label, ott_platform::i18n::msg::widgets_tracks_enh_reason_refused());
         teardown(&ps);
     }
 
     #[test]
     fn enh_rows_disabled_server_default_audio() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { carried_capable: None, ..Default::default() });
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::NotAnalyzed));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::NotAnalyzed));
         teardown(&ps);
     }
 
@@ -3970,15 +3970,15 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_rows_present_pass_capable_direct() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { remux: None, ..Default::default() });
         assert!(menu.enhance_shown.is_some());
         assert_eq!(menu.form.table.sections.len(), 2, "track list + the headerless enhancement section");
         let enh = &menu.form.table.sections[1];
         assert_eq!(enh.header, "");
         assert_eq!(enh.rows.len(), 2);
-        assert_eq!(enh.rows[0].label, plx_platform::i18n::msg::widgets_tracks_boost_dialog());
-        assert_eq!(enh.rows[1].label, plx_platform::i18n::msg::widgets_tracks_normalize_loudness());
+        assert_eq!(enh.rows[0].label, ott_platform::i18n::msg::widgets_tracks_boost_dialog());
+        assert_eq!(enh.rows[1].label, ott_platform::i18n::msg::widgets_tracks_normalize_loudness());
         teardown(&ps);
     }
 
@@ -3988,7 +3988,7 @@ mod enhancement_menu_tests {
     /// `menupick_arm` logs on.
     #[test]
     fn row_for_audio_target_resolves_boost_and_loudness_when_shown() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture { remux: None, ..Default::default() });
         assert_eq!(menu.row_for_audio_target("boost"), Some(1), "row 0 is the one track");
         assert_eq!(menu.row_for_audio_target("loudness"), Some(2));
@@ -4001,9 +4001,9 @@ mod enhancement_menu_tests {
     /// never to a stale row from a previous build.
     #[test]
     fn row_for_audio_target_none_without_enhancement_rows() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) =
-            audio_tab(EnhTestFixture { pass: plx_plex::plex::serverinfo::Subscription::No, ..Default::default() });
+            audio_tab(EnhTestFixture { pass: ott_plex::plex::serverinfo::Subscription::No, ..Default::default() });
         assert_eq!(menu.row_for_audio_target("boost"), None);
         assert_eq!(menu.row_for_audio_target("loudness"), None);
         teardown(&ps);
@@ -4011,10 +4011,10 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_rows_present_pass_capable_enhanced_remux() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture {
             remux: Some(true),
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             ..Default::default()
         });
         assert!(menu.enhance_shown.is_some());
@@ -4028,10 +4028,10 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_rows_follow_audio_rows_indices_stable() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (ps, _sid) = enhancement_test_session(EnhTestFixture::default());
         let store = store_with_audio(vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 501,
                 index: 0,
                 codec: "ac3".into(),
@@ -4039,7 +4039,7 @@ mod enhancement_menu_tests {
                 default: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream { id: 502, index: 1, codec: "aac".into(), channels: 2, ..Default::default() },
+            ott_data::metadata::Stream { id: 502, index: 1, codec: "aac".into(), channels: 2, ..Default::default() },
         ]);
         let menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         assert_eq!(menu.form.table.sections[0].rows.len(), 2, "both tracks in the track section");
@@ -4055,7 +4055,7 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_ok_toggles_and_keeps_open() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps) = audio_tab(EnhTestFixture::default());
         let store = one_track_store();
         menu.focus_row(1); // row 0 = the one audio track; row 1 = Boost dialog
@@ -4063,7 +4063,7 @@ mod enhancement_menu_tests {
         assert_eq!(
             outcome,
             TrackOk::Commit {
-                commit: TrackCommit::AudioEnhancement(plx_plex::plex::AudioEnhancements {
+                commit: TrackCommit::AudioEnhancement(ott_plex::plex::AudioEnhancements {
                     boost_dialog: true,
                     normalize_loudness: false,
                 }),
@@ -4077,7 +4077,7 @@ mod enhancement_menu_tests {
         assert_eq!(
             outcome,
             TrackOk::Commit {
-                commit: TrackCommit::AudioEnhancement(plx_plex::plex::AudioEnhancements::NONE),
+                commit: TrackCommit::AudioEnhancement(ott_plex::plex::AudioEnhancements::NONE),
                 keep_open: true,
             }
         );
@@ -4086,37 +4086,37 @@ mod enhancement_menu_tests {
 
     #[test]
     fn enh_row_shows_desired_while_pending_applied_otherwise() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // Settled (no user edit queued): the row reads what the contract actually APPLIED.
         let (menu, ps) = audio_tab(EnhTestFixture {
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
             ..Default::default()
         });
         assert_eq!(
             menu.enhance_shown,
-            Some(plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true }),
+            Some(ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true }),
         );
         teardown(&ps);
         drop(_g);
 
         // In flight (a user edit queued, not yet settled): the row reads the DESIRED preference.
-        let _g = plx_base::testlock::serial();
-        let desired = plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true };
-        plx_media::player::set_audio_enhancements(desired);
+        let _g = ott_base::testlock::serial();
+        let desired = ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true };
+        ott_media::player::set_audio_enhancements(desired);
         let (menu, ps) = audio_tab(EnhTestFixture { in_flight: true, ..Default::default() });
         assert_eq!(menu.enhance_shown, Some(desired));
-        plx_media::player::set_audio_enhancements(plx_plex::plex::AudioEnhancements::NONE);
+        ott_media::player::set_audio_enhancements(ott_plex::plex::AudioEnhancements::NONE);
         teardown(&ps);
     }
 
     #[test]
     fn enh_row_stops_reading_on_once_a_live_refusal_settles() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // Opens reading Normalize Loudness ON — the same shape `on_ok`'s own optimistic
         // `self.enhance_shown = Some(a)` leaves a freshly-picked row in, before the server has
         // answered.
         let (mut menu, ps_ok) = audio_tab(EnhTestFixture {
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
             ..Default::default()
         });
         assert_eq!(menu.form.table.sections[1].rows[1].toggle, Some(true));
@@ -4127,14 +4127,14 @@ mod enhancement_menu_tests {
         // the panel triggers itself.
         let (ps_refused, _sid2) = enhancement_test_session(EnhTestFixture { refused: true, ..Default::default() });
         let store = one_track_store();
-        menu.update(0.0, &plx_ui::fixture::FixtureMeasure, &ps_refused, store.view());
+        menu.update(0.0, &ott_ui::fixture::FixtureMeasure, &ps_refused, store.view());
         assert_eq!(
             menu.enhance_shown, None,
             "a settled refusal must drop the optimistic On reading, not leave a row reading On"
         );
         // M7: the refusal is now a plain-language `Disabled` reason, not a vanished section — the
         // rows stay, dim, reading Off, with a one-line note naming why.
-        assert_eq!(menu.enhance_disabled, Some(plx_media::route::DisabledReason::ServerRefused));
+        assert_eq!(menu.enhance_disabled, Some(ott_media::route::DisabledReason::ServerRefused));
         assert_eq!(menu.form.table.sections.len(), 2, "the headerless DSP section stays, dim, with its reason");
         assert_eq!(menu.form.table.sections[1].rows[1].toggle, Some(false));
         assert!(menu.form.table.sections[1].rows[1].dim);
@@ -4151,40 +4151,40 @@ mod enhancement_menu_tests {
     /// `update`, because a frame that does not present uploads nothing (spec §10).
     #[test]
     fn update_rasterises_the_live_pages_text_before_the_draw() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps) = audio_tab(EnhTestFixture::default());
         let store = one_track_store();
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         // a held modal's leftover must not eat the drain's budget
-        plx_gfx::text::queue_prewarm(c"stale held string".as_ptr(), 24, 0);
+        ott_gfx::text::queue_prewarm(c"stale held string".as_ptr(), 24, 0);
         menu.update(0.0, &M, &ps, store.view());
         let labels: Vec<String> =
             menu.form.table.sections.iter().flat_map(|s| s.rows.iter()).map(|r| r.label.clone()).collect();
         assert!(!labels.is_empty(), "premise: the Audio tab has rows");
         // `update` alone is a frame that may not present: it records, it uploads nothing.
-        assert!(plx_gfx::text::prewarm_pending(), "update queued the page's strings");
+        assert!(ott_gfx::text::prewarm_pending(), "update queued the page's strings");
         for label in &labels {
             assert!(
-                !plx_gfx::text::prewarm_resident_any_size_for_test(label.as_bytes()),
+                !ott_gfx::text::prewarm_resident_any_size_for_test(label.as_bytes()),
                 "{label:?} was uploaded by update, which may run on a frame that does not present"
             );
         }
         // The presenting side's drain rasterises them, up to its time budget.
-        plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+        ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
         let resident =
-            labels.iter().filter(|l| plx_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())).count();
+            labels.iter().filter(|l| ott_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())).count();
         assert!(resident > 0, "the drain rasterised none of the page's strings");
         assert!(
-            !plx_gfx::text::prewarm_resident_any_size_for_test(b"stale held string"),
+            !ott_gfx::text::prewarm_resident_any_size_for_test(b"stale held string"),
             "the walk's queue must replace, not extend, what a held surface left"
         );
 
         // The same layout is walked once, not every frame.
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         menu.update(0.016, &M, &ps, store.view());
         assert!(
-            !plx_gfx::text::prewarm_resident_any_size_for_test(labels[0].as_bytes()),
+            !ott_gfx::text::prewarm_resident_any_size_for_test(labels[0].as_bytes()),
             "an unchanged layout was walked again"
         );
         teardown(&ps);
@@ -4199,12 +4199,12 @@ mod enhancement_menu_tests {
     /// Observed RED with `warm_open` a no-op: nothing pending, no label resident.
     #[test]
     fn warm_open_makes_the_root_strings_resident_without_an_update() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = audio_tab(EnhTestFixture::default());
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         menu.warm_open(&M);
-        assert!(plx_gfx::text::prewarm_pending(), "warm_open queued the root page's strings");
+        assert!(ott_gfx::text::prewarm_pending(), "warm_open queued the root page's strings");
         let labels: Vec<String> = menu
             .form
             .table
@@ -4217,22 +4217,22 @@ mod enhancement_menu_tests {
         assert!(!labels.is_empty(), "premise: the Audio tab has rows");
         for label in &labels {
             assert!(
-                !plx_gfx::text::prewarm_resident_any_size_for_test(label.as_bytes()),
+                !ott_gfx::text::prewarm_resident_any_size_for_test(label.as_bytes()),
                 "{label:?} was uploaded by a walk, which may run on a frame that does not present"
             );
         }
-        plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+        ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
         assert!(
-            labels.iter().any(|l| plx_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())),
+            labels.iter().any(|l| ott_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())),
             "the presenting side's drain rasterised none of the root page"
         );
         // The same layout is walked once: the first `update` does not queue it again.
-        plx_gfx::text::clear_prewarm();
+        ott_gfx::text::clear_prewarm();
         menu.warm_open(&M);
-        assert!(!plx_gfx::text::prewarm_pending(), "an unchanged layout was walked again by warm_open");
+        assert!(!ott_gfx::text::prewarm_pending(), "an unchanged layout was walked again by warm_open");
         let mut menu = menu;
-        menu.update(0.016, &M, &ps, plx_data::stores::metadata::MetadataStore::default().view());
-        assert!(!plx_gfx::text::prewarm_pending(), "the first update walked the layout again");
+        menu.update(0.016, &M, &ps, ott_data::stores::metadata::MetadataStore::default().view());
+        assert!(!ott_gfx::text::prewarm_pending(), "the first update walked the layout again");
         teardown(&ps);
     }
 
@@ -4241,10 +4241,10 @@ mod enhancement_menu_tests {
     /// tab switch: on the TV the first switch to Audio drew `textx8:9.5` in a 24.8–29.0 ms frame.
     #[test]
     fn an_idle_menu_warms_the_other_tabs_strings_before_a_switch() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
         let (ps, _sid) = enhancement_test_session(EnhTestFixture::default());
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         let sub = |id: i64, index: i64, lang: &str, code: &str| metadata::Stream {
             id,
             index,
@@ -4258,9 +4258,9 @@ mod enhancement_menu_tests {
             sub(602, 3, "Czech", "ces"),
         ]);
         item.audio = vec![metadata::Stream { id: 501, index: 0, codec: "ac3".into(), channels: 2, default: true, ..Default::default() }];
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         // A second of presented frames on the Audio tab: open, settle, drain. The first frame
         // drains the live page; every later one drains the other tab's strings in the
         // background, as many as the frame's time budget admits (the host clock charges 1 ms a
@@ -4268,10 +4268,10 @@ mod enhancement_menu_tests {
         // after the open).
         for frame in 0..60 {
             menu.update(0.016, &M, &ps, store.view());
-            let drained = plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+            let drained = ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
             // The draw drops whatever the live queue still holds (`ui::dispatch`, every frame
             // with no page warm), which on the TV left the background warm one string deep.
-            plx_gfx::text::clear_prewarm();
+            ott_gfx::text::clear_prewarm();
             if frame > 0 {
                 assert!(drained <= 3, "frame {frame} rasterised {drained} background strings");
             }
@@ -4288,7 +4288,7 @@ mod enhancement_menu_tests {
             .collect();
         assert!(!labels.is_empty(), "premise: the Subtitles tab has rows");
         let cold: Vec<&String> =
-            labels.iter().filter(|l| !plx_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())).collect();
+            labels.iter().filter(|l| !ott_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())).collect();
         assert!(cold.is_empty(), "the switch met these Subtitles labels cold: {cold:?}");
         teardown(&ps);
     }
@@ -4299,10 +4299,10 @@ mod enhancement_menu_tests {
     /// one-a-frame warm, and the first switch to Audio met `textx7:6.6` cold.
     #[test]
     fn a_live_walk_that_interrupts_the_other_tabs_warm_requeues_it() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
         let (ps, _sid) = enhancement_test_session(EnhTestFixture::default());
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         let sub = |id: i64, index: i64, lang: &str, code: &str| metadata::Stream {
             id,
             index,
@@ -4334,19 +4334,19 @@ mod enhancement_menu_tests {
                 ..Default::default()
             },
         ];
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
-        plx_gfx::text::reset_prewarm_for_test();
+        ott_gfx::text::reset_prewarm_for_test();
         let frame = |menu: &mut TrackMenuState| {
             menu.update(0.016, &M, &ps, store.view());
-            plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+            ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
             // What the drain left of the live queue, the draw drops (`ui::dispatch`).
-            plx_gfx::text::clear_prewarm();
+            ott_gfx::text::clear_prewarm();
         };
         // The open drains the Subtitles root; the next frame queues Audio and drains one string.
         frame(&mut menu);
         frame(&mut menu);
-        assert!(plx_gfx::text::background_prewarm_pending(), "premise: the Audio warm is draining");
+        assert!(ott_gfx::text::background_prewarm_pending(), "premise: the Audio warm is draining");
         // Into Other languages and straight back, the way the osc walks it.
         let nav = (menu.form.table.sections.iter())
             .flat_map(|s| s.rows.iter())
@@ -4370,7 +4370,7 @@ mod enhancement_menu_tests {
             .flat_map(|s| s.rows.iter())
             .map(|r| r.label.clone())
             .filter(|l| {
-                !l.is_empty() && !plx_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())
+                !l.is_empty() && !ott_gfx::text::prewarm_resident_any_size_for_test(l.as_bytes())
             })
             .collect();
         assert!(cold.is_empty(), "the switch met these Audio labels cold: {cold:?}");
@@ -4383,10 +4383,10 @@ mod enhancement_menu_tests {
     /// it, so a wrapped note's panel was one frame short.
     #[test]
     fn a_note_added_by_a_live_rebuild_sizes_the_panel_on_the_same_update() {
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps_ok) = audio_tab(EnhTestFixture {
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
             ..Default::default()
         });
         assert!(!menu.form.table.sections.iter().flat_map(|s| s.rows.iter()).any(|r| r.is_note()), "premise: no note yet");
@@ -4416,9 +4416,9 @@ mod enhancement_menu_tests {
     /// engine's remembered element and the drawn cursor still name the same row.
     #[test]
     fn live_update_preserves_focus_on_the_toggled_row_not_the_checked_track() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps_before) = audio_tab(EnhTestFixture {
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: false },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: false },
             ..Default::default()
         });
         // Row 0 is the one audio track (checked/active); row 1 is Boost dialog. Move the ENGINE's
@@ -4430,11 +4430,11 @@ mod enhancement_menu_tests {
         // request (mirrors the server's async `EnhancementOutcome` landing), delivered the way
         // `update` is fed every frame: a fresh `&PlaybackSession`, not a rebuild the panel triggers.
         let (ps_after, _sid2) = enhancement_test_session(EnhTestFixture {
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             ..Default::default()
         });
         let store = one_track_store();
-        menu.update(0.0, &plx_ui::fixture::FixtureMeasure, &ps_after, store.view());
+        menu.update(0.0, &ott_ui::fixture::FixtureMeasure, &ps_after, store.view());
 
         assert_eq!(
             menu.sel(),
@@ -4463,10 +4463,10 @@ mod enhancement_menu_tests {
     /// was banked before the vanish, not whatever `table.sel` happens to hold once the rows return.
     #[test]
     fn a_rows_vanish_and_return_restores_focus_on_the_toggle_row_not_wherever_the_clamp_landed() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let two_tracks = || {
             store_with_audio(vec![
-                plx_data::metadata::Stream {
+                ott_data::metadata::Stream {
                     id: 501,
                     index: 0,
                     codec: "ac3".into(),
@@ -4474,7 +4474,7 @@ mod enhancement_menu_tests {
                     default: true,
                     ..Default::default()
                 },
-                plx_data::metadata::Stream { id: 502, index: 1, codec: "aac".into(), channels: 2, ..Default::default() },
+                ott_data::metadata::Stream { id: 502, index: 1, codec: "aac".into(), channels: 2, ..Default::default() },
             ])
         };
         let (ps_before, _sid_before) = enhancement_test_session(EnhTestFixture::default());
@@ -4491,11 +4491,11 @@ mod enhancement_menu_tests {
         // The offer vanishes for a frame — under M7 only a Plex Pass flip does that (I1/I2); every
         // other gate that used to hide the rows is now a visible `Disabled` reason instead.
         let (ps_hidden, _sid_hidden) = enhancement_test_session(EnhTestFixture {
-            pass: plx_plex::plex::serverinfo::Subscription::No,
+            pass: ott_plex::plex::serverinfo::Subscription::No,
             ..Default::default()
         });
         let store_hidden = two_tracks();
-        menu.update(0.0, &plx_ui::fixture::FixtureMeasure, &ps_hidden, store_hidden.view());
+        menu.update(0.0, &ott_ui::fixture::FixtureMeasure, &ps_hidden, store_hidden.view());
         assert_eq!(menu.enhance_shown, None, "fixture shape: no Plex Pass withdraws the offer entirely (I1/I2)");
 
         // The ENGINE's own reconcile runs the same frame right after this poll (§7.3 step 6): its
@@ -4509,7 +4509,7 @@ mod enhancement_menu_tests {
         // triggered itself.
         let (ps_shown, _sid_shown) = enhancement_test_session(EnhTestFixture::default());
         let store_shown = two_tracks();
-        menu.update(0.0, &plx_ui::fixture::FixtureMeasure, &ps_shown, store_shown.view());
+        menu.update(0.0, &ott_ui::fixture::FixtureMeasure, &ps_shown, store_shown.view());
 
         assert!(menu.enhance_shown.is_some(), "fixture shape: the offer is back");
         assert_eq!(
@@ -4529,12 +4529,12 @@ mod enhancement_menu_tests {
     /// prose the viewer who HAS them ever reads.
     #[test]
     fn enh_locale_values_never_mention_plex_pass() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             for value in [
-                plx_platform::i18n::msg::widgets_tracks_boost_dialog(),
-                plx_platform::i18n::msg::widgets_tracks_normalize_loudness(),
+                ott_platform::i18n::msg::widgets_tracks_boost_dialog(),
+                ott_platform::i18n::msg::widgets_tracks_normalize_loudness(),
             ] {
                 let lower = value.to_lowercase();
                 assert!(!lower.contains("plex pass"), "{language:?}: {value:?} names the gate");
@@ -4548,7 +4548,7 @@ mod enhancement_menu_tests {
     /// never heard the word "remux" and should not need to.
     #[test]
     fn enh_notes_and_reasons_never_use_jargon() {
-        use plx_platform::i18n::{language_on_this_thread_for_test};
+        use ott_platform::i18n::{language_on_this_thread_for_test};
         const BANNED: &[&str] = &[
             "remux",
             "transcode",
@@ -4560,21 +4560,21 @@ mod enhancement_menu_tests {
             "base layer",
             "hdr10",
         ];
-        for language in plx_platform::i18n::SHIPPED {
+        for language in ott_platform::i18n::SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
             for (name, value) in [
-                ("enh_note_sidecar", plx_platform::i18n::msg::widgets_tracks_enh_note_sidecar()),
-                ("enh_note_burn", plx_platform::i18n::msg::widgets_tracks_enh_note_burn()),
-                ("enh_reason_not_analyzed", plx_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed()),
-                ("enh_reason_dv_unusable", plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable()),
-                ("enh_reason_dv_subtitle", plx_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle()),
-                ("enh_reason_quality", plx_platform::i18n::msg::widgets_tracks_enh_reason_quality()),
-                ("enh_reason_converting", plx_platform::i18n::msg::widgets_tracks_enh_reason_converting()),
-                ("enh_reason_forced", plx_platform::i18n::msg::widgets_tracks_enh_reason_forced()),
-                ("enh_reason_not_copyable", plx_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable()),
-                ("enh_reason_refused", plx_platform::i18n::msg::widgets_tracks_enh_reason_refused()),
-                ("sub_burn_audio", plx_platform::i18n::msg::widgets_tracks_sub_burn_audio()),
-                ("sub_burn_quality", plx_platform::i18n::msg::widgets_tracks_sub_burn_quality()),
+                ("enh_note_sidecar", ott_platform::i18n::msg::widgets_tracks_enh_note_sidecar()),
+                ("enh_note_burn", ott_platform::i18n::msg::widgets_tracks_enh_note_burn()),
+                ("enh_reason_not_analyzed", ott_platform::i18n::msg::widgets_tracks_enh_reason_not_analyzed()),
+                ("enh_reason_dv_unusable", ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_unusable()),
+                ("enh_reason_dv_subtitle", ott_platform::i18n::msg::widgets_tracks_enh_reason_dv_subtitle()),
+                ("enh_reason_quality", ott_platform::i18n::msg::widgets_tracks_enh_reason_quality()),
+                ("enh_reason_converting", ott_platform::i18n::msg::widgets_tracks_enh_reason_converting()),
+                ("enh_reason_forced", ott_platform::i18n::msg::widgets_tracks_enh_reason_forced()),
+                ("enh_reason_not_copyable", ott_platform::i18n::msg::widgets_tracks_enh_reason_not_copyable()),
+                ("enh_reason_refused", ott_platform::i18n::msg::widgets_tracks_enh_reason_refused()),
+                ("sub_burn_audio", ott_platform::i18n::msg::widgets_tracks_sub_burn_audio()),
+                ("sub_burn_quality", ott_platform::i18n::msg::widgets_tracks_sub_burn_quality()),
             ] {
                 let lower = value.to_lowercase();
                 for word in BANNED {
@@ -4599,21 +4599,21 @@ mod enhancement_menu_tests {
     /// string back; do not assume either phrase's width from the source text alone.
     #[test]
     fn enh_rows_fit_menu_cap_es_be() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut out = Vec::new();
         for language in SHIPPED {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             let (menu, ps) = audio_tab(EnhTestFixture {
-                applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true },
+                applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: true },
                 ..Default::default()
             });
-            out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-            out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+            out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
             teardown(&ps);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     // ---- the converted-audio sub-line --------------------------------------------------------
@@ -4622,7 +4622,7 @@ mod enhancement_menu_tests {
     /// keeps today's sub-line. One line, the value stays out of it (it is the descriptor).
     #[test]
     fn a_converted_track_names_the_server_on_its_sub_line_and_a_playable_one_does_not() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert_eq!(audio_sub_line_for("AAC 7.1".into(), true, false), "AAC 7.1 \u{b7} converted by your server");
         assert_eq!(audio_sub_line_for("Dolby Digital 5.1".into(), false, false), "Dolby Digital 5.1");
         assert_eq!(audio_sub_line_for(String::new(), true, false), "", "no descriptor, nothing to extend");
@@ -4635,9 +4635,9 @@ mod enhancement_menu_tests {
         // the capability answer it is fed: TrueHD is outside the profile's audio list, AC-3 is not
         let truehd = metadata::Stream { codec: "truehd".into(), channels: 8, ..Default::default() };
         let ac3 = metadata::Stream { codec: "ac3".into(), channels: 6, ..Default::default() };
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        assert!(plx_media::route::audio_converted_by_server(&ps, &truehd.codec, truehd.channels, truehd.sampling_rate));
-        assert!(!plx_media::route::audio_converted_by_server(&ps, &ac3.codec, ac3.channels, ac3.sampling_rate));
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        assert!(ott_media::route::audio_converted_by_server(&ps, &truehd.codec, truehd.channels, truehd.sampling_rate));
+        assert!(!ott_media::route::audio_converted_by_server(&ps, &ac3.codec, ac3.channels, ac3.sampling_rate));
     }
 
     /// **A surround track the app decodes says it plays in stereo** (Auto's very last rung, which put DTS
@@ -4647,36 +4647,36 @@ mod enhancement_menu_tests {
     /// enabled say nothing extra, and the server mark outranks it.
     #[test]
     fn an_app_decoded_surround_track_says_it_plays_in_stereo() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert_eq!(audio_sub_line_for("DTS 7.1".into(), false, true), "DTS 7.1 \u{b7} played in stereo");
         assert_eq!(audio_sub_line_for("DTS 7.1".into(), false, false), "DTS 7.1");
         let dts = |channels| metadata::Stream { codec: "dca".into(), channels, sampling_rate: 48_000, ..Default::default() };
-        let measured = std::sync::Arc::new(plx_platform::devcaps::Caps {
-            app_lossy: plx_platform::devcaps::AppLossy::Measured,
-            ..plx_platform::devcaps::Caps::assumed()
+        let measured = std::sync::Arc::new(ott_platform::devcaps::Caps {
+            app_lossy: ott_platform::devcaps::AppLossy::Measured,
+            ..ott_platform::devcaps::Caps::assumed()
         });
-        let mut ps = plx_media::route::PlaybackSession::IDLE;
-        plx_media::route::begin_attempt_for_test(&mut ps, measured.clone());
+        let mut ps = ott_media::route::PlaybackSession::IDLE;
+        ott_media::route::begin_attempt_for_test(&mut ps, measured.clone());
         assert_eq!(audio_sub_line(&ps, "DTS 5.1".into(), &dts(6)), "DTS 5.1 \u{b7} converted by your server", "Auto: the server converts it");
         // The recovery's last rung put DTS in force: the attempt now plays the 5.1 track as stereo.
         let rung = std::sync::Arc::new((*measured).clone().with_app_lossy_for("dts"));
-        plx_media::route::begin_attempt_for_test(&mut ps, rung.clone());
+        ott_media::route::begin_attempt_for_test(&mut ps, rung.clone());
         assert_eq!(audio_sub_line(&ps, "DTS 5.1".into(), &dts(6)), "DTS 5.1 \u{b7} played in stereo");
         assert_eq!(audio_sub_line(&ps, "DTS 2.0".into(), &dts(2)), "DTS 2.0", "a stereo track is not a downmix");
         // Force Direct Play refuses a surround track the set cannot decode instead of mixing it down, even
         // with the codec in force: no mark, because nothing plays it.
-        plx_media::route::set_direct_play_mode_for_test(&mut ps, plx_media::route::DirectPlayMode::Forced);
+        ott_media::route::set_direct_play_mode_for_test(&mut ps, ott_media::route::DirectPlayMode::Forced);
         assert_eq!(audio_sub_line(&ps, "DTS 5.1".into(), &dts(6)), "DTS 5.1", "Forced: no downmix, so no mark");
-        plx_media::route::begin_attempt_for_test(&mut ps, measured.clone());
+        ott_media::route::begin_attempt_for_test(&mut ps, measured.clone());
         assert_eq!(audio_sub_line(&ps, "DTS 5.1".into(), &dts(6)), "DTS 5.1", "Forced on a measured set: the refusal, no mark");
         let truehd = metadata::Stream { codec: "truehd".into(), channels: 8, sampling_rate: 48_000, ..Default::default() };
         assert_eq!(audio_sub_line(&ps, "Dolby TrueHD 7.1".into(), &truehd), "Dolby TrueHD 7.1", "unmeasured: not decoded here");
-        let native = std::sync::Arc::new(plx_platform::devcaps::Caps {
+        let native = std::sync::Arc::new(ott_platform::devcaps::Caps {
             audio: "aac,ac3,eac3,dts".into(),
             audio_channels: [("dts".into(), 6)].into(),
             ..(*measured).clone()
         });
-        plx_media::route::begin_attempt_for_test(&mut ps, native);
+        ott_media::route::begin_attempt_for_test(&mut ps, native);
         assert_eq!(audio_sub_line(&ps, "DTS 5.1".into(), &dts(6)), "DTS 5.1", "the set decodes it itself");
     }
 
@@ -4685,10 +4685,10 @@ mod enhancement_menu_tests {
     /// (`Dolby Digital Plus 7.1`, `Dolby TrueHD 7.1`).
     #[test]
     fn converted_audio_sub_lines_fit_the_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut out = Vec::new();
         for language in SHIPPED {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             let (mut ps, _sid) = enhancement_test_session(EnhTestFixture::default());
             let mk = |id: i64, codec: &str| metadata::Stream {
@@ -4697,23 +4697,23 @@ mod enhancement_menu_tests {
             };
             let store = super::tests::store_with_audio(vec![mk(1, "truehd"), mk(2, "eac3"), mk(3, "dts")]);
             let menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
-            out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             // The same track menu once the recovery's last rung put DTS in force on a measured set: the DTS
             // 7.1 track is decoded in the app, and its "played in stereo" line is graded the same way.
-            plx_media::route::begin_attempt_for_test(&mut ps, std::sync::Arc::new(
-                plx_platform::devcaps::Caps {
-                    app_lossy: plx_platform::devcaps::AppLossy::Measured,
-                    ..plx_platform::devcaps::Caps::assumed()
+            ott_media::route::begin_attempt_for_test(&mut ps, std::sync::Arc::new(
+                ott_platform::devcaps::Caps {
+                    app_lossy: ott_platform::devcaps::AppLossy::Measured,
+                    ..ott_platform::devcaps::Caps::assumed()
                 }
                 .with_app_lossy_for("dts"),
             ));
             let menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
             let line = audio_sub_line(&ps, "DTS 7.1".into(), &mk(3, "dts"));
             assert_ne!(line, "DTS 7.1", "{}: the app-decoded track says so", language.tag());
-            out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             teardown(&ps);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     // ---- M7 follow-up: the Subtitles tab under a live Burn ------------------------------------
@@ -4721,7 +4721,7 @@ mod enhancement_menu_tests {
     /// Build the Subtitles tab against `route`, with one embedded subtitle track whose PMS id
     /// (999) matches `enhancement_test_session`'s own `cur_sub_sid` for a non-`None`
     /// `subtitle_effect` — the Subtitles-tab counterpart of [`audio_tab`].
-    fn subtitles_tab(route: EnhTestFixture) -> (TrackMenuState, plx_media::route::PlaybackSession) {
+    fn subtitles_tab(route: EnhTestFixture) -> (TrackMenuState, ott_media::route::PlaybackSession) {
         let (ps, _sid) = enhancement_test_session(route);
         let store = super::tests::store_with(vec![super::tests::stream(999, 0, "English", "eng", "")]);
         let menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
@@ -4739,10 +4739,10 @@ mod enhancement_menu_tests {
     /// it. The track-selection rows (Off, the embedded track itself) are unaffected.
     #[test]
     fn subtitles_tab_dims_timing_and_color_under_live_burn() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = subtitles_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             applied_burn: true,
             ..Default::default()
         });
@@ -4756,7 +4756,7 @@ mod enhancement_menu_tests {
 
         let note_i = style_i + 1;
         assert_eq!(menu.form.id_at(note_i), None, "a note is an inert slot with no id");
-        assert_eq!(rows[note_i].label, plx_platform::i18n::msg::widgets_tracks_sub_burn_audio());
+        assert_eq!(rows[note_i].label, ott_platform::i18n::msg::widgets_tracks_sub_burn_audio());
         assert!(rows[note_i].sep, "a note row is non-selectable");
 
         // The track rows themselves stay live: Off, and the embedded subtitle, neither dim.
@@ -4773,13 +4773,13 @@ mod enhancement_menu_tests {
     /// and here the live route is Direct, so Timing stays live and no reason note is drawn.
     #[test]
     fn subtitles_tab_timing_and_color_stay_live_when_not_applied() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // `remux: None` (Direct family) so this is not itself "a transcode" — isolates the case
         // from `timing_is_omitted_under_transcode_and_dim_while_subtitles_are_off`'s own coverage
         // of an ordinary (non-enhancement) transcode omitting Timing outright.
         let (menu, ps) = subtitles_tab(EnhTestFixture {
             remux: None,
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..Default::default()
         });
         assert!(!menu.server_burn_built());
@@ -4794,20 +4794,20 @@ mod enhancement_menu_tests {
     /// and inert, with the reason under them; a quality-limited re-encode says its own reason.
     #[test]
     fn subtitles_tab_keeps_style_and_timing_dim_with_the_reason_when_the_server_burns() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for (route, reason) in [
             (
-                EnhTestFixture { remux: Some(true), subtitle_effect: plx_media::route::SubtitleEffect::Embedded, ..Default::default() },
-                plx_platform::i18n::msg::widgets_tracks_sub_burn_audio(),
+                EnhTestFixture { remux: Some(true), subtitle_effect: ott_media::route::SubtitleEffect::Embedded, ..Default::default() },
+                ott_platform::i18n::msg::widgets_tracks_sub_burn_audio(),
             ),
             (
                 EnhTestFixture {
                     remux: Some(false),
                     base_present: false,
-                    subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+                    subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
                     ..Default::default()
                 },
-                plx_platform::i18n::msg::widgets_tracks_sub_burn_quality(),
+                ott_platform::i18n::msg::widgets_tracks_sub_burn_quality(),
             ),
         ] {
             let (mut menu, ps) = subtitles_tab(route);
@@ -4831,15 +4831,15 @@ mod enhancement_menu_tests {
     /// live and no reason line is drawn; the embedded twin (burned) keeps its dim rows above.
     #[test]
     fn timing_and_style_rows_are_live_over_a_remux_with_a_sidecar() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = subtitles_tab(EnhTestFixture {
             remux: Some(true),
-            subtitle_effect: plx_media::route::SubtitleEffect::Sidecar,
+            subtitle_effect: ott_media::route::SubtitleEffect::Sidecar,
             ..Default::default()
         });
         assert_eq!(
-            plx_media::route::subtitle_presenter(&ps),
-            plx_media::route::SubtitlePresenter::ClientOverRemux
+            ott_media::route::subtitle_presenter(&ps),
+            ott_media::route::SubtitlePresenter::ClientOverRemux
         );
         assert!(!menu.server_burn_built(), "nothing is burned");
         let timing_i = menu.form.index_of(&TrackRow::Timing).expect("Timing row present");
@@ -4854,16 +4854,16 @@ mod enhancement_menu_tests {
     /// Style are live, no reason line; the same fixture without the reader burns and dims.
     #[test]
     fn timing_and_style_rows_are_live_over_a_remux_with_an_embedded_track() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = subtitles_tab(EnhTestFixture {
             remux: Some(true),
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             side_reader: true,
             ..Default::default()
         });
         assert_eq!(
-            plx_media::route::subtitle_presenter(&ps),
-            plx_media::route::SubtitlePresenter::ClientOverRemux
+            ott_media::route::subtitle_presenter(&ps),
+            ott_media::route::SubtitlePresenter::ClientOverRemux
         );
         assert!(!menu.server_burn_built(), "nothing is burned");
         let timing_i = menu.form.index_of(&TrackRow::Timing).expect("Timing row present");
@@ -4877,10 +4877,10 @@ mod enhancement_menu_tests {
     /// A client-drawn subtitle (direct play) keeps both rows live with no reason.
     #[test]
     fn subtitles_tab_client_drawn_subtitle_has_live_style_and_timing_and_no_reason() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps) = subtitles_tab(EnhTestFixture {
             remux: None,
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..Default::default()
         });
         let timing_i = menu.form.index_of(&TrackRow::Timing).expect("Timing");
@@ -4896,10 +4896,10 @@ mod enhancement_menu_tests {
     /// the Timing capsule or push Style while the server owns the picture.
     #[test]
     fn subtitles_ok_on_locked_timing_and_color_is_inert() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps) = subtitles_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             applied_burn: true,
             ..Default::default()
         });
@@ -4921,10 +4921,10 @@ mod enhancement_menu_tests {
     /// must keep re-routing normally; only Timing/Style are locked.
     #[test]
     fn subtitles_off_stays_live_under_a_burn() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps) = subtitles_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             applied_burn: true,
             ..Default::default()
         });
@@ -4954,13 +4954,13 @@ mod enhancement_menu_tests {
     /// per-tick poll (mirroring the Audio tab's own live poll just above it) started catching it.
     #[test]
     fn subtitles_tab_poll_catches_a_burn_that_lands_after_the_panel_opened() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // Opened before the pick: subtitle Off, no burn yet — the same cold-start shape
         // `subtitle_first_pick_while_plain_enhanced_remux_burns_it` (route/decision_audio_
         // enhancement_tests.rs) drives before its own live pick.
         let (mut menu, _ps_before) = subtitles_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::None,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
+            subtitle_effect: ott_media::route::SubtitleEffect::None,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
             applied_burn: false,
             ..Default::default()
         });
@@ -4971,13 +4971,13 @@ mod enhancement_menu_tests {
         // `PlaybackSession` standing in for the live one having moved on while this menu instance
         // sat untouched — `ps` is process-external state the menu never owns a copy of).
         let (ps_after, _sid) = enhancement_test_session(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: false, normalize_loudness: true },
             applied_burn: true,
             ..Default::default()
         });
         let store = super::tests::store_with(vec![super::tests::stream(999, 0, "English", "eng", "")]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps_after, store.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps_after, store.view());
 
         assert_eq!(menu.active_sub, 0, "the embedded track must read checked once the route shows it");
         assert!(menu.server_burn_built(), "Color/Timing must lock once the live route is really a Burn");
@@ -4995,34 +4995,34 @@ mod enhancement_menu_tests {
     /// `enh_rows_fit_menu_cap_es_be` over the Audio panel.
     #[test]
     fn subtitles_locked_note_fits_menu_cap_es_be() {
-        use plx_platform::i18n::{language_on_this_thread_for_test};
+        use ott_platform::i18n::{language_on_this_thread_for_test};
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             // the audio-conversion reason (a remux) and the quality reason, as well as the own burn
             let (menu, ps) = subtitles_tab(EnhTestFixture {
-                subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-                applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+                subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+                applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
                 applied_burn: true,
                 ..Default::default()
             });
             let (menu_q, ps_q) = subtitles_tab(EnhTestFixture {
                 remux: Some(false),
                 base_present: false,
-                subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+                subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
                 ..Default::default()
             });
-            out.extend(menu_q.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-            out.extend(menu_q.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(menu_q.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+            out.extend(menu_q.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             out.extend(menu_q.form.table.app_fit_failures_hugged(language.tag()));
             teardown(&ps_q);
-            out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-            out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+            out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
             teardown(&ps);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// The note rows a Subtitles tab draws, in order.
@@ -5036,14 +5036,14 @@ mod enhancement_menu_tests {
     /// note under the first group (Off and the tracks), shown only while the landing set it.
     #[test]
     fn a_remembered_subtitle_the_route_cannot_show_is_explained_under_the_first_group() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (without, ps_without) = subtitles_tab(EnhTestFixture { remux: Some(true), ..Default::default() });
         assert!(notes(&without).is_empty(), "no landing note, no row: {:?}", notes(&without));
         teardown(&ps_without);
 
         let (menu, ps) =
             subtitles_tab(EnhTestFixture { remux: Some(true), memory_note: true, ..Default::default() });
-        assert_eq!(notes(&menu), vec![plx_platform::i18n::msg::widgets_tracks_sub_remembered_note()]);
+        assert_eq!(notes(&menu), vec![ott_platform::i18n::msg::widgets_tracks_sub_remembered_note()]);
         let rows = flat_rows(&menu);
         let note_i = rows.iter().position(|r| r.is_note()).expect("the note row");
         assert_eq!(menu.form.id_at(note_i), None, "a note is an inert slot with no id");
@@ -5060,18 +5060,18 @@ mod enhancement_menu_tests {
     /// flag ([`SubSig`] carries it), and loses it when the flag clears.
     #[test]
     fn the_poll_adds_and_drops_the_remembered_note_with_the_landing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, _ps_before) = subtitles_tab(EnhTestFixture { remux: Some(true), ..Default::default() });
         assert!(notes(&menu).is_empty());
         let store = super::tests::store_with(vec![super::tests::stream(999, 0, "English", "eng", "")]);
 
         let (with, _sid) =
             enhancement_test_session(EnhTestFixture { remux: Some(true), memory_note: true, ..Default::default() });
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &with, store.view());
-        assert_eq!(notes(&menu), vec![plx_platform::i18n::msg::widgets_tracks_sub_remembered_note()]);
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &with, store.view());
+        assert_eq!(notes(&menu), vec![ott_platform::i18n::msg::widgets_tracks_sub_remembered_note()]);
 
         let (without, _sid) = enhancement_test_session(EnhTestFixture { remux: Some(true), ..Default::default() });
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &without, store.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &without, store.view());
         assert!(notes(&menu).is_empty(), "{:?}", notes(&menu));
         teardown(&without);
     }
@@ -5080,9 +5080,9 @@ mod enhancement_menu_tests {
     /// remember.
     fn sub_commit_of(
         menu: &mut TrackMenuState,
-        store: &plx_data::stores::metadata::MetadataStore,
+        store: &ott_data::stores::metadata::MetadataStore,
         row: TrackRow,
-    ) -> (i64, Option<plx_plex::plex::session::prefs::SubtitleMemo>) {
+    ) -> (i64, Option<ott_plex::plex::session::prefs::SubtitleMemo>) {
         let at = menu.form.index_of(&row).expect("the row is on the page");
         menu.focus_row(at as c_int);
         match menu.on_ok(store.view()) {
@@ -5098,8 +5098,8 @@ mod enhancement_menu_tests {
     /// republishes, and carries no memo; the control is a change, which does.
     #[test]
     fn an_ok_on_what_the_route_already_shows_remembers_nothing() {
-        use plx_plex::plex::session::prefs::SubtitleMemo;
-        let _g = plx_base::testlock::serial();
+        use ott_plex::plex::session::prefs::SubtitleMemo;
+        let _g = ott_base::testlock::serial();
         let store = super::tests::store_with(vec![super::tests::stream(999, 0, "English", "eng", "")]);
 
         // the note state: Off is on screen because the route could show nothing
@@ -5120,7 +5120,7 @@ mod enhancement_menu_tests {
         // a track the ladder chose: OK on it is not a choice either
         let (mut menu, ps) = subtitles_tab(EnhTestFixture {
             remux: Some(true),
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..Default::default()
         });
         assert_eq!(sub_commit_of(&mut menu, &store, TrackRow::Sub(0)), (999, None), "OK on the checked track");
@@ -5134,20 +5134,20 @@ mod enhancement_menu_tests {
     /// the note, which the route already shows and which writes nothing, leaves the note true.
     #[test]
     fn an_in_place_pick_drops_the_remembered_note_on_the_next_poll() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, mut ps) =
             subtitles_tab(EnhTestFixture { remux: Some(true), memory_note: true, ..Default::default() });
         let store = super::tests::store_with(vec![super::tests::stream(999, 0, "English", "eng", "")]);
-        let note = vec![plx_platform::i18n::msg::widgets_tracks_sub_remembered_note()];
+        let note = vec![ott_platform::i18n::msg::widgets_tracks_sub_remembered_note()];
         assert_eq!(notes(&menu), note, "setup: the note is up");
 
-        plx_media::route::commit_subtitle_pick(&mut ps, -1, 0, false, None);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store.view());
+        ott_media::route::commit_subtitle_pick(&mut ps, -1, 0, false, None);
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store.view());
         assert_eq!(notes(&menu), note, "control: Off under the note changes nothing on screen, so the note is still true");
 
-        plx_media::route::commit_subtitle_pick(&mut ps, -1, 78, true, None);
-        assert!(!plx_media::route::cur_memory_note(&ps), "a sidecar is on screen now");
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store.view());
+        ott_media::route::commit_subtitle_pick(&mut ps, -1, 78, true, None);
+        assert!(!ott_media::route::cur_memory_note(&ps), "a sidecar is on screen now");
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store.view());
         assert!(notes(&menu).is_empty(), "{:?}", notes(&menu));
         teardown(&ps);
     }
@@ -5157,30 +5157,30 @@ mod enhancement_menu_tests {
     /// shared menu cap and at the hugged width, with the real font measure.
     #[test]
     fn the_remembered_note_fits_the_subtitles_panel_in_every_shipped_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut out = Vec::new();
         for language in SHIPPED {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             let (menu, ps) =
                 subtitles_tab(EnhTestFixture { remux: Some(true), memory_note: true, ..Default::default() });
-            assert_eq!(notes(&menu), vec![plx_platform::i18n::msg::widgets_tracks_sub_remembered_note()], "{language:?}");
-            out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-            out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+            assert_eq!(notes(&menu), vec![ott_platform::i18n::msg::widgets_tracks_sub_remembered_note()], "{language:?}");
+            out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+            out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
             out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
             teardown(&ps);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// The note says what is true in plain words in every shipped language: no engineering term a
     /// viewer should not have to learn.
     #[test]
     fn the_remembered_note_never_uses_jargon() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
-            let note = plx_platform::i18n::msg::widgets_tracks_sub_remembered_note().to_lowercase();
+            let note = ott_platform::i18n::msg::widgets_tracks_sub_remembered_note().to_lowercase();
             for word in ["remux", "transcode", "burn", "re-encode", "reencode", "sidecar"] {
                 assert!(!note.contains(word), "{language:?}: {note:?} uses the banned engineering term {word:?}");
             }
@@ -5191,24 +5191,24 @@ mod enhancement_menu_tests {
     /// judges the note row, and its row is as tall as its wrapped lines.
     #[test]
     fn spanish_locked_note_wraps_within_the_subtitles_panel() {
-        use plx_machine::machine::Measure;
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_ui::fit::HEADROOM;
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
-        let _g = plx_base::testlock::serial();
+        use ott_machine::machine::Measure;
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_ui::fit::HEADROOM;
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
+        let _g = ott_base::testlock::serial();
         let _guard = language_on_this_thread_for_test(Preference::Es);
         let (menu, ps) = subtitles_tab(EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             applied_burn: true,
             ..Default::default()
         });
-        let note = plx_platform::i18n::msg::widgets_tracks_sub_burn_audio();
-        let line = ShippedMeasure.width_str(&note, plx_ui::theme::size::CAPTION, false);
+        let note = ott_platform::i18n::msg::widgets_tracks_sub_burn_audio();
+        let line = ShippedMeasure.width_str(&note, ott_ui::theme::size::CAPTION, false);
         let before = menu.form.table.measured_height();
         let pw = menu.form.table.menu_panel_width(&ShippedMeasure);
         let issues = menu.form.table.fit_report(pw, &ShippedMeasure, HEADROOM);
-        assert!(issues.iter().all(|i| i.origin != plx_ui::table::Origin::App), "{issues:?}");
+        assert!(issues.iter().all(|i| i.origin != ott_ui::table::Origin::App), "{issues:?}");
         assert!(line > pw, "the premise: one line of it is wider than the panel");
         assert!(menu.form.table.measured_height() > before, "the panel grows by the wrapped note's extra lines");
         teardown(&ps);
@@ -5222,11 +5222,11 @@ mod enhancement_menu_tests {
 mod forced_only_tests {
     use super::tests::stream;
     use super::*;
-    use plx_media::route::{
+    use ott_media::route::{
         enhancement_test_session, reset_player_control_for_test, set_forced_only_lang_for_test, set_sub_mode_for_test,
         EnhTestFixture, SubMode, SubtitleEffect,
     };
-    use plx_plex::plex::session::prefs::SubtitleMemo;
+    use ott_plex::plex::session::prefs::SubtitleMemo;
 
     fn audio(id: i64, lang: &str, code: &str) -> metadata::Stream {
         metadata::Stream {
@@ -5245,11 +5245,11 @@ mod forced_only_tests {
         metadata::Stream { forced: true, ..stream(id, index, lang, code, "") }
     }
 
-    fn store_of(audio: Vec<metadata::Stream>, subs: Vec<metadata::Stream>) -> plx_data::stores::metadata::MetadataStore {
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+    fn store_of(audio: Vec<metadata::Stream>, subs: Vec<metadata::Stream>) -> ott_data::stores::metadata::MetadataStore {
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         let mut item = metadata::PlayingItem::with_subs(subs);
         item.audio = audio;
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         store
     }
 
@@ -5261,7 +5261,7 @@ mod forced_only_tests {
         drawn: SubtitleEffect,
         audio: Vec<metadata::Stream>,
         subs: Vec<metadata::Stream>,
-    ) -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
+    ) -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
         open_with_fallback(mode, drawn, audio, subs, "")
     }
 
@@ -5273,7 +5273,7 @@ mod forced_only_tests {
         audio: Vec<metadata::Stream>,
         subs: Vec<metadata::Stream>,
         fallback: &str,
-    ) -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
+    ) -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
         let (mut ps, _sid) = enhancement_test_session(EnhTestFixture {
             remux: None,
             subtitle_effect: drawn,
@@ -5288,9 +5288,9 @@ mod forced_only_tests {
         (menu, ps, store)
     }
 
-    fn teardown(ps: &plx_media::route::PlaybackSession) {
+    fn teardown(ps: &ott_media::route::PlaybackSession) {
         reset_player_control_for_test(ps);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     fn rows(menu: &TrackMenuState) -> Vec<&Row> {
@@ -5310,7 +5310,7 @@ mod forced_only_tests {
         ids.into_iter().zip(focusable).filter(|(_, c)| *c).map(|(id, _)| id).collect()
     }
 
-    fn ok_on(menu: &mut TrackMenuState, store: &plx_data::stores::metadata::MetadataStore, id: TrackRow) -> TrackOk {
+    fn ok_on(menu: &mut TrackMenuState, store: &ott_data::stores::metadata::MetadataStore, id: TrackRow) -> TrackOk {
         let i = menu.form.index_of(&id).unwrap_or_else(|| panic!("{id:?} is not on this page"));
         menu.focus_row(i as c_int);
         menu.on_ok(store.view())
@@ -5326,7 +5326,7 @@ mod forced_only_tests {
     /// one and the Forced only row is plain.
     #[test]
     fn the_check_is_on_forced_only_and_not_on_the_track_it_drew() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps, _store) = open(
             SubMode::ForcedOnly,
             SubtitleEffect::Embedded,
@@ -5356,7 +5356,7 @@ mod forced_only_tests {
     /// only is the mode.
     #[test]
     fn the_check_is_not_on_other_languages_or_its_pages_under_forced_only() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let subs = vec![stream(1, 0, "English", "eng", ""), forced(999, 1, "German", "deu")];
         let (mut menu, ps, _store) =
             open(SubMode::ForcedOnly, SubtitleEffect::Embedded, vec![audio(10, "German", "deu")], subs.clone());
@@ -5379,7 +5379,7 @@ mod forced_only_tests {
     /// looked for when nothing matched.
     #[test]
     fn timing_is_dim_while_forced_only_draws_nothing_and_live_once_it_draws() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(
             SubMode::ForcedOnly,
             SubtitleEffect::None,
@@ -5422,7 +5422,7 @@ mod forced_only_tests {
     /// that is already the mode closes the menu and changes nothing.
     #[test]
     fn ok_on_forced_only_commits_the_forced_track_in_the_playing_audios_language() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let subs = vec![stream(1, 0, "English", "eng", ""), forced(2, 1, "English", "eng"), forced(3, 2, "Spanish", "spa")];
         let (mut menu, ps, store) = open(SubMode::Track, SubtitleEffect::None, vec![audio(10, "English", "eng")], subs.clone());
         assert_eq!(
@@ -5451,7 +5451,7 @@ mod forced_only_tests {
     /// nothing-on-screen, is still the mode, and is remembered with the audio's language.
     #[test]
     fn forced_only_with_no_forced_track_commits_nothing_and_is_still_the_mode() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(
             SubMode::Off,
             SubtitleEffect::None,
@@ -5476,7 +5476,7 @@ mod forced_only_tests {
     /// as untagged as nothing.
     #[test]
     fn ok_on_the_checked_forced_only_row_keeps_what_untagged_audio_drew() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for code in ["", "und"] {
             let (mut menu, ps, store) = open_with_fallback(
                 SubMode::ForcedOnly,
@@ -5513,7 +5513,7 @@ mod forced_only_tests {
     /// fallback to name (a first press on an episode nothing remembered), it still finds nothing.
     #[test]
     fn entering_forced_only_on_untagged_audio_draws_the_fallback_languages_track() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_with_fallback(
             SubMode::Off,
             SubtitleEffect::None,
@@ -5554,7 +5554,7 @@ mod forced_only_tests {
     /// by a track of the item that carries it. Without a fallback it is still "Unknown".
     #[test]
     fn the_readout_names_the_fallback_language_for_untagged_audio() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let subs = vec![stream(1, 0, "English", "eng", ""), forced(2, 1, "Spanish", "spa")];
         let (menu, ps, _store) = open_with_fallback(
             SubMode::ForcedOnly,
@@ -5570,7 +5570,7 @@ mod forced_only_tests {
             open(SubMode::ForcedOnly, SubtitleEffect::None, vec![audio(10, "", "")], subs);
         assert_eq!(
             row_of(&menu, TrackRow::SubForcedOnly).value.as_deref(),
-            Some(plx_platform::i18n::msg::widgets_tracks_unknown()),
+            Some(ott_platform::i18n::msg::widgets_tracks_unknown()),
             "control: no fallback, nothing to name"
         );
         teardown(&ps);
@@ -5581,7 +5581,7 @@ mod forced_only_tests {
     /// The control is the ordinary rule, an OK on the checked track remembering nothing.
     #[test]
     fn leaving_forced_only_is_remembered_even_onto_the_same_stream_or_onto_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let commit_memo = |ok: TrackOk| match ok {
             TrackOk::Commit { commit: TrackCommit::Subtitle { stream_id, memo, .. }, .. } => (stream_id, memo),
             other => panic!("not a subtitle commit: {other:?}"),
@@ -5616,7 +5616,7 @@ mod forced_only_tests {
     /// performed (or a landing's) moves the check onto its row, and leaving it moves it back.
     #[test]
     fn the_live_poll_moves_the_check_with_the_routes_mode() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, mut ps, store) = open(
             SubMode::Track,
             SubtitleEffect::Embedded,
@@ -5640,25 +5640,25 @@ mod forced_only_tests {
     /// and hugged.
     #[test]
     fn the_forced_only_row_with_its_readout_fits_the_panel_in_every_shipped_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let mut out = Vec::new();
         for language in SHIPPED {
             for name in ["Portuguese (Brazil)", "Norwegian Bokm\u{e5}l", "Serbo-Croatian", "Scottish Gaelic", "Tagalog"] {
-                let _g = plx_base::testlock::serial();
+                let _g = ott_base::testlock::serial();
                 let _guard = language_on_this_thread_for_test(language);
                 let subs = vec![stream(1, 0, name, "xxx", ""), forced(999, 1, name, "xxx")];
                 let (menu, ps, _store) =
                     open(SubMode::ForcedOnly, SubtitleEffect::Embedded, vec![audio(10, name, "xxx")], subs);
                 let row = row_of(&menu, TrackRow::SubForcedOnly);
-                assert_eq!(row.label, plx_platform::i18n::msg::widgets_tracks_forced_only(), "{language:?}");
+                assert_eq!(row.label, ott_platform::i18n::msg::widgets_tracks_forced_only(), "{language:?}");
                 assert!(row.value.as_deref().is_some_and(|v| !v.is_empty() && v.chars().count() <= 11), "{language:?} {name}");
-                out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-                out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+                out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+                out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
                 out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
                 teardown(&ps);
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// The key-level gate: the row's words exist in every shipped catalogue and are the SAME words
@@ -5666,9 +5666,9 @@ mod forced_only_tests {
     /// which the Belarusian review (skarnik.by, verbum.by) covered once.
     #[test]
     fn the_forced_only_words_are_in_every_catalogue_and_match_the_settings_value() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, msg, SHIPPED};
         for language in SHIPPED {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             let words = msg::widgets_tracks_forced_only();
             assert!(!words.trim().is_empty(), "{language:?}");
@@ -5680,7 +5680,7 @@ mod forced_only_tests {
 #[cfg(test)]
 mod focus_tests {
     use super::*;
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
 
     /// The focus element of the `i`-th Audio row, named by identity.
     fn audio_key(i: usize) -> u32 {
@@ -5689,17 +5689,17 @@ mod focus_tests {
 
     struct HostFixture;
     impl Host for HostFixture {
-        type Arg = plx_ui::fixture::FixtureArg;
-        type Fx = plx_ui::fixture::FixtureFx;
-        type Msg = plx_ui::fixture::FixtureMsg;
+        type Arg = ott_ui::fixture::FixtureArg;
+        type Fx = ott_ui::fixture::FixtureFx;
+        type Msg = ott_ui::fixture::FixtureMsg;
         type Elem = u32;
         type Views<'a> = ();
-        type Init = plx_ui::fixture::FixtureInit;
+        type Init = ott_ui::fixture::FixtureInit;
         type Memory = ();
     }
 
     fn with_cx<R>(entry: EntryId, test: impl FnOnce(&Cx<'_, HostFixture>) -> R) -> R {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         test(&Cx {
             views: (),
             tick: Tick::default(),
@@ -5717,7 +5717,7 @@ mod focus_tests {
         for (i, label) in ["English", "Русский", "Français"].into_iter().enumerate() {
             sec = sec.item(TrackRow::Audio(i), RowKind::Choice, (), Row::new(label));
         }
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.set(TrackForm::new().section(sec), None);
         TrackMenuState {
             commit_feedback: Default::default(),            tab: 0,
@@ -5745,7 +5745,7 @@ mod focus_tests {
             enhance_shown: None,
             enhance_route: None,
             enhance_disabled: None,
-            enhance_subtitle_effect: plx_media::route::SubtitleEffect::None,
+            enhance_subtitle_effect: ott_media::route::SubtitleEffect::None,
             sticky_audio_target: None,
             motion: PanelMotion::new(),
             background_owner: None,
@@ -5753,7 +5753,7 @@ mod focus_tests {
             search_watching: false,
             item_sidecars: Vec::new(),
             anchor: crate::player_hud::classic::frame_geometry().row,
-            side: std::cell::Cell::new(plx_ui::popover::Side::Above),
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
         }
     }
 
@@ -5804,8 +5804,8 @@ mod focus_tests {
             let mut groups = Vec::new();
             <TrackMenuPart as Focusable<HostFixture>>::groups(&part, cx, &mut groups);
             let g = groups.into_iter().next().expect("one group");
-            assert!(matches!(g.edge[2], plx_ui::screen::EdgeRule::Screen));
-            assert!(matches!(g.edge[3], plx_ui::screen::EdgeRule::Screen));
+            assert!(matches!(g.edge[2], ott_ui::screen::EdgeRule::Screen));
+            assert!(matches!(g.edge[3], ott_ui::screen::EdgeRule::Screen));
         });
     }
 
@@ -5815,7 +5815,7 @@ mod focus_tests {
     fn place_matches_the_tables_own_row_frame() {
         let e = EntryId(5);
         let st = three_row_menu();
-        let r = st.panel_rect(&plx_ui::fixture::FixtureMeasure);
+        let r = st.panel_rect(&ott_ui::fixture::FixtureMeasure);
         let want = st.form.table.row_frame(r, 2);
         let part = TrackMenuPart { state: &st, entry: e, group: GroupId(0) };
         with_cx(e, |cx| {
@@ -5903,7 +5903,7 @@ mod focus_tests {
 mod localized_offset_tests {
     #[test]
     fn subtitle_timing_uses_locale_decimal_and_unit_without_changing_offset_sign() {
-        use plx_platform::i18n::{LocaleContext, Preference};
+        use ott_platform::i18n::{LocaleContext, Preference};
         for (preference, region, negative, positive) in [
             (Preference::En, "en-US", "-0.1 s", "+1.3 s"),
             (Preference::Es, "es-ES", "-0,1 s", "+1,3 s"),
@@ -5924,8 +5924,8 @@ mod localized_offset_tests {
 mod keyed_form_tests {
     use super::tests::{store_with, store_with_audio, stream};
     use super::*;
-    use plx_ui::form::RowKeys;
-    use plx_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture};
+    use ott_ui::form::RowKeys;
+    use ott_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture};
 
     fn audio(id: i64, index: i64, default: bool) -> metadata::Stream {
         metadata::Stream { id, index, codec: "aac".into(), channels: 2, default, ..Default::default() }
@@ -5954,10 +5954,10 @@ mod keyed_form_tests {
     /// found by id, with no pending reseat (the engine's key still names the landed row).
     #[test]
     fn a_live_refresh_inserting_the_enhancement_rows_keeps_focus_on_the_same_audio_track() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let store = store_with_audio(vec![audio(501, 0, true), audio(502, 1, false)]);
         let (ps_hidden, _s1) = enhancement_test_session(EnhTestFixture {
-            pass: plx_plex::plex::serverinfo::Subscription::No,
+            pass: ott_plex::plex::serverinfo::Subscription::No,
             ..Default::default()
         });
         let mut menu = TrackMenuState::new(&ps_hidden, store.view(), 0, Vec::new());
@@ -5966,7 +5966,7 @@ mod keyed_form_tests {
         let before = key_of(&menu, TrackRow::Audio(1));
 
         let (ps_offered, _s2) = enhancement_test_session(EnhTestFixture::default());
-        menu.update(0.0, &plx_ui::fixture::FixtureMeasure, &ps_offered, store.view());
+        menu.update(0.0, &ott_ui::fixture::FixtureMeasure, &ps_offered, store.view());
 
         assert!(menu.enhance_shown.is_some(), "premise: the pair was inserted");
         assert_eq!(menu.ids().len(), 4, "two tracks + Boost + Loudness");
@@ -5974,16 +5974,16 @@ mod keyed_form_tests {
         assert_eq!(key_of(&menu, TrackRow::Audio(1)), before, "the track's key did not move");
         assert_eq!(RowKeys::reseat(&menu.form), None, "the engine's key still names the landed row");
         reset_player_control_for_test(&ps_hidden);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// **Adding a subtitle track to the offered list moves no other row's key**, even though the
     /// added track sorts above them on screen (its key is its subs-list index, not its position).
     #[test]
     fn focus_keys_are_stable_when_a_subtitle_track_is_added() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let two = vec![stream(1, 0, "English", "eng", ""), stream(2, 1, "French", "fra", "")];
         let mut three = two.clone();
         three.push(stream(3, 2, "Arabic", "ara", "")); // "yours" ranks Arabic first
@@ -6007,9 +6007,9 @@ mod keyed_form_tests {
     /// engine along.
     #[test]
     fn an_open_lang_is_the_same_row_when_tracks_are_added() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let base = vec![
             stream(1, 0, "German", "deu", ""),
             stream(2, 1, "French", "fra", ""),
@@ -6037,9 +6037,9 @@ mod keyed_form_tests {
     /// **Initial focus is the active track on both tabs** — and Off when no subtitle is active.
     #[test]
     fn initial_focus_lands_on_the_active_track_on_both_tabs() {
-        let _g = plx_base::testlock::serial();
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         // Audio: the flagged default (IDLE records no sid) is the SECOND track
         let store = store_with_audio(vec![audio(501, 0, false), audio(502, 1, true), audio(503, 2, false)]);
         let menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
@@ -6064,18 +6064,18 @@ mod keyed_form_tests {
 mod style_page_tests {
     use super::tests::{store_with, stream};
     use super::*;
-    use plx_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture, SubtitleEffect};
+    use ott_media::route::{enhancement_test_session, reset_player_control_for_test, EnhTestFixture, SubtitleEffect};
 
-    fn teardown(ps: &plx_media::route::PlaybackSession) {
+    fn teardown(ps: &ott_media::route::PlaybackSession) {
         reset_player_control_for_test(ps);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// A direct-play route with the subtitle `codec` active (or none when `effect` is `None`).
     fn open_with(
         codec: &str,
         effect: SubtitleEffect,
-    ) -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
+    ) -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
         let (ps, _sid) = enhancement_test_session(EnhTestFixture {
             remux: None,
             subtitle_effect: effect,
@@ -6088,7 +6088,7 @@ mod style_page_tests {
         (menu, ps, store)
     }
 
-    fn open_text() -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
+    fn open_text() -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
         open_with("srt", SubtitleEffect::Sidecar)
     }
 
@@ -6107,7 +6107,7 @@ mod style_page_tests {
     /// the checked rung focused; LEFT pops each back onto the row that opened it.
     #[test]
     fn push_lands_on_an_explicit_id_and_pop_restores_the_opener() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
@@ -6137,7 +6137,7 @@ mod style_page_tests {
     /// RIGHT on a Nav row enters the page exactly as OK does; RIGHT off one is the tab switch.
     #[test]
     fn right_on_a_nav_row_pushes_and_left_at_the_root_switches_tab() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         menu.on_right(&ps, store.view());
@@ -6152,7 +6152,7 @@ mod style_page_tests {
     /// A pop reinstates the scroll the page was left at, not the top.
     #[test]
     fn pop_restores_the_scroll_the_root_was_left_at() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (ps, _sid) = enhancement_test_session(EnhTestFixture {
             remux: None,
             subtitle_effect: SubtitleEffect::Sidecar,
@@ -6163,7 +6163,7 @@ mod style_page_tests {
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".to_string()]);
         focus_id(&mut menu, TrackRow::Style);
         for _ in 0..240 {
-            menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store.view());
+            menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store.view());
         }
         let left_at = menu.form.table.scroll_pos();
         assert!(left_at > 0.0, "the premise: 40 tracks push Style below the fold ({left_at})");
@@ -6179,7 +6179,7 @@ mod style_page_tests {
     /// already-checked rung is inert.
     #[test]
     fn a_picker_pick_commits_live_and_moves_the_checkmark() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
@@ -6206,7 +6206,7 @@ mod style_page_tests {
     /// The Style page reads the current value of each field on its Nav row.
     #[test]
     fn the_style_page_shows_each_fields_current_value() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         menu.on_ok(store.view());
@@ -6221,7 +6221,7 @@ mod style_page_tests {
 
     #[test]
     fn text_appearance_picks_wait_for_acknowledgement_and_keep_brightness_separate() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         let tone = menu.tone;
         focus_id(&mut menu, TrackRow::Style);
@@ -6267,9 +6267,9 @@ mod style_page_tests {
     /// represent Busy/refusal, while a changed snapshot is the durable-save acknowledgement.
     #[test]
     fn native_geometry_and_tone_wait_for_owner_acknowledgement_and_allow_retry() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
-        let mut acknowledged = plx_media::route::NativeSubtitlePreferences {
+        let mut acknowledged = ott_media::route::NativeSubtitlePreferences {
             size: SubtitleSize::Large,
             position: SubtitlePosition::Middle,
             tone: SubtitleTone::Silver,
@@ -6330,11 +6330,11 @@ mod style_page_tests {
     /// and a dimmed row is inert for OK.
     #[test]
     fn size_and_position_lock_by_renderer_kind_and_color_never_does() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for (codec, renderer, note) in [
             ("srt", SubRenderer::Text, None),
-            ("pgs", SubRenderer::Image, Some(plx_platform::i18n::msg::widgets_tracks_style_image_note())),
-            ("ass", SubRenderer::Styled, Some(plx_platform::i18n::msg::widgets_tracks_style_styled_note())),
+            ("pgs", SubRenderer::Image, Some(ott_platform::i18n::msg::widgets_tracks_style_image_note())),
+            ("ass", SubRenderer::Styled, Some(ott_platform::i18n::msg::widgets_tracks_style_styled_note())),
         ] {
             let (mut menu, ps, store) = open_with(codec, SubtitleEffect::Sidecar);
             assert_eq!(menu.renderer, renderer, "{codec}");
@@ -6376,7 +6376,7 @@ mod style_page_tests {
     /// server burn (any `ServerBurn`) keeps both drawn and dim with the reason under Style.
     #[test]
     fn style_follows_timings_availability() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let has = |menu: &TrackMenuState, id| menu.form.index_of(&id).is_some();
         // a transcode with no subtitle selected: nothing to offset or style, so neither row
         let (ps, _) = enhancement_test_session(EnhTestFixture { remux: Some(false), ..Default::default() });
@@ -6397,18 +6397,18 @@ mod style_page_tests {
     /// refreshes in place.
     #[test]
     fn a_rebuild_signature_mismatch_on_a_sub_page_pops_to_the_root() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_with("srt", SubtitleEffect::Sidecar);
         focus_id(&mut menu, TrackRow::Style);
         menu.on_ok(store.view());
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store.view());
         assert_eq!(menu.page_path(), [TrackPage::Style], "an unchanged signature leaves the page");
 
         // the same subtitle, now an image one: the renderer kind moved under the page
         let mut image = stream(999, 0, "English", "eng", "");
         image.codec = "pgs".into();
         let store2 = store_with(vec![image]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert!(menu.page_path().is_empty(), "popped to the root");
         assert_eq!(menu.renderer, SubRenderer::Image);
         assert_eq!(menu.selected_id(), Some(TrackRow::Style), "on the row that opened it");
@@ -6421,7 +6421,7 @@ mod style_page_tests {
     /// refreshes the open Size picker in place: same page, same focused row, new signature stored.
     #[test]
     fn a_signature_change_that_keeps_the_pages_availability_refreshes_in_place() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         menu.on_ok(store.view());
@@ -6435,7 +6435,7 @@ mod style_page_tests {
 
         // a second subtitle offered mid-play: the fingerprint moves, the renderer does not
         let store2 = store_with(vec![stream(999, 0, "English", "eng", ""), stream(1000, 1, "French", "fra", "")]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert_ne!(menu.sub_sig, before, "the new fingerprint is stored");
         assert_eq!(menu.page_path(), picker, "the picker stays");
         assert_eq!(menu.selected_id(), Some(focused), "on the row the viewer was on");
@@ -6455,7 +6455,7 @@ mod style_page_tests {
             subtitle_effect: SubtitleEffect::Embedded,
             ..Default::default()
         });
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps2, store.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps2, store.view());
         assert_ne!(menu.sub_sig, before, "the enhancement route is part of the signature");
         assert_eq!(menu.page_path(), picker, "the picker stays");
         assert_eq!(menu.selected_id(), Some(focused));
@@ -6467,16 +6467,16 @@ mod style_page_tests {
     /// notes), and each picker page, judged by the same gates as the rest of the menu.
     #[test]
     fn every_style_page_fits_the_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test};
+        use ott_platform::i18n::{language_on_this_thread_for_test};
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             for codec in ["srt", "pgs", "ass"] {
                 let (mut menu, ps, store) = open_with(codec, SubtitleEffect::Sidecar);
                 let mut judge = |menu: &TrackMenuState| {
-                    out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-                    out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+                    out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+                    out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
                     out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
                 };
                 judge(&menu);
@@ -6490,21 +6490,21 @@ mod style_page_tests {
                 teardown(&ps);
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// Text size changes both measured ink and row geometry. Every Style field and every
     /// choice must fit the existing 650 px cap, including the longest translated values.
     #[test]
     fn style_fields_and_choices_fit_at_every_supported_font_scale() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
-        use plx_platform::i18n::language_on_this_thread_for_test;
+        use ott_machine::machine::{FontScale, TypographyMeasure};
+        use ott_platform::i18n::language_on_this_thread_for_test;
         let mut failures = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _language = language_on_this_thread_for_test(language);
             for percent in [20, 100, 200] {
-                let mut measure = TypographyMeasure::new(plx_base::fontcov::advances::ShippedMeasure);
+                let mut measure = TypographyMeasure::new(ott_base::fontcov::advances::ShippedMeasure);
                 measure.set_font_scale(FontScale::from_percent(percent).unwrap());
                 for codec in ["srt", "pgs", "ass"] {
                     let (mut menu, ps, store) = open_with(codec, SubtitleEffect::Sidecar);
@@ -6513,7 +6513,7 @@ mod style_page_tests {
                         let tag = format!("{} {percent}% {codec} {:?}", language.tag(), menu.pages.top());
                         failures.extend(menu.form.table.menu_cap_failure(&measure, &tag));
                         let width = menu.form.table.menu_panel_width(&measure);
-                        for issue in menu.form.table.fit_report(width, &measure, plx_ui::fit::HEADROOM) {
+                        for issue in menu.form.table.fit_report(width, &measure, ott_ui::fit::HEADROOM) {
                             failures.push(format!("{tag}: {issue:?}"));
                         }
                     };
@@ -6527,28 +6527,28 @@ mod style_page_tests {
                 }
             }
         }
-        plx_ui::table::assert_no_fit_failures(&failures);
+        ott_ui::table::assert_no_fit_failures(&failures);
     }
 
     /// Exercise the actual panel placer, table scroll and hit geometry. A label fit must not
     /// make the final setting inaccessible, nor change the action associated with its row.
     #[test]
     fn style_last_field_remains_visible_and_hit_testable_at_large_text() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
-        use plx_platform::i18n::language_on_this_thread_for_test;
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        use ott_machine::machine::{FontScale, TypographyMeasure};
+        use ott_platform::i18n::language_on_this_thread_for_test;
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _language = language_on_this_thread_for_test(language);
             for percent in [20, 100, 200] {
-                let mut measure = TypographyMeasure::new(plx_base::fontcov::advances::ShippedMeasure);
+                let mut measure = TypographyMeasure::new(ott_base::fontcov::advances::ShippedMeasure);
                 measure.set_font_scale(FontScale::from_percent(percent).unwrap());
                 let (mut menu, ps, store) = open_text();
                 menu.push(TrackPage::Style);
                 let target = TrackRow::OpenField(StyleField::Color);
                 focus_id(&mut menu, target);
                 let panel = menu.panel_rect(&measure);
-                assert!(panel.w <= plx_ui::table::MENU_MAX_W);
-                assert!(panel.y >= plx_ui::consts::SAFE.y);
+                assert!(panel.w <= ott_ui::table::MENU_MAX_W);
+                assert!(panel.y >= ott_ui::consts::SAFE.y);
                 for _ in 0..180 {
                     menu.form.table.update(1.0 / 60.0, panel.h);
                 }
@@ -6571,13 +6571,13 @@ mod style_page_tests {
     /// final active control must be reachable together, at the same measured scroll geometry.
     #[test]
     fn locked_renderer_note_and_final_control_are_fully_visible_at_every_font_scale() {
-        use plx_machine::machine::{FontScale, TypographyMeasure};
-        use plx_platform::i18n::language_on_this_thread_for_test;
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        use ott_machine::machine::{FontScale, TypographyMeasure};
+        use ott_platform::i18n::language_on_this_thread_for_test;
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _language = language_on_this_thread_for_test(language);
             for percent in [20, 100, 200] {
-                let mut measure = TypographyMeasure::new(plx_base::fontcov::advances::ShippedMeasure);
+                let mut measure = TypographyMeasure::new(ott_base::fontcov::advances::ShippedMeasure);
                 measure.set_font_scale(FontScale::from_percent(percent).unwrap());
                 for codec in ["pgs", "ass"] {
                     let (mut menu, ps, store) = open_with(codec, SubtitleEffect::Sidecar);
@@ -6585,7 +6585,7 @@ mod style_page_tests {
                     let target = TrackRow::OpenField(StyleField::Color);
                     focus_id(&mut menu, target);
                     let panel = menu.panel_rect(&measure);
-                    assert!(panel.w <= plx_ui::table::MENU_MAX_W);
+                    assert!(panel.w <= ott_ui::table::MENU_MAX_W);
                     let notes: Vec<_> = menu.form.table.sections.iter().flat_map(|s| &s.rows)
                         .filter(|row| row.is_note()).collect();
                     assert_eq!(notes.len(), 1);
@@ -6594,11 +6594,11 @@ mod style_page_tests {
                     let index = menu.form.index_of(&target).unwrap() as i32;
                     let control = menu.form.table.row_frame(panel, index).unwrap();
                     let note_end = panel.y + menu.form.table.measured_height()
-                        - plx_ui::table::BOT_PAD - menu.form.table.scroll_pos();
-                    assert!(control.y >= panel.y + plx_ui::table::TOP_PAD - 0.1,
+                        - ott_ui::table::BOT_PAD - menu.form.table.scroll_pos();
+                    assert!(control.y >= panel.y + ott_ui::table::TOP_PAD - 0.1,
                         "{language:?} {percent}% {codec}: control is clipped");
                     assert!(note_end > control.y + control.h, "the note follows the control");
-                    assert!(note_end <= panel.y + panel.h - plx_ui::table::BOT_PAD + 0.1,
+                    assert!(note_end <= panel.y + panel.h - ott_ui::table::BOT_PAD + 0.1,
                         "{language:?} {percent}% {codec}: wrapped note is clipped");
                     assert_eq!(menu.form.table.hit_row(panel, control.x + control.w / 2.0,
                         control.y + control.h / 2.0), Some(index));
@@ -6614,7 +6614,7 @@ mod style_page_tests {
     /// The title band is a pointer-only stop: its key is recognised, no row owns it.
     #[test]
     fn the_title_key_is_the_bands_and_no_rows() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open_text();
         focus_id(&mut menu, TrackRow::Style);
         menu.on_ok(store.view());
@@ -6627,7 +6627,7 @@ mod style_page_tests {
     /// states that differ in any of them hash apart.
     #[test]
     fn the_canon_tells_pages_openers_and_selections_apart() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let hash = |menu: &TrackMenuState| {
             let mut c = Canon::new();
             menu.canon(&mut c);
@@ -6659,11 +6659,11 @@ mod style_page_tests {
 mod language_page_tests {
     use super::tests::{store_with, stream};
     use super::*;
-    use plx_media::route::reset_player_control_for_test;
+    use ott_media::route::reset_player_control_for_test;
 
-    fn teardown(ps: &plx_media::route::PlaybackSession) {
+    fn teardown(ps: &ott_media::route::PlaybackSession) {
         reset_player_control_for_test(ps);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     fn pgs(mut s: metadata::Stream) -> metadata::Stream {
@@ -6696,9 +6696,9 @@ mod language_page_tests {
         v
     }
 
-    fn open(subs: Vec<metadata::Stream>) -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
-        let _ = plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+    fn open(subs: Vec<metadata::Stream>) -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
+        let _ = ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(subs);
         let menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
         (menu, ps, store)
@@ -6720,7 +6720,7 @@ mod language_page_tests {
     /// pops each back onto the row that opened it, by id, and the title follows the page.
     #[test]
     fn push_and_pop_walk_root_other_languages_and_a_language() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         assert_eq!(menu.ids()[..4], [TrackRow::SubOff, TrackRow::SubForcedOnly, TrackRow::Sub(0), TrackRow::OpenOther]);
         assert_eq!(row_of(&menu, TrackRow::OpenOther).value.as_deref(), Some("3"), "Dutch, French, German");
@@ -6759,7 +6759,7 @@ mod language_page_tests {
     /// RIGHT on a drill-in enters it like OK; LEFT on a page pops, never switches tab.
     #[test]
     fn right_enters_a_language_and_left_leaves_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         focus_id(&mut menu, TrackRow::OpenOther);
         menu.on_right(&ps, store.view());
@@ -6777,7 +6777,7 @@ mod language_page_tests {
     /// the Other languages page and on a language page alike.
     #[test]
     fn the_format_badge_is_only_on_image_subtitles() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, _store) = open(subs_with_vobsub());
         menu.push(TrackPage::OtherLanguages);
         let badges = |m: &TrackMenuState, id| row_of(m, id).badges.iter().map(|b| b.text().to_string()).collect::<Vec<_>>();
@@ -6811,7 +6811,7 @@ mod language_page_tests {
     /// the active track is inside one), a language page on its active variant, else on its first.
     #[test]
     fn a_page_opens_on_the_active_track_when_it_is_inside() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         menu.active_sub = 2; // French SDH
         menu.rebuild(&ps, store.view(), 1, false);
@@ -6850,7 +6850,7 @@ mod language_page_tests {
     /// A pick on a language page commits like a root pick does and dismisses the panel.
     #[test]
     fn a_pick_on_a_language_page_commits_and_dismisses() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         menu.push(TrackPage::OtherLanguages);
         menu.push(TrackPage::Language(11));
@@ -6884,10 +6884,10 @@ mod language_page_tests {
     /// and keeps the viewer's row.
     #[test]
     fn a_vanished_language_pops_to_the_root_and_a_changed_one_refreshes_in_place() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let store = store_with(sidecar_french(["/a.srt", "/b.srt", "/c.srt"]));
-        let _ = plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _ = ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
         focus_id(&mut menu, TrackRow::OpenOther);
         menu.on_ok(store.view());
@@ -6895,7 +6895,7 @@ mod language_page_tests {
         menu.on_ok(store.view());
         assert_eq!(menu.ids().len(), 3);
         focus_id(&mut menu, TrackRow::Sub(2));
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         menu.update(0.016, &measure, &ps, store.view());
         assert_eq!(menu.page_path(), [TrackPage::OtherLanguages, TrackPage::Language(11)], "an unchanged signature leaves it");
 
@@ -6918,19 +6918,19 @@ mod language_page_tests {
     /// With no language left to list, an open Other languages page pops too.
     #[test]
     fn the_other_languages_page_pops_when_nothing_is_left_to_list() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         focus_id(&mut menu, TrackRow::OpenOther);
         menu.on_ok(store.view());
         let store2 = store_with(vec![stream(10, 0, "English", "eng", "")]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert!(menu.page_path().is_empty());
         assert!(menu.form.index_of(&TrackRow::OpenOther).is_none(), "and the root no longer offers it");
         teardown(&ps);
     }
 
     /// Open the Other languages page, then `name`'s drill-in, the way a viewer's keys would.
-    fn open_language_named(menu: &mut TrackMenuState, store: &plx_data::stores::metadata::MetadataStore, name: &str) {
+    fn open_language_named(menu: &mut TrackMenuState, store: &ott_data::stores::metadata::MetadataStore, name: &str) {
         focus_id(menu, TrackRow::OpenOther);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
         let at = (0..menu.form.table.n_rows().max(0) as usize)
@@ -6948,7 +6948,7 @@ mod language_page_tests {
     /// commits by the track's own id.
     #[test]
     fn the_harness_picks_a_subtitle_behind_other_languages() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(vec![stream(21, 0, "German", "deu", ""), stream(22, 1, "Dutch", "nld", "")]);
         // page order: Dutch (A-Z) is the first Other-languages row, German the second
         let i = menu.sub_track_for_target("track:0").expect("track:0 resolves behind Other languages");
@@ -6967,7 +6967,7 @@ mod language_page_tests {
     /// multi-track language's own ranked page.
     #[test]
     fn the_harness_track_order_is_root_then_other_pages_expanded() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, ps, _store) = open(subs());
         // root: English(0); Other A-Z: Dutch(5), French full/SDH/forced (1,2,3), German(4)
         let order: Vec<_> = (0..7).map(|n| menu.sub_track_for_target(&format!("track:{n}"))).collect();
@@ -6980,7 +6980,7 @@ mod language_page_tests {
     /// root.
     #[test]
     fn opening_with_the_active_track_behind_other_languages_focuses_that_row() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(vec![stream(10, 0, "English", "eng", ""), stream(11, 1, "Unknown", "", "")]);
         menu.active_sub = 1;
         menu.rebuild(&ps, store.view(), 1, false);
@@ -6991,9 +6991,9 @@ mod language_page_tests {
     /// The same landing on the live poll's fallback, when the viewer's own row left the root.
     #[test]
     fn the_poll_fallback_lands_on_other_languages_when_the_active_track_is_behind_it() {
-        use plx_media::route::{enhancement_test_session, EnhTestFixture, SubtitleEffect};
-        let _g = plx_base::testlock::serial();
-        let _ = plx_media::player::sidecar::reset();
+        use ott_media::route::{enhancement_test_session, EnhTestFixture, SubtitleEffect};
+        let _g = ott_base::testlock::serial();
+        let _ = ott_media::player::sidecar::reset();
         // cur_sub_sid is 999: no such stream yet
         let (ps, _sid) = enhancement_test_session(EnhTestFixture { subtitle_effect: SubtitleEffect::Embedded, ..Default::default() });
         let yours = vec!["eng".into(), "spa".into(), "fra".into()];
@@ -7006,7 +7006,7 @@ mod language_page_tests {
         focus_id(&mut menu, TrackRow::Sub(2));
         // the three languages leave, and the playing subtitle (999) is a codeless track
         let store2 = store_with(vec![stream(999, 0, "Unknown", "", "")]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert_eq!(menu.active_sub, 0);
         assert_eq!(menu.selected_id(), Some(TrackRow::OpenOther), "the viewer's row is gone: the checked row, which is Other languages");
         teardown(&ps);
@@ -7017,7 +7017,7 @@ mod language_page_tests {
     /// stay French (it must never show Dutch under a French stack).
     #[test]
     fn a_language_page_survives_earlier_tracks_leaving() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let before = vec![
             stream(10, 0, "English", "eng", ""),
             stream(11, 1, "German", "deu", ""),
@@ -7035,7 +7035,7 @@ mod language_page_tests {
             stream(14, 2, "Dutch", "nld", ""),
             stream(15, 3, "Dutch", "nld", "SDH"),
         ]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, after.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, after.view());
         if !menu.page_path().is_empty() {
             assert_eq!(menu.form.table.title(), Some("French"), "a page stays its language");
             assert_eq!(menu.ids(), [TrackRow::Sub(0), TrackRow::Sub(1)], "and lists its tracks");
@@ -7046,7 +7046,7 @@ mod language_page_tests {
     /// If the page's language is gone altogether the page pops to the root.
     #[test]
     fn a_language_page_pops_when_its_language_is_gone_whatever_the_indices() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open(subs());
         open_language_named(&mut menu, &store, "French");
         let after = store_with(vec![
@@ -7055,7 +7055,7 @@ mod language_page_tests {
             pgs(stream(15, 2, "Dutch", "nld", "")),
             stream(16, 3, "Dutch", "nld", "SDH"),
         ]);
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, after.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, after.view());
         assert!(menu.page_path().is_empty(), "French is gone: popped to the root");
         teardown(&ps);
     }
@@ -7065,14 +7065,14 @@ mod language_page_tests {
     /// Other languages page on French's now-direct row.
     #[test]
     fn a_language_page_that_drops_to_one_track_stays_and_pops_onto_the_single_row() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let store = store_with(sidecar_french(["/a.srt", "/b.srt", "/c.srt"]));
-        let _ = plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _ = ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
         open_language_named(&mut menu, &store, "French");
         let store2 = store_with(sidecar_french(["/a.srt", "", ""]));
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert_eq!(menu.page_path().len(), 2, "the page stays open at one track");
         assert_eq!(menu.form.table.title(), Some("French"));
         assert_eq!(menu.ids(), [TrackRow::Sub(1)]);
@@ -7086,16 +7086,16 @@ mod language_page_tests {
     /// tracks while the viewer sits on it; focus follows it to its drill-in.
     #[test]
     fn a_single_track_language_that_grows_keeps_the_focus_on_its_new_row() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let store = store_with(sidecar_french(["/a.srt", "", ""]));
-        let _ = plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _ = ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
         focus_id(&mut menu, TrackRow::OpenOther);
         menu.on_ok(store.view());
         focus_id(&mut menu, TrackRow::Sub(1));
         let store2 = store_with(sidecar_french(["/a.srt", "/b.srt", "/c.srt"]));
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, &ps, store2.view());
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, &ps, store2.view());
         assert_eq!(menu.page_path(), [TrackPage::OtherLanguages]);
         let french = menu.ids().into_iter().find(|id| matches!(id, TrackRow::OpenLang(_)));
         assert!(french.is_some(), "French is a drill-in now");
@@ -7106,7 +7106,7 @@ mod language_page_tests {
     /// The canon tells the three new pages and their openers apart.
     #[test]
     fn the_canon_tells_the_language_pages_apart() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let hash = |menu: &TrackMenuState| {
             let mut c = Canon::new();
             menu.canon(&mut c);
@@ -7135,15 +7135,15 @@ mod language_page_tests {
     /// judged by the same gates as the rest of the menu.
     #[test]
     fn the_language_pages_fit_the_panel_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test};
+        use ott_platform::i18n::{language_on_this_thread_for_test};
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
-            let _g = plx_base::testlock::serial();
+        for language in ott_platform::i18n::SHIPPED {
+            let _g = ott_base::testlock::serial();
             let _guard = language_on_this_thread_for_test(language);
             let (mut menu, ps, store) = open(subs_with_vobsub());
             let judge = |menu: &TrackMenuState, out: &mut Vec<_>| {
-                out.extend(menu.form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-                out.extend(menu.form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+                out.extend(menu.form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+                out.extend(menu.form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
                 out.extend(menu.form.table.app_fit_failures_hugged(language.tag()));
             };
             judge(&menu, &mut out);
@@ -7161,7 +7161,7 @@ mod language_page_tests {
             }
             teardown(&ps);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }
 
@@ -7172,14 +7172,14 @@ mod language_page_tests {
 mod motion_tests {
     use super::tests::{store_with, stream};
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_media::route::reset_player_control_for_test;
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_media::route::reset_player_control_for_test;
 
     const DT: f32 = 1.0 / 60.0;
 
-    fn teardown(ps: &plx_media::route::PlaybackSession) {
+    fn teardown(ps: &ott_media::route::PlaybackSession) {
         reset_player_control_for_test(ps);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     fn subs() -> Vec<metadata::Stream> {
@@ -7191,9 +7191,9 @@ mod motion_tests {
         ]
     }
 
-    fn open() -> (TrackMenuState, plx_media::route::PlaybackSession, plx_data::stores::metadata::MetadataStore) {
-        let _ = plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+    fn open() -> (TrackMenuState, ott_media::route::PlaybackSession, ott_data::stores::metadata::MetadataStore) {
+        let _ = ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(subs());
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
         // the first update places the card AT its layout: the open is the appear animation's
@@ -7204,13 +7204,13 @@ mod motion_tests {
 
     /// One loop frame, as the dispatcher runs it: forget last frame's motion, then update. Returns
     /// whether a spring moved (what keeps the present gate awake).
-    fn frame(menu: &mut TrackMenuState, ps: &plx_media::route::PlaybackSession, store: &plx_data::stores::metadata::MetadataStore) -> bool {
-        plx_machine::idle::frame_begin(DT);
+    fn frame(menu: &mut TrackMenuState, ps: &ott_media::route::PlaybackSession, store: &ott_data::stores::metadata::MetadataStore) -> bool {
+        ott_machine::idle::frame_begin(DT);
         menu.update(DT, &ShippedMeasure, ps, store.view());
-        plx_machine::idle::present_moving()
+        ott_machine::idle::present_moving()
     }
 
-    fn run(menu: &mut TrackMenuState, ps: &plx_media::route::PlaybackSession, store: &plx_data::stores::metadata::MetadataStore, n: usize) {
+    fn run(menu: &mut TrackMenuState, ps: &ott_media::route::PlaybackSession, store: &ott_data::stores::metadata::MetadataStore, n: usize) {
         for _ in 0..n {
             frame(menu, ps, store);
         }
@@ -7224,7 +7224,7 @@ mod motion_tests {
         menu.panel_rect(&ShippedMeasure)
     }
 
-    fn push_style(menu: &mut TrackMenuState, store: &plx_data::stores::metadata::MetadataStore) {
+    fn push_style(menu: &mut TrackMenuState, store: &ott_data::stores::metadata::MetadataStore) {
         let i = menu.form.index_of(&TrackRow::Style).expect("Style row");
         menu.focus_row(i as c_int);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
@@ -7233,7 +7233,7 @@ mod motion_tests {
     /// **A push animates, reports motion each frame it runs and stops asking for frames at rest.**
     #[test]
     fn a_push_is_animating_then_asks_for_no_more_frames_at_rest() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let root = natural(&menu);
         push_style(&mut menu, &store);
@@ -7264,7 +7264,7 @@ mod motion_tests {
     /// that was live leaves from its own: no layer's alpha steps at the swap.
     #[test]
     fn an_interrupted_push_then_pop_reverses_and_settles_at_the_root_rect() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let root = natural(&menu);
         let root_shown = shown(&menu);
@@ -7306,12 +7306,12 @@ mod motion_tests {
     /// focus pill (the arriving page owns the only one).
     #[test]
     fn the_two_pages_are_never_both_above_the_gate_and_only_one_draws_a_pill() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let check = |menu: &TrackMenuState, what: &str| {
             let (leaving, live) = menu.motion.alphas();
             let loudest = leaving.iter().copied().fold(0.0_f32, f32::max);
-            assert!(loudest.min(live) <= plx_ui::panel_motion::GATE + 1e-4, "{what}: leaving {leaving:?} and live {live} overlap");
+            assert!(loudest.min(live) <= ott_ui::panel_motion::GATE + 1e-4, "{what}: leaving {leaving:?} and live {live} overlap");
             assert_eq!(menu.motion.leaving_pills(), 0, "{what}: a leaving page draws a focus pill");
         };
         push_style(&mut menu, &store);
@@ -7350,7 +7350,7 @@ mod motion_tests {
     /// alpha and offset it had, the older leaving page keeps fading, and the new page starts clear.
     #[test]
     fn a_push_during_a_push_steps_no_layer() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         push_style(&mut menu, &store);
         run(&mut menu, &ps, &store, 12);
@@ -7378,7 +7378,7 @@ mod motion_tests {
     /// card off its layout.
     #[test]
     fn rapid_pushes_and_pops_leave_one_slide_and_land_on_the_logical_page() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let root = natural(&menu);
         for _ in 0..4 {
@@ -7409,7 +7409,7 @@ mod motion_tests {
     /// does not slide.
     #[test]
     fn a_tab_switch_animates_the_height() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let tall = natural(&menu);
         menu.focus_tab(&ps, store.view(), 0);
@@ -7436,7 +7436,7 @@ mod motion_tests {
     /// The layout target is measured when the table changed and not otherwise.
     #[test]
     fn the_layout_is_cached_until_the_table_changes() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, ps, store) = open();
         let rev = menu.form.table.layout_rev();
         let a = natural(&menu);
@@ -7450,7 +7450,7 @@ mod motion_tests {
 
     // ---- the Search for subtitles pages ----------------------------------------------------------
 
-    use plx_data::subsearch::{DownloadPhase, SearchFailure, SearchStatus, SubHit, SubSearchCmd, SubSearchSnapshot};
+    use ott_data::subsearch::{DownloadPhase, SearchFailure, SearchStatus, SubHit, SubSearchCmd, SubSearchSnapshot};
 
     fn hit(title: &str) -> SubHit {
         SubHit { key: format!("/library/streams/{title}"), title: title.into(), provider: "OpenSubtitles".into(),
@@ -7463,7 +7463,7 @@ mod motion_tests {
     }
 
     /// A Subtitles-tab menu with one English track, offered a search in state `s`, on the Search page.
-    fn on_search_page(s: SubSearchSnapshot) -> (TrackMenuState, plx_data::stores::metadata::MetadataStore) {
+    fn on_search_page(s: SubSearchSnapshot) -> (TrackMenuState, ott_data::stores::metadata::MetadataStore) {
         on_search_page_with(Vec::new(), s)
     }
 
@@ -7471,9 +7471,9 @@ mod motion_tests {
     fn on_search_page_with(
         extra: Vec<metadata::Stream>,
         s: SubSearchSnapshot,
-    ) -> (TrackMenuState, plx_data::stores::metadata::MetadataStore) {
-        plx_media::player::sidecar::reset();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+    ) -> (TrackMenuState, ott_data::stores::metadata::MetadataStore) {
+        ott_media::player::sidecar::reset();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut subs = vec![metadata::Stream { id: 1, index: 0, lang: "English".into(),
             lang_code: "eng".into(), codec: "srt".into(), ..Default::default() }];
         subs.extend(extra);
@@ -7490,8 +7490,8 @@ mod motion_tests {
     /// that predates this page — draws exactly the menu it always did.
     #[test]
     fn the_search_row_appears_only_when_the_host_offers_a_search() {
-        let _g = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![metadata::Stream { id: 1, index: 0, lang: "English".into(),
             lang_code: "eng".into(), codec: "srt".into(), ..Default::default() }]);
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, vec!["eng".into()]);
@@ -7505,7 +7505,7 @@ mod motion_tests {
     /// Entering the page is what makes the screen open the search — never merely opening the menu.
     #[test]
     fn entering_the_search_page_asks_for_the_search_and_lands_on_the_language_row() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (menu, _store) = on_search_page(snap(SearchStatus::Searching, None, vec![], DownloadPhase::None));
         assert_eq!(menu.page_path(), [TrackPage::Search]);
         assert!(menu.wants_search());
@@ -7517,7 +7517,7 @@ mod motion_tests {
     /// keys are ephemeral, so the store refuses a press against a replaced set.
     #[test]
     fn a_result_press_asks_to_download_quoting_its_generation() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) =
             on_search_page(snap(SearchStatus::Ready, None, vec![hit("a"), hit("b")], DownloadPhase::None));
         assert_eq!(menu.ids(), [TrackRow::SearchLang, TrackRow::SearchHit(0), TrackRow::SearchHit(1)]);
@@ -7530,7 +7530,7 @@ mod motion_tests {
     /// retried is a 403.
     #[test]
     fn a_transport_failure_offers_a_retry_and_a_denial_does_not() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) =
             on_search_page(snap(SearchStatus::Failed, Some(SearchFailure::Transport), vec![], DownloadPhase::None));
         assert!(menu.ids().contains(&TrackRow::SearchRetry));
@@ -7545,7 +7545,7 @@ mod motion_tests {
     /// One download at a time: while one is on the wire every result and the language row are inert.
     #[test]
     fn a_busy_download_makes_the_rows_inert() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) = on_search_page(snap(SearchStatus::Ready, None, vec![hit("a"), hit("b")],
             DownloadPhase::Sending { hit: 0 }));
         menu.focus_key(TrackRow::SearchHit(1).key().0);
@@ -7558,7 +7558,7 @@ mod motion_tests {
     /// language's results never sit under the new language's name.
     #[test]
     fn picking_a_language_returns_to_the_search_page_searching_in_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) =
             on_search_page(snap(SearchStatus::Ready, None, vec![hit("a")], DownloadPhase::None));
         menu.focus_key(TrackRow::SearchLang.key().0);
@@ -7593,8 +7593,8 @@ mod motion_tests {
     /// frame — as the same sidecar commit a pick on its row makes.
     #[test]
     fn an_installed_download_commits_once_as_a_sidecar_pick() {
-        let _g = plx_base::testlock::serial();
-        let installed = DownloadPhase::Installed { hit: 0, stream: plx_data::subsearch::InstalledStream {
+        let _g = ott_base::testlock::serial();
+        let installed = DownloadPhase::Installed { hit: 0, stream: ott_data::subsearch::InstalledStream {
             id: 1929519, key: "/library/streams/1929519".into(), codec: "srt".into(), language_code: "nld".into() } };
         let waiting = DownloadPhase::Waiting { hit: 0, before: vec![1], attempts: 0 };
         let (mut menu, _store) = on_search_page(snap(SearchStatus::Ready, None, vec![hit("rel")], waiting));
@@ -7605,8 +7605,8 @@ mod motion_tests {
             sidecar_key: Some("/library/streams/1929519".into()), sidecar_codec: "srt".into(),
             // remembered by what it IS: the dutch sidecar's language, kind and title, as the hit
             // read it (the `hit("rel")` helper's own badges are not forced and not SDH)
-            memo: Some(plx_plex::plex::session::prefs::SubtitleMemo::Track(
-                plx_plex::plex::session::prefs::SubtitleTrackMemo {
+            memo: Some(ott_plex::plex::session::prefs::SubtitleMemo::Track(
+                ott_plex::plex::session::prefs::SubtitleTrackMemo {
                     lang: "nld".into(), kind: "text".into(), external: true, title: "rel".into(),
                     ..Default::default()
                 })) });
@@ -7621,10 +7621,10 @@ mod motion_tests {
     /// watched the download in flight may auto-select it.
     #[test]
     fn a_panel_opened_after_the_install_never_auto_selects_it_again() {
-        let _g = plx_base::testlock::serial();
-        let installed = DownloadPhase::Installed { hit: 0, stream: plx_data::subsearch::InstalledStream {
+        let _g = ott_base::testlock::serial();
+        let installed = DownloadPhase::Installed { hit: 0, stream: ott_data::subsearch::InstalledStream {
             id: 1929519, key: "/library/streams/1929519".into(), codec: "srt".into(), language_code: "nld".into() } };
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = store_with(vec![metadata::Stream { id: 1, index: 0, lang: "English".into(),
             lang_code: "eng".into(), codec: "srt".into(), ..Default::default() }]);
         for tab in [0, 1] {
@@ -7639,10 +7639,10 @@ mod motion_tests {
     /// defaulted. It carries the hit's own flags, so the row reads the same in both places.
     #[test]
     fn an_installed_download_keeps_its_sdh_and_forced_flags() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let flagged = SubHit { hearing_impaired: true, forced: true, ..hit("rel") };
         let waiting = DownloadPhase::Waiting { hit: 0, before: vec![1], attempts: 0 };
-        let installed = DownloadPhase::Installed { hit: 0, stream: plx_data::subsearch::InstalledStream {
+        let installed = DownloadPhase::Installed { hit: 0, stream: ott_data::subsearch::InstalledStream {
             id: 1929519, key: "/library/streams/1929519".into(), codec: "srt".into(), language_code: "nld".into() } };
         let (mut menu, _store) = on_search_page(snap(SearchStatus::Ready, None, vec![flagged.clone()], waiting));
         menu.set_search(snap(SearchStatus::Ready, None, vec![flagged], installed));
@@ -7663,7 +7663,7 @@ mod motion_tests {
     /// this session and OK does nothing on it; its neighbours stay live.
     #[test]
     fn a_hit_the_item_already_carries_reads_added_and_cannot_be_added_again() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) = on_search_page_with(
             vec![sidecar(5, "a", "nld")],
             snap(SearchStatus::Ready, None, vec![hit("a"), hit("b")], DownloadPhase::None),
@@ -7674,7 +7674,7 @@ mod motion_tests {
             let row = menu.form.table.sections.iter().flat_map(|s| &s.rows).nth(i).unwrap();
             row.value.clone().unwrap_or_default()
         };
-        assert_eq!(value_of(&menu, row_a), plx_platform::i18n::msg::widgets_tracks_search_added());
+        assert_eq!(value_of(&menu, row_a), ott_platform::i18n::msg::widgets_tracks_search_added());
         assert_eq!(value_of(&menu, row_b), "", "a hit the item lacks is not marked");
         menu.focus_key(row_a.key().0);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Inert);
@@ -7686,7 +7686,7 @@ mod motion_tests {
     /// an embedded track that merely shares the title, is not "already added".
     #[test]
     fn only_a_sidecar_of_the_same_release_and_language_marks_a_hit_added() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let embedded = metadata::Stream { external: false, key: String::new(), ..sidecar(6, "a", "nld") };
         let (mut menu, store) = on_search_page_with(
             vec![sidecar(5, "a", "fra"), embedded, sidecar(7, "", "nld")],
@@ -7703,12 +7703,12 @@ mod motion_tests {
     /// The installed subtitle joins the PLAYING item's list, once, and only that item's.
     #[test]
     fn an_installed_subtitle_is_appended_to_the_playing_item_once_and_only_there() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut store = store_with(vec![metadata::Stream { id: 1, ..Default::default() }]);
         let (sid, rk) = { let p = store.view().playing().expect("playing"); (p.sid, p.rk.clone()) };
         let stream = || metadata::Stream { id: 9, external: true, key: "/library/streams/9".into(),
             codec: "srt".into(), ..Default::default() };
-        let append = |rk: String| plx_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk, stream: stream() };
+        let append = |rk: String| ott_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk, stream: stream() };
         assert!(store.run(append(rk.clone())));
         assert!(!store.run(append(rk.clone())), "a repeat is a no-op");
         assert!(!store.run(append(format!("{rk}-other"))), "another item's landing is dropped");
@@ -7721,12 +7721,12 @@ mod motion_tests {
     /// until a reload. The new id takes the old entry's place.
     #[test]
     fn a_reinstalled_subtitle_replaces_its_stale_entry_instead_of_duplicating_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut store = store_with(vec![metadata::Stream { id: 1, ..Default::default() }, sidecar(5, "rel", "nld")]);
         let (sid, rk) = { let p = store.view().playing().expect("playing"); (p.sid, p.rk.clone()) };
-        let append = |stream| plx_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk: rk.clone(), stream };
+        let append = |stream| ott_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk: rk.clone(), stream };
         assert!(store.run(append(sidecar(9, "rel", "nld"))), "the list changed");
-        let ids = |store: &plx_data::stores::metadata::MetadataStore| -> Vec<i64> {
+        let ids = |store: &ott_data::stores::metadata::MetadataStore| -> Vec<i64> {
             store.view().playing().unwrap().subs.iter().map(|s| s.id).collect()
         };
         assert_eq!(ids(&store), [1, 9], "one entry for the subtitle, under the new id, in place");
@@ -7738,10 +7738,10 @@ mod motion_tests {
     /// it still appends beside what is there.
     #[test]
     fn a_different_subtitle_still_appends() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut store = store_with(vec![sidecar(5, "rel", "nld"), sidecar(6, "", "nld")]);
         let (sid, rk) = { let p = store.view().playing().expect("playing"); (p.sid, p.rk.clone()) };
-        let append = |stream| plx_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk: rk.clone(), stream };
+        let append = |stream| ott_data::stores::metadata::MetadataCmd::AppendPlayingSub { sid, rk: rk.clone(), stream };
         assert!(store.run(append(sidecar(9, "other", "nld"))), "another release");
         assert!(store.run(append(sidecar(10, "rel", "fra"))), "the same release in another language");
         assert!(store.run(append(sidecar(11, "", "nld"))), "an empty title names nothing, so matches nothing");
@@ -7757,22 +7757,22 @@ mod motion_tests {
 mod classic_placement_tests {
     use super::tests::stream;
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
-    fn item(audio: usize) -> plx_data::stores::metadata::MetadataStore {
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+    fn item(audio: usize) -> ott_data::stores::metadata::MetadataStore {
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         let mut item = metadata::PlayingItem::with_subs(vec![stream(10, 0, "English", "eng", ""), stream(11, 1, "French", "fra", "SDH")]);
         item.audio = (0..audio).map(|i| stream(100 + i as i64, i as i64, &format!("Dub {i}"), "eng", "")).collect();
-        assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+        assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
         store
     }
 
     /// (name, right edge, bottom edge, width, height) of each settled page.
     fn settled(audio: usize) -> Vec<(String, [f32; 4])> {
-        let _g = plx_base::testlock::serial();
-        let _language = plx_platform::i18n::language_on_this_thread_for_test(
-            plx_platform::i18n::Preference::En);
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        let _language = ott_platform::i18n::language_on_this_thread_for_test(
+            ott_platform::i18n::Preference::En);
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = item(audio);
         let mut out = Vec::new();
         for (tab, name) in [(0, "audio root"), (1, "subtitles root")] {
@@ -7795,7 +7795,7 @@ mod classic_placement_tests {
                 out.push((format!("style page ({audio} dubs)"), [r.x + r.w, r.y + r.h, r.w, r.h]));
             }
         }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         out
     }
 
@@ -7824,7 +7824,7 @@ mod classic_placement_tests {
         let (name, [right, bottom, w, h]) = &got[0];
         assert!(name.starts_with("audio root"));
         assert_eq!((*right, *bottom, *w, *h), (1824.0, 764.0, 468.0, 710.0));
-        assert_eq!(*bottom - *h, plx_ui::consts::SAFE.y, "the room is what is left under SAFE's top");
+        assert_eq!(*bottom - *h, ott_ui::consts::SAFE.y, "the room is what is left under SAFE's top");
     }
 
     /// Every opener of classic gets the same anchor from the player screen, and it is the control
@@ -7838,8 +7838,8 @@ mod classic_placement_tests {
         assert_eq!((a.y, a.h), (crate::player_hud::classic::CTRL_Y, crate::player_hud::classic::CTRL_H), "the discs' own band");
     }
 
-    fn menu_at(anchor: Rect, tab: c_int) -> (TrackMenuState, plx_data::stores::metadata::MetadataStore) {
-        let ps = plx_media::route::PlaybackSession::IDLE;
+    fn menu_at(anchor: Rect, tab: c_int) -> (TrackMenuState, ott_data::stores::metadata::MetadataStore) {
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = item(3);
         (TrackMenuState::new(&ps, store.view(), tab, vec!["eng".into()]).with_anchor(anchor), store)
     }
@@ -7847,8 +7847,8 @@ mod classic_placement_tests {
     /// The panel opens beside the anchor it was handed, whichever side that is.
     #[test]
     fn the_panel_opens_beside_the_anchor_it_was_handed() {
-        let _g = plx_base::testlock::serial();
-        use plx_ui::popover::Side;
+        let _g = ott_base::testlock::serial();
+        use ott_ui::popover::Side;
         let gap = theme::layout::PLAYER_MENU_GAP;
         // an opener high on the screen: the panel hangs BELOW it, from its right edge
         let high = Rect::new(1500.0, 120.0, 324.0, 64.0);
@@ -7862,8 +7862,8 @@ mod classic_placement_tests {
         let r = menu.panel_rect(&ShippedMeasure);
         assert_eq!(menu.side.get(), Side::Start);
         assert_eq!(r.x + r.w, mid.x - gap);
-        assert!(plx_ui::consts::SAFE.contains(r.x, r.y) && r.y + r.h <= plx_ui::consts::SAFE.y + plx_ui::consts::SAFE.h);
-        plx_plex::plex::reset_servers_for_test();
+        assert!(ott_ui::consts::SAFE.contains(r.x, r.y) && r.y + r.h <= ott_ui::consts::SAFE.y + ott_ui::consts::SAFE.h);
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// **The anchor is latched**: the panel's side and its edge by the opener stay put as the page
@@ -7871,11 +7871,11 @@ mod classic_placement_tests {
     /// re-reads where the opener is.
     #[test]
     fn the_panel_does_not_move_off_its_anchor_while_it_is_open() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut menu, store) = menu_at(Rect::new(1500.0, 300.0, 324.0, 64.0), 1);
         let first = menu.panel_rect(&ShippedMeasure);
         let side = menu.side.get();
-        assert_eq!(side, plx_ui::popover::Side::Below, "the opener is high: the panel hangs under it");
+        assert_eq!(side, ott_ui::popover::Side::Below, "the opener is high: the panel hangs under it");
         let i = menu.form.index_of(&TrackRow::Style).expect("Style row");
         menu.focus_row(i as c_int);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
@@ -7884,29 +7884,29 @@ mod classic_placement_tests {
         assert_eq!(menu.side.get(), side);
         assert_eq!(pushed.x + pushed.w, first.x + first.w, "the edge by the opener");
         assert_eq!(pushed.y, first.y, "and the panel's start (below the opener: its top)");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The preferred room fixes the side; a larger Style page uses the same bounded scroll
     /// viewport as a long track list instead of flipping or covering the opener.
     #[test]
     fn need_h_keeps_style_on_classics_side_with_a_bounded_scroll_viewport() {
-        let _g = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let store = item(0);
         let mut menu = TrackMenuState::new_with(&ps, store.view(), 1, vec!["eng".into()], true);
         let root = menu.panel_rect(&ShippedMeasure);
-        assert_eq!(menu.side.get(), plx_ui::popover::Side::Above);
+        assert_eq!(menu.side.get(), ott_ui::popover::Side::Above);
         let i = menu.form.index_of(&TrackRow::Style).unwrap();
         menu.focus_row(i as c_int);
         assert_eq!(menu.on_ok(store.view()), TrackOk::Navigated);
         let style = menu.panel_rect(&ShippedMeasure);
-        assert_eq!(menu.side.get(), plx_ui::popover::Side::Above);
+        assert_eq!(menu.side.get(), ott_ui::popover::Side::Above);
         assert_eq!(style.y + style.h, root.y + root.h);
         assert!(menu.form.table.measured_height() > style.h, "Style exercises the scroll viewport");
-        assert_eq!(style.y, plx_ui::consts::SAFE.y);
-        assert!(NEED_H <= 764.0 - plx_ui::consts::SAFE.y);
-        plx_plex::plex::reset_servers_for_test();
+        assert_eq!(style.y, ott_ui::consts::SAFE.y);
+        assert!(NEED_H <= 764.0 - ott_ui::consts::SAFE.y);
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// The overscan audit's rect is the placer's, and sits inside SAFE.
@@ -7915,7 +7915,7 @@ mod classic_placement_tests {
         let mut out = Vec::new();
         overscan_rects(&mut out);
         let r = out[0].1;
-        assert_eq!((r.x + r.w, r.y + r.h, r.w), (1824.0, 764.0, plx_ui::table::MENU_MAX_W));
-        assert_eq!(r.y, plx_ui::consts::SAFE.y, "the whole room");
+        assert_eq!((r.x + r.w, r.y + r.h, r.w), (1824.0, 764.0, ott_ui::table::MENU_MAX_W));
+        assert_eq!(r.y, ott_ui::consts::SAFE.y, "the whole room");
     }
 }

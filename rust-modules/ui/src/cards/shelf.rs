@@ -4,10 +4,10 @@
 //! what the row deliberately leaves to its caller: reading focus from the engine, the pop rule,
 //! the draw loop with its cull and stops, `Focusable` placement and paging.
 
-use plx_machine::machine::{
+use ott_machine::machine::{
     Canon, Cx, Effects, EntryId, FocusKey, GroupId, Host, ScreenEvent,
 };
-use plx_machine::present::Provenance;
+use ott_machine::present::Provenance;
 
 use super::landing::{Landing, Scene};
 use super::pool::{self, Drawn, RowPool};
@@ -249,7 +249,7 @@ impl Shelf {
                 if let Some(a) = arrived {
                     self.seen = Seen::of(by, a);
                     // a key's move along the row brings it back to its focus; a hover does not
-                    if *by != plx_machine::machine::By::Pointer {
+                    if *by != ott_machine::machine::By::Pointer {
                         self.row.unfree();
                     }
                 }
@@ -269,7 +269,7 @@ impl Shelf {
                 .map(|(_, e)| CardEvent::Hold(e)),
             // A click on one of the row's cards brings the row back to its focus (the card).
             ScreenEvent::Input(input) => {
-                if let plx_machine::machine::InputKind::Click { hit: Some(hit), .. } = &input.kind {
+                if let ott_machine::machine::InputKind::Click { hit: Some(hit), .. } = &input.kind {
                     if src.index_of(hit).is_some() {
                         self.row.unfree();
                         fx.invalidate(Provenance::Input);

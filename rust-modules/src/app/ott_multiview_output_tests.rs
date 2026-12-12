@@ -86,7 +86,7 @@ fn media() -> MediaInfo {
         audio_channels: 2,
         audio_sample_rate: 48000,
         audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     }
 }
 fn proof() -> ReadyOutput {
@@ -370,7 +370,7 @@ fn full_response_binding_is_required_only_before_output_offer() {
     let p = proof();
     let mut current = scene(&p);
     current.slots.push(multiview::SlotView {
-        slot: plx_data::ott::multiview::SlotId::SLOT_0,
+        slot: ott_data::ott::multiview::SlotId::SLOT_0,
         slot_generation: p.status.native_expected.slot_generation.clone(),
         source_revision: p.status.native_expected.source_revision.clone(),
         source: None,

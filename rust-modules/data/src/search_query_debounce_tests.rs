@@ -6,7 +6,7 @@ use super::test_support::*;
 
 #[test]
 fn initial_query_scope_comes_from_the_retained_directory() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = Owner::default();
     let sid = ServerId::from_raw(3);
     let directory = crate::stores::browse::DirectorySnapshot::fixture(9, 0, vec![
@@ -32,7 +32,7 @@ fn initial_query_scope_comes_from_the_retained_directory() {
 
 #[test]
 fn equal_generation_browse_owners_replace_the_favourite_snapshot() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = Owner::default();
     let sid = ServerId::from_raw(3);
     let directory = |key, title: &str| crate::stores::browse::DirectorySnapshot::fixture(
@@ -272,7 +272,7 @@ fn a_landing_from_the_previous_query_is_discarded_and_leaves_the_new_claim_held(
     assert_eq!(titles(&owner.state.shelves()[0]), ["A Close Shave"]);
     assert_eq!(owner.state.state(), State::Ready);
     assert!(!owner.adapter.mailbox(0).busy(), "the new request's own answer released its claim");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A screen that can never be answered must not spin forever. With no server registered nothing

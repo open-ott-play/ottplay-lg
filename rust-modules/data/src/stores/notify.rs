@@ -1,6 +1,6 @@
 //! **The PMS notification feed's owner** (layer-2 view state, L2-2): which servers hold an open
 //! notification connection, when a dropped one is retried, and what a reconnect owes the screens.
-//! The protocol is `plx_plex::plex::notify`; this is the policy around it.
+//! The protocol is `ott_plex::plex::notify`; this is the policy around it.
 //!
 //! **It ships ON, for owned servers only.** [`NOTIFY_ENABLED`] is `true` and a connection opens
 //! only to a server this account OWNS: a friend's share, a household member's server and a server
@@ -27,8 +27,8 @@
 //! a flapping feed backs off instead of resetting on its first frame and resyncs once per
 //! escalation, the rest waiting until it has stayed live for a while.
 
-use plx_plex::plex::notify::{LibraryEntry, Notification, NotifyEnd, PlaySession};
-use plx_plex::plex::ServerId;
+use ott_plex::plex::notify::{LibraryEntry, Notification, NotifyEnd, PlaySession};
+use ott_plex::plex::ServerId;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -104,8 +104,8 @@ struct Spawn;
 #[cfg(not(any(test, feature = "test-support")))]
 impl Connector for Spawn {
     fn connect(&mut self, sid: ServerId, link: Link) -> bool {
-        let Some(client) = plx_plex::plex::client_for(sid) else { return false };
-        plx_base::task::spawn_off_frame("notify", move |off| {
+        let Some(client) = ott_plex::plex::client_for(sid) else { return false };
+        ott_base::task::spawn_off_frame("notify", move |off| {
             let end = client.notifications(off, link.cancel_flag(), &mut |n| link.push(n));
             link.finish(end);
         })
@@ -181,7 +181,7 @@ fn bump_epoch(resync: &mut Vec<(ServerId, u32)>, sid: ServerId, out: &mut Notify
         }
     };
     out.resynced.push((sid, epoch));
-    plx_base::eventlog::log(&format!("notify: resync sid={} epoch={epoch}", sid.raw()));
+    ott_base::eventlog::log(&format!("notify: resync sid={} epoch={epoch}", sid.raw()));
 }
 
 impl Conn {
@@ -223,7 +223,7 @@ impl Conn {
                     self.gap_owed = false;
                     self.resynced_unstable = true;
                 }
-                plx_base::eventlog::log(&format!("notify: live sid={}", self.sid.raw()));
+                ott_base::eventlog::log(&format!("notify: live sid={}", self.sid.raw()));
             }
             match n {
                 Notification::Play(mut s) => sessions.append(&mut s),
@@ -264,7 +264,7 @@ impl Conn {
                     self.state
                 }
             };
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "notify: sid={} ended {:?} -> {:?}",
                 self.sid.raw(),
                 end,
@@ -315,7 +315,7 @@ pub struct NotifyStore {
     frame: u64,
     suspended: bool,
     /// May this client's token ride its origin now? Production: the grant authority's live answer.
-    gate: fn(&plx_plex::plex::Client) -> bool,
+    gate: fn(&ott_plex::plex::Client) -> bool,
 }
 
 impl Default for NotifyStore {
@@ -332,7 +332,7 @@ impl Drop for NotifyStore {
 
 impl NotifyStore {
     fn new(enabled: bool, connector: Box<dyn Connector>) -> Self {
-        Self { enabled, connector, conns: Vec::new(), resync: Vec::new(), seen: (0, 0), frame: 0, suspended: false, gate: plx_plex::plex::Client::credential_transport_open }
+        Self { enabled, connector, conns: Vec::new(), resync: Vec::new(), seen: (0, 0), frame: 0, suspended: false, gate: ott_plex::plex::Client::credential_transport_open }
     }
 
     /// A store with `connector` and the enable rule overridden: the only way a test runs one.
@@ -343,7 +343,7 @@ impl NotifyStore {
 
     /// Test seam: replace the credential-transport gate.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn set_gate_for_test(&mut self, gate: fn(&plx_plex::plex::Client) -> bool) {
+    pub fn set_gate_for_test(&mut self, gate: fn(&ott_plex::plex::Client) -> bool) {
         self.gate = gate;
     }
 
@@ -373,7 +373,7 @@ impl NotifyStore {
         let Self { conns, connector, resync, suspended, gate, .. } = self;
         for conn in conns.iter_mut() {
             // `sync_roster` kept only servers with a client, but a sign-out can land between.
-            let Some(client) = plx_plex::plex::client_for(conn.sid) else {
+            let Some(client) = ott_plex::plex::client_for(conn.sid) else {
                 conn.drop_link();
                 conn.state = State::Idle;
                 continue;
@@ -410,9 +410,9 @@ impl NotifyStore {
                 if connector.connect(conn.sid, link.clone()) {
                     conn.link = Some(link);
                     conn.state = State::Connecting;
-                    plx_base::eventlog::log(&format!("notify: connecting sid={}", conn.sid.raw()));
+                    ott_base::eventlog::log(&format!("notify: connecting sid={}", conn.sid.raw()));
                 } else {
-                    plx_base::eventlog::log(&format!("notify: sid={} could not start a worker", conn.sid.raw()));
+                    ott_base::eventlog::log(&format!("notify: sid={} could not start a worker", conn.sid.raw()));
                     conn.back_off(frame);
                 }
             }
@@ -424,33 +424,33 @@ impl NotifyStore {
     /// Rebuild the connection table when the registry's roster or facts moved: one connection per
     /// server this account OWNS, none for a server nothing has described (fail closed).
     fn sync_roster(&mut self) {
-        let marker = (plx_plex::plex::server_roster_gen(), plx_plex::plex::server_facts_gen());
+        let marker = (ott_plex::plex::server_roster_gen(), ott_plex::plex::server_facts_gen());
         if marker == self.seen {
             return;
         }
         self.seen = marker;
-        let owned = |sid: ServerId| plx_plex::plex::server_facts(sid).is_some_and(|f| f.owned);
+        let owned = |sid: ServerId| ott_plex::plex::server_facts(sid).is_some_and(|f| f.owned);
         let (mut servers, mut described, mut owned_n) = (0, 0, 0);
-        for sid in plx_plex::plex::server_ids() {
+        for sid in ott_plex::plex::server_ids() {
             servers += 1;
-            if let Some(facts) = plx_plex::plex::server_facts(sid) {
+            if let Some(facts) = ott_plex::plex::server_facts(sid) {
                 described += 1;
                 owned_n += usize::from(facts.owned);
             }
         }
-        plx_base::eventlog::log(&format!("notify: roster servers={servers} described={described} owned={owned_n}"));
+        ott_base::eventlog::log(&format!("notify: roster servers={servers} described={described} owned={owned_n}"));
         self.conns.retain_mut(|c| {
-            let keep = owned(c.sid) && plx_plex::plex::client_for(c.sid).is_some();
+            let keep = owned(c.sid) && ott_plex::plex::client_for(c.sid).is_some();
             if !keep {
                 c.drop_link();
             }
             keep
         });
-        for sid in plx_plex::plex::server_ids() {
+        for sid in ott_plex::plex::server_ids() {
             if self.conns.iter().any(|c| c.sid == sid) || !owned(sid) {
                 continue;
             }
-            let Some(client) = plx_plex::plex::client_for(sid) else { continue };
+            let Some(client) = ott_plex::plex::client_for(sid) else { continue };
             self.conns.push(Conn {
                 sid,
                 key: (client.instance_gen(), client.token_gen()),
@@ -466,7 +466,7 @@ impl NotifyStore {
 
     /// WILL background: every connection is cancelled now and none opens until [`Self::resume`].
     pub fn suspend(&mut self) {
-        plx_base::eventlog::log(&format!("notify: suspend conns={}", self.conns.len()));
+        ott_base::eventlog::log(&format!("notify: suspend conns={}", self.conns.len()));
         self.suspended = true;
         for conn in &mut self.conns {
             conn.drop_link();
@@ -481,7 +481,7 @@ impl NotifyStore {
     /// DID foreground: connections may open again, and a pending backoff is forgiven. A parked
     /// server stays parked.
     pub fn resume(&mut self) {
-        plx_base::eventlog::log(&format!("notify: resume conns={}", self.conns.len()));
+        ott_base::eventlog::log(&format!("notify: resume conns={}", self.conns.len()));
         self.suspended = false;
         for conn in &mut self.conns {
             if matches!(conn.state, State::Backoff { .. }) {
@@ -494,7 +494,7 @@ impl NotifyStore {
     /// The network may have changed under every open connection: cancel them all and reconnect.
     /// Backoff is forgiven; a parked server stays parked (a refusal is not about the network).
     pub fn network_changed(&mut self) {
-        plx_base::eventlog::log(&format!("notify: network changed conns={}", self.conns.len()));
+        ott_base::eventlog::log(&format!("notify: network changed conns={}", self.conns.len()));
         for conn in &mut self.conns {
             conn.drop_link();
             conn.gap_owed = false;

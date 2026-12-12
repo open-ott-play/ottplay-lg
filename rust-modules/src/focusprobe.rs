@@ -21,7 +21,7 @@
 //! mailbox — `detail::take_open_request`, `detail::take_alt_open` and `person::take_request` are
 //! deliberately untouched, because reading one would consume a navigation.
 //!
-//! **It must not touch [`plx_machine::idle`].** It never calls `invalidate()`. Reporting to the frame
+//! **It must not touch [`ott_machine::idle`].** It never calls `invalidate()`. Reporting to the frame
 //! gate would hold every screen presenting forever, which would destroy the very idle behaviour a
 //! harness built on this is meant to be able to observe.
 //!
@@ -48,7 +48,7 @@
 //! Measured on the dev Mac at `opt-level = 2` (2026-08-15, 50k builds per screen, host accessors
 //! over empty stores): **39–223 ns** per frame on every screen except the player, where the line
 //! costs **~7.3 µs**. That one number is worth knowing before adding a field: **~6.4 µs of it is a
-//! single filesystem `stat`**, inside [`plx_appkit::player_hud::transport_hidden`] →
+//! single filesystem `stat`**, inside [`ott_appkit::player_hud::transport_hidden`] →
 //! `player_hud::busy` → `devtrig::flag("failtest")`. The rest of the player's seventeen fields together
 //! cost ~0.9 µs. It is paid deliberately: `transport_hidden` is the exact predicate
 //! `PlayerScreen::handle_key` tests before any transport arm, and the alternative is a second
@@ -69,7 +69,7 @@ use std::ffi::c_int;
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
-use plx_appkit::player_hud::ControlSlot;
+use ott_appkit::player_hud::ControlSlot;
 
 /// Which screen the frame ended on, as the probe dispatches on it.
 ///
@@ -99,7 +99,7 @@ pub(crate) enum Screen {
     /// with no further grammar to decode — the same one-element shortcut `Screen::Login`'s
     /// sibling used to take before phase 6 gave it several.
     Login {
-        phase: plx_session::auth::Phase,
+        phase: ott_session::auth::Phase,
         has_control: bool,
     },
     /// The who's-watching picker (`screens::profiles`), an OWNED screen since phase 6 — so, like
@@ -177,7 +177,7 @@ pub(crate) struct Hud {
     pub(crate) visible: bool,
 }
 
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// Is the probe armed for this boot? Resolved once, from `/tmp/plxnative-focus`.
     ///
     /// Resolved once rather than per frame for two reasons: `tests/run.py` clears `/tmp/plxnative-*`
@@ -185,7 +185,7 @@ plx_base::devtrig::latched_flag!(
     /// `exists()` is a syscall this is not worth paying. Call sites may check this before building
     /// arguments — [`sample`] checks it again, so the module is correct on its own.
     ///
-    /// This body was hand-rolled here first; [`plx_base::devtrig::latched_flag`] is that body, moved to the
+    /// This body was hand-rolled here first; [`ott_base::devtrig::latched_flag`] is that body, moved to the
     /// module that owns the trigger surface so every per-frame `flag` caller can have it.
     pub(crate) fn armed = "focus";
 );
@@ -194,7 +194,7 @@ plx_base::devtrig::latched_flag!(
 ///
 /// Call once per frame, AFTER the frame's input has been handled and the screen drawn, so what is
 /// recorded is the state a key press has already moved rather than the state it is about to.
-pub(crate) fn sample(ps: &plx_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: plx_data::metadata::MetadataView<'_>) {
+pub(crate) fn sample(ps: &ott_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: ott_data::metadata::MetadataView<'_>) {
     if !armed() {
         return;
     }
@@ -204,7 +204,7 @@ pub(crate) fn sample(ps: &plx_media::route::PlaybackSession, route: &str, screen
     if last.as_deref() == Some(line.as_str()) {
         return;
     }
-    plx_base::eventlog::log(&line);
+    ott_base::eventlog::log(&line);
     *last = Some(line);
 }
 
@@ -216,18 +216,18 @@ pub(crate) fn sample(ps: &plx_media::route::PlaybackSession, route: &str, screen
 /// one of those screens fingerprints as its route word and nothing else. `app::recorder`'s
 /// `state_hash` folds `Dispatcher::state_hash` in beside this line for exactly that reason; a
 /// replay graded on this alone would call a press that opened the wrong family page `SAME`.
-pub(crate) fn line(ps: &plx_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: plx_data::metadata::MetadataView<'_>) -> String {
+pub(crate) fn line(ps: &ott_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: ott_data::metadata::MetadataView<'_>) -> String {
     fingerprint_content(ps, route, screen, hud, ctrl, content, meta)
 }
 
 /// Build the line. Split out from [`sample`] so its determinism and its grammar are host-testable
 /// without a log file or a change-detection state.
 #[cfg(test)]
-fn fingerprint(ps: &plx_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, meta: plx_data::metadata::MetadataView<'_>) -> String {
+fn fingerprint(ps: &ott_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, meta: ott_data::metadata::MetadataView<'_>) -> String {
     fingerprint_content(ps, route, screen, hud, ctrl, "", meta)
 }
 
-fn fingerprint_content(ps: &plx_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: plx_data::metadata::MetadataView<'_>) -> String {
+fn fingerprint_content(ps: &ott_media::route::PlaybackSession, route: &str, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: ott_data::metadata::MetadataView<'_>) -> String {
     let mut s = String::with_capacity(192);
     s.push_str("focus route=");
     s.push_str(route);
@@ -235,14 +235,14 @@ fn fingerprint_content(ps: &plx_media::route::PlaybackSession, route: &str, scre
     // The tvOS click, which is route-agnostic: an OK over a card arms a press and the activation
     // commits from the per-frame loop on the spring-back, so "a press is in flight" is a state the
     // ladder put the app into and a state the NEXT key cancels.
-    let _ = write!(s, " press={}", b(plx_ui::press::is_active()));
+    let _ = write!(s, " press={}", b(ott_ui::press::is_active()));
     s
 }
 
 /// One screen's own fields. Split out of [`fingerprint`] so a popover ROUTE could spend it on its
 /// HOST — the popover's line is the host's state plus the panel's, and there is no other way to say
 /// that without five copies of the host arms.
-fn push_fields(ps: &plx_media::route::PlaybackSession, s: &mut String, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: plx_data::metadata::MetadataView<'_>) {
+fn push_fields(ps: &ott_media::route::PlaybackSession, s: &mut String, screen: Screen, hud: Hud, ctrl: ControlSlot, content: &str, meta: ott_data::metadata::MetadataView<'_>) {
     match screen {
         Screen::Ott {elem} => {let _=write!(s," elem={elem}");},
         Screen::Login { phase, has_control } => {
@@ -288,7 +288,7 @@ fn push_fields(ps: &plx_media::route::PlaybackSession, s: &mut String, screen: S
 
 
 /// The player: the HUD cursor, what the control row currently holds, and each panel's own state.
-fn push_player(ps: &plx_media::route::PlaybackSession, s: &mut String, overlay: &str, hud: Hud, ctrl: ControlSlot, meta: plx_data::metadata::MetadataView<'_>) {
+fn push_player(ps: &ott_media::route::PlaybackSession, s: &mut String, overlay: &str, hud: Hud, ctrl: ControlSlot, meta: ott_data::metadata::MetadataView<'_>) {
     // `upnext` is the PLAYER INSTANCE's countdown since phase 9, so it arrives on `content` with
     // the panels' fields rather than being read off a module global here.
     let slot = match ctrl {
@@ -312,13 +312,13 @@ fn push_player(ps: &plx_media::route::PlaybackSession, s: &mut String, overlay: 
         hud.tab,
         slot,
         ctrl.items(),
-        b(plx_appkit::player_hud::transport_hidden(ps))
+        b(ott_appkit::player_hud::transport_hidden(ps))
     );
     // The episode pair's state is emitted whatever occupies the row (all zero under a stand-in),
     // so an occupant change is a value change and never a schema change.
     let controls = match ctrl {
         ControlSlot::Discs(controls) => controls,
-        ControlSlot::Skip(_) | ControlSlot::UpNext(_) => plx_appkit::player_hud::Controls::NONE,
+        ControlSlot::Skip(_) | ControlSlot::UpNext(_) => ott_appkit::player_hud::Controls::NONE,
     };
     let _ = write!(s, " pair={} previous={} next={} restart={}",
         b(controls.pair()), b(controls.previous), b(controls.next), b(controls.restart));
@@ -333,7 +333,7 @@ fn push_player(ps: &plx_media::route::PlaybackSession, s: &mut String, overlay: 
     let _ = write!(
         s,
         " haschap={}",
-        b(plx_appkit::chapters_panel::has_chapters(meta))
+        b(ott_appkit::chapters_panel::has_chapters(meta))
     );
 }
 
@@ -341,7 +341,7 @@ fn push_player(ps: &plx_media::route::PlaybackSession, s: &mut String, overlay: 
 ///
 /// A rating key is a server-local integer dense from 1, so it names an item only together with the
 /// server — and the slot number is a registry index (0, 1, …), not anything about the machine.
-pub(crate) fn push_item(s: &mut String, m: Option<&plx_data::pms::PmsMovie>) {
+pub(crate) fn push_item(s: &mut String, m: Option<&ott_data::pms::PmsMovie>) {
     match m {
         Some(m) => {
             s.push_str(" sid=");
@@ -353,12 +353,12 @@ pub(crate) fn push_item(s: &mut String, m: Option<&plx_data::pms::PmsMovie>) {
     }
 }
 
-/// A registry slot number, or `-` for [`plx_plex::plex::ServerId::UNSET`].
+/// A registry slot number, or `-` for [`ott_plex::plex::ServerId::UNSET`].
 ///
 /// Spelled as the absence it is rather than as `65535`: `UNSET` is the reserved value a page
 /// carries before anything mounted on it, and printing the raw `u16` reads as slot 65535 — a
 /// server — on a line whose other slot numbers are 0 and 1.
-fn push_sid(s: &mut String, sid: plx_plex::plex::ServerId) {
+fn push_sid(s: &mut String, sid: ott_plex::plex::ServerId) {
     if sid.is_set() {
         let _ = write!(s, "{}", sid.raw());
     } else {
@@ -402,10 +402,10 @@ mod tests {
     use super::*;
 
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
@@ -425,8 +425,8 @@ mod tests {
             // both "no control on screen" and "the control has focus", because the two print
             // different values through one grammar — same reason `Screen::Profiles`'s two
             // entries exist, and the exact gap `Screen::Login`'s own doc says this used to leave
-            ("login", Screen::Login { phase: plx_session::auth::Phase::Idle, has_control: false }),
-            ("login", Screen::Login { phase: plx_session::auth::Phase::Idle, has_control: true }),
+            ("login", Screen::Login { phase: ott_session::auth::Phase::Idle, has_control: false }),
+            ("login", Screen::Login { phase: ott_session::auth::Phase::Idle, has_control: true }),
             // both a real cursor and "nothing focused yet", because the two print different
             // values through one grammar — same reason `Screen::Onboard`'s two entries exist
             ("profiles", Screen::Profiles { elem: 2 }),
@@ -461,11 +461,11 @@ mod tests {
     /// which read process-global stores that other modules' tests mutate.
     #[test]
     fn a_fingerprint_is_stable_while_nothing_moves() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         for (rn, sc) in every_screen() {
-            let a = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view());
-            let b = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view());
+            let a = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view());
+            let b = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view());
             assert_eq!(a, b, "{rn} fingerprinted differently twice in a row");
         }
     }
@@ -475,10 +475,10 @@ mod tests {
     /// bring a space, a URL or path would bring a slash, and either would fail here.
     #[test]
     fn the_line_is_one_ordered_row_of_safe_key_value_pairs() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         for (rn, sc) in every_screen() {
-            let line = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view());
+            let line = fingerprint(&ps, rn, sc, hud(), ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view());
             assert!(
                 !line.contains('\n'),
                 "{rn}: a fingerprint is ONE line: {line}"
@@ -506,8 +506,8 @@ mod tests {
     /// two fingerprints key by key instead of re-parsing a variable schema.
     #[test]
     fn one_screen_always_carries_the_same_keys() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         let keys = |rn, sc, ctrl| {
             fingerprint(&ps, rn, sc, hud(), ctrl, test_store().view())
                 .split(' ')
@@ -517,8 +517,8 @@ mod tests {
         };
         // the player's control row swaps occupants under the same cursor — the keys must not swap
         // with it, or every marker segment would look like a schema change
-        let credits = plx_data::metadata::Marker {
-            kind: plx_data::metadata::MarkerKind::Credits,
+        let credits = ott_data::metadata::Marker {
+            kind: ott_data::metadata::MarkerKind::Credits,
             start_ms: 1000,
             end_ms: 2000,
             final_seg: false,
@@ -526,7 +526,7 @@ mod tests {
         let discs = keys(
             "player",
             Screen::Player { overlay: "none" },
-            ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE),
+            ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE),
         );
         let up = keys(
             "player",
@@ -547,7 +547,7 @@ mod tests {
                 tab: 1,
                 visible: true,
             },
-            ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view(),
+            ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view(),
         );
         let moved_keys: Vec<String> = moved
             .split(' ')
@@ -561,8 +561,8 @@ mod tests {
     /// one assertion that fails if a future edit prints a constant where a getter belongs.
     #[test]
     fn moving_the_hud_cursor_changes_the_line() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
         let at = |f, btn, tab| {
             fingerprint(&ps, 
                 "player",
@@ -573,7 +573,7 @@ mod tests {
                     tab,
                     visible: true,
                 },
-                ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view(),
+                ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view(),
             )
         };
         assert_ne!(
@@ -602,7 +602,7 @@ mod tests {
                     tab: 0,
                     visible: true
                 },
-                ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view()
+                ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view()
             ),
             "the overlay tag is not observable"
         );
@@ -618,10 +618,10 @@ mod tests {
     /// `moving_the_hud_cursor_changes_the_line` above, for this screen's own one cursor.
     #[test]
     fn the_login_screens_stalled_control_appearing_is_observable() {
-        let ps = plx_media::route::PlaybackSession::IDLE;
-        let _g = plx_base::testlock::serial();
-        let without = fingerprint(&ps, "login", Screen::Login { phase: plx_session::auth::Phase::Idle, has_control: false }, hud(), ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view());
-        let with = fingerprint(&ps, "login", Screen::Login { phase: plx_session::auth::Phase::Idle, has_control: true }, hud(), ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE), test_store().view());
+        let ps = ott_media::route::PlaybackSession::IDLE;
+        let _g = ott_base::testlock::serial();
+        let without = fingerprint(&ps, "login", Screen::Login { phase: ott_session::auth::Phase::Idle, has_control: false }, hud(), ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view());
+        let with = fingerprint(&ps, "login", Screen::Login { phase: ott_session::auth::Phase::Idle, has_control: true }, hud(), ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE), test_store().view());
         assert_ne!(
             without, with,
             "the login screen's escape/retry/restart control appearing is not observable"

@@ -1,6 +1,6 @@
 //! Coverage travels through the same metadata admission and authenticated query paths.
 use super::*;
-use plx_data::ott::guide::rows::{CoverageReason, CoverageReport, CoverageState, Outcome};
+use ott_data::ott::guide::rows::{CoverageReason, CoverageReport, CoverageState, Outcome};
 use std::collections::BTreeSet;
 
 fn unavailable() -> CoverageReport {
@@ -29,7 +29,7 @@ fn pair() -> (App, ClockSample, Guide, Guide) {
 
 #[test]
 fn coverage_without_snapshot_is_admitted_and_keeps_fresh_earlier_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, accepted, failed) = pair();
     deliver(&mut app, sample, accepted);
     deliver(&mut app, sample, failed);
@@ -47,7 +47,7 @@ fn coverage_without_snapshot_is_admitted_and_keeps_fresh_earlier_rows() {
 
 #[test]
 fn partial_coverage_keeps_available_rows_and_original_selected_metadata() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = batch_fixture();
     let outcome = &mut reply.row_guide.as_mut().unwrap().outcome;
     outcome.snapshot.as_mut().unwrap().programmes.remove("third");
@@ -66,7 +66,7 @@ fn partial_coverage_keeps_available_rows_and_original_selected_metadata() {
 
 #[test]
 fn cancelled_coverage_cannot_replace_current_diagnostics() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, accepted, failed) = pair();
     deliver(&mut app, sample, accepted);
     let before = app.ott.as_ref().unwrap().row_guide_diagnostics();
@@ -86,7 +86,7 @@ fn cancelled_coverage_cannot_replace_current_diagnostics() {
 
 #[test]
 fn coverage_counts_and_source_binding_are_checked_before_diagnostic_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..11 {
         let (mut app, sample, mut reply) = batch_fixture();
         let report = &mut reply.row_guide.as_mut().unwrap().outcome.report;
@@ -110,7 +110,7 @@ fn coverage_counts_and_source_binding_are_checked_before_diagnostic_publication(
 
 #[test]
 fn malformed_snapshot_does_not_discard_a_valid_coverage_report() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = batch_fixture();
     reply.row_guide.as_mut().unwrap().outcome.snapshot.as_mut().unwrap().next_transition_s = None;
     deliver(&mut app, sample, reply);
@@ -122,7 +122,7 @@ fn malformed_snapshot_does_not_discard_a_valid_coverage_report() {
 
 #[test]
 fn authenticated_state_and_status_expose_only_closed_row_coverage() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = batch_fixture();
     deliver(&mut app, sample, reply);
     for (index, action) in ["state", "status"].into_iter().enumerate() {

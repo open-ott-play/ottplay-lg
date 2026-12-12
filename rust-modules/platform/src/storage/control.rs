@@ -88,7 +88,7 @@ fn observe(transport: &mut dyn Transport, open: Open, decode: LegacyDecoder) -> 
         control::Loaded::Missing {} => (control::Source::Absent {}, None),
         control::Loaded::Legacy { envelope } => {
             if ott::envelope_app(&envelope.0, ott::Namespace::Control).map_err(|_| invalid())?
-                != plx_base::paths::app_id()
+                != ott_base::paths::app_id()
             { return Err(invalid()); }
             let value = super::decode_payload(Namespace::OttControl, &envelope.0, open)?
                 .ok_or_else(invalid)?;

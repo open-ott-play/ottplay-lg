@@ -6,9 +6,9 @@
 //! one-thread loopback server.
 
 use super::*;
-use plx_data::metadata::{Detail, Season};
-use plx_data::stores::metadata::MetadataCmd;
-use plx_plex::plex::ServerId;
+use ott_data::metadata::{Detail, Season};
+use ott_data::stores::metadata::MetadataCmd;
+use ott_plex::plex::ServerId;
 use crate::app::bridge::test_support::Pms;
 
 const SHOW: &str = "show-1";
@@ -21,46 +21,46 @@ fn children(_path: &str) -> (&'static str, String) {
 }
 
 struct Rig {
-    ps: plx_media::route::PlaybackSession,
-    pa: plx_media::player::adapter::PlayerAdapter,
-    pages: plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: ott_media::route::PlaybackSession,
+    pa: ott_media::player::adapter::PlayerAdapter,
+    pages: ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: super::bridge::Bridge,
     wait: Option<MenuPlayAwait>,
     sid: ServerId,
-    _guard: plx_base::testlock::Serial,
+    _guard: ott_base::testlock::Serial,
 }
 
 impl Rig {
     /// A show whose season 1 (`cur_season` 0, one stale episode) is listed; the press asks for
     /// season 2, which is not. `port` names the PMS the server slot dials.
     fn new(port: i32) -> Rig {
-        let guard = plx_base::testlock::serial();
+        let guard = ott_base::testlock::serial();
         // Under the lock: libcurl's one-time init and its capability probes are not for several
         // test threads at once.
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut bridge = super::bridge::Bridge::for_test(|| 0);
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("menu-season", "127.0.0.1", port, "t", "c-menu-season");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("menu-season", "127.0.0.1", port, "t", "c-menu-season");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
         let season = |rk: &str, index| Season {
             rk: rk.into(), index, title: format!("Season {index}"), leaf_count: 0, viewed_leaf_count: 0 };
-        plx_data::metadata::set_current_for_test(bridge.metadata_mut().state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(bridge.metadata_mut().state_mut(), Some(Detail {
             sid,
             rk: SHOW.into(),
             is_show: true,
             kind: "show".into(),
             seasons: vec![season("sk1", 1), season("sk2", 2)],
             cur_season: 0,
-            episodes: vec![plx_data::metadata::Episode { rk: "stale".into(), ..Default::default() }].into(),
+            episodes: vec![ott_data::metadata::Episode { rk: "stale".into(), ..Default::default() }].into(),
             ..Default::default()
         }));
         Rig {
-            ps: plx_media::route::PlaybackSession::default(),
-            pa: plx_media::player::adapter::PlayerAdapter::new(mt),
-            pages: plx_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new(),
+            ps: ott_media::route::PlaybackSession::default(),
+            pa: ott_media::player::adapter::PlayerAdapter::new(mt),
+            pages: ott_ui::dispatch::Dispatcher::<super::bridge::AppHost>::new(),
             bridge,
-            wait: Some(MenuPlayAwait::new(sid, SHOW.into(), Some(2), plx_screens::player::input::HudStart::Fixed(1000), 0)),
+            wait: Some(MenuPlayAwait::new(sid, SHOW.into(), Some(2), ott_screens::player::input::HudStart::Fixed(1000), 0)),
             sid,
             _guard: guard,
         }
@@ -69,7 +69,7 @@ impl Rig {
     /// One run-loop frame's worth of the wait, exactly as `app/run.rs` drives it: inside a
     /// `FrameScope`, with no exception open.
     fn tick(&mut self, now: u32) {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         unsafe {
             menu_play_tick(&mut self.ps, &mut self.pa, &mut self.pages, &mut self.bridge, &mut self.wait, now);
         }
@@ -111,7 +111,7 @@ impl Rig {
 impl Drop for Rig {
     fn drop(&mut self) {
         self.bridge.metadata_mut().run(MetadataCmd::Clear);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -214,7 +214,7 @@ fn the_ceiling_ends_a_season_wait_that_never_lands() {
 #[test]
 fn an_already_listed_season_plays_without_a_fetch() {
     let mut rig = Rig::new(1);
-    rig.wait = Some(MenuPlayAwait::new(rig.sid, SHOW.into(), Some(1), plx_screens::player::input::HudStart::Fixed(1000), 0));
+    rig.wait = Some(MenuPlayAwait::new(rig.sid, SHOW.into(), Some(1), ott_screens::player::input::HudStart::Fixed(1000), 0));
     rig.tick(0);
     assert!(rig.wait.is_none());
     assert!(!rig.bridge.metadata_view().season_loading(), "no season request was issued");

@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::{parse_m3u, CatalogEntry};
+use ott_data::ott::{parse_m3u, CatalogEntry};
 use serde_json::json;
 
 fn profile() -> ProviderProfile {
@@ -109,16 +109,16 @@ fn edited_snapshot_survives_provider_moving_every_member_to_another_category() {
     let mut p = profile();
     p.kind = ProviderKind::Xtream;
     p.source = r#"{"server":"https://tv.invalid","username":"u","password":"p"}"#.into();
-    let config = plx_data::ott::xtream::Config::parse(&p.source).unwrap();
+    let config = ott_data::ott::xtream::Config::parse(&p.source).unwrap();
     let source = Source::new(&p).unwrap();
     let rows = json!([
         {"stream_id":1,"name":"One","category_id":"9"},
         {"stream_id":2,"name":"Two","category_id":"9"},
         {"stream_id":3,"name":"Three","category_id":"9"}
     ]);
-    let original = plx_data::ott::xtream::streams(&rows, &p, &config, "live",
+    let original = ott_data::ott::xtream::streams(&rows, &p, &config, "live",
         &BTreeMap::from([("9".into(), "News".into())])).unwrap();
-    let updated = plx_data::ott::xtream::streams(&rows, &p, &config, "live",
+    let updated = ott_data::ott::xtream::streams(&rows, &p, &config, "live",
         &BTreeMap::from([("9".into(), "New provider grouping".into())])).unwrap();
     let mut document = Document::default();
     let news = group(&document, &source, &original, "News");
@@ -475,7 +475,7 @@ fn all_metadata_is_protected_and_copy_all_is_an_independent_snapshot() {
 
 /// Actual adapter identity shapes, including VPortal direct URLs and requests.
 pub(super) fn hierarchical_fixture(kind: ProviderKind) -> (ProviderProfile, Catalog) {
-    use plx_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
+    use ott_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
     let mut p = profile();
     p.id = "provider:one".into();
     p.kind = kind;
@@ -485,7 +485,7 @@ pub(super) fn hierarchical_fixture(kind: ProviderKind) -> (ProviderProfile, Cata
         _ => panic!("hierarchical provider fixture"),
     };
     if kind == ProviderKind::VPortal {
-        let catalog = plx_data::ott::parse_vportal_response(r#"{"type":"videoportal","items":[{"type":"category","id":"root","title":"Library / literal","items":[{"type":"category","id":"child","title":"Season","items":[{"type":"stream","id":"episode-1","title":"One","request":{"id":1}},{"type":"stream","id":"episode-2","title":"Two","url":"/two"}]}]},{"type":"category","id":"other","title":"Library / literal","items":[]},{"type":"category","id":"empty","title":"Empty","items":[]}]}"#, &p, "").unwrap().catalog;
+        let catalog = ott_data::ott::parse_vportal_response(r#"{"type":"videoportal","items":[{"type":"category","id":"root","title":"Library / literal","items":[{"type":"category","id":"child","title":"Season","items":[{"type":"stream","id":"episode-1","title":"One","request":{"id":1}},{"type":"stream","id":"episode-2","title":"Two","url":"/two"}]}]},{"type":"category","id":"other","title":"Library / literal","items":[]},{"type":"category","id":"empty","title":"Empty","items":[]}]}"#, &p, "").unwrap().catalog;
         return (p, catalog);
     }
     let entries = ["episode-1", "episode-2"].into_iter().map(|key| {
@@ -515,7 +515,7 @@ fn hierarchical_sources_flatten_ancestors_empty_folders_and_duplicate_labels_by_
         let (p, mut raw) = hierarchical_fixture(kind);
         // Direct and descendant membership must not duplicate a row in its ancestor.
         let hierarchy = raw.hierarchy.as_mut().unwrap();
-        hierarchy.memberships.push(plx_data::ott::CategoryMembership {
+        hierarchy.memberships.push(ott_data::ott::CategoryMembership {
             entry_id: raw.entries[0].id.clone(), category_id: hierarchy.nodes[0].id.clone(),
         });
         let before = raw.clone();
@@ -661,7 +661,7 @@ fn structural_projection_preserves_portal_payload_budget_without_flat_policy_cha
     let document = Document::default();
     assert!(document.project(&source, &catalog).is_ok());
     catalog.entries[0].media = MediaLocator::VPortal {
-        request: json!({"payload": "x".repeat(plx_data::ott::MAX_CATALOG_MODEL_BYTES)}),
+        request: json!({"payload": "x".repeat(ott_data::ott::MAX_CATALOG_MODEL_BYTES)}),
     };
     assert_eq!(document.project(&source, &catalog), Err(Error::Invalid));
     // The pre-existing flat organization path only validates its row/source

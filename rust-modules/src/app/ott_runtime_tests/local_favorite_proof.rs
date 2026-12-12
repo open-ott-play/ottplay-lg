@@ -1,6 +1,6 @@
 //! Admission-level regression: a matching receiving filename is not import proof.
 use super::*;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 fn local_profile() -> ProviderProfile {
     ProviderProfile { id: "local-one".into(), name: "Home".into(), kind: ProviderKind::Local,
@@ -13,16 +13,16 @@ fn entry(path: &str) -> CatalogEntry {
 
 #[test]
 fn imported_basename_is_rejected_before_native_selection_or_resolver_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let mut runtime = app.ott.take().unwrap();
     assert!(runtime.play_work_allowed(), "the actual foreground tick admitted source work");
-    let directory = plx_base::testscratch::process_dir("favorite-basename-admission")
+    let directory = ott_base::testscratch::process_dir("favorite-basename-admission")
         .canonicalize().expect("owned Local fixture directory");
     let mut profile = local_profile();
     profile.source = directory.to_str().unwrap().into();
     let source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         crate::app::ott_local_session::BoundSource {
             id: "favorite-basename-root".into(), name: "Movies".into(),
             kind: crate::app::ott_local_session::SourceKind::Folder,
@@ -46,14 +46,14 @@ fn imported_basename_is_rejected_before_native_selection_or_resolver_admission()
         root_alias: "Movies".into(), relative_path: "Clip.mp4".into() } };
     runtime.saved.favorites = Document::parse(&serde_json::to_vec(&json!({"version":1,"entries":[imported]})).unwrap()).unwrap();
     let id = format!("favorite:{}", runtime.saved.favorites.entries()[0].identity());
-    let before_ticket = plx_media::route::play_request_ticket();
+    let before_ticket = ott_media::route::play_request_ticket();
     let before_generation = runtime.play_generation;
     assert!(selection::bind_bound(&runtime.selection_bindings().unwrap(), &runtime.saved.favorites.entries()[0]).is_ok());
     assert_eq!(runtime.play_at(&id, 0),
         Err(selection::BindingError::LocalPathUnproven.message()));
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
     assert_eq!(runtime.play_generation, before_generation);
-    assert!(plx_media::route::play_request_is_current(before_ticket));
+    assert!(ott_media::route::play_request_is_current(before_ticket));
 
     // An explicit receiving-device capture authorizes only the actual root row.
     let row = runtime.catalog.entries[0].clone();
@@ -70,7 +70,7 @@ fn imported_basename_is_rejected_before_native_selection_or_resolver_admission()
 
 #[test]
 fn native_private_save_contains_proof_but_favorites_and_profile_exports_do_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let profile = local_profile(); let row = entry("Clip.mp4"); let mut saved = Saved::default();
     saved.profiles.profiles = vec![profile.clone()];
     let bindings = selection::SelectionBindings::profiles_only(&saved.profiles);
@@ -99,7 +99,7 @@ fn native_private_save_contains_proof_but_favorites_and_profile_exports_do_not()
 
 #[test]
 fn first_and_repeated_profile_export_require_an_explicit_save_without_starting_a_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime.provider = ProviderKind::Local;
@@ -125,7 +125,7 @@ fn first_and_repeated_profile_export_require_an_explicit_save_without_starting_a
 
 #[test]
 fn saved_profile_exports_keep_the_binding_identity_without_storage_or_private_paths() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime.provider = ProviderKind::Local;

@@ -1,16 +1,16 @@
 //! Ports of the legacy deferred-transaction assertions through the owned screen and store.
 use super::*;
-use plx_data::stores::browse::QueryEdit;
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_machine::machine::{Host, InputOwner, Stamped, Tick};
+use ott_data::stores::browse::QueryEdit;
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_machine::machine::{Host, InputOwner, Stamped, Tick};
 
 struct TestHost;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for TestHost {
     type Arg = FixtureArg;
@@ -22,32 +22,32 @@ impl Host for TestHost {
     type Memory = PageMemory;
 }
 impl LibraryLike for TestHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> {
         cx.views.listing
     }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         cx.views.directory
     }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> {
         cx.views.hubs
     }
 }
 struct Fixture {
-    stores: plx_data::stores::Stores,
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
-    sids: [plx_plex::plex::ServerId; 2],
-    _session: plx_plex::plex::session::TempSession,
+    stores: ott_data::stores::Stores,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
+    sids: [ott_plex::plex::ServerId; 2],
+    _session: ott_plex::plex::session::TempSession,
 }
 impl Fixture {
     fn new() -> Self {
-        let session = plx_plex::plex::session::TempSession::new("library-deferred-ports");
+        let session = ott_plex::plex::session::TempSession::new("library-deferred-ports");
         session.watching("u-library-deferred-ports");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let own =
-            plx_plex::plex::register_for_test("deferred-own", "127.0.0.1", 9, "synthetic", "fixture");
-        let shared = plx_plex::plex::register_for_test(
+            ott_plex::plex::register_for_test("deferred-own", "127.0.0.1", 9, "synthetic", "fixture");
+        let shared = ott_plex::plex::register_for_test(
             "deferred-shared",
             "127.0.0.1",
             10,
@@ -55,10 +55,10 @@ impl Fixture {
             "fixture",
         );
         let mut fixture = Self {
-            stores: plx_data::stores::Stores::default(),
-            listing: plx_data::stores::browse::ListingSnapshot::empty_for_test(),
+            stores: ott_data::stores::Stores::default(),
+            listing: ott_data::stores::browse::ListingSnapshot::empty_for_test(),
             directory: Default::default(),
-            hubs: plx_data::stores::browse::HubsSnapshot::empty_for_test(),
+            hubs: ott_data::stores::browse::HubsSnapshot::empty_for_test(),
             sids: [own, shared],
             _session: session,
         };
@@ -113,7 +113,7 @@ impl Fixture {
         event: ScreenEvent<TestHost>,
     ) -> Vec<Stamped<TestHost>> {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(
             &event,
             &self.cx(),
@@ -124,7 +124,7 @@ impl Fixture {
     fn flush(&mut self, page: &mut LibraryScreen) -> Vec<bool> {
         let out = self.step(
             page,
-            ScreenEvent::WillLeave(plx_machine::machine::Leave::Deeper),
+            ScreenEvent::WillLeave(ott_machine::machine::Leave::Deeper),
         );
         let directory = self.directory.view();
         let results = apply(&mut self.stores, directory, out);
@@ -138,12 +138,12 @@ impl Fixture {
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 fn apply(
-    stores: &mut plx_data::stores::Stores,
-    directory: plx_data::stores::browse::DirectoryView<'_>,
+    stores: &mut ott_data::stores::Stores,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
     out: Vec<Stamped<TestHost>>,
 ) -> Vec<bool> {
     // Pump the real synchronous StoreCmd drain; no asynchronous worker is needed to grade
@@ -156,7 +156,7 @@ fn apply(
                 Some(stores.browse_run_for_test(command))
             }
             Fx::App(AppFx::Store(_, StoreCmd::Hubs(command))) => {
-                Some(stores.hubs.run_with_directory(command, directory, &plx_data::pms::registry_keys_for_test()).changed)
+                Some(stores.hubs.run_with_directory(command, directory, &ott_data::pms::registry_keys_for_test()).changed)
             }
             Fx::App(AppFx::Store(_, StoreCmd::Metadata(command))) => {
                 Some(stores.metadata.run(command))
@@ -168,16 +168,16 @@ fn apply(
                 Some(stores.search_run(command, directory))
             }
             Fx::App(AppFx::Store(_, StoreCmd::ViewState(command))) => {
-                Some(stores.viewstate_run(command, directory, &plx_data::pms::registry_keys_for_test(), 0).changed)
+                Some(stores.viewstate_run(command, directory, &ott_data::pms::registry_keys_for_test(), 0).changed)
             }
             _ => None,
         })
         .collect()
 }
 fn back() -> ScreenEvent<TestHost> {
-    ScreenEvent::Input(plx_machine::machine::InputEvent {
+    ScreenEvent::Input(ott_machine::machine::InputEvent {
         at: Tick::default(),
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key {
             key: Key::Back,
             sym: 0,
@@ -190,7 +190,7 @@ fn back() -> ScreenEvent<TestHost> {
 
 #[test]
 fn newest_section_replaces_old_grid_work_and_commits_only_the_last_section() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     let original = page.filter_active(&fixture.cx());
@@ -231,7 +231,7 @@ fn newest_section_replaces_old_grid_work_and_commits_only_the_last_section() {
 
 #[test]
 fn reselecting_the_incoming_section_preserves_its_own_grid_transaction() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     let incoming = fixture.address(2);
@@ -259,7 +259,7 @@ fn reselecting_the_incoming_section_preserves_its_own_grid_transaction() {
 
 #[test]
 fn a_target_that_moves_after_the_press_is_refused_at_the_store_drain() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     let old = fixture.address(0);
@@ -289,7 +289,7 @@ fn a_target_that_moves_after_the_press_is_refused_at_the_store_drain() {
 
 #[test]
 fn queued_section_refuses_a_renumbered_table_after_a_positive_control() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     fixture.step(
@@ -315,7 +315,7 @@ fn queued_section_refuses_a_renumbered_table_after_a_positive_control() {
 
 #[test]
 fn foreign_grid_targets_neither_relabel_chips_nor_mutate_the_current_query() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     for index in [1, 2] {
         let mut page = fixture.screen();
@@ -338,7 +338,7 @@ fn foreign_grid_targets_neither_relabel_chips_nor_mutate_the_current_query() {
 
 #[test]
 fn queued_grid_epoch_is_refused_even_when_the_section_identity_still_matches() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     fixture.step(
@@ -375,7 +375,7 @@ fn queued_grid_epoch_is_refused_even_when_the_section_identity_still_matches() {
 
 #[test]
 fn back_before_commit_cancels_both_halves_and_their_outgoing_fades() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut page = fixture.screen();
     fixture.step(

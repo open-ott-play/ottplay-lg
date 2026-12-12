@@ -3,16 +3,16 @@
 // and the cell under focus never moves, whatever happens to the keys around it.
 use super::*;
 use super::grid_motion_tests::{frame, numbered, settle};
-use plx_data::stores::browse::ListingSnapshot;
+use ott_data::stores::browse::ListingSnapshot;
 
-fn movie(i: usize) -> plx_data::pms::PmsMovie {
-    plx_data::pms::PmsMovie { sid: plx_plex::plex::ServerId::from_raw(0), rk: format!("{i}"), title: format!("s{i:05}"),
+fn movie(i: usize) -> ott_data::pms::PmsMovie {
+    ott_data::pms::PmsMovie { sid: ott_plex::plex::ServerId::from_raw(0), rk: format!("{i}"), title: format!("s{i:05}"),
         ..Default::default() }
 }
 
 /// A listing of `total` slots of which only `loaded` hold an item.
 fn partial(total: usize, loaded: std::ops::Range<usize>) -> ListingSnapshot {
-    ListingSnapshot::fixture(plx_plex::plex::ServerId::from_raw(0), loaded.map(|i| Some(movie(i))).collect(),
+    ListingSnapshot::fixture(ott_plex::plex::ServerId::from_raw(0), loaded.map(|i| Some(movie(i))).collect(),
         vec![("A".into(), total as i64)]).with_total(total)
 }
 
@@ -38,7 +38,7 @@ fn seat(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &Fixtu
 /// The element a command asks the engine to remember.
 fn remembered_by(page: &mut LibraryScreen, fixture: &Fixture, cmd: LibraryCmd) -> Option<u32> {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.command(cmd, &fixture.cx(None), &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     out.iter().find_map(|e| match e.fx { Fx::Remember { elem, .. } => Some(elem), _ => None })
 }
@@ -52,14 +52,14 @@ fn reconcile(page: &mut LibraryScreen, engine: &mut FocusEngine<u32>, fixture: &
 }
 
 /// The cell the focused element occupies, with the engine focus folded in.
-fn focused_rect(page: &LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture) -> plx_ui::Rect {
+fn focused_rect(page: &LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture) -> ott_ui::Rect {
     let at = page.pair.detail.index_of(engine.current(OWNER).unwrap().elem).unwrap();
     page.pair.detail.rect_at(&fixture.cx(engine.current(OWNER)), at)
 }
 
 #[test]
 fn a_twenty_thousand_slot_section_keeps_its_grid_keys_within_the_window() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = partial(20_000, 0..60);
     let mut page = fixture.screen();
@@ -80,7 +80,7 @@ fn a_twenty_thousand_slot_section_keeps_its_grid_keys_within_the_window() {
 
 #[test]
 fn the_keys_registered_per_frame_do_not_grow_with_the_listing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let probes = |total: usize| {
         let mut fixture = Fixture::new();
         fixture.listing = partial(total, 0..60);
@@ -97,9 +97,9 @@ fn the_keys_registered_per_frame_do_not_grow_with_the_listing() {
 
 #[test]
 fn every_cell_the_grid_can_paint_holds_a_key() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    fixture.listing = partial(5_000, 0..60).with_library_type(plx_data::browse::LibraryType::Episodes);
+    fixture.listing = partial(5_000, 0..60).with_library_type(ott_data::browse::LibraryType::Episodes);
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
     // The scroll spring runs on its own, several rows per frame at first: in every frame the
@@ -117,7 +117,7 @@ fn every_cell_the_grid_can_paint_holds_a_key() {
 
 #[test]
 fn a_focus_on_a_hole_keeps_its_cell_when_the_hole_lands() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = partial(400, 0..60);
     let mut page = fixture.screen();
@@ -145,7 +145,7 @@ fn a_focus_on_a_hole_keeps_its_cell_when_the_hole_lands() {
 
 #[test]
 fn a_focus_survives_the_eviction_and_refetch_of_its_neighbours() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = numbered(0..120);
     let mut page = fixture.screen();
@@ -170,9 +170,9 @@ fn a_focus_survives_the_eviction_and_refetch_of_its_neighbours() {
 
 #[test]
 fn a_jump_to_a_letter_in_a_never_loaded_region_seats_the_target_index() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
-    fixture.listing = ListingSnapshot::fixture(plx_plex::plex::ServerId::from_raw(0), (0..60).map(|i| Some(movie(i))).collect(),
+    fixture.listing = ListingSnapshot::fixture(ott_plex::plex::ServerId::from_raw(0), (0..60).map(|i| Some(movie(i))).collect(),
         vec![("A".into(), 10_000), ("M".into(), 9_000), ("Z".into(), 1_000)]).with_total(20_000);
     let mut page = fixture.screen();
     page.initial = false;
@@ -183,10 +183,10 @@ fn a_jump_to_a_letter_in_a_never_loaded_region_seats_the_target_index() {
 
 #[test]
 fn a_rail_of_more_than_sixty_four_letters_reaches_its_last_letter() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let letters: Vec<(String, i64)> = (0..120).map(|i| (format!("L{i}"), 10)).collect();
-    fixture.listing = ListingSnapshot::fixture(plx_plex::plex::ServerId::from_raw(0), (0..60).map(|i| Some(movie(i))).collect(), letters)
+    fixture.listing = ListingSnapshot::fixture(ott_plex::plex::ServerId::from_raw(0), (0..60).map(|i| Some(movie(i))).collect(), letters)
         .with_total(1_200);
     let mut page = fixture.screen();
     page.initial = false;
@@ -197,7 +197,7 @@ fn a_rail_of_more_than_sixty_four_letters_reaches_its_last_letter() {
 
 #[test]
 fn the_screen_sends_the_focused_slot_in_its_want() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = partial(400, 0..60);
     let mut page = fixture.screen();
@@ -205,7 +205,7 @@ fn the_screen_sends_the_focused_slot_in_its_want() {
     let mut engine = FocusEngine::new();
     let wants = |page: &mut LibraryScreen, engine: &FocusEngine<u32>, fixture: &Fixture| {
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         page.step(&ScreenEvent::Tick(Tick { ms: 9000, dt_us: 16_667 }), &fixture.cx(engine.current(OWNER)),
             &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
         out.into_iter().filter_map(|e| match e.fx {
@@ -221,7 +221,7 @@ fn the_screen_sends_the_focused_slot_in_its_want() {
 
 #[test]
 fn viewports_of_a_stale_epoch_are_gone_after_the_epoch_changes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let first = fixture.listing.clone();
     let mut page = fixture.screen();
@@ -240,8 +240,8 @@ fn viewports_of_a_stale_epoch_are_gone_after_the_epoch_changes() {
 
 #[test]
 fn shelf_keys_stay_bounded_over_rotating_refetches() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-shelf-rotation");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-shelf-rotation");
     session.watching("u-library-shelf-rotation");
     let mut fixture = Fixture::shelves(&["movie.inprogress.1"], 12);
     let mut page = fixture.screen();
@@ -264,7 +264,7 @@ fn shelf_keys_stay_bounded_over_rotating_refetches() {
 
 #[test]
 fn a_focus_far_from_the_scroll_keeps_its_key_through_pruning() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.listing = partial(20_000, 0..60);
     let mut page = fixture.screen();

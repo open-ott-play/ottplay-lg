@@ -1,5 +1,5 @@
 [package]
-name = "plx_base"
+name = "ott_base"
 version = "0.0.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
@@ -9,7 +9,7 @@ publish = false
 build = "build.rs"
 
 [lib]
-name = "plx_base"
+name = "ott_base"
 # An rlib the application crate links, never an archive of its own: the one staticlib is the
 # application crate's (ci/test_no_host_staticlib.py holds that line for this crate too).
 crate-type = ["rlib"]

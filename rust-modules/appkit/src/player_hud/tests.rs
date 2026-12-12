@@ -39,18 +39,18 @@ fn chapter_panel_retains_selection_without_borrowing_hud_focus() {
 }
 
 use super::*;
-use plx_ui::widgets::{StatusKind, StatusOverlay};
+use ott_ui::widgets::{StatusKind, StatusOverlay};
 use super::classic::*;
 use super::geometry::*;
 use super::motion::*;
 #[test]
 fn long_hud_titles_fit_before_every_control_slot() {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
     let measure = &ShippedMeasure;
     let long = CString::new("An extraordinarily long episode — Über den Wolken — ".repeat(20)).unwrap();
-    let clock = plx_ui::marquee::Clock::new();
-    for language in plx_platform::i18n::SHIPPED {
-        let _language = plx_platform::i18n::language_on_this_thread_for_test(language);
+    let clock = ott_ui::marquee::Clock::new();
+    for language in ott_platform::i18n::SHIPPED {
+        let _language = ott_platform::i18n::language_on_this_thread_for_test(language);
         let slots = [
             ControlSlot::Discs(Controls::NONE),
             ControlSlot::Discs(Controls { previous: true, next: true, restart: true }),
@@ -68,7 +68,7 @@ fn long_hud_titles_fit_before_every_control_slot() {
                         assert!(right + theme::space::MD <= rect.scaled(row.scale(i)).x + 0.001);
                     }
                     for kicker in [Kicker::Episode(long.as_ptr()), Kicker::Context(long.as_ptr())] {
-                        let runs = plx_ui::draw_census::capture_runs(|| {
+                        let runs = ott_ui::draw_census::capture_runs(|| {
                             draw_player_title(Painter::recording(), kicker, long.as_ptr(),
                                 right, measure, false, &clock);
                         });
@@ -88,13 +88,13 @@ fn long_hud_titles_fit_before_every_control_slot() {
 
 #[test]
 fn short_hud_titles_keep_the_original_position_typography_and_ink() {
-    let clock = plx_ui::marquee::Clock::new();
+    let clock = ott_ui::marquee::Clock::new();
     for kicker in [Kicker::Episode(c"S1 · E1 · Pilot".as_ptr()), Kicker::Context(c"Trailer".as_ptr())] {
-        let original = plx_ui::draw_census::capture_runs(|| {
+        let original = ott_ui::draw_census::capture_runs(|| {
             draw_title(Painter::recording(), kicker, c"Short title".as_ptr());
         });
         for paused in [false, true] {
-            let bounded = plx_ui::draw_census::capture_runs(|| {
+            let bounded = ott_ui::draw_census::capture_runs(|| {
                 draw_player_title(Painter::recording(), kicker, c"Short title".as_ptr(),
                     title_right(ControlSlot::Discs(Controls::NONE), &HudMotion::new(), &FM), &FM, paused, &clock);
             });
@@ -105,19 +105,19 @@ fn short_hud_titles_keep_the_original_position_typography_and_ink() {
 
 #[test]
 fn paused_title_reveals_once_and_resume_restores_ellipsis() {
-    let clock = plx_ui::marquee::Clock::new();
+    let clock = ott_ui::marquee::Clock::new();
     let long = c"A very long movie title that should slowly reveal its final words after pausing";
     let right = title_right(ControlSlot::Discs(Controls::NONE), &HudMotion::new(), &FM);
-    let paint = |paused| plx_ui::draw_census::capture_runs(|| {
+    let paint = |paused| ott_ui::draw_census::capture_runs(|| {
         draw_player_title(Painter::recording(), Kicker::Context(c"Movie".as_ptr()),
             long.as_ptr(), right, &FM, paused, &clock);
     });
     let start = paint(true);
     assert!(start[1].text.ends_with('…'));
-    plx_machine::idle::frame_begin(2.0);
+    ott_machine::idle::frame_begin(2.0);
     let moving = paint(true);
     assert!(moving[1].at.x < SB_X);
-    plx_machine::idle::frame_begin(30.0);
+    ott_machine::idle::frame_begin(30.0);
     let ended = paint(true);
     assert_eq!(ended[1].at.x, SB_X - (FM.width(long, HUD_TITLE_SZ, true) - (right - SB_X)));
     assert_eq!(paint(true)[1].at.x, ended[1].at.x, "the title must stay at the end");
@@ -129,23 +129,23 @@ fn paused_title_reveals_once_and_resume_restores_ellipsis() {
 /// on the window's right edge to its last words on the window's left edge, then rests there.
 #[test]
 fn a_paused_right_to_left_title_reveals_its_end_to_the_left() {
-    let _g = plx_base::testlock::serial();
-    let clock = plx_ui::marquee::Clock::new();
+    let _g = ott_base::testlock::serial();
+    let clock = ott_ui::marquee::Clock::new();
     let long = c"فيلم طويل جدا يجب أن يكشف كلماته الأخيرة ببطء بعد الإيقاف المؤقت للتشغيل";
     let right = title_right(ControlSlot::Discs(Controls::NONE), &HudMotion::new(), &FM);
     let (full, window) = (FM.width(long, HUD_TITLE_SZ, true), right - SB_X);
     assert!(full > window, "the fixture title overflows");
-    let paint = |paused| plx_ui::draw_census::capture_runs(|| {
+    let paint = |paused| ott_ui::draw_census::capture_runs(|| {
         draw_player_title(Painter::recording(), Kicker::Context(c"Movie".as_ptr()),
             long.as_ptr(), right, &FM, paused, &clock);
     });
     let _ = paint(true);
-    plx_machine::idle::frame_begin(2.0);
+    ott_machine::idle::frame_begin(2.0);
     let moving = paint(true);
-    let elapsed = 2000.0 - plx_ui::marquee::TITLE.hold_ms;
-    let off = elapsed / 1000.0 * plx_ui::marquee::SPEED;
+    let elapsed = 2000.0 - ott_ui::marquee::TITLE.hold_ms;
+    let off = elapsed / 1000.0 * ott_ui::marquee::SPEED;
     assert_eq!(moving[1].at.x, SB_X + window - full + off, "first words flush right, moving right");
-    plx_machine::idle::frame_begin(60.0);
+    ott_machine::idle::frame_begin(60.0);
     assert_eq!(paint(true)[1].at.x, SB_X, "the last words rest on the window's left edge");
     assert_eq!(paint(true)[1].at.x, SB_X, "and stay");
 }
@@ -203,7 +203,7 @@ fn geometry_fills_the_items_and_tabs_it_was_asked_for() {
 }
 
 /// The host tests' text capability (half an em per byte).
-const FM: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
+const FM: ott_ui::fixture::FixtureMeasure = ott_ui::fixture::FixtureMeasure;
 
 /// **The transport's clocks are resident before the draw, this second's and the next one's.**
 /// On the TV the draw met each new clock string cold AFTER the back-buffer wait (`clear:12.4 …
@@ -212,8 +212,8 @@ const FM: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
 /// the presenting side's (`app::run::prepare_window`), ahead of the clear.
 #[test]
 fn the_transport_clocks_are_rasterised_before_the_draw_and_one_second_ahead() {
-    let _g = plx_base::testlock::serial();
-    plx_gfx::text::reset_prewarm_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_gfx::text::reset_prewarm_for_test();
     let sz = theme::size::CAPTION;
     let mut warm = ClockWarm::default();
     // 1:23.4 into a 2:00 item: the draw shows "1:23" (bold) and "-0:36" (regular).
@@ -222,15 +222,15 @@ fn the_transport_clocks_are_rasterised_before_the_draw_and_one_second_ahead() {
     let at = |pos_ns: i64| HudModel { playpos_ns: pos_ns, duration_ns: dur, ..HudModel::default() };
     warm.queue(&at(pos));
     // `prepare` may run on a frame the loop then does not present: it records, uploads nothing.
-    assert!(plx_gfx::text::prewarm_pending(), "prepare queued the clocks");
-    assert!(!plx_gfx::text::prewarm_resident_for_test(b"1:23", sz, 1), "prepare itself uploaded");
+    assert!(ott_gfx::text::prewarm_pending(), "prepare queued the clocks");
+    assert!(!ott_gfx::text::prewarm_resident_for_test(b"1:23", sz, 1), "prepare itself uploaded");
     // Six strings against a three-string frame budget: the second presented frame finishes them.
-    while plx_gfx::text::prewarm_pending() {
-        plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+    while ott_gfx::text::prewarm_pending() {
+        ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
     }
     for (text, bold) in [("1:23", 1), ("-0:36", 0), ("1:24", 1), ("-0:35", 0)] {
         assert!(
-            plx_gfx::text::prewarm_resident_for_test(text.as_bytes(), sz, bold),
+            ott_gfx::text::prewarm_resident_for_test(text.as_bytes(), sz, bold),
             "{text:?} (bold={bold}) was left for the draw to rasterise after the back-buffer wait"
         );
     }
@@ -240,28 +240,28 @@ fn the_transport_clocks_are_rasterised_before_the_draw_and_one_second_ahead() {
     let grown = crate::scrub_preview::CLOCK_GROWN_SZ;
     for text in ["1:23", "1:24"] {
         assert!(
-            plx_gfx::text::prewarm_resident_for_test(text.as_bytes(), grown, 1),
+            ott_gfx::text::prewarm_resident_for_test(text.as_bytes(), grown, 1),
             "{text:?} at the grown size ({grown}) was left cold"
         );
     }
 
     // The draw empties the queue every frame, so the offer is repeated every prepared frame —
     // and an undrained offer must come back rather than be remembered as done.
-    plx_gfx::text::reset_prewarm_for_test();
+    ott_gfx::text::reset_prewarm_for_test();
     warm.queue(&at(pos + 16_000_000));
-    assert!(plx_gfx::text::prewarm_pending(), "the same second was not offered again");
+    assert!(ott_gfx::text::prewarm_pending(), "the same second was not offered again");
 
     // The end of the item: nothing below zero, and no string the clock cannot show.
-    plx_gfx::text::reset_prewarm_for_test();
+    ott_gfx::text::reset_prewarm_for_test();
     warm.queue(&at(dur + 5_000_000_000));
-    plx_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
-    assert!(plx_gfx::text::prewarm_resident_for_test(b"-0:00", sz, 0));
-    assert!(plx_gfx::text::prewarm_resident_for_test(b"2:05", sz, 1));
-    plx_gfx::text::reset_prewarm_for_test();
+    ott_ui::panel_motion::PanelMotion::drain_queued_text_for_test();
+    assert!(ott_gfx::text::prewarm_resident_for_test(b"-0:00", sz, 0));
+    assert!(ott_gfx::text::prewarm_resident_for_test(b"2:05", sz, 1));
+    ott_gfx::text::reset_prewarm_for_test();
 }
 
-use plx_data::metadata::{Marker, MarkerKind};
-use plx_media::route::NextEpisodeMode;
+use ott_data::metadata::{Marker, MarkerKind};
+use ott_media::route::NextEpisodeMode;
 use crate::skip_pill::SkipAction;
 
 /// **The image-subtitle display set is a render, and it says how much of one** (§8.3 rule (c)):
@@ -277,7 +277,7 @@ fn the_image_subtitle_set_reports_its_own_textures_and_bytes() {
     subs.release();
     assert_eq!(
         subs.render_report(),
-        plx_ui::frame::RenderReport::NONE,
+        ott_ui::frame::RenderReport::NONE,
         "a released set holds nothing and must stop claiming bytes"
     );
 }
@@ -329,7 +329,7 @@ fn every_disc_hit_tests_back_to_itself() {
 /// those gaps.
 #[test]
 fn the_control_row_gap_is_the_shared_control_gap() {
-    assert_eq!(plx_ui::widgets::CONTROL_GAP, 20.0);
+    assert_eq!(ott_ui::widgets::CONTROL_GAP, 20.0);
     assert_eq!(btn_x(BTN_AUDIO) - (btn_x(BTN_SUBTITLES) + BTN_S), 20.0);
     assert_eq!(ctrl_row_w(), 3.0 * BTN_S + 2.0 * 20.0);
     assert_eq!(ctrl_slot_floor_for_test(), ctrl_row_w());
@@ -337,7 +337,7 @@ fn the_control_row_gap_is_the_shared_control_gap() {
 
 /// The failure-free floor `ctrl_slot` gives a stand-in whose label measures nothing.
 fn ctrl_slot_floor_for_test() -> f32 {
-    ctrl_slot_measure("", &plx_ui::fixture::FixtureMeasure)
+    ctrl_slot_measure("", &ott_ui::fixture::FixtureMeasure)
 }
 
 /// **The bottom tabs are one run `space::SM` apart**, and the hit rects and the painted pills
@@ -345,16 +345,16 @@ fn ctrl_slot_floor_for_test() -> f32 {
 /// runs' centres stand `half + SM + half` apart), against `tab_hit_rect`.
 #[test]
 fn the_bottom_tabs_stand_one_sm_apart_and_are_drawn_where_they_are_hit() {
-    use plx_machine::machine::Measure as _;
-    let m = plx_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::Measure as _;
+    let m = ott_ui::fixture::FixtureMeasure;
     let hit: Vec<Rect> = (0..2).map(|i| tab_hit_rect(i, true, &m).unwrap()).collect();
     assert_eq!(hit[0].x, SB_X);
     assert_eq!(hit[1].x - (hit[0].x + hit[0].w), theme::space::SM);
     // the same pills, painted
-    let runs = plx_ui::draw_census::capture_runs(|| {
+    let runs = ott_ui::draw_census::capture_runs(|| {
         draw_tabs(&hud_env(), Painter::recording(), true, true, |_| (false, false), &m);
     });
-    let labels: Vec<_> = runs.iter().filter(|r| [plx_platform::i18n::msg::widgets_player_info(), plx_platform::i18n::msg::widgets_player_chapters()].contains(&r.text.as_str())).collect();
+    let labels: Vec<_> = runs.iter().filter(|r| [ott_platform::i18n::msg::widgets_player_info(), ott_platform::i18n::msg::widgets_player_chapters()].contains(&r.text.as_str())).collect();
     assert_eq!(labels.len(), 2, "{runs:?}");
     for (run, rect) in labels.iter().zip(&hit) {
         let centre = match run.align { 1 => run.at.x, _ => run.at.x + m.width_str(&run.text, run.size, run.bold) * 0.5 };
@@ -366,12 +366,12 @@ fn the_bottom_tabs_stand_one_sm_apart_and_are_drawn_where_they_are_hit() {
     assert_eq!(tab_hit_rect(0, false, &m), Some(hit[0]));
     assert_eq!(tab_hit_rect(1, false, &m), None);
     assert_eq!(tab_hit_rect(-1, true, &m), None);
-    let one = plx_ui::draw_census::capture_runs(|| {
+    let one = ott_ui::draw_census::capture_runs(|| {
         draw_tabs(&hud_env(), Painter::recording(), false, true, |_| (false, false), &m);
     });
-    assert_eq!(one.iter().filter(|r| r.text == plx_platform::i18n::msg::widgets_player_chapters()).count(), 0);
+    assert_eq!(one.iter().filter(|r| r.text == ott_platform::i18n::msg::widgets_player_chapters()).count(), 0);
     // chrome off draws (and measures) nothing
-    let none = plx_ui::draw_census::capture_runs(|| {
+    let none = ott_ui::draw_census::capture_runs(|| {
         draw_tabs(&hud_env(), Painter::recording(), true, false, |_| (false, false), &m);
     });
     assert!(none.is_empty());
@@ -391,7 +391,7 @@ fn the_disc_row_is_right_anchored_and_spans_ctrl_row_w() {
     for i in (BTN_SUBTITLES + 1)..BTN_N {
         assert_eq!(
             btn_x(i) - (btn_x(i - 1) + BTN_S),
-            plx_ui::widgets::CONTROL_GAP,
+            ott_ui::widgets::CONTROL_GAP,
             "gap before disc {i}"
         );
     }
@@ -419,7 +419,7 @@ fn gaps_and_the_row_ends_belong_to_no_disc() {
         "right of the row"
     );
     for i in (BTN_SUBTITLES + 1)..BTN_N {
-        let mid = btn_x(i) - plx_ui::widgets::CONTROL_GAP * 0.5;
+        let mid = btn_x(i) - ott_ui::widgets::CONTROL_GAP * 0.5;
         assert_eq!(
             icon_hit(ControlSlot::Discs(Controls::NONE), mid, cy),
             None,
@@ -609,7 +609,7 @@ fn assert_rect(r: Rect, x: f32, y: f32, w: f32, h: f32) {
 /// never coverage (the outline depends on it) and never hue (it tints image subtitles).
 #[test]
 fn the_subtitle_tones_are_a_strictly_darkening_opaque_grey_ladder_from_white() {
-    use plx_plex::plex::session::SubtitleTone;
+    use ott_plex::plex::session::SubtitleTone;
     assert_eq!(theme::SUBTITLE_INKS.len(), SubtitleTone::LADDER.len());
     assert_eq!(subtitle_ink_for(SubtitleTone::White), [1.0, 1.0, 1.0, 1.0]);
     let mut prev = f32::MAX;
@@ -766,7 +766,7 @@ fn image_sub_lift_spans_only_the_rects_that_overhang() {
 
 // ---- who owns the "the pipeline is working" signal -----------------------------------------
 
-use plx_media::player::PlaybackState as S;
+use ott_media::player::PlaybackState as S;
 
 /// Every state the enum has, so a state added later cannot quietly escape the table below.
 const ALL_STATES: [S; 8] = [
@@ -789,7 +789,7 @@ const ALL_STATES: [S; 8] = [
 /// the coverage claim can't be satisfied by quietly narrowing it.
 #[test]
 fn exactly_one_surface_owns_the_busy_signal() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for st in ALL_STATES {
         for seen in [false, true] {
             let b = busy_surface(&ps, st, seen);
@@ -812,7 +812,7 @@ fn exactly_one_surface_owns_the_busy_signal() {
 /// live picture is the transport's alone.
 #[test]
 fn a_seek_over_a_live_picture_belongs_to_the_transport() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     assert_eq!(busy_surface(&ps, S::Seeking, true), Busy::Transport);
     assert!(!matches!(busy_surface(&ps, S::Seeking, true), Busy::Readout(..)));
 }
@@ -823,7 +823,7 @@ fn a_seek_over_a_live_picture_belongs_to_the_transport() {
 /// `seen_frame`, and without the assertion someone will "simplify" it back.
 #[test]
 fn the_post_seek_buffering_tail_does_not_flash_the_centre_readout() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     assert_eq!(busy_surface(&ps, S::Buffering, true), Busy::Transport);
     assert_eq!(
         busy_surface(&ps, S::Resolving, true),
@@ -838,7 +838,7 @@ fn the_post_seek_buffering_tail_does_not_flash_the_centre_readout() {
 /// Preparing/Connecting and a seek stay as they were.
 #[test]
 fn an_audio_pick_rebuild_reads_switching_audio_and_nothing_else_does() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     assert_eq!(
         busy_surface_with(&ps, S::Buffering, false, true),
         Busy::Readout(StatusKind::Working, c"Switching audio\u{2026}")
@@ -860,13 +860,13 @@ fn an_audio_pick_rebuild_reads_switching_audio_and_nothing_else_does() {
 /// "playing").
 #[test]
 fn a_paused_idle_session_with_no_picture_draws_the_paused_transport_not_a_busy_surface() {
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let was = plx_media::player::swap_state_for_test(S::Paused);
-    let st = plx_media::player::state(&ps);
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let was = ott_media::player::swap_state_for_test(S::Paused);
+    let st = ott_media::player::state(&ps);
     let busy = busy_surface_with(&ps, st, false, false);
-    let playing = plx_media::player::is_playing(&ps);
-    plx_media::player::restore_state_for_test(was);
+    let playing = ott_media::player::is_playing(&ps);
+    ott_media::player::restore_state_for_test(was);
     assert_eq!(st, S::Paused);
     assert_eq!(busy, Busy::None);
     assert!(!playing, "the transport shows its paused glyph");
@@ -876,7 +876,7 @@ fn a_paused_idle_session_with_no_picture_draws_the_paused_transport_not_a_busy_s
 /// kind↔caption pairing the enum carries (both are chosen once, by this function).
 #[test]
 fn a_cold_start_and_a_reload_both_own_the_whole_panel() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     assert_eq!(
         busy_surface(&ps, S::Resolving, false),
         Busy::Readout(StatusKind::Working, c"Preparing\u{2026}")
@@ -901,7 +901,7 @@ fn a_cold_start_and_a_reload_both_own_the_whole_panel() {
 /// treatment.
 #[test]
 fn a_dead_producer_reads_out_whether_or_not_a_picture_was_up() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for seen in [false, true] {
         assert_eq!(
             busy_surface(&ps, S::Error, seen),
@@ -910,9 +910,9 @@ fn a_dead_producer_reads_out_whether_or_not_a_picture_was_up() {
     }
 }
 
-fn readout_of(e: &plx_media::player::ErrorShape) -> FailureReadout {
-    let cx = plx_media::player::FailureContext { forced: true, can_retry: true, repair_idle: true };
-    FailureReadout::of(e, plx_media::player::failure_actions(e.kind, cx), "0.7.0 · webOS 4.5 · code".into())
+fn readout_of(e: &ott_media::player::ErrorShape) -> FailureReadout {
+    let cx = ott_media::player::FailureContext { forced: true, can_retry: true, repair_idle: true };
+    FailureReadout::of(e, ott_media::player::failure_actions(e.kind, cx), "0.7.0 · webOS 4.5 · code".into())
 }
 
 /// **Say it once.** Under Force the reason IS the route's verdict (what happened and why), no
@@ -920,16 +920,16 @@ fn readout_of(e: &plx_media::player::ErrorShape) -> FailureReadout {
 /// support facts are the dim footer — which the draw really paints, below the row.
 #[test]
 fn the_forced_readout_says_what_and_why_once_and_draws_the_diagnostics_as_the_footer() {
-    use plx_media::player::FailureAction as A;
-    let verdict = plx_media::route::PlayVerdict::Forced(plx_media::route::ForcedFailure::Video).text().into_owned();
-    let e = plx_media::player::failtest_policy_shape_for_test(&verdict);
+    use ott_media::player::FailureAction as A;
+    let verdict = ott_media::route::PlayVerdict::Forced(ott_media::route::ForcedFailure::Video).text().into_owned();
+    let e = ott_media::player::failtest_policy_shape_for_test(&verdict);
     let r = readout_of(&e);
     assert_eq!(r.reason(), verdict.as_str());
     assert_eq!(r.note(), None, "the verdict already names the cause");
     assert_eq!(r.actions(), &[A::PlayAutomatically, A::Back]);
     assert_eq!(r.footer(), "0.7.0 · webOS 4.5 · code");
-    let log = plx_ui::draw_census::capture(|| {
-        r.draw(plx_ui::Painter::recording(), 0, &plx_ui::fixture::FixtureMeasure);
+    let log = ott_ui::draw_census::capture(|| {
+        r.draw(ott_ui::Painter::recording(), 0, &ott_ui::fixture::FixtureMeasure);
     });
     let texts: Vec<Rect> = log.iter().filter(|(tag, _)| *tag == 100).map(|(_, r)| *r).collect();
     assert!(texts.iter().any(|t| (t.y - FOOTER_TOP).abs() < theme::size::CAPTION as f32 * 2.0),
@@ -940,9 +940,9 @@ fn the_forced_readout_says_what_and_why_once_and_draws_the_diagnostics_as_the_fo
 /// footer never meets the row.
 #[test]
 fn the_diagnostics_footer_sits_below_the_row_inside_the_safe_bottom_band() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    let verdict = plx_media::route::PlayVerdict::Forced(plx_media::route::ForcedFailure::Video).text().into_owned();
-    let e = plx_media::player::failtest_policy_shape_for_test(&verdict);
+    use ott_base::fontcov::advances::ShippedMeasure;
+    let verdict = ott_media::route::PlayVerdict::Forced(ott_media::route::ForcedFailure::Video).text().into_owned();
+    let e = ott_media::player::failtest_policy_shape_for_test(&verdict);
     let r = readout_of(&e);
     let row_bottom = r.frames(&ShippedMeasure).iter().flatten().map(|f| f.y + f.h).fold(0.0, f32::max);
     assert!(row_bottom > 0.0, "the row was laid out");
@@ -958,26 +958,26 @@ fn the_diagnostics_footer_sits_below_the_row_inside_the_safe_bottom_band() {
 /// draw, measured with the device's advances, stays inside the read-out's width.
 #[test]
 fn every_failure_row_fits_the_screen_in_every_language() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_ui::fit::HEADROOM;
-    use plx_platform::i18n::{language_on_this_thread_for_test};
-    use plx_media::player::FailureAction as A;
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_ui::fit::HEADROOM;
+    use ott_platform::i18n::{language_on_this_thread_for_test};
+    use ott_media::player::FailureAction as A;
     let rows: [&[A]; 3] = [
         &[A::PlayAutomatically, A::TryAgain, A::Back],
         &[A::TryAgain, A::ChangeQuality, A::Back],
         &[A::Repair, A::Back],
     ];
     let mut out = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         for row in rows {
             let labels: Vec<&'static std::ffi::CStr> = row.iter().map(|a| failure_action_label(*a)).collect();
-            let o = StatusOverlay::new(Rect::FULL, c"", StatusKind::Failed).page(plx_ui::icons::Icon::Alert).reason(c"x").row(&labels);
+            let o = StatusOverlay::new(Rect::FULL, c"", StatusKind::Failed).page(ott_ui::icons::Icon::Alert).reason(c"x").row(&labels);
             let frames = o.row_frames_measured(&ShippedMeasure);
             let lo = frames.iter().flatten().map(|f| f.x).fold(f32::MAX, f32::min);
             let hi = frames.iter().flatten().map(|f| f.x + f.w).fold(0.0, f32::max);
-            let limit = SCR_W - 2.0 * plx_ui::consts::MARGIN_X;
-            if (hi - lo) > limit * HEADROOM || lo < plx_ui::consts::MARGIN_X {
+            let limit = SCR_W - 2.0 * ott_ui::consts::MARGIN_X;
+            if (hi - lo) > limit * HEADROOM || lo < ott_ui::consts::MARGIN_X {
                 out.push(format!("{}: {row:?} spans {:.0}px of {limit:.0}", language.tag(), hi - lo));
             }
         }
@@ -990,16 +990,16 @@ fn every_failure_row_fits_the_screen_in_every_language() {
 /// that in every shipped language, or the pointer to the fix is the part an ellipsis eats.
 #[test]
 fn the_jail_help_note_fits_the_note_slot_in_every_language() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_ui::fit::HEADROOM;
-    use plx_ui::text_view::TextView;
-    use plx_platform::i18n::{language_on_this_thread_for_test, msg};
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_ui::fit::HEADROOM;
+    use ott_ui::text_view::TextView;
+    use ott_platform::i18n::{language_on_this_thread_for_test, msg};
     let mut out = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         let help = msg::widgets_reason_jail_help();
         let fits = !TextView::new(help, theme::size::CAPTION, theme::TEXT_TERTIARY)
-            .h(plx_ui::label::HAlign::Center)
+            .h(ott_ui::label::HAlign::Center)
             .max_lines(2)
             .with_measure(&ShippedMeasure)
             .truncates(StatusOverlay::REASON_W * HEADROOM);
@@ -1013,11 +1013,11 @@ fn the_jail_help_note_fits_the_note_slot_in_every_language() {
 /// Every Force verdict fits the read-out's two-line reason slot, in every shipped language.
 #[test]
 fn every_forced_verdict_fits_the_reason_slot_in_every_language() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_ui::fit::HEADROOM;
-    use plx_platform::i18n::{language_on_this_thread_for_test, msg};
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_ui::fit::HEADROOM;
+    use ott_platform::i18n::{language_on_this_thread_for_test, msg};
     let mut out = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
+    for language in ott_platform::i18n::SHIPPED {
         let _guard = language_on_this_thread_for_test(language);
         for s in [msg::widgets_verdict_forced_no_original(), msg::widgets_verdict_forced_container(),
             msg::widgets_verdict_forced_video(), msg::widgets_verdict_forced_audio(),
@@ -1043,7 +1043,7 @@ fn every_forced_verdict_fits_the_reason_slot_in_every_language() {
 /// the transport is what the user reads the instant the first frame lands.
 #[test]
 fn playback_failure_notice_keeps_transport_and_navigation_available() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for seen in [false, true] {
         assert!(
             !readout_owns_frame(busy_surface(&ps, S::Error, seen)),
@@ -1256,7 +1256,7 @@ fn a_six_line_cue_wraps_to_six_lines() {
 /// It must stay two lines, drawn at the full Extra large size.
 #[test]
 fn a_two_line_cue_at_extra_large_stays_two_lines_at_full_size() {
-    let xl = size_scale(plx_plex::plex::session::SubtitleSize::ExtraLarge);
+    let xl = size_scale(ott_plex::plex::session::SubtitleSize::ExtraLarge);
     let cue = "I don't know why you came here tonight,\nbut you had better leave right now.";
     let lines = caption_wrap(cue, xl, &FM);
     assert_eq!(lines, ["I don't know why you came here tonight,", "but you had better leave right now."]);
@@ -1268,7 +1268,7 @@ fn a_two_line_cue_at_extra_large_stays_two_lines_at_full_size() {
 /// official client's largest caption reads about that size on the TV).
 #[test]
 fn a_two_line_cue_at_huge_stays_two_lines_at_full_size() {
-    let huge = size_scale(plx_plex::plex::session::SubtitleSize::Huge);
+    let huge = size_scale(ott_plex::plex::session::SubtitleSize::Huge);
     let cue = "I don't know why you came here tonight,\nbut you had better leave right now.";
     let lines = caption_wrap(cue, huge, &FM);
     assert_eq!(lines, ["I don't know why you came here tonight,", "but you had better leave right now."]);
@@ -1280,7 +1280,7 @@ fn a_two_line_cue_at_huge_stays_two_lines_at_full_size() {
 /// of the screen**; only a single word wider than the width keeps a line of its own.
 #[test]
 fn caption_lines_stay_inside_the_wrap_width() {
-    use plx_plex::plex::session::SubtitleSize;
+    use ott_plex::plex::session::SubtitleSize;
     let widths: Vec<f32> = SubtitleSize::LADDER.iter().map(|&s| wrap_width(size_scale(s))).collect();
     assert_eq!(widths, [760.0 * 0.78, 760.0, 950.0, 1140.0, 1368.0]);
     assert!(widths.iter().all(|&w| w <= 1440.0), "{widths:?}");
@@ -1296,10 +1296,10 @@ fn caption_lines_stay_inside_the_wrap_width() {
 /// port and the code it replaces cannot drift: 3 positions x 5 sizes x HUD up/down, 1-3 lines.
 #[test]
 fn text_style_baseline_ties_to_caption_geometry_and_layout() {
-    use plx_media::player::text_style::{today_baseline, today_layout};
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
-    assert_eq!(CAPTION_FLOOR_Y, SCR_H - plx_ui::consts::MARGIN_Y, "media hard-codes the screen margin");
-    assert_eq!((plx_media::player::text_style::SCR_W, plx_media::player::text_style::SCR_H), (SCR_W, SCR_H));
+    use ott_media::player::text_style::{today_baseline, today_layout};
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    assert_eq!(CAPTION_FLOOR_Y, SCR_H - ott_ui::consts::MARGIN_Y, "media hard-codes the screen margin");
+    assert_eq!((ott_media::player::text_style::SCR_W, ott_media::player::text_style::SCR_H), (SCR_W, SCR_H));
     for band in [HudBand::CLASSIC, HudBand::from_controls_top(700.0)] {
         let mut n = 0;
         for position in SubtitlePosition::LADDER {
@@ -1326,7 +1326,7 @@ fn text_style_baseline_ties_to_caption_geometry_and_layout() {
 /// all.
 #[test]
 fn a_non_classic_band_moves_the_lifted_caption_by_its_difference() {
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
     let band = HudBand::from_controls_top(700.0);
     let shift = HudBand::CLASSIC.controls_top_y - band.controls_top_y;
     assert_eq!(shift, 92.0);
@@ -1368,7 +1368,7 @@ fn image_sub_lift_follows_the_band() {
 /// `caption_geometry_for` and `hud_lift`; one px higher does not.
 #[test]
 fn min_controls_top_y_is_where_the_largest_block_just_fits() {
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
     let bound = min_controls_top_y();
     assert_eq!(bound, 646.0);
     assert!(bound <= HudBand::CLASSIC.controls_top_y, "classic's own row passes");
@@ -1481,7 +1481,7 @@ fn the_capsule_edge_is_fixed_and_a_taller_block_grows_away_from_it() {
 
 mod playback_navigation_tests {
     use super::*;
-    use plx_ui::icons::Icon;
+    use ott_ui::icons::Icon;
 
     #[test]
     fn episode_pair_uses_custom_gap_without_moving_existing_discs() {
@@ -1494,8 +1494,8 @@ mod playback_navigation_tests {
         let previous = pair.rect(BTN_PREVIOUS).unwrap();
         let next = pair.rect(BTN_NEXT).unwrap();
         let subtitles = pair.rect(BTN_SUBTITLES).unwrap();
-        assert_eq!(next.x - previous.x - previous.w, plx_ui::widgets::CONTROL_GAP);
-        assert_eq!(subtitles.x - next.x - next.w, 2.0 * plx_ui::widgets::CONTROL_GAP);
+        assert_eq!(next.x - previous.x - previous.w, ott_ui::widgets::CONTROL_GAP);
+        assert_eq!(subtitles.x - next.x - next.w, 2.0 * ott_ui::widgets::CONTROL_GAP);
         assert!(Controls::NONE.rect(BTN_PREVIOUS).is_none());
         assert!(Controls::NONE.rect(BTN_NEXT).is_none());
         assert_eq!(icon_hit(ControlSlot::Discs(pair), previous.cx(), previous.cy()), None);
@@ -1522,7 +1522,7 @@ mod playback_navigation_tests {
 
 #[test]
 fn image_sub_regions_follow_pillarbox_and_unclipped_fill_picture() {
-    use plx_media::player::video_geometry::Viewport;
+    use ott_media::player::video_geometry::Viewport;
     let cue = Rect::new(0.0, 0.0, 1920.0, 1080.0);
     let fit = subtitle_picture_rect(cue, (1920, 1080), Viewport { x: 240, y: 0, width: 1440, height: 1080 });
     assert_eq!((fit.x, fit.y, fit.w, fit.h), (240.0, 0.0, 1440.0, 1080.0));
@@ -1532,8 +1532,8 @@ fn image_sub_regions_follow_pillarbox_and_unclipped_fill_picture() {
 
 #[test]
 fn image_sub_actual_draw_reprojects_the_cached_cue_without_reloading_pixels() {
-    use plx_media::player::video_geometry::Viewport;
-    fn no_reload(_: i64) -> Option<(i32, i32, Vec<plx_media::player::SubRect>)> {
+    use ott_media::player::video_geometry::Viewport;
+    fn no_reload(_: i64) -> Option<(i32, i32, Vec<ott_media::player::SubRect>)> {
         panic!("picture placement must not reload an unchanged cue");
     }
     let mut cache = SubtitleBitmaps::new();
@@ -1548,7 +1548,7 @@ fn image_sub_actual_draw_reprojects_the_cached_cue_without_reloading_pixels() {
     for (picture, want) in [(full, (100.0, 100.0, 400.0, 100.0)),
         (zoomed, (-330.0, -120.0, 600.0, 150.0)), (full, (100.0, 100.0, 400.0, 100.0))] {
         model.video_presentation = picture;
-        let drawn = plx_ui::draw_census::capture_tex(|| plx_ui::record_walk(||
+        let drawn = ott_ui::draw_census::capture_tex(|| ott_ui::record_walk(||
             draw_subtitle_bitmap(&mut cache, false, HudBand::CLASSIC, &model)));
         assert_eq!(drawn.len(), 1);
         assert_eq!(drawn[0].0, 77);
@@ -1561,13 +1561,13 @@ fn image_sub_actual_draw_reprojects_the_cached_cue_without_reloading_pixels() {
 
 #[test]
 fn working_player_readout_is_only_the_shared_orbit_without_central_caption() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut phases = Vec::new();
-    for now in [0, 400, 800, plx_ui::widgets::Spinner::OTT_PERIOD_MS] {
+    for now in [0, 400, 800, ott_ui::widgets::Spinner::OTT_PERIOD_MS] {
         let mut dots = Vec::new();
-        let text = plx_ui::draw_census::capture_runs(|| {
-            dots = plx_ui::draw_census::capture(|| plx_ui::record_walk(||
-                draw_readout(&plx_media::route::PlaybackSession::IDLE,
+        let text = ott_ui::draw_census::capture_runs(|| {
+            dots = ott_ui::draw_census::capture(|| ott_ui::record_walk(||
+                draw_readout(&ott_media::route::PlaybackSession::IDLE,
                     Busy::Readout(StatusKind::Working, c"33 Channel name"), now, 0, &FM)));
         });
         assert!(text.is_empty(), "channel identity belongs to the footer, not the centre: {text:?}");

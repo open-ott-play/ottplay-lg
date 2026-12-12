@@ -2,7 +2,7 @@
 //! external verification and the final selection dispatch are held by the test.
 use super::*;
 use crate::app::ott_import::managed_candidate_for_test;
-use plx_plex::plex::{self, session::{Session, SourceRef}};
+use ott_plex::plex::{self, session::{Session, SourceRef}};
 
 const SERVER: &str = "managed-startup-fixture";
 
@@ -33,7 +33,7 @@ fn fixture(initial: Saved) -> (App, Box<Runtime>, Session, Sender<CandidateResul
             app.ott.as_ref().unwrap().tx.send(Job::Loaded(Ok((initial.clone(), [1; 16]))))
                 .unwrap_or_else(|_| panic!("fixture state receiver disappeared"));
         }
-        let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+        let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
         super::super::tick(&mut app, sample);
     }
     let mut runtime = app.ott.take().unwrap();
@@ -77,7 +77,7 @@ fn complete_load(runtime: &mut Runtime, result: Result<(), &'static str>) {
 
 #[test]
 fn managed_first_waits_for_real_control_load_before_minting_automatic_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(Saved::default());
     let before = runtime.remote.authority_generation();
@@ -99,7 +99,7 @@ fn managed_first_waits_for_real_control_load_before_minting_automatic_context() 
 
 #[test]
 fn control_first_dispatches_when_the_verified_candidate_arrives() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(Saved::default());
     complete_load(&mut runtime, Ok(()));
@@ -110,7 +110,7 @@ fn control_first_dispatches_when_the_verified_candidate_arrives() {
 
 #[test]
 fn failed_control_load_settles_without_granting_or_blocking_managed_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(Saved::default());
     deliver(&saved, sender);
@@ -128,7 +128,7 @@ fn failed_control_load_settles_without_granting_or_blocking_managed_authority() 
 
 #[test]
 fn later_control_authority_change_still_rejects_the_original_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(Saved::default());
     complete_load(&mut runtime, Ok(()));
@@ -144,7 +144,7 @@ fn later_control_authority_change_still_rejects_the_original_context() {
 
 #[test]
 fn explicit_intent_while_control_load_waits_cannot_be_rearmed_by_its_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(Saved::default());
     deliver(&saved, sender);
@@ -158,13 +158,13 @@ fn explicit_intent_while_control_load_waits_cannot_be_rearmed_by_its_completion(
 
 #[test]
 fn accepted_managed_completion_preserves_the_unmounted_initial_ott_root() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut owned_app = Box::new(crate::app::run::lifecycle_regression_tests::app());
     let app = owned_app.as_mut();
     app.running = true;
     let disk = Session { client_id: "managed-boot-install".into(), ..Default::default() };
-    app.bridge = bridge::Bridge::for_session_test(plx_session::auth::SessionInit::captured(disk.clone()));
+    app.bridge = bridge::Bridge::for_session_test(ott_session::auth::SessionInit::captured(disk.clone()));
     assert!(app.boot_initial.is_none(), "ordinary owner, not controlled record/replay boot");
     assert!(app.pages.top_arg().is_none());
     // Ordinary boot's root stays pending across the owner/adapter drain.
@@ -173,7 +173,7 @@ fn accepted_managed_completion_preserves_the_unmounted_initial_ott_root() {
     assert!(app.pages.top_or_mounting_arg() == Some(&AppArg::Ott));
 
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     runtime.clock_anchor = Some(sample);
     runtime.clock_sample = Some(sample);
     runtime.wall_clock_ms = sample.unix_ms();
@@ -210,10 +210,10 @@ fn accepted_managed_completion_preserves_the_unmounted_initial_ott_root() {
         navigation: runtime.navigation_epoch, expected_epoch: activation.expected_epoch,
         generation: runtime.generation, source: candidate, binding, server_id: SERVER.into(),
         context: "boot-context".into(), invocation: None, request: None, cancel, worker: None, staged: true });
-    bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::ActivateManaged(activation));
-    let parts = app.pages.parts(plx_machine::machine::Tick::default());
-    app.pages.drain(&mut app.bridge, &parts, 128, &mut plx_ui::dispatch::FrameReport::default(),
-        &mut plx_ui::dispatch::NoTap);
+    bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::ActivateManaged(activation));
+    let parts = app.pages.parts(ott_machine::machine::Tick::default());
+    app.pages.drain(&mut app.bridge, &parts, 128, &mut ott_ui::dispatch::FrameReport::default(),
+        &mut ott_ui::dispatch::NoTap);
     assert!(app.bridge.managed_active_current(17), "the real owner and adapter accepted publication");
     assert!(plex::id_of_machine(SERVER).is_some());
     assert!(app.pages.top_arg().is_none(), "the initial root is still pending");
@@ -240,7 +240,7 @@ fn accepted_managed_completion_preserves_the_unmounted_initial_ott_root() {
     app.ott = Some(Box::new(runtime));
     for step in 1..=24 {
         bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: step * 16, dt_us: 16_000 }, Vec::new());
+            ott_machine::machine::Tick { ms: step * 16, dt_us: 16_000 }, Vec::new());
     }
     assert!(app.route() == AppArg::Ott);
     assert!(app.pages.top_page().is_some(), "the real OTT screen mounted");
@@ -263,7 +263,7 @@ fn persisted_choice(choice: Option<&str>) -> Saved {
 
 #[test]
 fn persisted_non_plex_provider_without_profile_prevents_automatic_plex() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for choice in ["m3u", "vportal", "local", "offline", "xtream", "stalker"] {
         let _reset = RegistryReset::new();
         let initial = persisted_choice(Some(choice));
@@ -285,7 +285,7 @@ fn persisted_non_plex_provider_without_profile_prevents_automatic_plex() {
 
 #[test]
 fn absent_provider_and_explicit_plex_keep_initial_automatic_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for choice in [None, Some("plex")] {
         let _reset = RegistryReset::new();
         let initial = persisted_choice(choice);
@@ -304,7 +304,7 @@ fn absent_provider_and_explicit_plex_keep_initial_automatic_selection() {
 
 #[test]
 fn persisted_m3u_without_candidate_does_not_fall_back_to_plex_login() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let (mut app, mut runtime, saved, sender) = fixture(persisted_choice(Some("m3u")));
     assert!(!saved.can_go_local(), "fixture must exercise the login-fallback condition");
@@ -316,8 +316,8 @@ fn persisted_m3u_without_candidate_does_not_fall_back_to_plex_login() {
     assert!(runtime.managed.startup_settled);
     // Drain any real queued Session command through the existing held test rig.
     // Before the fix StartLogin is emitted here and advances its flow epoch.
-    app.pages.frame_with(&mut app.bridge, plx_machine::machine::Tick::default(),
-        Vec::new(), Vec::new(), &mut plx_ui::dispatch::NoTap, false);
+    app.pages.frame_with(&mut app.bridge, ott_machine::machine::Tick::default(),
+        Vec::new(), Vec::new(), &mut ott_ui::dispatch::NoTap, false);
     assert_eq!(app.bridge.auth_read().0.flow_epoch, epoch);
     assert_eq!(runtime.provider, ProviderKind::M3u);
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);

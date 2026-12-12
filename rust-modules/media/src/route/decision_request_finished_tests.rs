@@ -8,10 +8,10 @@ use super::test_support::{fresh_registry, unregistered_sid};
 fn empty_request_preserves_outgoing_finished_mark() {
     let mut ps = PlaybackSession::IDLE;
     let _guard = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     ps.finished = true;
     let ticket = play_request_ticket();
-    let accepted = request_play(&mut ps, &mut meta, plx_platform::devcaps::assumed_shared(),
+    let accepted = request_play(&mut ps, &mut meta, ott_platform::devcaps::assumed_shared(),
         unregistered_sid(), "", "", "h264", "aac", "Invalid", "", None);
     let finished = ps.finished;
     let published = ps.publication().finished;
@@ -27,11 +27,11 @@ fn empty_request_preserves_outgoing_finished_mark() {
 fn busy_request_preserves_outgoing_finished_mark() {
     let mut ps = PlaybackSession::IDLE;
     let _guard = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     ps.finished = true;
     force_applying_for_test(42);
     let ticket = play_request_ticket();
-    let accepted = request_play(&mut ps, &mut meta, plx_platform::devcaps::assumed_shared(),
+    let accepted = request_play(&mut ps, &mut meta, ott_platform::devcaps::assumed_shared(),
         unregistered_sid(), "replacement", "/library/parts/2/file.mkv", "h264", "aac", "Busy", "", None);
     let finished = ps.finished;
     let published = ps.publication().finished;
@@ -47,10 +47,10 @@ fn busy_request_preserves_outgoing_finished_mark() {
 fn admitted_request_clears_the_previous_finished_mark() {
     let mut ps = PlaybackSession::IDLE;
     let _guard = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     ps.finished = true;
     let ticket = play_request_ticket();
-    let accepted = request_play(&mut ps, &mut meta, plx_platform::devcaps::assumed_shared(),
+    let accepted = request_play(&mut ps, &mut meta, ott_platform::devcaps::assumed_shared(),
         unregistered_sid(), "replacement", "/library/parts/2/file.mkv", "h264", "aac", "Replacement", "", None);
     let finished = ps.finished;
     let published = ps.publication().finished;

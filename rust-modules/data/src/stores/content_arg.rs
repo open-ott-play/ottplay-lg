@@ -6,18 +6,18 @@
 /// An item's or person's identity travels with the navigation entry, never in a screen global.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContentArg {
-    Detail { sid: plx_plex::plex::ServerId, rk: String },
-    Person { sid: plx_plex::plex::ServerId, key: String, guid: String, name: String, thumb: String },
-    Filmography { sid: plx_plex::plex::ServerId, key: String },
-    Collection(plx_plex::plex::collections::CollectionRef),
+    Detail { sid: ott_plex::plex::ServerId, rk: String },
+    Person { sid: ott_plex::plex::ServerId, key: String, guid: String, name: String, thumb: String },
+    Filmography { sid: ott_plex::plex::ServerId, key: String },
+    Collection(ott_plex::plex::collections::CollectionRef),
     /// The catalog page of a title no server holds (plex.tv discover, `/library/metadata/<hex>`):
     /// the 12 bytes of the catalog id (`watchlist::decode_hex` / `encode_hex`). Appended last so the
     /// recorded tags of every earlier variant stand.
     Catalog { hex: [u8; 12] },
 }
 
-impl plx_machine::machine::LogicalState for ContentArg {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for ContentArg {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         match self {
             Self::Detail { sid, rk } => { c.u32(0).u32(u32::from(sid.raw())).str(rk); }
             Self::Person { sid, key, guid, name, thumb } => { c.u32(1).u32(u32::from(sid.raw())).str(key).str(guid).str(name).str(thumb); }

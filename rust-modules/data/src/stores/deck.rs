@@ -30,7 +30,7 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-use plx_plex::plex::{MediaContainer, Metadata, ServerId};
+use ott_plex::plex::{MediaContainer, Metadata, ServerId};
 
 use super::paging;
 use crate::pms::{clean, CwItem, HUB_FETCH_COUNT, MAX_SHELF_ITEMS};

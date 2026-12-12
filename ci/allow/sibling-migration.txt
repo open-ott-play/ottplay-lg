@@ -1,6 +1,6 @@
 # count: 0
 # The `sibling` gate's MIGRATION list (spec §2.1, §0 criterion 2): one entry per FILE that still
-# names a sibling screen (`crate::<b>` in the `plx_screens` crate, `crate::screens::<b>` before Split 13), matched by path alone, shrinking with each phase and
+# names a sibling screen (`crate::<b>` in the `ott_screens` crate, `crate::screens::<b>` before Split 13), matched by path alone, shrinking with each phase and
 # EMPTY when the criterion is met. `crate::registry` is the shared vocabulary and is
 # allowed by the gate itself, so it never appears here.
 #

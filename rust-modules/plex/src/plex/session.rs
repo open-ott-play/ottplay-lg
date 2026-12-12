@@ -119,7 +119,7 @@ impl Seat {
             Some(_) => {
                 static LOGGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
                 if !LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-                    plx_base::eventlog::log("session: a profile was published without an account stamp; unseated");
+                    ott_base::eventlog::log("session: a profile was published without an account stamp; unseated");
                 }
                 Seat::Unseated
             }
@@ -161,10 +161,10 @@ pub struct ProfilePublisher {
 }
 
 impl ProfilePublisher {
-    pub fn new(_mt: &plx_base::task::MainThread) -> Self {
+    pub fn new(_mt: &ott_base::task::MainThread) -> Self {
         Self { scoped: None, _main_thread: std::marker::PhantomData }
     }
-    pub fn scoped(_mt: &plx_base::task::MainThread) -> Self {
+    pub fn scoped(_mt: &ott_base::task::MainThread) -> Self {
         Self { scoped: Some(std::sync::Arc::new(CurrentProfile { user: None, generation: 0, stamp: String::new() })),
             _main_thread: std::marker::PhantomData }
     }
@@ -235,8 +235,8 @@ pub fn publish_profile_for_test(user: Option<UserRef>, generation: u32) {
 /// every test that does not care about a seat unseated.
 #[cfg(any(test, feature = "test-support"))]
 pub fn publish_seat_for_test(user: Option<UserRef>, generation: u32, stamp: String) {
-    plx_base::testlock::assert_held("profile publication fixture");
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    ott_base::testlock::assert_held("profile publication fixture");
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     ProfilePublisher::new(&mt).publish(user, generation, stamp);
 }
 /// The active profile (name + avatar), if any. Empty title = the owner with no Plex Home selection.
@@ -272,7 +272,7 @@ pub fn plex_tv_credential(snapshot_user: &UserRef) -> Option<String> {
         .then(|| stored.account_token.clone()).filter(|token| !token.is_empty())
 }
 
-/// Session file locations, best first — see [`plx_base::paths::session_candidates`] for why this is a
+/// Session file locations, best first — see [`ott_base::paths::session_candidates`] for why this is a
 /// SEARCH ORDER rather than the single constant it used to be. The short version: webOS picks one
 /// of two jail profiles by install prefix, and they disagree about which directories are writable,
 /// so the one hardcoded path was correct under Developer Mode and did not exist under a Homebrew
@@ -284,7 +284,7 @@ pub fn plex_tv_credential(snapshot_user: &UserRef) -> Option<String> {
 /// user out when the file lived there.
 #[cfg(not(any(test, feature = "test-support")))]
 fn auth_paths() -> Vec<std::path::PathBuf> {
-    plx_base::paths::session_candidates()
+    ott_base::paths::session_candidates()
 }
 
 /// The test build's [`auth_paths`]: the scratch file a test redirected to (see
@@ -299,7 +299,7 @@ fn auth_paths() -> Vec<std::path::PathBuf> {
 #[cfg(any(test, feature = "test-support"))]
 static TEST_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 
-/// **The fallback is a scratch file, NEVER [`plx_base::paths::session_candidates`].**
+/// **The fallback is a scratch file, NEVER [`ott_base::paths::session_candidates`].**
 ///
 /// That fall-through was the whole bug. Off a television the real search order ends at
 /// `paths::in_app_dir("auth.json")`, and for a test binary `in_app_dir` resolves through
@@ -334,8 +334,8 @@ static TEST_FILE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 #[cfg(any(test, feature = "test-support"))]
 fn fallback_file() -> std::path::PathBuf {
     static PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-    // Removed when the test process exits (`plx_base::testscratch`).
-    PATH.get_or_init(|| plx_base::testscratch::process_dir("session-fallback").join("auth.json"))
+    // Removed when the test process exits (`ott_base::testscratch`).
+    PATH.get_or_init(|| ott_base::testscratch::process_dir("session-fallback").join("auth.json"))
         .clone()
 }
 
@@ -351,7 +351,7 @@ pub fn fallback_file_for_test() -> std::path::PathBuf {
 /// A whole CANDIDATE LIST a test wants `auth_paths()` to answer, distinct from [`TEST_FILE`]'s
 /// single scratch path. [`TEST_FILE`] can only ever stand for the ONE file a fixture like
 /// [`TempSession`] owns; it cannot represent "several candidates, some unwritable, in a specific
-/// order" — exactly the shape [`plx_base::paths::session_candidates`] itself has, and exactly what
+/// order" — exactly the shape [`ott_base::paths::session_candidates`] itself has, and exactly what
 /// the runtime-dir fallback regression needs to exercise the real search-and-fall-through loops
 /// in [`save_legacy_fallback_locked`]/[`read_legacy_locked`] rather than a hand-rolled stand-in
 /// for them.
@@ -386,7 +386,7 @@ fn redirect_candidates_for_test(v: Option<Vec<std::path::PathBuf>>) {
 /// another's), which no in-memory fixture can see.
 ///
 /// The caller owes the same discipline `tests::TempSession` documents: hold
-/// [`plx_base::testlock::serial`] for the whole test, because this is a crate global and several
+/// [`ott_base::testlock::serial`] for the whole test, because this is a crate global and several
 /// modules reach `session::load` indirectly.
 ///
 /// **It takes [`IO`] to make the swap, and that is not tidiness.** [`update`] is a read-modify-write
@@ -399,7 +399,7 @@ fn redirect_candidates_for_test(v: Option<Vec<std::path::PathBuf>>) {
 /// the redirect, and the crate lock cannot see that pairing.)
 #[cfg(any(test, feature = "test-support"))]
 pub fn redirect_for_test(p: Option<std::path::PathBuf>) {
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     let _io = io();
     *TEST_FILE.lock().unwrap_or_else(|e| e.into_inner()) = p;
     // A test swapping the scratch file changes what `peek` answers just as surely as a write
@@ -430,7 +430,7 @@ pub fn redirect_snapshot_for_test() -> Option<std::path::PathBuf> {
 /// which is where that screen and its `TempSession` wrapper live since phase 5b), rather
 /// than forking the redirect a fourth time.
 ///
-/// **The caller must hold [`plx_base::testlock::serial`] for its whole body** — the redirected path is
+/// **The caller must hold [`ott_base::testlock::serial`] for its whole body** — the redirected path is
 /// a crate global that several modules reach indirectly, so two of these at once is one test
 /// reading the other's fixtures.
 #[cfg(any(test, feature = "test-support"))]
@@ -469,7 +469,7 @@ impl TempSession {
 
     /// Resource tests assert the actual read/write/clear candidate list before touching it.
     pub fn assert_only_target(&self) {
-        plx_base::testlock::assert_held("Session scratch resource target");
+        ott_base::testlock::assert_held("Session scratch resource target");
         assert_eq!(auth_paths(), vec![self.path()]);
     }
 
@@ -534,8 +534,8 @@ pub struct Session {
     /// Install-wide UI language, applied on the next process launch. Absent means System, and
     /// System is not written, so a session that never chose a language serializes exactly as it
     /// did before localization — committed replay initials and the owner digest included.
-    #[serde(default, skip_serializing_if = "plx_platform::i18n::Preference::is_system")]
-    pub language: plx_platform::i18n::Preference,
+    #[serde(default, skip_serializing_if = "ott_platform::i18n::Preference::is_system")]
+    pub language: ott_platform::i18n::Preference,
     /// Stable `X-Plex-Client-Identifier` — generated once, reused forever (plex.tv binds the pin
     /// and the authorized-device entry to it).
     #[serde(default)]
@@ -659,7 +659,7 @@ struct CanonicalSessionAuth {
 #[derive(Serialize, Deserialize)]
 struct CanonicalSessionPreferences {
     #[serde(default)]
-    language: plx_platform::i18n::Preference,
+    language: ott_platform::i18n::Preference,
     /// Every flattened preference key (playback and display settings, the A5 rows and the two memory-door
     /// lists), flattened ahead of `extensions` so a flattened struct takes its keys first and
     /// `extensions` still sees only unknown ones.
@@ -682,7 +682,7 @@ struct CanonicalSessionPreferences {
 impl Default for CanonicalSessionPreferences {
     fn default() -> Self {
         Self {
-            language: plx_platform::i18n::Preference::System,
+            language: ott_platform::i18n::Preference::System,
             prefs: Preferences { trailer_autoplay: true, ..Preferences::default() },
             extensions: BTreeMap::new(),
         }
@@ -697,7 +697,7 @@ impl Default for CanonicalSessionPreferences {
 #[allow(dead_code)] // Connected by the Stage B Session adapter.
 pub fn split_canonical(
     session: &Session,
-) -> Result<(plx_platform::storage::state::PublicPayload, String), ()> {
+) -> Result<(ott_platform::storage::state::PublicPayload, String), ()> {
     // `profiles` in a v1 extension is opaque, never an active credential cache. Refuse an
     // ambiguous v2 write; only the typed field is permitted to carry active credentials.
     if session.extensions.0.contains_key("profiles") { return Err(()); }
@@ -716,7 +716,7 @@ pub fn split_canonical(
     Ok((split_public(session)?, auth))
 }
 
-fn split_public(session: &Session) -> Result<plx_platform::storage::state::PublicPayload, ()> {
+fn split_public(session: &Session) -> Result<ott_platform::storage::state::PublicPayload, ()> {
     let mut preferences = serde_json::to_value(CanonicalSessionPreferences {
         language: session.language,
         prefs: session.prefs.clone(),
@@ -734,7 +734,7 @@ fn split_public(session: &Session) -> Result<plx_platform::storage::state::Publi
     }
     let pins = serde_json::to_value(&session.home_pins).map_err(|_| ())?;
     let recents = serde_json::to_value(&session.recent_searches).map_err(|_| ())?;
-    Ok(plx_platform::storage::state::PublicPayload {
+    Ok(ott_platform::storage::state::PublicPayload {
             preferences,
             client_id: (!session.client_id.is_empty()).then(|| session.client_id.clone()),
             // Profile/server bootstrap metadata is personal and only useful together with its
@@ -756,7 +756,7 @@ fn split_public(session: &Session) -> Result<plx_platform::storage::state::Publi
 /// session would turn corruption into an authenticated state.
 #[allow(dead_code)] // Connected by the Stage B Session adapter.
 pub fn join_canonical(
-    public: &plx_platform::storage::state::PublicPayload,
+    public: &ott_platform::storage::state::PublicPayload,
     protected: &str,
 ) -> Result<Session, ()> {
     let auth: CanonicalSessionAuth = serde_json::from_str(protected).map_err(|_| ())?;
@@ -793,7 +793,7 @@ pub fn join_canonical(
 }
 
 /// Public snapshot for a locked protected bundle. It deliberately contains no offline credentials.
-fn public_session(public: &plx_platform::storage::state::PublicPayload) -> Session {
+fn public_session(public: &ott_platform::storage::state::PublicPayload) -> Session {
     let preferences = serde_json::from_value::<CanonicalSessionPreferences>(
         public.preferences.clone(),
     )
@@ -841,7 +841,7 @@ fn protected_fields_equal(left: &Session, right: &Session) -> bool {
     matches!((protected_fields(left), protected_fields(right)), (Ok(left), Ok(right)) if left == right)
 }
 fn protected_matches(session: &Session, protected: &str) -> bool {
-    join_canonical(&plx_platform::storage::state::PublicPayload::default(), protected)
+    join_canonical(&ott_platform::storage::state::PublicPayload::default(), protected)
         .is_ok_and(|previous| protected_fields_equal(&previous, session))
 }
 
@@ -932,7 +932,7 @@ impl PlaybackQuality {
     /// Display text in the UI language with its regional digits; a log line names the rung by
     /// `{:?}` instead, so the log does not depend on the viewer's language.
     pub fn label(self) -> String {
-        use plx_platform::i18n::{current, msg};
+        use ott_platform::i18n::{current, msg};
         let (lines, kbps): (i64, i64) = match self {
             PlaybackQuality::Auto => return msg::settings_playback_auto().to_owned(),
             PlaybackQuality::Original => return msg::widgets_quality_original().to_owned(),
@@ -1328,7 +1328,7 @@ impl UnderPosters {
     }
 }
 
-/// **Which "Hold [OK] for options" hints this install has been taught** (`plx_ui::hold_hint`): one
+/// **Which "Hold [OK] for options" hints this install has been taught** (`ott_ui::hold_hint`): one
 /// flag per surface, `card` for any media card and `pill` for the Detail season tabs. Each is set
 /// once a read showing happened on that surface (or an item menu was opened, which sets both) and
 /// is never cleared, so the self-appearing hint stands once per INSTALL and survives relaunches.
@@ -1354,14 +1354,14 @@ impl HoldHintTaught {
 
 /// **The window the interface asks for at launch** (Settings > System > Interface resolution).
 ///
-/// The UI is authored at 1920x1080 and `plx_base::surface` fits that canvas into whatever drawable
+/// The UI is authored at 1920x1080 and `ott_base::surface` fits that canvas into whatever drawable
 /// webOS grants; a smaller one fills fewer pixels and the television's compositor upscales it.
 /// `Auto` is the native 1920x1080 canvas on EVERY set: a smaller window is always the owner's
 /// choice, because it trades text sharpness for smoother frames and only the owner can judge that trade
 /// on their own panel. Install-wide (not per profile) because the window is created once, before
 /// anyone is seated. Absence, and any spelling this build does not know, is `Auto`. The setting is
 /// offered, and the stored value honoured at boot, on webOS 1-3 only
-/// (`plx_platform::tv::device::offers_ui_resolution`); elsewhere the stored value is kept but unused.
+/// (`ott_platform::tv::device::offers_ui_resolution`); elsewhere the stored value is kept but unused.
 #[derive(Serialize, Deserialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiResolution {
     #[default]
@@ -1372,7 +1372,7 @@ pub enum UiResolution {
     #[serde(rename = "720p")]
     Hd720,
     /// Half the canvas in each direction: the one scale at which every texel maps to a whole
-    /// number of canvas pixels (see `plx_base::surface`).
+    /// number of canvas pixels (see `ott_base::surface`).
     #[serde(rename = "540p")]
     Sd540,
 }
@@ -1534,7 +1534,7 @@ pub struct ProfileCreds {
 }
 
 /// A Plex Home PIN as something a PIN can be checked against, never the PIN: PBKDF2-HMAC-SHA-256
-/// over a random 16-byte salt ([`plx_base::sha256`]).
+/// over a random 16-byte salt ([`ott_base::sha256`]).
 ///
 /// **What it does and does not protect.** A four-digit PIN has ten thousand values, so nothing
 /// stored can stop somebody who can read this file from grinding it — and that somebody already
@@ -1575,7 +1575,7 @@ impl PinVerifier {
     }
 
     fn with_salt(pin: &str, salt: &[u8]) -> PinVerifier {
-        let hash = plx_base::sha256::pbkdf2_hmac_sha256(pin.as_bytes(), salt, Self::ITERS);
+        let hash = ott_base::sha256::pbkdf2_hmac_sha256(pin.as_bytes(), salt, Self::ITERS);
         PinVerifier {
             salt: hex(salt),
             hash: hex(&hash),
@@ -1593,8 +1593,8 @@ impl PinVerifier {
         if salt.len() != 16 || hash.len() != 32 || self.iters == 0 || self.iters > Self::MAX_ITERS {
             return false;
         }
-        let got = plx_base::sha256::pbkdf2_hmac_sha256(pin.as_bytes(), &salt, self.iters);
-        plx_base::sha256::ct_eq(&got, &hash)
+        let got = ott_base::sha256::pbkdf2_hmac_sha256(pin.as_bytes(), &salt, self.iters);
+        ott_base::sha256::ct_eq(&got, &hash)
     }
 }
 
@@ -1899,7 +1899,7 @@ pub struct PlaintextConsent {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct ServerKeyPin {
     pub machine_id: String,
-    /// `sha256//<base64>`, the exact `CURLOPT_PINNEDPUBLICKEY` string (`plx_base::spki`).
+    /// `sha256//<base64>`, the exact `CURLOPT_PINNEDPUBLICKEY` string (`ott_base::spki`).
     pub pin: String,
     #[serde(flatten, default, skip_serializing_if = "OpaqueExtensions::is_empty")]
     pub extensions: OpaqueExtensions,
@@ -1942,22 +1942,22 @@ impl NativeAudioRefusal {
     /// lesson; a named refusal keeps that behaviour. The `Facet::Video` arm returns `None`: video
     /// rows never persist (D6(c): a video facet never proves), and this row has no video fields to
     /// hold one.
-    pub fn of_facet(facet: &plx_platform::devcaps::Facet, firmware: &str, build: &str, proofs: Option<u32>) -> Option<Self> {
+    pub fn of_facet(facet: &ott_platform::devcaps::Facet, firmware: &str, build: &str, proofs: Option<u32>) -> Option<Self> {
         match facet {
-            plx_platform::devcaps::Facet::Audio { codec, channels } => {
+            ott_platform::devcaps::Facet::Audio { codec, channels } => {
                 if *channels == 0 && proofs.is_some() {
                     return None;
                 }
                 Some(NativeAudioRefusal {
                     firmware: firmware.to_owned(),
-                    codec: plx_platform::devcaps::audio_codec_id(codec).into_owned(),
+                    codec: ott_platform::devcaps::audio_codec_id(codec).into_owned(),
                     channels: *channels,
                     build: build.to_owned(),
                     proofs,
                     extensions: Default::default(),
                 })
             }
-            plx_platform::devcaps::Facet::Video { .. } => None,
+            ott_platform::devcaps::Facet::Video { .. } => None,
         }
     }
 
@@ -1972,12 +1972,12 @@ impl NativeAudioRefusal {
         self.build == other.build && self.codec == other.codec && self.channels == other.channels
     }
 
-    fn to_devcaps(&self) -> plx_platform::devcaps::Refusal {
-        plx_platform::devcaps::Refusal { codec: self.codec.clone(), channels: self.channels, build: self.build.clone() }
+    fn to_devcaps(&self) -> ott_platform::devcaps::Refusal {
+        ott_platform::devcaps::Refusal { codec: self.codec.clone(), channels: self.channels, build: self.build.clone() }
     }
 }
 
-/// Is `pin` shaped like `plx_base::spki::pin_from_pem`'s answer: `sha256//` and the 44 base64
+/// Is `pin` shaped like `ott_base::spki::pin_from_pem`'s answer: `sha256//` and the 44 base64
 /// characters of a 32-byte digest. The file is hand-editable and the value goes to libcurl, so a
 /// string that is not one is treated as absent rather than handed on.
 fn is_key_pin(pin: &str) -> bool {
@@ -2926,11 +2926,11 @@ static IO: Mutex<()> = Mutex::new(());
 
 struct IoGuard {
     _lock: std::sync::MutexGuard<'static, ()>,
-    _block: plx_base::task::BlockingGuard,
+    _block: ott_base::task::BlockingGuard,
 }
 
 fn io() -> IoGuard {
-    let block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("session storage I/O") });
+    let block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("session storage I/O") });
     // Poison is stepped over: a panic in one writer must not turn every later save into a panic of
     // its own, which on this path would mean losing the credentials rather than a stale file.
     IoGuard { _lock: IO.lock().unwrap_or_else(|e| e.into_inner()), _block: block }
@@ -3038,7 +3038,7 @@ fn read_into_cache_locked(expected: Option<u64>) -> (std::sync::Arc<ReadState>, 
         read.get().unwrap_or(read_live_locked)()
     }));
     #[cfg(all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"), not(any(test, feature = "test-support"))))]
-    plx_base::eventlog::log("session: authority read reason=miss");
+    ott_base::eventlog::log("session: authority read reason=miss");
     if !replace_cache(cached_arm(state.clone()), expected, false) { return (state, false); }
     if let ReadState::Ready { session, .. } = &*state { publish_identities(session); }
     (state, true)
@@ -3083,7 +3083,7 @@ pub fn learn_server_key(machine_id: &str, pin: &str) -> bool {
     queue_update(move |cur| cur.with_server_key_pin(&machine_id, &pin))
 }
 
-/// Remember that this install has been taught the hold hints in `taught` (`plx_ui::hold_hint`),
+/// Remember that this install has been taught the hold hints in `taught` (`ott_ui::hold_hint`),
 /// off the caller's thread and best-effort: the frame thread calls it on the rising edge, the
 /// cached session says whether anything is new (nothing is queued when the stored flags already
 /// cover `taught`), and the queued edit re-checks under IO and writes only a change. Returns
@@ -3105,14 +3105,14 @@ pub fn learn_hold_hint_taught(taught: HoldHintTaught) -> bool {
 /// once. See [`record_refusal_proof`] for the counted kind. Returns whether a write was queued (a set
 /// that cannot learn and an unstorable facet return false); what the write changes is decided when it
 /// lands, against the record then current.
-pub fn record_named_refusal(facet: &plx_platform::devcaps::Facet) -> bool {
+pub fn record_named_refusal(facet: &ott_platform::devcaps::Facet) -> bool {
     record(facet, None)
 }
 
 /// **A conversion rescued a play and changed only the refused facet** (S2a's facet-clean proof):
 /// count one proof for `(this build, codec, channels)`; the row applies from
 /// [`LEARNED_REFUSAL_PROOFS`]. Returns whether a write was queued, as [`record_named_refusal`] does.
-pub fn record_refusal_proof(facet: &plx_platform::devcaps::Facet) -> bool {
+pub fn record_refusal_proof(facet: &ott_platform::devcaps::Facet) -> bool {
     record(facet, Some(1))
 }
 
@@ -3126,8 +3126,8 @@ pub fn record_refusal_proof(facet: &plx_platform::devcaps::Facet) -> bool {
 /// is the store's property for every preference, not this one's: a write that does not land
 /// (unwritable storage) leaves the record as it was, and the next play loads the combination, is
 /// refused once more, and the ladder converts it, one refused Load slower.
-fn record(facet: &plx_platform::devcaps::Facet, proofs: Option<u32>) -> bool {
-    let Some((firmware, build)) = plx_platform::devcaps::learning_firmware() else {
+fn record(facet: &ott_platform::devcaps::Facet, proofs: Option<u32>) -> bool {
+    let Some((firmware, build)) = ott_platform::devcaps::learning_firmware() else {
         return false;
     };
     let Some(row) = NativeAudioRefusal::of_facet(facet, &firmware, &build, proofs) else {
@@ -3136,7 +3136,7 @@ fn record(facet: &plx_platform::devcaps::Facet, proofs: Option<u32>) -> bool {
     queue_update(move |cur| {
         let merged = cur.with_native_audio_refusal(&row)?;
         let applies = merged.native_audio_refused().iter().any(|r| r.same_as(&row) && r.applies());
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "native audio: the pipeline refused {} with {} channels on firmware {firmware:?} ({}); remembered{}",
             row.codec,
             row.channels,
@@ -3152,17 +3152,17 @@ impl Session {
     /// The stored native-audio rows in force, as `devcaps` takes them (a counted row below the
     /// threshold is stored and not applied). PURE: the play-start edge reads it from `peek()` and
     /// passes it to `devcaps::start_caps`, the one place a stored row narrows a capability value.
-    pub fn applied_refusals(&self) -> Vec<plx_platform::devcaps::Refusal> {
+    pub fn applied_refusals(&self) -> Vec<ott_platform::devcaps::Refusal> {
         self.prefs.native_audio_refused.iter().filter(|r| r.applies()).map(NativeAudioRefusal::to_devcaps).collect()
     }
 }
 
 /// The UI may retain the receipt while showing its pending preference locally.
 pub fn queue_update_ticket(edit: impl FnOnce(&Session) -> Option<Session> + Send + 'static)
-    -> Result<plx_base::storage_worker::TypedTicket<bool>, plx_base::storage_worker::SubmitError> {
+    -> Result<ott_base::storage_worker::TypedTicket<bool>, ott_base::storage_worker::SubmitError> {
     let expected = peek();
     let tenure = REVOCATION_GENERATION.load(std::sync::atomic::Ordering::Acquire);
-    Ok(plx_base::storage_worker::submit_retained(move || {
+    Ok(ott_base::storage_worker::submit_retained(move || {
         update(|current| {
             if REVOCATION_GENERATION.load(std::sync::atomic::Ordering::Acquire) != tenure
                 || (!expected.client_id.is_empty() && (current.client_id != expected.client_id
@@ -3186,7 +3186,7 @@ pub fn queue_update_settled(
 ) {
     let expected = peek();
     let tenure = REVOCATION_GENERATION.load(std::sync::atomic::Ordering::Acquire);
-    drop(plx_base::storage_worker::submit_retained(move || {
+    drop(ott_base::storage_worker::submit_retained(move || {
         let (mut read, mut moot) = (false, false);
         let write = update_with_outcome(|current| {
             if REVOCATION_GENERATION.load(std::sync::atomic::Ordering::Acquire) != tenure
@@ -3333,9 +3333,9 @@ static VISIBLE_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::Ato
 
 #[cfg(any(test, feature = "test-support"))]
 pub fn install_transient_for_test(locked: bool) {
-    plx_base::testlock::assert_held("session read fixture");
+    ott_base::testlock::assert_held("session read fixture");
     let _io = io();
-    install_locked(std::sync::Arc::new(if locked { ReadState::Locked { kept: install_preferences::Retained { language: plx_platform::i18n::saved_preference(), ..Default::default() } } } else { ReadState::Blocked }));
+    install_locked(std::sync::Arc::new(if locked { ReadState::Locked { kept: install_preferences::Retained { language: ott_platform::i18n::saved_preference(), ..Default::default() } } } else { ReadState::Blocked }));
 }
 
 pub fn visible_generation() -> u64 {
@@ -3415,7 +3415,7 @@ pub fn project_server_keys(session: &Session, signed_out: bool) {
     for source in &session.sources {
         add(&source.machine_id, source.resolve_pin());
     }
-    plx_net::net::keypin::project(pins, &stored, signed_out);
+    ott_net::net::keypin::project(pins, &stored, signed_out);
 }
 
 /// The session a cache value tells us about, for [`project_server_keys`], and whether it is the end
@@ -3486,7 +3486,7 @@ mod cache_timing_tests {
     // serial fixture: a later test's time zero would otherwise wrap the keepalive arithmetic.
     struct ResetIdle;
     impl Drop for ResetIdle {
-        fn drop(&mut self) { plx_machine::idle::reset_for_test(); }
+        fn drop(&mut self) { ott_machine::idle::reset_for_test(); }
     }
 
     /// What a frame thread's landing step reads of the cache: whether the visible generation moved
@@ -3509,7 +3509,7 @@ mod cache_timing_tests {
     fn peek_never_reads_storage() {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static READS: AtomicUsize = AtomicUsize::new(0);
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("peek-never-reads");
         { let _io = io(); install_locked(std::sync::Arc::new(ReadState::Blocked)); }
         invalidate_for_test();
@@ -3519,7 +3519,7 @@ mod cache_timing_tests {
             ReadState::Missing
         })));
         for _ in 0..30 { assert!(peek().client_id.is_empty()); }
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         CACHE_READ_FOR_TEST.with(|slot| slot.set(None));
         assert_eq!(READS.load(Ordering::SeqCst), 0, "peek must not schedule a storage read");
     }
@@ -3532,7 +3532,7 @@ mod cache_timing_tests {
         // peek taking the read's `IO` would have had to wait for it.
         static READ_RETURNED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         READ_RETURNED.store(false, std::sync::atomic::Ordering::SeqCst);
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("slow-production-landing");
         let _idle = ResetIdle;
         { let _io = io(); install_locked(std::sync::Arc::new(ReadState::Blocked)); }
@@ -3550,8 +3550,8 @@ mod cache_timing_tests {
             READ_RETURNED.store(true, std::sync::atomic::Ordering::SeqCst);
             ReadState::Ready { session: std::sync::Arc::new(test_support::signed_in()), plaintext: false, retry_canonical: false }
         })));
-        plx_machine::idle::reset_for_test();
-        let ticket = plx_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
+        ott_machine::idle::reset_for_test();
+        let ticket = ott_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
         CACHE_READ_FOR_TEST.with(|slot| slot.set(None));
         entered.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
         for _ in 0..30 { assert!(peek().client_id.is_empty()); }
@@ -3561,10 +3561,10 @@ mod cache_timing_tests {
         );
         release.send(()).unwrap();
         assert_eq!(ticket.wait_blocking().unwrap(), CacheRefreshOutcome::Settled);
-        plx_base::storage_worker::drain_for_test();
-        assert!(!plx_machine::idle::should_present(0), "the worker only publishes data");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "the peeks raise no frame damage of their own");
-        let _frame = plx_base::task::FrameScope::enter();
+        ott_base::storage_worker::drain_for_test();
+        assert!(!ott_machine::idle::should_present(0), "the worker only publishes data");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "the peeks raise no frame damage of their own");
+        let _frame = ott_base::task::FrameScope::enter();
         assert!(frame_step.lands(), "the frame step observes the published session");
         assert_eq!(peek().client_id, "cid-1");
         assert!(!frame_step.lands(), "once");
@@ -3572,38 +3572,38 @@ mod cache_timing_tests {
 
     #[test]
     fn a_preference_edit_survives_a_full_worker_queue() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("full-edit-queue");
         save(&test_support::signed_in());
         let (release, held) = std::sync::mpsc::channel();
         let (started, entered) = std::sync::mpsc::channel();
-        let _block = plx_base::storage_worker::submit(move || {
+        let _block = ott_base::storage_worker::submit(move || {
             started.send(()).unwrap();
             let _ = held.recv();
         }).unwrap();
         entered.recv().unwrap();
-        for _ in 0..plx_base::storage_worker::CAPACITY {
-            let _ = plx_base::storage_worker::submit(|| ()).unwrap();
+        for _ in 0..ott_base::storage_worker::CAPACITY {
+            let _ = ott_base::storage_worker::submit(|| ()).unwrap();
         }
         let edit = queue_update_ticket(|s| Some(s.with_auto_sign_in(true)));
         release.send(()).unwrap();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(edit.unwrap().wait_blocking().unwrap(), "the edit must survive admission backpressure");
         assert!(peek().auto_sign_in());
     }
 
     #[test]
     fn registering_a_new_server_inside_a_frame_never_loads_storage() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("register-frame-no-load");
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         crate::plex::register_origin("frame-client", &crate::plex::Origin::http("127.0.0.1", 32400),
             "", None, crate::plex::ConnectionFacts::default());
     }
 
     #[test]
     fn reads_and_preference_updates_cannot_resurrect_a_revoked_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("revoked-read");
         save(&test_support::signed_in());
         revoke_cached_session(); // A non-durable clear leaves this old record on disk.
@@ -3616,7 +3616,7 @@ mod cache_timing_tests {
 
     #[test]
     fn an_edit_admitted_before_the_first_cache_read_reaches_the_valid_disk_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("unloaded-edit");
         save(&test_support::signed_in());
         invalidate_for_test();
@@ -3627,11 +3627,11 @@ mod cache_timing_tests {
 
     #[test]
     fn a_queued_refresh_cannot_overwrite_a_newer_write() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("cache-queued-write");
         let need = refresh_need().expect("an unloaded cache needs a read");
         let held = io();
-        let ticket = plx_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
+        let ticket = ott_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
         install_locked(std::sync::Arc::new(ReadState::Ready {
             session: std::sync::Arc::new(test_support::signed_in()), plaintext: false, retry_canonical: false,
         }));
@@ -3645,7 +3645,7 @@ mod cache_timing_tests {
     fn an_inflight_refresh_cannot_undo_local_revocation() {
         use std::sync::mpsc::{self, Receiver, Sender};
         static CHANNELS: Mutex<Option<(Sender<()>, Receiver<()>)>> = Mutex::new(None);
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("cache-revoked-inflight");
         let (entered_tx, entered_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
@@ -3657,7 +3657,7 @@ mod cache_timing_tests {
             ReadState::Ready { session: std::sync::Arc::new(test_support::signed_in()), plaintext: false, retry_canonical: false }
         })));
         let need = refresh_need().expect("an unloaded cache needs a read");
-        let ticket = plx_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
+        let ticket = ott_base::storage_worker::submit_retained(refresh_cache_job(need.generation));
         CACHE_READ_FOR_TEST.with(|read| read.set(None));
         entered_rx.recv_timeout(std::time::Duration::from_secs(5)).unwrap();
         revoke_cached_session();
@@ -3670,7 +3670,7 @@ mod cache_timing_tests {
 
     #[test]
     fn session_landings_invalidate_once_on_the_frame_thread_only_when_content_changes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("cache-visible-landing");
         let _idle = ResetIdle;
         {
@@ -3678,7 +3678,7 @@ mod cache_timing_tests {
             install_locked(std::sync::Arc::new(ReadState::Blocked));
         }
         let mut frame_step = FrameCursor::new();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         frame_step.lands();
         for (read, landed) in [
             ((|| ReadState::Blocked) as fn() -> ReadState, false),
@@ -3691,25 +3691,25 @@ mod cache_timing_tests {
                 session: std::sync::Arc::new(test_support::signed_in()), plaintext: true, retry_canonical: false,
             }) as fn() -> ReadState, false),
         ] {
-            plx_machine::idle::reset_for_test();
-            plx_machine::idle::note_present(10_000);
+            ott_machine::idle::reset_for_test();
+            ott_machine::idle::note_present(10_000);
             CACHE_READ_FOR_TEST.with(|slot| slot.set(Some(read)));
             let job = refresh_cache_job(CACHE_GENERATION.load(std::sync::atomic::Ordering::Relaxed));
             CACHE_READ_FOR_TEST.with(|slot| slot.set(None));
-            drop(plx_base::storage_worker::submit_retained(job));
-            plx_base::storage_worker::drain_for_test();
-            assert!(!plx_machine::idle::should_present(10_001), "workers cannot wake the UI");
-            assert_eq!(plx_machine::idle::take_local_damage(), 0);
-            let _frame = plx_base::task::FrameScope::enter();
+            drop(ott_base::storage_worker::submit_retained(job));
+            ott_base::storage_worker::drain_for_test();
+            assert!(!ott_machine::idle::should_present(10_001), "workers cannot wake the UI");
+            assert_eq!(ott_machine::idle::take_local_damage(), 0);
+            let _frame = ott_base::task::FrameScope::enter();
             assert_eq!(frame_step.lands(), landed);
             assert!(!frame_step.lands(), "one landing per change");
-            assert_eq!(plx_machine::idle::take_local_damage(), 0, "landing the cache raises no frame damage of its own");
+            assert_eq!(ott_machine::idle::take_local_damage(), 0, "landing the cache raises no frame damage of its own");
         }
     }
 
     #[test]
     fn refresh_need_reports_what_the_cache_lacks() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refresh-need");
         invalidate_for_test();
         let unloaded = refresh_need().expect("Unloaded needs a read");
@@ -3726,13 +3726,13 @@ mod cache_timing_tests {
 
     #[test]
     fn a_refresh_job_reports_how_it_ended() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refresh-outcomes");
         let run = |read: fn() -> ReadState, generation: u64| {
             CACHE_READ_FOR_TEST.with(|slot| slot.set(Some(read)));
             let job = refresh_cache_job(generation);
             CACHE_READ_FOR_TEST.with(|slot| slot.set(None));
-            plx_base::storage_worker::submit_retained(job).wait_blocking().unwrap()
+            ott_base::storage_worker::submit_retained(job).wait_blocking().unwrap()
         };
         invalidate_for_test();
         let g = refresh_need().unwrap().generation;
@@ -3804,7 +3804,7 @@ const SECURE_FORMAT: &str = "plxnative-secure-session";
 struct SecureEnvelope {
     format: String,
     version: u8,
-    sealed: plx_platform::tv::secure::Sealed,
+    sealed: ott_platform::tv::secure::Sealed,
 }
 
 enum ReadState {
@@ -3848,7 +3848,7 @@ fn read_locked(canonical: persistence::CanonicalRead) -> ReadState {
                     retry_canonical: false,
                 },
                 Err(error) => {
-                    plx_base::eventlog::log(&format!("session: canonical record is invalid: {error}"));
+                    ott_base::eventlog::log(&format!("session: canonical record is invalid: {error}"));
                     ReadState::Blocked
                 }
             }
@@ -3892,7 +3892,7 @@ fn read_storage_locked(erase_preferences: bool) -> ReadState {
     // cache refresh. A crash after reset admission must not resurrect canonical
     // or legacy credentials before their owner has completed erasure.
     if !erase_preferences
-        && !matches!(plx_platform::storage::private::erasure_pending(), Ok(false))
+        && !matches!(ott_platform::storage::private::erasure_pending(), Ok(false))
     {
         return ReadState::Blocked;
     }
@@ -3901,7 +3901,7 @@ fn read_storage_locked(erase_preferences: bool) -> ReadState {
             let legacy = read_legacy_locked();
             if erase_preferences { legacy } else { migrate_missing_fallback_locked(legacy) }
         }
-        persistence::CanonicalRead::Blocked(plx_platform::storage::StoreError::HelperUnavailable) => {
+        persistence::CanonicalRead::Blocked(ott_platform::storage::StoreError::HelperUnavailable) => {
             match read_legacy_filtered_locked(true) {
                 ReadState::Ready {
                     session, plaintext, ..
@@ -3931,7 +3931,7 @@ fn migrate_missing_fallback_locked(read: ReadState) -> ReadState {
                         session: session.clone(), plaintext: protection.is_none(), retry_canonical: false,
                     };
                 }
-                _ => plx_base::eventlog::log("session: fallback migration did not complete; retaining snapshot for retry"),
+                _ => ott_base::eventlog::log("session: fallback migration did not complete; retaining snapshot for retry"),
             }
         }
     }
@@ -3990,8 +3990,8 @@ fn read_legacy_filtered_locked(fallback_only: bool) -> ReadState {
         }
         if let Ok(envelope) = serde_json::from_slice::<SecureEnvelope>(&bytes) {
             if envelope.format == SECURE_FORMAT && envelope.version == 1 {
-                let Some(plain) = plx_platform::tv::secure::open(&envelope.sealed) else {
-                    plx_base::eventlog::log("session: secure file is present but its device key is unavailable");
+                let Some(plain) = ott_platform::tv::secure::open(&envelope.sealed) else {
+                    ott_base::eventlog::log("session: secure file is present but its device key is unavailable");
                     return ReadState::Locked { kept: install_preferences::load().unwrap_or_default() };
                 };
                 return serde_json::from_slice::<Session>(&plain)
@@ -4004,7 +4004,7 @@ fn read_legacy_filtered_locked(fallback_only: bool) -> ReadState {
             }
         }
         if identifies_secure_envelope(&bytes) {
-            plx_base::eventlog::log("session: unsupported or damaged secure envelope is locked");
+            ott_base::eventlog::log("session: unsupported or damaged secure envelope is locked");
             return ReadState::Locked { kept: install_preferences::load().unwrap_or_default() };
         }
         if let Ok(session) = serde_json::from_value::<Session>(value) {
@@ -4083,7 +4083,7 @@ pub fn install_account_clear_cleanup(sweep: fn() -> bool) {
     let _ = ACCOUNT_CLEAR_CLEANUP.set(sweep);
 }
 
-/// **Hand the scrubber this household's names**, so `plx_base::eventlog::log` can redact them without ever
+/// **Hand the scrubber this household's names**, so `ott_base::eventlog::log` can redact them without ever
 /// touching this module.
 ///
 /// The scrubber used to call [`peek`] per line, which took [`IO`] and read the file — a deadlock
@@ -4116,7 +4116,7 @@ fn publish_identities(s: &Session) {
         }
     }
     v.push(s.server.origin().host().to_string());
-    plx_base::eventlog::scrub::set_identities(v);
+    ott_base::eventlog::scrub::set_identities(v);
 }
 
 /// Load the persisted session, ensuring a stable `client_id` exists (generated + saved on first
@@ -4305,14 +4305,14 @@ pub fn update(edit: impl FnOnce(&Session) -> Option<Session>) -> bool {
 
 /// Blocking persistence seam; Language settings dispatches it on the storage worker.
 /// A next-launch promise requires the same confirmed durability as playback preferences.
-pub fn set_language(language: plx_platform::i18n::Preference) -> bool {
+pub fn set_language(language: ott_platform::i18n::Preference) -> bool {
     let saved = update_with_outcome(|current| {
         let mut next = current.clone();
         next.language = language;
         Some(next)
     }).is_some_and(|write| matches!(write.classify(),
         async_persistence::CompletionOutcome::Durable(_)));
-    if saved { plx_platform::i18n::set_saved_preference(language); }
+    if saved { ott_platform::i18n::set_saved_preference(language); }
     saved
 }
 
@@ -4519,14 +4519,14 @@ fn save_locked_with_authority(
         install_or_drop_after_write(s, legacy, authority, cache_generation);
         return async_persistence::LiveWrite::legacy(legacy);
     }
-    plx_platform::storage::wire::failure::clear();
+    ott_platform::storage::wire::failure::clear();
     CANDIDATE_ERRNOS.with(|slot| slot.set([None; 8]));
     // Fresh authentication normally replaces a blocked account, but cannot
     // overtake an incomplete all-local reset or republish its credentials.
-    if !matches!(plx_platform::storage::private::erasure_pending(), Ok(false)) {
-        plx_base::eventlog::log("session: write refused while local-data reset is incomplete");
+    if !matches!(ott_platform::storage::private::erasure_pending(), Ok(false)) {
+        ott_base::eventlog::log("session: write refused while local-data reset is incomplete");
         return async_persistence::LiveWrite::canonical(
-            persistence::CanonicalCommit::Failed(plx_platform::storage::StoreError::Conflict),
+            persistence::CanonicalCommit::Failed(ott_platform::storage::StoreError::Conflict),
             None,
         );
     }
@@ -4535,10 +4535,10 @@ fn save_locked_with_authority(
     // Uncertain helper replies already own their evidence in CanonicalCommit. Only the older
     // StoreError-only failure variants still need this immediate thread-local snapshot.
     let helper_failure = match &commit {
-        persistence::CanonicalCommit::Failed(plx_platform::storage::StoreError::HelperUnavailable
-            | plx_platform::storage::StoreError::HelperAuthentication | plx_platform::storage::StoreError::HelperProtocol) =>
-            Some(plx_platform::storage::wire::failure::last().unwrap_or_else(||
-                plx_platform::storage::wire::failure::HelperFailure::new(plx_platform::storage::wire::failure::Stage::Unknown, None))),
+        persistence::CanonicalCommit::Failed(ott_platform::storage::StoreError::HelperUnavailable
+            | ott_platform::storage::StoreError::HelperAuthentication | ott_platform::storage::StoreError::HelperProtocol) =>
+            Some(ott_platform::storage::wire::failure::last().unwrap_or_else(||
+                ott_platform::storage::wire::failure::HelperFailure::new(ott_platform::storage::wire::failure::Stage::Unknown, None))),
         _ => None,
     };
     let durable = matches!(commit, persistence::CanonicalCommit::Durable { .. });
@@ -4546,13 +4546,13 @@ fn save_locked_with_authority(
         match &commit {
             persistence::CanonicalCommit::Durable { .. } => unreachable!(),
             persistence::CanonicalCommit::Uncertain { stage, errno, helper } => {
-                plx_base::eventlog::log(&format!("session: canonical write is uncertain stage={stage:?} errno={errno} helper={helper:?}"));
+                ott_base::eventlog::log(&format!("session: canonical write is uncertain stage={stage:?} errno={errno} helper={helper:?}"));
             }
             persistence::CanonicalCommit::Failed(error) => {
-                plx_base::eventlog::log(&format!("session: canonical write failed: {error:?} helper={helper_failure:?}"));
+                ott_base::eventlog::log(&format!("session: canonical write failed: {error:?} helper={helper_failure:?}"));
             }
             persistence::CanonicalCommit::ProtectionFailed(failure) => {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "session: canonical protection failed: {:?}, commit_verified={}",
                     failure.failure, failure.db8_commit_verified
                 ));
@@ -4636,10 +4636,10 @@ fn save_legacy_fallback_locked(
     // Only our marked fallback envelopes may be resealed here. Unmarked legacy secure files
     // still refuse the entire fallback write, as before; the plaintext arm never downgrades either.
     if protected_before || protected_after || has_unmarked_secure_locked() {
-        plx_base::eventlog::log("session: preserving the existing protected record; refusing an unprotected downgrade");
+        ott_base::eventlog::log("session: preserving the existing protected record; refusing an unprotected downgrade");
         return None;
     }
-    if let Some(sealed) = plx_platform::tv::secure::seal(&serde_json::to_vec_pretty(s).ok()?) {
+    if let Some(sealed) = ott_platform::tv::secure::seal(&serde_json::to_vec_pretty(s).ok()?) {
         let envelope = SecureEnvelope {
             format: SECURE_FORMAT.to_string(),
             version: 1,
@@ -4654,7 +4654,7 @@ fn save_legacy_fallback_locked(
                 Ok(()) => {
                     retire_other_fallback_candidates_locked(&winner, true);
                     if !failures.is_empty() {
-                        plx_base::eventlog::log(
+                        ott_base::eventlog::log(
                             "session: protected write succeeded on a later candidate; earlier ones refused",
                         );
                         log_candidate_diagnostics("protected write refused before the later success", &failures);
@@ -4664,14 +4664,14 @@ fn save_legacy_fallback_locked(
                 Err(diagnostic) => failures.push(diagnostic),
             }
         }
-        plx_base::eventlog::log("session: key manager succeeded but the protected file could not be written");
+        ott_base::eventlog::log("session: key manager succeeded but the protected file could not be written");
         log_candidate_diagnostics("protected write refused", &failures);
         return None;
     }
     // Never turn an already protected session back into plaintext because a service was
     // temporarily unavailable during a save. Preserve the previous ciphertext instead.
     if has_secure_locked() {
-        plx_base::eventlog::log("session: preserving the existing secure file; refusing a plaintext downgrade");
+        ott_base::eventlog::log("session: preserving the existing secure file; refusing a plaintext downgrade");
         return None;
     }
     let Ok(json) = fallback_bytes(s) else {
@@ -4688,7 +4688,7 @@ fn save_legacy_fallback_locked(
             Ok(()) => {
                 retire_other_fallback_candidates_locked(&path, false);
                 if !failures.is_empty() {
-                    plx_base::eventlog::log(
+                    ott_base::eventlog::log(
                         "session: plaintext write succeeded on a later candidate; earlier ones refused",
                     );
                     log_candidate_diagnostics("plaintext write refused before the later success", &failures);
@@ -4698,7 +4698,7 @@ fn save_legacy_fallback_locked(
             Err(diagnostic) => failures.push(diagnostic),
         }
     }
-    plx_base::eventlog::log(
+    ott_base::eventlog::log(
         "session: could not persist to ANY candidate path — login will not survive a reboot",
     );
     log_candidate_diagnostics("plaintext write refused", &failures);
@@ -4723,7 +4723,7 @@ fn save_legacy_locked(s: &Session) -> Option<bool> {
     let Ok(json) = serde_json::to_vec_pretty(s) else {
         return None;
     };
-    if let Some(sealed) = plx_platform::tv::secure::seal(&json) {
+    if let Some(sealed) = ott_platform::tv::secure::seal(&json) {
         let envelope = SecureEnvelope {
             format: SECURE_FORMAT.to_string(),
             version: 1,
@@ -4757,7 +4757,7 @@ fn save_legacy_locked(s: &Session) -> Option<bool> {
 fn has_protected_authority() -> bool {
     match read_canonical_locked() {
         persistence::CanonicalRead::Locked { protection, .. } => protection.is_some_and(|outcome| {
-            !matches!(outcome.class, plx_platform::storage::wire::ProtectionClass::Db8AclOnly)
+            !matches!(outcome.class, ott_platform::storage::wire::ProtectionClass::Db8AclOnly)
         }),
         _ => false,
     }
@@ -4932,7 +4932,7 @@ fn log_candidate_diagnostics(context: &str, failures: &[CandidateDiagnostic]) {
             WriteFailure::RenameFailed(_) => "rename_failed",
         };
         let errno = d.failure.errno().map_or_else(|| "none".to_string(), |e| e.to_string());
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "session: {context} path={} {parent} cause={class} errno={errno}",
             d.path.display()
         ));
@@ -5088,7 +5088,7 @@ fn clear_cleanup_outcome(outcome: persistence::ClearCleanupOutcome) -> ClearOutc
     match outcome {
         persistence::ClearCleanupOutcome::Confirmed => ClearOutcome::Durable { legacy_swept: true },
         persistence::ClearCleanupOutcome::LegacyRetireFailed => {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "session: canonical clear is durable but a recognized legacy migration \
                  candidate could not be retired — it remains on disk and will be swept \
                  again on the next sign-out or bootstrap",
@@ -5096,7 +5096,7 @@ fn clear_cleanup_outcome(outcome: persistence::ClearCleanupOutcome) -> ClearOutc
             ClearOutcome::Durable { legacy_swept: false }
         }
         persistence::ClearCleanupOutcome::AuthorityNotConfirmed => {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "session: canonical clear reported durable but the immediate authority \
                  read-back did not confirm Cleared — the legacy sweep was skipped and the \
                  account token may still be readable from the canonical authority",
@@ -5211,7 +5211,7 @@ pub fn clear_for_erase(all_local: bool, retry: Option<Retained>) -> Erasure {
             // called here in that release).
             #[cfg(all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"), not(any(test, feature = "test-support"))))]
             if !ACCOUNT_CLEAR_CLEANUP.get().is_none_or(|sweep| sweep()) {
-                plx_base::eventlog::log(
+                ott_base::eventlog::log(
                     "session: canonical clear is durable but a telemetry/consent legacy \
                      candidate could not be retired — it remains on disk and will be swept \
                      again on the next sign-out",
@@ -5223,21 +5223,21 @@ pub fn clear_for_erase(all_local: bool, retry: Option<Retained>) -> Erasure {
             outcome
         }
         persistence::CanonicalCommit::Uncertain { stage, errno, helper } => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "session: canonical clear is uncertain stage={stage:?} errno={errno} helper={helper:?} — the \
                  account token may still be readable from the canonical authority"
             ));
             ClearOutcome::NotDurable
         }
         persistence::CanonicalCommit::Failed(error) => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "session: canonical clear failed: {error:?} — the account token may still be \
                  readable from the canonical authority"
             ));
             ClearOutcome::NotDurable
         }
         persistence::CanonicalCommit::ProtectionFailed(failure) => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "session: canonical clear protection failed: {:?}, commit_verified={} — the \
                  account token may still be readable from the canonical authority",
                 failure.failure, failure.db8_commit_verified
@@ -5256,7 +5256,7 @@ pub fn clear_for_erase(all_local: bool, retry: Option<Retained>) -> Erasure {
         if let Some(bytes) = read_owned_regular(&path) {
             if let Ok(envelope) = serde_json::from_slice::<SecureEnvelope>(&bytes) {
                 if envelope.format == SECURE_FORMAT && envelope.version == 1 {
-                    plx_platform::tv::secure::remove(&envelope.sealed.backend, &envelope.sealed.key);
+                    ott_platform::tv::secure::remove(&envelope.sealed.backend, &envelope.sealed.key);
                 }
             }
         }
@@ -5277,7 +5277,7 @@ pub fn clear_for_erase(all_local: bool, retry: Option<Retained>) -> Erasure {
         if !reset { preference_failures.push("stored language preference could not be reset".into()); }
         preference_failures.extend(install_preferences::erase());
         if reset && preference_failures.is_empty() {
-            retained.language = plx_platform::i18n::Preference::System;
+            retained.language = ott_platform::i18n::Preference::System;
             // The file backend's retained file is gone whole. Native ClearTenure keeps every other
             // public preference, and its Cleared state accepts the removal of `language` alone.
             if !native { retained.ui_resolution = UiResolution::Auto; }
@@ -5330,7 +5330,7 @@ fn persist_fallback_revocation_locked() -> bool {
             ]),
         }
     }
-    plx_base::eventlog::log("session: no durable fallback revocation marker; sign-out cannot survive a restart until cleanup succeeds");
+    ott_base::eventlog::log("session: no durable fallback revocation marker; sign-out cannot survive a restart until cleanup succeeds");
     false
 }
 
@@ -5347,7 +5347,7 @@ fn retire_marked_fallbacks_locked() -> bool {
         match std::fs::symlink_metadata(&path) {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
             Err(error) => {
-                plx_base::eventlog::log(&format!("session: fallback retirement stat failed path={} errno={}",
+                ott_base::eventlog::log(&format!("session: fallback retirement stat failed path={} errno={}",
                     path.display(), error.raw_os_error().unwrap_or(0)));
                 complete = false;
                 continue;
@@ -5359,7 +5359,7 @@ fn retire_marked_fallbacks_locked() -> bool {
             Some(bytes) if marked_fallback(&bytes) => complete &= retire_session_candidate(&path),
             Some(_) => {}
             None => {
-                plx_base::eventlog::log(&format!("session: fallback retirement could not read candidate path={}", path.display()));
+                ott_base::eventlog::log(&format!("session: fallback retirement could not read candidate path={}", path.display()));
                 complete = false;
             }
         }
@@ -5382,14 +5382,14 @@ fn retry_pending_revocation_removals_locked() -> bool {
             // Discard obsolete permission without touching the marker for a newer sign-out.
             true
         } else {
-            match plx_platform::storage::unlink(&marker) {
+            match ott_platform::storage::unlink(&marker) {
                 Ok(()) => sync_retired_candidate_parent(&marker),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => sync_retired_candidate_parent(&marker),
                 // The same rule as `retire_session_candidate`: absence proven behind a refusal.
-                Err(error) => match plx_platform::storage::prove_absent_after_refused_unlink(&marker, error) {
+                Err(error) => match ott_platform::storage::prove_absent_after_refused_unlink(&marker, error) {
                     Ok(()) => true,
                     Err(error) => {
-                        plx_base::eventlog::log(&format!("session: revocation retirement failed errno={}",
+                        ott_base::eventlog::log(&format!("session: revocation retirement failed errno={}",
                             error.raw_os_error().unwrap_or(0)));
                         false
                     }
@@ -5496,7 +5496,7 @@ fn sync_retired_candidate_parent(path: &std::path::Path) -> bool {
         let mut pending = PENDING_RETIREMENTS.lock().unwrap_or_else(|e| e.into_inner());
         if !pending.iter().any(|candidate| candidate == path) { pending.push(path.to_path_buf()); }
         drop(pending);
-        plx_base::eventlog::log(&format!("session: sign-out unlink sync failed path={} errno={}",
+        ott_base::eventlog::log(&format!("session: sign-out unlink sync failed path={} errno={}",
             path.display(), error.raw_os_error().unwrap_or(0)));
         return false;
     }
@@ -5514,20 +5514,20 @@ fn sync_retired_candidate_parent(path: &std::path::Path) -> bool {
 /// lookup, and a neutralize open (no O_CREAT) answering ENOENT is the same proof. Only a name
 /// that exists, or cannot be looked at, stays a failure for the caller to retry.
 fn retire_session_candidate(path: &std::path::Path) -> bool {
-    let unlink = match plx_platform::storage::unlink(path) {
+    let unlink = match ott_platform::storage::unlink(path) {
         Ok(()) => return sync_retired_candidate_parent(path),
         // May be the retry of our own unlink whose parent sync failed, so it syncs too.
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return sync_retired_candidate_parent(path),
         Err(error) => error,
     };
     // A refusal changed nothing on disk, so absence proven behind it has nothing to flush.
-    let Err(unlink) = plx_platform::storage::prove_absent_after_refused_unlink(path, unlink) else { return true };
+    let Err(unlink) = ott_platform::storage::prove_absent_after_refused_unlink(path, unlink) else { return true };
     match neutralize_session_candidate(path) {
         Ok(()) => true,
         // Opened without O_CREAT: the name vanished after the lookup above.
         Err(overwrite) if overwrite.kind() == std::io::ErrorKind::NotFound => true,
         Err(overwrite) => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "session: sign-out candidate retirement failed path={} unlink_errno={} neutralize_errno={}",
                 path.display(), unlink.raw_os_error().unwrap_or(0),
                 overwrite.raw_os_error().unwrap_or(0)
@@ -5903,7 +5903,7 @@ mod ui_resolution_tests {
         let (public, protected) = split_canonical(&Session::default()).unwrap();
         let mut public = serde_json::to_value(&public).unwrap();
         public["preferences"]["ui_resolution"] = serde_json::json!("1080p");
-        let public: plx_platform::storage::state::PublicPayload = serde_json::from_value(public).unwrap();
+        let public: ott_platform::storage::state::PublicPayload = serde_json::from_value(public).unwrap();
         assert_eq!(join_canonical(&public, &protected).unwrap().ui_resolution(), UiResolution::Auto);
     }
 
@@ -5911,10 +5911,10 @@ mod ui_resolution_tests {
     /// language, in the cached session `peek` serves and in the owned one a writer starts from.
     #[test]
     fn a_signed_out_read_carries_the_resolution_like_the_language() {
-        let kept = Retained { language: plx_platform::i18n::Preference::Be, ui_resolution: UiResolution::Sd540 };
+        let kept = Retained { language: ott_platform::i18n::Preference::Be, ui_resolution: UiResolution::Sd540 };
         for read in [ReadState::Cleared { kept }, ReadState::Locked { kept }] {
             for session in [session_from_read(&read), (*session_of(&read)).clone()] {
-                assert_eq!(session.language, plx_platform::i18n::Preference::Be);
+                assert_eq!(session.language, ott_platform::i18n::Preference::Be);
                 assert_eq!(session.ui_resolution(), UiResolution::Sd540);
                 assert!(session.account_token.is_empty());
             }
@@ -5928,23 +5928,23 @@ mod ui_resolution_tests {
     /// know (or the retired 1080p) costs the resolution and never the language, and Automatic is not written.
     #[test]
     fn the_retained_file_is_soft_about_the_resolution() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let dir = std::env::temp_dir().join(format!("plx-retained-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         redirect_candidates_for_test(Some(vec![dir.join("auth.json")]));
         let path = dir.join("auth.language.json");
         for (body, language, resolution) in [
-            (r#"{"version":1,"language":"be","ui_resolution":"8k"}"#, plx_platform::i18n::Preference::Be, UiResolution::Auto),
-            (r#"{"version":1,"language":"be","ui_resolution":"1080p"}"#, plx_platform::i18n::Preference::Be, UiResolution::Auto),
-            (r#"{"version":1,"language":"be"}"#, plx_platform::i18n::Preference::Be, UiResolution::Auto),
-            (r#"{"version":1,"language":"be","ui_resolution":"720p"}"#, plx_platform::i18n::Preference::Be, UiResolution::Hd720),
+            (r#"{"version":1,"language":"be","ui_resolution":"8k"}"#, ott_platform::i18n::Preference::Be, UiResolution::Auto),
+            (r#"{"version":1,"language":"be","ui_resolution":"1080p"}"#, ott_platform::i18n::Preference::Be, UiResolution::Auto),
+            (r#"{"version":1,"language":"be"}"#, ott_platform::i18n::Preference::Be, UiResolution::Auto),
+            (r#"{"version":1,"language":"be","ui_resolution":"720p"}"#, ott_platform::i18n::Preference::Be, UiResolution::Hd720),
         ] {
             std::fs::write(&path, body).unwrap();
             let loaded = install_preferences::load();
             assert_eq!(loaded, Some(Retained { language, ui_resolution: resolution }), "{body}");
         }
-        assert!(install_preferences::save(Retained { language: plx_platform::i18n::Preference::Be, ui_resolution: UiResolution::Auto }));
+        assert!(install_preferences::save(Retained { language: ott_platform::i18n::Preference::Be, ui_resolution: UiResolution::Auto }));
         assert!(!std::fs::read_to_string(&path).unwrap().contains("ui_resolution"), "Automatic is not written");
         redirect_candidates_for_test(None);
         let _ = std::fs::remove_dir_all(&dir);
@@ -6144,7 +6144,7 @@ mod server_key_pin_tests {
     use super::*;
 
     fn pin(seed: u8) -> String {
-        plx_base::spki::pin_from_spki_der(&[seed; 8])
+        ott_base::spki::pin_from_spki_der(&[seed; 8])
     }
 
     fn stored(machine: &str, pin: &str) -> Session {
@@ -6157,11 +6157,11 @@ mod server_key_pin_tests {
     /// cleared record and a local revocation end it.
     #[test]
     fn only_a_sign_out_ends_what_keypin_published_not_a_live_session_with_no_key() {
-        use plx_net::net::keypin;
-        let _serial = plx_base::testlock::serial();
+        use ott_net::net::keypin;
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("session-signed-in.invalid", 32400);
         let _scoped = keypin::Scoped::watch_machine("m-session-live", &key);
-        let language = plx_platform::i18n::Preference::En;
+        let language = ott_platform::i18n::Preference::En;
         let live = || Cached::Settled(std::sync::Arc::new(ReadState::Ready {
             session: std::sync::Arc::new(Session::default()), plaintext: false, retry_canonical: false,
         }));
@@ -6257,16 +6257,16 @@ mod server_key_pin_tests {
     /// helper_signout_forgets_the_learned_server_keys_and_the_next_account_inherits_none` does.)
     #[test]
     fn learning_writes_a_change_once_and_the_file_sign_out_forgets_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("server-key-learn");
         save(&test_support::signed_in());
         assert!(learn_server_key("m", &pin(1)), "a new pin is queued");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().server_key_pin("m"), Some(pin(1).as_str()));
         assert!(!learn_server_key("m", &pin(1)), "the same pin is not");
         assert!(!learn_server_key("", &pin(1)));
         assert!(learn_server_key("m", &pin(2)), "a different one replaces it");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().server_key_pin("m"), Some(pin(2).as_str()));
         assert_eq!(peek().account_token, "acct", "the credentials are untouched");
 
@@ -6281,7 +6281,7 @@ mod server_key_pin_tests {
     /// television's firmware, not of an account).
     #[test]
     fn native_audio_refusals_persist_as_an_install_fact_and_only_a_new_build_retires_them() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("native-audio-refusals");
         let refusal = |codec: &str, channels: u32| NativeAudioRefusal {
             firmware: "kisscurl-koli".into(),
@@ -6329,17 +6329,17 @@ mod server_key_pin_tests {
 
     // ---- S2a: a refusal is learned from a facet-clean proof, counted, and applied at the threshold ----
 
-    fn dts6() -> plx_platform::devcaps::Facet {
-        plx_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 }
+    fn dts6() -> ott_platform::devcaps::Facet {
+        ott_platform::devcaps::Facet::Audio { codec: "dca".into(), channels: 6 }
     }
 
-    fn opus6() -> plx_platform::devcaps::Facet {
-        plx_platform::devcaps::Facet::Audio { codec: "opus".into(), channels: 6 }
+    fn opus6() -> ott_platform::devcaps::Facet {
+        ott_platform::devcaps::Facet::Audio { codec: "opus".into(), channels: 6 }
     }
 
     /// This thread's set: names its firmware and build, so it can record a refusal.
-    fn firmware_build(build: &str) -> plx_platform::devcaps::CapsGuard {
-        plx_platform::devcaps::firmware_on_this_thread_for_test("fw", build, plx_platform::devcaps::Caps::assumed())
+    fn firmware_build(build: &str) -> ott_platform::devcaps::CapsGuard {
+        ott_platform::devcaps::firmware_on_this_thread_for_test("fw", build, ott_platform::devcaps::Caps::assumed())
     }
 
     fn row(codec: &str, channels: u32, build: &str, proofs: Option<u32>) -> NativeAudioRefusal {
@@ -6350,12 +6350,12 @@ mod server_key_pin_tests {
     /// the play start hands `devcaps::start_caps`) holds nothing.
     #[test]
     fn a_first_proof_is_stored_counted_once_and_not_applied() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refusal-proof-one");
         let _fw = firmware_build("B");
         save(&test_support::signed_in());
         assert!(record_refusal_proof(&dts6()), "the write is queued");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let rows = peek().native_audio_refused().to_vec();
         assert_eq!(rows, [row("dts", 6, "B", Some(1))], "dca is stored in the pipeline's spelling");
         assert!(!rows[0].applies());
@@ -6366,21 +6366,21 @@ mod server_key_pin_tests {
     /// and writes nothing.
     #[test]
     fn a_second_proof_persists_and_a_third_writes_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refusal-proof-two");
         let _fw = firmware_build("B");
         save(&test_support::signed_in());
         assert!(record_refusal_proof(&dts6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert!(!peek().applied_refusals().iter().any(|r| r.codec == "dts"), "one proof applies nothing");
         assert!(record_refusal_proof(&dts6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let rows = peek().native_audio_refused().to_vec();
         assert_eq!(rows, [row("dts", 6, "B", Some(LEARNED_REFUSAL_PROOFS))]);
         assert!(rows[0].applies());
         assert_eq!(peek().applied_refusals().len(), 1);
         assert!(record_refusal_proof(&dts6()), "queued again");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().native_audio_refused(), rows, "a third proof writes nothing");
         assert!(peek().with_native_audio_refusal(&row("dts", 6, "B", Some(1))).is_none(), "a third proof changes nothing");
     }
@@ -6389,33 +6389,33 @@ mod server_key_pin_tests {
     /// then named upgrades to a named one.
     #[test]
     fn a_named_refusal_applies_at_once_and_no_proof_downgrades_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refusal-named");
         let _fw = firmware_build("B");
         save(&test_support::signed_in());
         assert!(record_named_refusal(&opus6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let rows = peek().native_audio_refused().to_vec();
         assert_eq!(rows, [row("opus", 6, "B", None)]);
         assert!(rows[0].applies());
         assert!(record_refusal_proof(&opus6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().native_audio_refused(), rows, "a proof on a named row writes nothing");
         assert!(peek().with_native_audio_refusal(&row("opus", 6, "B", Some(1))).is_none(), "a proof never downgrades");
         // Separately: a counted row followed by the same combination named.
         assert!(record_refusal_proof(&dts6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().native_audio_refused()[1].proofs, Some(1));
         assert!(record_named_refusal(&dts6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let upgraded = peek().native_audio_refused().iter().find(|r| r.codec == "dts").cloned().expect("the dts row");
         assert_eq!(upgraded.proofs, None, "the count-1 row upgrades to a named row");
         assert!(upgraded.applies());
     }
 
     /// A set that announces Opus 5.1, so a recorded Opus refusal WOULD move `caps()` if anything wrote it.
-    fn opus_announcing_caps() -> plx_platform::devcaps::Caps {
-        plx_platform::devcaps::Caps { audio: "aac,ac3,eac3,opus".into(), ..plx_platform::devcaps::Caps::assumed() }
+    fn opus_announcing_caps() -> ott_platform::devcaps::Caps {
+        ott_platform::devcaps::Caps { audio: "aac,ac3,eac3,opus".into(), ..ott_platform::devcaps::Caps::assumed() }
     }
 
     /// `devcaps` is write-once (#1047): a recorded refusal lands in the install's record and moves
@@ -6423,36 +6423,36 @@ mod server_key_pin_tests {
     /// before the write, after it, and after the record is installed again on this thread.
     #[test]
     fn caps_is_one_arc_across_a_recorded_refusal() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refusal-one-arc");
-        let _fw = plx_platform::devcaps::firmware_on_this_thread_for_test("fw", "B", opus_announcing_caps());
+        let _fw = ott_platform::devcaps::firmware_on_this_thread_for_test("fw", "B", opus_announcing_caps());
         save(&test_support::signed_in());
-        let before = plx_platform::devcaps::caps();
+        let before = ott_platform::devcaps::caps();
         assert!(before.audio_supports("opus", 6), "sanity: the set announces Opus 5.1");
         assert!(record_named_refusal(&opus6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         save(&peek());
         assert_eq!(peek().native_audio_refused().len(), 1, "the row is stored");
-        let after = plx_platform::devcaps::caps();
+        let after = ott_platform::devcaps::caps();
         assert!(std::sync::Arc::ptr_eq(&before, &after), "the stored row moved caps(): opus ceiling {:?} -> {:?}", before.audio_channels.get("opus"), after.audio_channels.get("opus"));
     }
 
     /// A firmware update retires counted rows as it retires named ones: only the new build's remains.
     #[test]
     fn a_build_change_clears_counted_and_named_rows() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("refusal-build-change");
         save(&test_support::signed_in());
         {
             let _b = firmware_build("B");
             assert!(record_named_refusal(&opus6()));
             assert!(record_refusal_proof(&dts6()));
-            plx_base::storage_worker::drain_for_test();
+            ott_base::storage_worker::drain_for_test();
             assert_eq!(peek().native_audio_refused().len(), 2);
         }
         let _c = firmware_build("C");
         assert!(record_refusal_proof(&dts6()));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().native_audio_refused(), [row("dts", 6, "C", Some(1))], "B's named and counted rows went with the old decoder");
     }
 
@@ -6488,7 +6488,7 @@ mod server_key_pin_tests {
             row("dts", 6, "B", Some(LEARNED_REFUSAL_PROOFS)),
             row("flac", 6, "B", Some(1)),
         ];
-        let refusal = |codec: &str| plx_platform::devcaps::Refusal { codec: codec.into(), channels: 6, build: "B".into() };
+        let refusal = |codec: &str| ott_platform::devcaps::Refusal { codec: codec.into(), channels: 6, build: "B".into() };
         assert_eq!(session.applied_refusals(), [refusal("opus"), refusal("dts")]);
         assert!(Session::default().applied_refusals().is_empty());
     }
@@ -6497,7 +6497,7 @@ mod server_key_pin_tests {
     /// remove the whole codec. A named refusal keeps the unguarded behaviour.
     #[test]
     fn a_proof_of_unknown_width_is_not_stored() {
-        let unknown = plx_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 0 };
+        let unknown = ott_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 0 };
         assert_eq!(NativeAudioRefusal::of_facet(&unknown, "fw", "B", Some(1)), None);
         assert!(NativeAudioRefusal::of_facet(&unknown, "fw", "B", None).is_some());
     }
@@ -6506,27 +6506,27 @@ mod server_key_pin_tests {
     /// attempt's alone, so the next play retries the raster once.
     #[test]
     fn a_video_facet_is_never_stored() {
-        let video = plx_platform::devcaps::Facet::Video { codec: "h264".into(), width: 3840, height: 2160 };
+        let video = ott_platform::devcaps::Facet::Video { codec: "h264".into(), width: 3840, height: 2160 };
         assert_eq!(NativeAudioRefusal::of_facet(&video, "fw", "b", Some(1)), None);
         assert_eq!(NativeAudioRefusal::of_facet(&video, "fw", "b", None), None);
     }
 
-    /// `plx_ui::hold_hint` hands the application what an install was taught: the learn door queues a
+    /// `ott_ui::hold_hint` hands the application what an install was taught: the learn door queues a
     /// write only for news, never un-teaches, and writes through the same ticketed door every
     /// install-wide preference uses.
     #[test]
     fn learning_a_taught_hold_hint_writes_once_and_never_unlearns() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("hold-hint-learn");
         save(&test_support::signed_in());
         let card = HoldHintTaught { card: true, pill: false };
         assert!(learn_hold_hint_taught(card), "news is queued");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().hold_hint_taught(), card);
         assert!(!learn_hold_hint_taught(card), "the same lesson is not");
         assert!(!learn_hold_hint_taught(HoldHintTaught::NONE), "nothing taught is not news");
         assert!(learn_hold_hint_taught(HoldHintTaught { card: false, pill: true }), "another surface is");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         assert_eq!(peek().hold_hint_taught(), HoldHintTaught { card: true, pill: true }, "joined, never replaced");
         assert_eq!(peek().account_token, "acct", "the credentials are untouched");
     }
@@ -6542,7 +6542,7 @@ mod server_key_pin_tests {
     }
 
     fn table_key(port: i32) -> String {
-        plx_net::net::keypin::key_of(&format!("127-0-0-1.{HASH}.plex.direct"), port)
+        ott_net::net::keypin::key_of(&format!("127-0-0-1.{HASH}.plex.direct"), port)
     }
 
     /// A signed-in session whose primary server is the `plex.direct` origin of `machine` and which
@@ -6564,23 +6564,23 @@ mod server_key_pin_tests {
     /// table and the latch that stood on it.
     #[test]
     fn a_restored_session_fills_the_key_table_and_sign_out_empties_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("keys-restore");
         let (machine, port) = ("m-keys-restore", 41_001);
         let key = table_key(port);
-        let _scoped = plx_net::net::keypin::Scoped::new(key.clone(), &pin(9));
-        plx_net::net::keypin::forget_for_test(&key);
+        let _scoped = ott_net::net::keypin::Scoped::new(key.clone(), &pin(9));
+        ott_net::net::keypin::forget_for_test(&key);
         save(&remembering(machine, port, &pin(1)));
         let _ = load();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let _ = peek();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), Some(pin(1)), "stored server + stored key");
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), Some(pin(1)), "stored server + stored key");
 
-        plx_net::net::keypin::key_established(&key, &pin(1), Some(10));
-        assert!(plx_net::net::keypin::is_latched(&key));
+        ott_net::net::keypin::key_established(&key, &pin(1), Some(10));
+        assert!(ott_net::net::keypin::is_latched(&key));
         revoke_cached_session();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), None, "sign-out empties the table");
-        assert!(!plx_net::net::keypin::is_latched(&key), "…and ends key mode");
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), None, "sign-out empties the table");
+        assert!(!ott_net::net::keypin::is_latched(&key), "…and ends key mode");
     }
 
     /// A new or changed key reaches the table when the write `learn_server_key` queued is applied
@@ -6588,26 +6588,26 @@ mod server_key_pin_tests {
     /// mode for the host.
     #[test]
     fn learning_a_new_or_changed_key_updates_the_table_and_clears_the_latch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("keys-learn");
         let (machine, port) = ("m-keys-learn", 41_002);
         let key = table_key(port);
-        let _scoped = plx_net::net::keypin::Scoped::new(key.clone(), &pin(9));
-        plx_net::net::keypin::forget_for_test(&key);
+        let _scoped = ott_net::net::keypin::Scoped::new(key.clone(), &pin(9));
+        ott_net::net::keypin::forget_for_test(&key);
         let mut stored = remembering(machine, port, &pin(1));
         stored.account_token = "acct".into();
         save(&stored);
         let _ = load();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let _ = peek();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), Some(pin(1)));
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), Some(pin(1)));
 
-        plx_net::net::keypin::key_established(&key, &pin(1), Some(10));
+        ott_net::net::keypin::key_established(&key, &pin(1), Some(10));
         assert!(learn_server_key(machine, &pin(2)), "a different key is queued");
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let _ = peek();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), Some(pin(2)), "the applied write projects it");
-        assert!(!plx_net::net::keypin::is_latched(&key), "a pin change ends key mode for the host");
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), Some(pin(2)), "the applied write projects it");
+        assert!(!ott_net::net::keypin::is_latched(&key), "a pin change ends key mode for the host");
     }
 
     /// A probe that finishes after sign-out must not put its key back into the table sign-out just
@@ -6615,26 +6615,26 @@ mod server_key_pin_tests {
     /// projects nothing.
     #[test]
     fn a_learn_that_completes_after_sign_out_leaves_the_table_empty() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _session = test_support::TempSession::new("keys-learn-signout");
         let (machine, port) = ("m-keys-learn-out", 41_003);
         let key = table_key(port);
-        let _scoped = plx_net::net::keypin::Scoped::new(key.clone(), &pin(9));
-        plx_net::net::keypin::forget_for_test(&key);
+        let _scoped = ott_net::net::keypin::Scoped::new(key.clone(), &pin(9));
+        ott_net::net::keypin::forget_for_test(&key);
         let mut stored = remembering(machine, port, &pin(1));
         stored.account_token = "acct".into();
         save(&stored);
         let _ = load();
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let _ = peek();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), Some(pin(1)));
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), Some(pin(1)));
 
         revoke_cached_session();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), None, "sign-out empties the table");
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), None, "sign-out empties the table");
         let _ = learn_server_key(machine, &pin(2));
-        plx_base::storage_worker::drain_for_test();
+        ott_base::storage_worker::drain_for_test();
         let _ = peek();
-        assert_eq!(plx_net::net::keypin::pin_for_test(&key), None, "the late probe did not repopulate it");
+        assert_eq!(ott_net::net::keypin::pin_for_test(&key), None, "the late probe did not repopulate it");
     }
 }
 

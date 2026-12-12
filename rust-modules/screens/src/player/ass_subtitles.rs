@@ -2,12 +2,12 @@
 //! the frame thread submits its clock and uploads only a changed completed image.
 //! Authored placement is retained even while the transport HUD is visible; a text subtitle's
 //! bottom-anchored regions rise clear of it (plan `libass-text-subs` §2.4).
-use plx_media::player::{
+use ott_media::player::{
     ass, ass_source, sidecar,
     text_style::{self, HudBand},
     video_geometry::Viewport,
 };
-use plx_ui::{
+use ott_ui::{
     consts::{SCR_H, SCR_W},
     Painter, Rect,
 };
@@ -38,13 +38,13 @@ pub struct AssSubtitles {
 const UNKNOWN_ALIGNS: ass::AlignSet = ass::AlignSet { bottom: true, middle: true, top: true };
 
 impl AssSubtitles {
-    pub fn update(&mut self, ps: &plx_media::route::PlaybackSession, now: u32) {
-        let style = text_style::TextStyle::current(plx_media::route::subtitle_text_appearance(ps));
-        let source = if plx_media::route::subtitles_burned(ps) || plx_media::player::loading(ps) {
+    pub fn update(&mut self, ps: &ott_media::route::PlaybackSession, now: u32) {
+        let style = text_style::TextStyle::current(ott_media::route::subtitle_text_appearance(ps));
+        let source = if ott_media::route::subtitles_burned(ps) || ott_media::player::loading(ps) {
             None
         } else {
             sidecar::ass_source(false, style)
-                .or_else(|| ass_source::selected(plx_media::player::desired_sub_idx(), style))
+                .or_else(|| ass_source::selected(ott_media::player::desired_sub_idx(), style))
         };
         let Some(source) = source else {
             if self.source != 0 {
@@ -61,15 +61,15 @@ impl AssSubtitles {
             self.aligns = None;
         }
         let clock = self.clock.sample(
-            plx_media::player::playpos_ns(),
+            ott_media::player::playpos_ns(),
             now,
-            plx_media::player::is_playing(ps),
+            ott_media::player::is_playing(ps),
         );
-        let clock = clock.saturating_sub(plx_media::player::subtitle_offset_ms());
+        let clock = clock.saturating_sub(ott_media::player::subtitle_offset_ms());
         let (viewport, (coded_w, coded_h)) = frame_geometry(
             source.origin,
-            plx_media::player::video_viewport(SCR_W as i32, SCR_H as i32),
-            plx_media::player::video_raster(),
+            ott_media::player::video_viewport(SCR_W as i32, SCR_H as i32),
+            ott_media::player::video_raster(),
         );
         if self.viewport != viewport {
             self.viewport = viewport;
@@ -106,7 +106,7 @@ impl AssSubtitles {
     /// distance a bottom region moves is the band's `lift`. It moves a text subtitle's bottom regions
     /// and nothing else: an authored script keeps its own placement. `model` is the frame's HUD
     /// snapshot, which the caption ink's tone is read from.
-    pub fn draw(&mut self, lift: bool, band: HudBand, model: &plx_appkit::player_hud::model::HudModel) {
+    pub fn draw(&mut self, lift: bool, band: HudBand, model: &ott_appkit::player_hud::model::HudModel) {
         let Some(frame) = self.frame.clone() else {
             if self.source == 0 {
                 clear_textures(&mut self.textures);
@@ -115,7 +115,7 @@ impl AssSubtitles {
             return;
         };
         if self.uploaded != frame.serial {
-            plx_base::diag::spans::span("assup", || {
+            ott_base::diag::spans::span("assup", || {
                 // Reserve all unchanged regions first. A changing region must not steal
                 // a texture that a later static sign still needs in this same frame.
                 let matches = retained_regions(&self.textures, &frame.rects);
@@ -130,8 +130,8 @@ impl AssSubtitles {
                 for (slot, rect) in next.iter_mut().zip(&frame.rects) {
                     if slot.is_none() {
                         let previous = old.iter_mut().find_map(Option::take);
-                        plx_media::player::ass_perf::note_upload(rect.rgba.len());
-                        let id = plx_gfx::gfx::upload_rgba(
+                        ott_media::player::ass_perf::note_upload(rect.rgba.len());
+                        let id = ott_gfx::gfx::upload_rgba(
                             previous.as_ref().map_or(0, |t| t.id),
                             rect.width,
                             rect.height,
@@ -146,7 +146,7 @@ impl AssSubtitles {
                     }
                 }
                 for unused in old.into_iter().flatten() {
-                    plx_gfx::gfx::delete_tex(unused.id);
+                    ott_gfx::gfx::delete_tex(unused.id);
                 }
                 self.textures = next.into_iter().flatten().collect();
                 self.uploaded = frame.serial;
@@ -161,9 +161,9 @@ impl AssSubtitles {
         self.spans.clear();
         self.spans.extend(frame.rects.iter().map(|r| (r.y, r.height)));
         lift_dys(origin, lift, band, &self.spans, aligns, &mut self.dys);
-        let ink = plx_appkit::player_hud::subtitle_ink(model);
+        let ink = ott_appkit::player_hud::subtitle_ink(model);
         let painter = Painter::root();
-        let _clip = plx_ui::screen::ClipScope::open_in(painter, Rect::FULL);
+        let _clip = ott_ui::screen::ClipScope::open_in(painter, Rect::FULL);
         for (i, (texture, rect)) in self.textures.iter().zip(&frame.rects).enumerate() {
             let dy = self.dys[i];
             painter.tex(
@@ -177,7 +177,7 @@ impl AssSubtitles {
     }
 
     pub fn error(&self) -> Option<&'static str> {
-        self.frame.as_ref().and_then(|f| f.error).map(plx_media::player::ass::Fault::message)
+        self.frame.as_ref().and_then(|f| f.error).map(ott_media::player::ass::Fault::message)
     }
 
     pub fn release(&mut self) {
@@ -189,8 +189,8 @@ impl AssSubtitles {
         ass::clear();
     }
 
-    pub fn render_report(&self) -> plx_ui::frame::RenderReport {
-        plx_ui::frame::RenderReport {
+    pub fn render_report(&self) -> ott_ui::frame::RenderReport {
+        ott_ui::frame::RenderReport {
             textures: self.textures.iter().filter(|t| t.id != 0).count() as u32,
             bytes: self.textures.iter().map(|t| t.pixels.len()).sum(),
         }
@@ -204,7 +204,7 @@ fn region_destination(origin: ass::Origin, raster: Viewport, picture: Viewport,
     if origin.is_text() {
         Rect::new(raster.x as f32 + region.x, raster.y as f32 + region.y + dy, region.w, region.h)
     } else {
-        plx_appkit::player_hud::subtitle_picture_rect(region, (raster.width, raster.height), picture)
+        ott_appkit::player_hud::subtitle_picture_rect(region, (raster.width, raster.height), picture)
     }
 }
 
@@ -323,7 +323,7 @@ struct CachedTexture {
 
 fn clear_textures(textures: &mut Vec<CachedTexture>) {
     for texture in textures.drain(..) {
-        plx_gfx::gfx::delete_tex(texture.id);
+        ott_gfx::gfx::delete_tex(texture.id);
     }
 }
 
@@ -351,8 +351,8 @@ fn retained_regions(textures: &[CachedTexture], rects: &[ass::Rect]) -> Vec<Opti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_media::player::text_style::TextStyle;
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    use ott_media::player::text_style::TextStyle;
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
 
     const BOTTOM: ass::AlignSet = ass::AlignSet { bottom: true, middle: false, top: false };
     const TOP_AND_BOTTOM: ass::AlignSet = ass::AlignSet { bottom: true, middle: false, top: true };
@@ -480,12 +480,12 @@ mod tests {
     ///   band far past the bound clamps the lift so the block stays on the screen.
     #[test]
     fn the_libass_lift_keeps_the_largest_block_on_screen_at_the_bound() {
-        let bound = plx_appkit::player_hud::min_controls_top_y();
+        let bound = ott_appkit::player_hud::min_controls_top_y();
         for band in [HudBand::from_controls_top(bound), HudBand::from_controls_top(bound - 1.0)] {
             let (top, lifted) = lifted_libass_top(band);
             assert_eq!(lifted, top - band.lift, "{band:?}: the rise is the band's lift");
             assert_ne!(band.lift, HudBand::CLASSIC.lift);
-            assert!(lifted >= plx_ui::consts::SAFE.y, "{band:?}: lifted top {lifted}");
+            assert!(lifted >= ott_ui::consts::SAFE.y, "{band:?}: lifted top {lifted}");
         }
         // The clamp, not the bound: far past it the lift is cut to keep the block on the screen.
         let (_, lifted) = lifted_libass_top(HudBand::from_controls_top(300.0));

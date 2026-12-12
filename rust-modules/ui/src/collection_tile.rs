@@ -31,7 +31,7 @@ use crate::hstack::Item;
 use crate::icons::{self, Icon};
 use crate::vstack::{Anchor, VStack};
 use crate::label::{HAlign, Label, VAlign};
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::CString;
@@ -253,7 +253,7 @@ fn balanced(words: &[&str], column: f32, sz: c_int, m: &dyn Measure) -> Vec<Stri
 
 /// Elide `text` to `w` at `sz` with a trailing ellipsis.
 fn elide(text: &str, w: f32, sz: c_int, m: &dyn Measure) -> String {
-    plx_gfx::text::elide_by(text, w, false, |t| m.width_str(t, sz, true))
+    ott_gfx::text::elide_by(text, w, false, |t| m.width_str(t, sz, true))
 }
 
 /// Set line `text` at `sz`, or — a single word wider than the column — shrink it toward `floor`
@@ -389,7 +389,7 @@ fn fitted(name: &str, style: &NameStyle, rest: Rect, band: f32) -> Rc<FittedName
 /// Draw `fit`'s lines centred on `cx`, line 0's cap top at `top`; a shrunk line shares its block
 /// line's baseline.
 fn draw_lines(p: Painter, fit: &FittedName, cx: f32, top: f32, col: [f32; 4]) {
-    let cap = plx_machine::machine::Measure::cap_h(&crate::widgets::LegacyMeasure, fit.sz);
+    let cap = ott_machine::machine::Measure::cap_h(&crate::widgets::LegacyMeasure, fit.sz);
     for (i, line) in fit.lines.iter().enumerate() {
         let Ok(text) = CString::new(line.text.as_str()) else { continue };
         let baseline = top + i as f32 * fit.pitch + cap;
@@ -536,7 +536,7 @@ fn with_scrim() -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     fn tile(w: f32) -> Rect { Rect::new(0.0, 0.0, w, w * 1.5) }
     fn fit(name: &str, w: f32) -> FittedName {
@@ -841,7 +841,7 @@ mod tests {
     /// card around it magnified.
     #[test]
     fn the_name_grows_by_the_cards_scale_about_the_cards_centre() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let rest = Rect::new(300.0, 200.0, 250.0, 375.0);
         for fan in [false, true] {
             let flat = runs(fan, rest, 1.0, "Marvel Cinematic Universe");
@@ -864,7 +864,7 @@ mod tests {
     /// hits it again, and a different title is a different fit.
     #[test]
     fn a_focused_run_of_frames_reuses_one_fit_and_a_new_title_makes_another() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         FITTED.with(|m| m.borrow_mut().clear());
         let rest = Rect::new(300.0, 200.0, 250.0, 375.0);
         let keys = |fan: bool, s: f32, name: &str| -> Vec<(String, i32, bool)> {

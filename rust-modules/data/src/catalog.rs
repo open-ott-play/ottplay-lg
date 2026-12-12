@@ -11,8 +11,8 @@
 
 use crate::watchlist::model::Kind;
 use crate::watchlist::WatchlistAuth;
-use plx_plex::plex::account::AccountClient;
-use plx_plex::plex::watchlist::{CatalogItem, WatchKind, WatchlistError};
+use ott_plex::plex::account::AccountClient;
+use ott_plex::plex::watchlist::{CatalogItem, WatchKind, WatchlistError};
 
 /// Is the title on the signed-in profile's Watchlist? Read from `WatchlistStore` (never fetched by
 /// the catalog store itself). `Unknown` while the list has not landed or plex.tv is unreachable:

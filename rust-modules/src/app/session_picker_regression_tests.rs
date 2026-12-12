@@ -2,9 +2,9 @@
 //! Use the existing Bridge/owner/dispatcher and explicit resource fixtures; no global controller.
 
 use super::*;
-use plx_session::auth::owner::ReplyTo;
-use plx_session::auth::{Phase, Picker, SessionCmd, SessionInit};
-use plx_plex::plex::session::{self, HomeUserRef, ServerRef, Session, SourceRef, UserRef};
+use ott_session::auth::owner::ReplyTo;
+use ott_session::auth::{Phase, Picker, SessionCmd, SessionInit};
+use ott_plex::plex::session::{self, HomeUserRef, ServerRef, Session, SourceRef, UserRef};
 
 fn stored(protected: bool) -> Session {
     let uuid = if protected { "adult" } else { "kid" };
@@ -109,7 +109,7 @@ fn refused_back(rig: &mut Bridge, d: &mut Dispatcher<AppHost>) {
 
 #[test]
 fn back_out_of_the_boot_picker_refuses_a_pin_protected_profile_and_nothing_else() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // Pure may_resume/default/reason-string assertions remain in auth.rs's legacy bodies;
     // these are actual owner commands and resource handoffs, not evidence about log output.
     for protected in [true, false] {
@@ -176,10 +176,10 @@ fn back_out_of_the_boot_picker_refuses_a_pin_protected_profile_and_nothing_else(
     }
 }
 
-struct ResourceCleanup<'a>(&'a plx_base::task::MainThread);
+struct ResourceCleanup<'a>(&'a ott_base::task::MainThread);
 impl Drop for ResourceCleanup<'_> {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         session::ProfilePublisher::new(self.0).publish(None, 0, String::new());
     }
 }
@@ -187,11 +187,11 @@ impl Drop for ResourceCleanup<'_> {
 /// Called with the test's `testlock::serial()` guard held (the seat trigger writes the player's
 /// process-global cells from every rig in this file, so the whole test holds it, not this part).
 fn live_detachment() {
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let tmp = session::TempSession::new("picker-owner-detachment");
     let _cleanup = ResourceCleanup(&mt);
     tmp.assert_only_target();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let saved = stored(true);
     session::save(&saved);
     let disk = std::fs::read(tmp.path()).unwrap();
@@ -238,7 +238,7 @@ fn live_detachment() {
 
 #[test]
 fn change_profile_then_back_cannot_restore_the_protected_profile_it_left() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for protected in [true, false] {
         let saved = stored(protected);
         assert_eq!(saved.active_profile_is_protected(), protected);
@@ -326,13 +326,13 @@ fn change_profile_then_back_cannot_restore_the_protected_profile_it_left() {
 #[cfg(feature = "hostsim")]
 fn picker_follower_with_optional_surface(explicit_surface: bool) {
     use super::test_support::tick;
-    let _g = plx_base::testlock::serial();
-    let saved_consent = plx_telemetry::telemetry::consent::current();
-    plx_telemetry::telemetry::consent::install(plx_telemetry::telemetry::consent::Consent::default());
+    let _g = ott_base::testlock::serial();
+    let saved_consent = ott_telemetry::telemetry::consent::current();
+    ott_telemetry::telemetry::consent::install(ott_telemetry::telemetry::consent::Consent::default());
     // Any `plxnative-*` file in the runtime root suppresses the question (`dev::any_trigger_present`);
     // run under `--features hostsim` with a private `PLXNATIVE_RUNTIME_DIR`, as `make check` does.
     assert!(!crate::dev::any_trigger_present(), "a stray trigger in {:?} suppresses the consent question",
-        plx_base::paths::runtime_dir());
+        ott_base::paths::runtime_dir());
     assert!(crate::dev::scenarios::consent_override().is_none());
 
     let mut account = stored(true);
@@ -344,7 +344,7 @@ fn picker_follower_with_optional_surface(explicit_surface: bool) {
     let mut rig = rig(account);
     // Production's dispatcher (`app/boot.rs`): the PageDip route transition, not the tests' cut.
     let mut d = Dispatcher::<AppHost>::with_transition(Box::new(
-        plx_ui::containers::transition::PageDip::new(),
+        ott_ui::containers::transition::PageDip::new(),
     ));
 
     // The QR screen was the root before the sign-in completed.
@@ -387,7 +387,7 @@ fn picker_follower_with_optional_surface(explicit_surface: bool) {
     }
 
     if let Some(c) = saved_consent {
-        plx_telemetry::telemetry::consent::install(c);
+        ott_telemetry::telemetry::consent::install(c);
     }
     // The first-run consent surface is a Settings-family screen: its `Screen::name()` is "settings".
     let named = |w: &str| mounts.iter().filter(|(_, n)| *n == w).count();
@@ -405,7 +405,7 @@ fn picker_follower_with_optional_surface(explicit_surface: bool) {
 #[cfg(feature = "hostsim")]
 #[test]
 fn native_picker_does_not_offer_unavailable_consent_or_remount() {
-    assert!(!plx_telemetry::telemetry::sender::configured());
+    assert!(!ott_telemetry::telemetry::sender::configured());
     picker_follower_with_optional_surface(false);
 }
 
@@ -430,14 +430,14 @@ fn first_run_consent_over_the_picker_does_not_flip_mounts_every_frame() {
 #[test]
 fn login_phase_follower_settles_and_does_not_recycle_the_qr_screen() {
     use super::test_support::tick;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
 
     let mut init = SessionInit::captured(Session::default());
     init.phase = Phase::Waiting;
     let mut rig = Bridge::for_session_test(init);
     // Production's dispatcher (`app/boot.rs`): the PageDip route transition, not the tests' cut.
     let mut d = Dispatcher::<AppHost>::with_transition(Box::new(
-        plx_ui::containers::transition::PageDip::new(),
+        ott_ui::containers::transition::PageDip::new(),
     ));
 
     // `app/boot.rs`: the QR screen is minted as the root once, before the loop's first iteration.
@@ -479,7 +479,7 @@ fn login_phase_follower_settles_and_does_not_recycle_the_qr_screen() {
 #[test]
 fn a_cold_start_picker_seats_focus_on_the_first_profile() {
     use super::test_support::{frame, tick};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for n in [1usize, 2, 4, 6] {
         let mut saved = stored(false);
         saved.home_users = (0..n)

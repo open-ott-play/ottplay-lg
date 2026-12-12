@@ -248,7 +248,7 @@ fn a_publication_seats_only_a_stamped_profile() {
 /// The published profile carries the stamp; `current_seat()` and `is_seated_as` read it.
 #[test]
 fn the_published_seat_follows_the_publication() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("seat-follows-publication");
     assert_eq!(current_seat(), Seat::Unseated, "the neutral start");
     session.watching("kid");
@@ -336,7 +336,7 @@ fn without_profile_prefs(session: &Session) -> Value {
 /// top-level key: the legacy keys are frozen as the fallback.
 #[test]
 fn profile_choose_never_writes_the_legacy_key() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("never-writes-legacy");
     let stamp = session.seated("kid", "account-token");
     let before = stored();
@@ -372,7 +372,7 @@ fn profile_choose_never_writes_the_legacy_key() {
 /// default) so a chosen Full is not reinterpreted as the new 75% default.
 #[test]
 fn a_picked_hdr_rung_is_on_disk_and_survives_the_default_changing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("hdr-rung-on-disk");
     let stamp = session.seated("kid", "account-token");
     let w = ProfileWrite::capture().expect("a seated profile");
@@ -404,7 +404,7 @@ fn a_picked_hdr_rung_is_on_disk_and_survives_the_default_changing() {
 /// An equal own value is no write (and is saved, nothing was refused); a different one is.
 #[test]
 fn an_unchanged_own_value_is_saved_without_a_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("unchanged-own");
     session.seated("kid", "account-token");
     let w = ProfileWrite::capture().unwrap();
@@ -420,7 +420,7 @@ fn an_unchanged_own_value_is_saved_without_a_write() {
 /// write, is `media::route::prefs_tests::profile_write_queued_across_sign_out_is_dropped`.)
 #[test]
 fn a_pick_is_refused_across_a_credential_or_client_change() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("refused-across");
     let stamp = session.seated("kid", "account-token");
 
@@ -448,7 +448,7 @@ fn a_pick_is_refused_across_a_credential_or_client_change() {
 /// pick), and the first write under the new stamp drops them, so they cannot linger forever.
 #[test]
 fn relogin_without_clear_hides_and_prunes_profile_data() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("relogin-without-clear");
     let old_stamp = session.seated("kid", "account-token");
     let w = ProfileWrite::capture().expect("a seated profile");
@@ -478,7 +478,7 @@ fn relogin_without_clear_hides_and_prunes_profile_data() {
 /// A write while nobody is seated has no `ProfileWrite` at all: the door refuses before it starts.
 #[test]
 fn nobody_seated_captures_no_write() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let session = TempSession::new("capture-unseated");
     assert!(ProfileWrite::capture().is_none());
     session.watching("kid");

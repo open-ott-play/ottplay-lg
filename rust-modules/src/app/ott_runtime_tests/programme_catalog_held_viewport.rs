@@ -3,7 +3,7 @@ use super::*;
 
 struct TextReadiness;
 impl Drop for TextReadiness {
-    fn drop(&mut self) { plx_gfx::text::reset_prewarm_for_test(); }
+    fn drop(&mut self) { ott_gfx::text::reset_prewarm_for_test(); }
 }
 
 fn focus_channel_list(app: &mut App) {
@@ -20,7 +20,7 @@ fn focus_channel_list(app: &mut App) {
     assert_eq!(menu.keys().get(menu.sel() as usize), Some(&5));
 }
 
-fn held_catalog_has_layout(app: &App, owner: plx_machine::machine::InstanceId) -> bool {
+fn held_catalog_has_layout(app: &App, owner: ott_machine::machine::InstanceId) -> bool {
     let entry = app.pages.nav.entry_of_instance(owner).expect("mounted catalog");
     let surface = app.pages.nav.modals.surfaces.iter()
         .find(|surface| surface.entry.id == entry).expect("real catalog surface");
@@ -28,18 +28,18 @@ fn held_catalog_has_layout(app: &App, owner: plx_machine::machine::InstanceId) -
     assert_eq!(surface.motion.appear, 0.0, "held surface has no visible aperture");
     let body = app.pages.nav.instance(owner).unwrap();
     let screen = body.screen.as_any().unwrap()
-        .downcast_ref::<plx_screens::ott::OttScreen>().unwrap();
+        .downcast_ref::<ott_screens::ott::OttScreen>().unwrap();
     screen.viewport_target().is_some()
 }
 
-fn held_catalog_for_mode(mode:plx_machine::machine::UiMode) {
-    let _serial = plx_base::testlock::serial();
+fn held_catalog_for_mode(mode:ott_machine::machine::UiMode) {
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let _readiness = TextReadiness;
-    plx_gfx::text::reset_prewarm_for_test();
+    ott_gfx::text::reset_prewarm_for_test();
     let mut app = placeable_catalog_app();
-    if mode != plx_machine::machine::UiMode::Classic {
+    if mode != ott_machine::machine::UiMode::Classic {
         let runtime=app.ott.as_mut().unwrap();
         let saved=runtime.interface_mode_candidate(mode);
         runtime.saving=true;runtime.save_navigation=SaveNavigation::Preserve;
@@ -56,7 +56,7 @@ fn held_catalog_for_mode(mode:plx_machine::machine::UiMode) {
     focus_channel_list(&mut app);
     // The same per-frame environmental input gates PopoverMotion in production.
     // Do not call key(Ok): its 32 idle frames would hide the held interval.
-    plx_gfx::text::latch_surface_text_pending(true);
+    ott_gfx::text::latch_surface_text_pending(true);
     let tick = Tick { ms: app.loop_t.wrapping_add(16), dt_us: 16_000 };
     frame(&mut app, bridge::script_key(Key::Ok, tick));
     for _ in 0..8 {
@@ -77,7 +77,7 @@ fn held_catalog_for_mode(mode:plx_machine::machine::UiMode) {
     }
     assert!(had_layout, "absence of placement must not be explained by missing catalog geometry");
     assert_eq!(ott_surface(&app), Some(owner));
-    plx_gfx::text::latch_surface_text_pending(false);
+    ott_gfx::text::latch_surface_text_pending(false);
     frame(&mut app, Vec::new());
     let entry = app.pages.nav.entry_of_instance(owner).unwrap();
     let surface = app.pages.nav.modals.surfaces.iter()
@@ -109,10 +109,10 @@ fn held_catalog_for_mode(mode:plx_machine::machine::UiMode) {
 
 #[test]
 fn held_catalog_keeps_fullscreen_until_released_and_submitted() {
-    held_catalog_for_mode(plx_machine::machine::UiMode::Classic);
+    held_catalog_for_mode(ott_machine::machine::UiMode::Classic);
 }
 
 #[test]
 fn modern_held_catalog_keeps_fullscreen_until_released_and_submitted() {
-    held_catalog_for_mode(plx_machine::machine::UiMode::Modern);
+    held_catalog_for_mode(ott_machine::machine::UiMode::Modern);
 }

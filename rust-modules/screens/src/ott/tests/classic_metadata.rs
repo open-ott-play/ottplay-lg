@@ -1,6 +1,6 @@
 use super::*;
 use crate::ott::{classic, navigation};
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 struct ClassicHost;
 impl Host for ClassicHost {
@@ -15,27 +15,27 @@ impl Host for ClassicHost {
 }
 
 fn event(screen: &mut OttScreen, ms: u32, event: ScreenEvent<ClassicHost>) -> bool {
-    let cx = Cx::<ClassicHost> { views: (), tick: plx_machine::machine::Tick { ms, dt_us: 0 },
-        measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+    let cx = Cx::<ClassicHost> { views: (), tick: ott_machine::machine::Tick { ms, dt_us: 0 },
+        measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     screen.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
     assert!(!output.iter().any(|effect| matches!(effect.fx, Fx::App(_))), "display-only update");
     present.changed()
 }
 
 fn tick(screen: &mut OttScreen, ms: u32) -> bool {
-    event(screen, ms, ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 0 }))
+    event(screen, ms, ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 0 }))
 }
 
 fn painted(screen: &mut OttScreen) -> Vec<String> {
-    plx_ui::draw_census::capture_runs(|| {
+    ott_ui::draw_census::capture_runs(|| {
         let cx = Cx::<ClassicHost> { views: (), tick: Default::default(),
-            measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
-            owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+            measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
+            owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
     }).into_iter().filter(|run| run.ink[3] > 0.0).map(|run| run.text).collect()
 }
 
@@ -50,7 +50,7 @@ fn fixture(next_description: &str) -> OttScreen {
             start_s: 1_700_000_060, end_s: 1_700_000_120 }) });
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     screen.classic_visible = true;
     tick(&mut screen, 0);
     screen
@@ -58,7 +58,7 @@ fn fixture(next_description: &str) -> OttScreen {
 
 #[test]
 fn classic_paint_never_substitutes_snapshot_text_for_a_missing_current_synopsis() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for next in ["SYNOPSIS_B", ""] {
         let mut screen = fixture(next);
         let snapshot = screen.snapshot.clone();
@@ -78,7 +78,7 @@ fn classic_paint_never_substitutes_snapshot_text_for_a_missing_current_synopsis(
 
 #[test]
 fn classic_open_reader_repaints_at_rollover_and_expiry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     effects(|fx| screen.show_details(fx));
     assert!(screen.reading);
@@ -90,8 +90,8 @@ fn classic_open_reader_repaints_at_rollover_and_expiry() {
     assert!(tick(&mut screen, 110_000), "expiry clears already painted synopsis text");
     assert!(!painted(&mut screen).iter().any(|run| run.contains("SYNOPSIS_") || run.contains("STALE_SNAPSHOT")));
     assert!(screen.reading, "expiry does not navigate or change the reader owner");
-    event(&mut screen, 110_000, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Default::default(), source: plx_machine::machine::Source::Script,
+    event(&mut screen, 110_000, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Default::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     }));
     assert!(!screen.reading);
@@ -100,7 +100,7 @@ fn classic_open_reader_repaints_at_rollover_and_expiry() {
 
 #[test]
 fn classic_browse_retires_only_description_when_its_current_synopsis_disappears() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("");
     effects(|fx| screen.open_browse(fx));
     let description = screen.keys["nav:description"];
@@ -117,13 +117,13 @@ fn classic_browse_retires_only_description_when_its_current_synopsis_disappears(
     assert!(effects(|fx| screen.activate(description, false, fx)).is_empty());
     assert!(screen.browse && !screen.reading, "a retired action cannot open stale text");
     effects(|fx| screen.close_browse(fx));
-    let header = screen.header(&plx_ui::fixture::FixtureMeasure).unwrap();
+    let header = screen.header(&ott_ui::fixture::FixtureMeasure).unwrap();
     assert!(!header.stops.iter().any(|(key, _)| *key == description));
 }
 
 #[test]
 fn classic_replacement_uses_its_own_guide_sample_and_non_guide_text_stays_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     tick(&mut screen, 110_000);
     let mut replacement = (*screen.snapshot).clone();
@@ -172,20 +172,20 @@ fn file_choices() -> OttScreen {
     }
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     screen.classic_visible = true;
     screen
 }
 
 #[test]
 fn classic_file_choice_metadata_preserves_its_exact_action_without_playback_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = file_choices();
     assert_eq!(screen.media, Some(0));
     let id = "torrent.file:23:lease-1:19";
     let key = screen.keys[&format!("item:{id}")];
     event(&mut screen, 0, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
     assert_eq!(screen.media, Some(1));
     assert_eq!(screen.form.selected_id().map(String::as_str), Some("item:torrent.file:23:lease-1:19"));
     assert!(painted(&mut screen).iter().any(|run| run == "Folder/Second.mkv"));
@@ -199,8 +199,8 @@ fn classic_file_choice_metadata_preserves_its_exact_action_without_playback_auth
     assert!(screen.preview.is_none());
     assert!(effects(|fx| screen.preview_tick(1.0, fx)).is_empty());
     let cx = Cx::<ClassicHost> { views: (), tick: Default::default(),
-        measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     assert!(Focusable::<ClassicHost>::press_kind(&screen, &key, &cx).is_none());
     assert!(effects(|fx| screen.activate(key, true, fx)).is_empty(), "no fake card-hold action");
     let output = effects(|fx| screen.activate(key, false, fx));
@@ -212,18 +212,18 @@ fn classic_file_choice_metadata_preserves_its_exact_action_without_playback_auth
 
 #[test]
 fn classic_file_choice_reader_returns_to_its_row_and_retires_a_disabled_subject() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = file_choices();
     let key = screen.keys["item:torrent.file:23:lease-1:19"];
     event(&mut screen, 0, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
     effects(|fx| screen.open_browse(fx));
     assert_eq!(screen.media, Some(1), "Browse retains the explicitly selected subject");
     effects(|fx| { assert!(screen.activate_context("nav:description", fx)); });
     assert!(screen.reading && !screen.browse);
     assert!(painted(&mut screen).iter().any(|run| run == "2 MiB"));
-    event(&mut screen, 0, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Default::default(), source: plx_machine::machine::Source::Script,
+    event(&mut screen, 0, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Default::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     }));
     assert_eq!(screen.form.selected_id().map(String::as_str), Some("item:torrent.file:23:lease-1:19"));
@@ -234,21 +234,21 @@ fn classic_file_choice_reader_returns_to_its_row_and_retires_a_disabled_subject(
     event(&mut screen, 1, ScreenEvent::App(AppMsg::OttSnapshot(Arc::new(disabled))));
     assert!(!screen.reading && screen.media.is_none(), "do not substitute another file's description");
     assert!(effects(|fx| screen.activate(key, false, fx)).is_empty());
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.media.is_none() && !screen.grid_active(), "Modern file-choice presentation stays unchanged");
 }
 
 #[test]
 fn classic_metadata_draws_equal_detail_and_description_once_but_keeps_distinct_text() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let screen = file_choices();
     let layout = screen.classic_layout.get().unwrap();
     let mut row = screen.snapshot.rows[0].clone();
     for detail in ["1 MiB", "Distinct detail"] {
         row.detail = detail.into();
-        let runs = plx_ui::draw_census::capture_runs(|| {
-            classic::paint_left(plx_ui::Painter::recording(), layout, &row, "", false, None, Default::default(),
-                &plx_ui::fixture::FixtureMeasure);
+        let runs = ott_ui::draw_census::capture_runs(|| {
+            classic::paint_left(ott_ui::Painter::recording(), layout, &row, "", false, None, Default::default(),
+                &ott_ui::fixture::FixtureMeasure);
         });
         assert_eq!(runs.iter().filter(|run| run.text == "1 MiB").count(), 1);
         assert_eq!(runs.iter().any(|run| run.text == "Distinct detail"), detail == "Distinct detail");
@@ -257,11 +257,11 @@ fn classic_metadata_draws_equal_detail_and_description_once_but_keeps_distinct_t
 
 #[test]
 fn classic_list_visibility_changes_presentation_without_changing_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let screen = fixture("SYNOPSIS_B");
     let mut row = screen.snapshot.rows[0].clone();
     row.title = "3450  Station".into(); row.content_title = Some("Station".into());
-    let all = plx_appkit::classic_settings::Preferences::default();
+    let all = ott_appkit::classic_settings::Preferences::default();
     assert_eq!(classic::list_label(&row, all, Some(1_700_000_010)), "Station  NOW_A");
     assert_eq!(classic::list_label(&row, all.with_channel_display(0,0,1,1).unwrap(), Some(1_700_000_010)), "NOW_A");
     assert_eq!(classic::list_label(&row, all.with_channel_display(1,1,0,1).unwrap(), Some(1_700_000_010)), "Station");
@@ -276,7 +276,7 @@ fn classic_list_visibility_changes_presentation_without_changing_identity() {
 
 #[test]
 fn hidden_classic_synopsis_keeps_explicit_reader_and_modern_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     let mut view = (*screen.snapshot).clone();
     view.revision += 1;
@@ -287,20 +287,20 @@ fn hidden_classic_synopsis_keeps_explicit_reader_and_modern_list() {
     assert!(screen.reading);
     assert!(painted(&mut screen).iter().any(|s|s.contains("SYNOPSIS_A")));
     screen.reading = false;
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     let index = screen.form.index_of_key(RowKey(screen.keys["item:station"])).unwrap();
-    assert_eq!(plx_ui::table::row_mut_in(&mut screen.form.table.sections, index).unwrap().label, "station");
+    assert_eq!(ott_ui::table::row_mut_in(&mut screen.form.table.sections, index).unwrap().label, "station");
 }
 
 #[test]
 fn classic_programme_row_rolls_over_without_catalogue_reload_or_focus_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     let view = screen.snapshot.clone();
     let focus = screen.form.selected_id().cloned();
     tick(&mut screen, 50_000);
     let index = screen.form.index_of_key(RowKey(screen.keys["item:station"])).unwrap();
-    let row = plx_ui::table::row_mut_in(&mut screen.form.table.sections, index).unwrap();
+    let row = ott_ui::table::row_mut_in(&mut screen.form.table.sections, index).unwrap();
     assert_eq!(row.label, "station  NOW_B", "channel and current programme share the approved TV row");
     assert_eq!(row.secondary_label_start(), Some("station  ".len()), "programme keeps its separate text tone");
     assert!(row.detail.is_empty(), "no duplicate second programme line");
@@ -310,7 +310,7 @@ fn classic_programme_row_rolls_over_without_catalogue_reload_or_focus_change() {
 
 #[test]
 fn grouped_settings_only_suppress_fallback_back_for_an_owned_valid_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id, action, enabled, owned) in [
         ("settings.draft:1:back", "settings.draft:1:back", true, true),
         ("settings.draft:1:back", "settings.draft:1:back", false, false),
@@ -332,7 +332,7 @@ fn grouped_settings_only_suppress_fallback_back_for_an_owned_valid_action() {
 
 #[test]
 fn classic_number_toggle_reaches_the_shared_table_painter() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     for number in [1, 0] {
         let mut view = (*screen.snapshot).clone();
@@ -351,13 +351,13 @@ fn classic_number_toggle_reaches_the_shared_table_painter() {
 
 #[test]
 fn classic_header_cache_reflows_for_scale_changes_with_equal_body_widths() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
-    let _serial = plx_base::testlock::serial();
+    use ott_base::fontcov::advances::ShippedMeasure;
+    use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
+    let _serial = ott_base::testlock::serial();
     let mut measure = TypographyMeasure::new(ShippedMeasure);
     measure.set_font_scale(FontScale::from_percent(20).unwrap());
     let mut view = (*snapshot(1, &["station"])).clone();
-    view.classic_preferences = plx_appkit::classic_settings::Preferences::from_values(10,0,0,15).unwrap();
+    view.classic_preferences = ott_appkit::classic_settings::Preferences::from_values(10,0,0,15).unwrap();
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
     screen.refresh_presentation(UiMode::Classic, &measure);
@@ -377,7 +377,7 @@ fn classic_header_cache_reflows_for_scale_changes_with_equal_body_widths() {
 
 #[test]
 fn validated_http_channel_guide_supplies_its_classic_programme_name() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let screen = fixture("SYNOPSIS_B");
     let mut row = screen.snapshot.rows[0].clone();
     row.content_title = Some("Station".into());
@@ -385,7 +385,7 @@ fn validated_http_channel_guide_supplies_its_classic_programme_name() {
     // is the source of truth, as it is for the adjacent Guide action.
     row.media = Some(OttMedia { kind: OttMediaKind::Video, duration_ms: None, progress: None, synopsis: None });
     assert!(row.guide_available);
-    let on = plx_appkit::classic_settings::Preferences::default();
+    let on = ott_appkit::classic_settings::Preferences::default();
     assert_eq!(classic::list_label(&row, on, Some(1_700_000_010)), "Station  NOW_A");
     assert_eq!(classic::list_label(&row, on.with_channel_display(1,1,0,1).unwrap(), Some(1_700_000_010)), "Station");
     row.guide_available = false;
@@ -401,8 +401,8 @@ fn validated_http_channel_guide_supplies_its_classic_programme_name() {
 
 #[test]
 fn current_guide_synopsis_uses_the_panel_and_keeps_next_at_the_bottom() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    let _serial = plx_base::testlock::serial();
+    use ott_base::fontcov::advances::ShippedMeasure;
+    let _serial = ott_base::testlock::serial();
     let mut row = fixture("NEXT_BODY").snapshot.rows[0].clone();
     row.content_title = Some("World News".into());
     row.detail = "News".into();
@@ -412,9 +412,9 @@ fn current_guide_synopsis_uses_the_panel_and_keeps_next_at_the_bottom() {
     guide.current.as_mut().unwrap().title = "World News — current programme".into();
     guide.current.as_mut().unwrap().description = description.into();
     guide.next.as_mut().unwrap().title = "World News — next programme".into();
-    let layout = plx_ui::classic::Layout::new(Rect::FULL, &ShippedMeasure, true);
-    let runs = plx_ui::draw_census::capture_runs(|| plx_gfx::gfx::without_frame_clear(|| {
-        classic::paint_left(plx_ui::Painter::recording(), layout, &row,
+    let layout = ott_ui::classic::Layout::new(Rect::FULL, &ShippedMeasure, true);
+    let runs = ott_ui::draw_census::capture_runs(|| ott_gfx::gfx::without_frame_clear(|| {
+        classic::paint_left(ott_ui::Painter::recording(), layout, &row,
             "Could not open media source Loaded: 12 / 12", false, Some(1_700_000_010),
             Default::default(), &ShippedMeasure);
     }));
@@ -434,8 +434,8 @@ fn current_guide_synopsis_uses_the_panel_and_keeps_next_at_the_bottom() {
 
 #[test]
 fn compact_programme_labels_do_not_require_the_selected_rows_full_guide() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
     let mut row = fixture("SYNOPSIS_B").snapshot.rows[0].clone();
     row.content_title = Some("Station".into());
     row.media = Some(OttMedia { kind: OttMediaKind::Video, duration_ms: None, progress: None, synopsis: None });
@@ -443,7 +443,7 @@ fn compact_programme_labels_do_not_require_the_selected_rows_full_guide() {
     row.current_programme = Some(CurrentProgramme {
         title: "Other programme".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
     });
-    let on = plx_appkit::classic_settings::Preferences::default();
+    let on = ott_appkit::classic_settings::Preferences::default();
     assert_eq!(classic::list_label(&row, on, None), "Station  Other programme");
     assert!(row.guide.is_none(), "compact list data does not manufacture a full selected guide");
     assert_eq!(classic::list_label(&row, on, Some(1_700_000_010)), "Station  Other programme");
@@ -458,21 +458,21 @@ fn compact_programme_labels_do_not_require_the_selected_rows_full_guide() {
     assert_eq!(classic::list_label(&row, on, None), "Station", "invalid intervals never surface");
 }
 
-fn sidebar_runs(row: &OttRow, now: Option<i64>, preferences: plx_appkit::classic_settings::Preferences)
-    -> Vec<plx_ui::draw_census::Run>
+fn sidebar_runs(row: &OttRow, now: Option<i64>, preferences: ott_appkit::classic_settings::Preferences)
+    -> Vec<ott_ui::draw_census::Run>
 {
-    let measure = plx_ui::fixture::FixtureMeasure;
-    let layout = plx_ui::classic::Layout::new(Rect::FULL, &measure, true);
-    plx_ui::draw_census::capture_runs(|| plx_gfx::gfx::without_frame_clear(|| {
-        classic::paint_left(plx_ui::Painter::recording(), layout, row, "", false, now, preferences, &measure);
+    let measure = ott_ui::fixture::FixtureMeasure;
+    let layout = ott_ui::classic::Layout::new(Rect::FULL, &measure, true);
+    ott_ui::draw_census::capture_runs(|| ott_gfx::gfx::without_frame_clear(|| {
+        classic::paint_left(ott_ui::Painter::recording(), layout, row, "", false, now, preferences, &measure);
     }))
 }
 
 #[test]
 fn compact_current_programme_reaches_the_sidebar_without_a_fabricated_next_or_synopsis() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut row = fixture("NEXT_SYNOPSIS").snapshot.rows[0].clone();
     row.content_title = Some("CHANNEL_TITLE".into());
     row.guide = None;
@@ -481,7 +481,7 @@ fn compact_current_programme_reaches_the_sidebar_without_a_fabricated_next_or_sy
         title: "COMPACT_CURRENT".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
     });
     let before = row.clone();
-    let preferences = plx_appkit::classic_settings::Preferences::default();
+    let preferences = ott_appkit::classic_settings::Preferences::default();
     for program in [0, 1] {
         let preferences = preferences.with_channel_display(1, 1, program, 1).unwrap();
         let runs = sidebar_runs(&row, Some(1_700_000_010), preferences);
@@ -497,8 +497,8 @@ fn compact_current_programme_reaches_the_sidebar_without_a_fabricated_next_or_sy
 
 #[test]
 fn compact_sidebar_obeys_full_guide_authority_and_exclusive_expiry() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
     let mut row = fixture("NEXT_SYNOPSIS").snapshot.rows[0].clone();
     row.current_programme = Some(CurrentProgramme {
         title: "COMPACT_OLD".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
@@ -520,21 +520,21 @@ fn compact_sidebar_obeys_full_guide_authority_and_exclusive_expiry() {
 
 #[test]
 fn classic_description_switch_hides_selected_poster_and_text_together() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut row = file_choices().snapshot.rows[0].clone();
     row.description = "SELECTED_FILE_SYNOPSIS".into();
     // Empty Plex art resolves to the ordinary poster ground before consulting
     // any source/cache. This observes the real card path without image IO.
     row.poster = Some(OttPoster::Plex { server: 0, key: String::new() });
-    let preferences = plx_appkit::classic_settings::Preferences::default();
+    let preferences = ott_appkit::classic_settings::Preferences::default();
     let ground = |row: &OttRow, preferences| {
-        let measure = plx_ui::fixture::FixtureMeasure;
-        let layout = plx_ui::classic::Layout::new(Rect::FULL, &measure, true);
+        let measure = ott_ui::fixture::FixtureMeasure;
+        let layout = ott_ui::classic::Layout::new(Rect::FULL, &measure, true);
         // A recording painter intentionally skips cards. The existing declared
         // host walk runs their normal logic but declares every primitive before GL.
-        plx_ui::placeholder::capture_declared(|| {
-            classic::paint_left(plx_ui::Painter::root(), layout, row, "", false, None, preferences, &measure);
-        }).1.of(plx_ui::placeholder::Reason::CardGround)
+        ott_ui::placeholder::capture_declared(|| {
+            classic::paint_left(ott_ui::Painter::root(), layout, row, "", false, None, preferences, &measure);
+        }).1.of(ott_ui::placeholder::Reason::CardGround)
     };
     let mut no_poster = row.clone();
     no_poster.poster = None;
@@ -554,8 +554,8 @@ fn classic_description_switch_hides_selected_poster_and_text_together() {
 
 #[test]
 fn classic_file_metadata_never_inherits_compact_television_programmes() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
     let mut row = file_choices().snapshot.rows[0].clone();
     row.description = "SELECTED_FILE_SYNOPSIS".into();
     row.current_programme = Some(CurrentProgramme { title: "FOREIGN_PROGRAMME".into(), start_s: 10, end_s: 20 });
@@ -573,7 +573,7 @@ fn classic_file_metadata_never_inherits_compact_television_programmes() {
 
 #[test]
 fn classic_content_loading_and_empty_snapshots_retire_old_selected_metadata() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("NEXT_SYNOPSIS");
     let mut empty = (*screen.snapshot).clone();
     empty.revision += 1;
@@ -597,7 +597,7 @@ fn classic_content_loading_and_empty_snapshots_retire_old_selected_metadata() {
 
 #[test]
 fn progress_visibility_and_selected_rollover_are_independent_of_programme_names() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("SYNOPSIS_B");
     let mut view = (*screen.snapshot).clone();
     view.classic_preferences = view.classic_preferences.with_channel_display(1,1,0,1).unwrap()
@@ -624,8 +624,8 @@ fn progress_visibility_and_selected_rollover_are_independent_of_programme_names(
 
 #[test]
 fn compact_progress_uses_only_valid_live_intervals() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
     let mut row = fixture("SYNOPSIS_B").snapshot.rows[0].clone();
     row.current_programme = Some(CurrentProgramme {
         title: "Other programme".into(), start_s: 1_700_001_000, end_s: 1_700_001_060,
@@ -645,14 +645,14 @@ fn compact_progress_uses_only_valid_live_intervals() {
 
 #[test]
 fn progress_picker_remains_a_static_classic_choice_with_its_owner_back() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut view = (*snapshot(1, &["progress:on", "osd:back"])).clone();
     view.page_id = "classic-show-progress".into();
     view.rows[0].action = OttAction::EditSetting("osd:showProgress:1".into());
     view.rows[1].action = OttAction::ShowSettings;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.form.table.is_classic_choices());
     assert!(!screen.form.table.is_classic_catalogue());
     assert!(screen.form.index_of(&"nav:refresh".to_owned()).is_none());
@@ -663,8 +663,8 @@ fn progress_picker_remains_a_static_classic_choice_with_its_owner_back() {
 
 #[test]
 fn authoritative_empty_full_guide_does_not_resurrect_compact_title_or_progress() {
-    use plx_data::ott::guide::rows::CurrentProgramme;
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::guide::rows::CurrentProgramme;
+    let _serial = ott_base::testlock::serial();
     let mut row = fixture("SYNOPSIS_B").snapshot.rows[0].clone();
     row.content_title = Some("Station".into());
     row.current_programme = Some(CurrentProgramme {
@@ -684,7 +684,7 @@ fn authoritative_empty_full_guide_does_not_resurrect_compact_title_or_progress()
 
 #[test]
 fn classic_sidebar_omits_progress_without_changing_the_list_progress_switch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture("NEXT_SYNOPSIS");
     for enabled in [0, 1] {
         let mut view = (*screen.snapshot).clone();
@@ -692,11 +692,11 @@ fn classic_sidebar_omits_progress_without_changing_the_list_progress_switch() {
         view.classic_preferences = view.classic_preferences.with_show_progress(enabled).unwrap();
         screen.install(Arc::new(view));
         let row = &screen.snapshot.rows[0];
-        let measure = plx_ui::fixture::FixtureMeasure;
-        let layout = plx_ui::classic::Layout::new(Rect::FULL, &measure, true);
+        let measure = ott_ui::fixture::FixtureMeasure;
+        let layout = ott_ui::classic::Layout::new(Rect::FULL, &measure, true);
         assert!(row.poster.is_none());
-        let fills = plx_ui::draw_census::capture_inks(|| plx_gfx::gfx::without_frame_clear(|| {
-            classic::paint_left(plx_ui::Painter::recording(), layout, row, "", false,
+        let fills = ott_ui::draw_census::capture_inks(|| ott_gfx::gfx::without_frame_clear(|| {
+            classic::paint_left(ott_ui::Painter::recording(), layout, row, "", false,
                 Some(1_700_000_010), screen.snapshot.classic_preferences, &measure);
         }));
         assert!(fills.is_empty(), "a text-only sidebar has no extra resume/progress bar: {fills:?}");
@@ -711,14 +711,14 @@ fn classic_sidebar_omits_progress_without_changing_the_list_progress_switch() {
 
 #[test]
 fn classic_sidebar_omits_the_permanent_hint_but_keeps_hold_and_actions() {
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut screen = fixture("NEXT_SYNOPSIS");
     let mut view = (*screen.snapshot).clone();
     view.revision += 1;
     view.order_context = Some("sidebar-actions".into());
     screen.install(Arc::new(view));
-    let hint = plx_platform::i18n::msg::widgets_hint_hold_options(plx_ui::hold_hint::key_label());
+    let hint = ott_platform::i18n::msg::widgets_hint_hold_options(ott_ui::hold_hint::key_label());
     let runs = sidebar_runs(&screen.snapshot.rows[0], Some(1_700_000_010), screen.snapshot.classic_preferences);
     assert!(!runs.iter().any(|run| run.text.contains(&hint)));
     let selected = screen.form.selected_id().cloned();
@@ -738,8 +738,8 @@ fn classic_sidebar_omits_the_permanent_hint_but_keeps_hold_and_actions() {
 
 #[test]
 fn classic_sidebar_next_title_is_mint_and_its_clock_is_white_until_rollover() {
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let screen = fixture("NEXT_SYNOPSIS");
     let row = &screen.snapshot.rows[0];
     let runs = sidebar_runs(row, Some(1_700_000_010), screen.snapshot.classic_preferences);
@@ -763,12 +763,12 @@ fn classic_sidebar_next_title_is_mint_and_its_clock_is_white_until_rollover() {
 
 #[test]
 fn favorite_origin_is_painted_once_for_live_and_nonlive_selected_rows() {
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut row = fixture("NEXT_SYNOPSIS").snapshot.rows[0].clone();
     row.id = "favorite:retained-identity".into();
     row.detail = "m3u · Home · Slot B · Living room".into();
-    let preferences = plx_appkit::classic_settings::Preferences::default();
+    let preferences = ott_appkit::classic_settings::Preferences::default();
     let before = row.clone();
     let live = sidebar_runs(&row, Some(1_700_000_010), preferences);
     assert_eq!(live.iter().filter(|run| run.text == row.detail).count(), 1);

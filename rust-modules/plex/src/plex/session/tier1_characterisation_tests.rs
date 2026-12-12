@@ -13,14 +13,14 @@
 use super::*;
 use super::test_support::{signed_in, STAMP};
 use super::v0;
-use plx_platform::storage::{client, state, wire::*};
+use ott_platform::storage::{client, state, wire::*};
 
 // ---- a signed-in session with every preference at a non-default value -----------------------
 
 const MACHINE: &str = "aaaa1111";
 
 fn pin() -> String {
-    plx_base::spki::pin_from_spki_der(b"synthetic spki")
+    ott_base::spki::pin_from_spki_der(b"synthetic spki")
 }
 
 /// Every credential and every preference key `main` models, none at its default, so a key that
@@ -44,7 +44,7 @@ fn rich() -> Session {
         "auto_sign_in": true, "trailer_autoplay": false,
         "last_hero_blur": [[0.1, 0.2, 0.3], [0.1, 0.2, 0.3], [0.1, 0.2, 0.3], [0.1, 0.2, 0.3]]
     })).unwrap();
-    session.language = plx_platform::i18n::Preference::Be;
+    session.language = ott_platform::i18n::Preference::Be;
     session.prefs.playback_quality = Some(PlaybackQuality::P1080High);
     session.prefs.direct_play_mode = DirectPlayMode::Forced;
     session.prefs.subtitle_tone = SubtitleTone::Grey;
@@ -74,7 +74,7 @@ struct Db8 {
     record: Option<Value>,
     puts: usize,
 }
-impl plx_platform::storage::keymanager::Rpc for Db8 {
+impl ott_platform::storage::keymanager::Rpc for Db8 {
     fn call(&mut self, uri: &str, payload: &Value) -> Result<Value, ErrorCode> {
         match uri {
             "luna://com.palm.db/get" => Ok(
@@ -94,8 +94,8 @@ impl plx_platform::storage::keymanager::Rpc for Db8 {
     }
 }
 
-fn helper() -> plx_platform::storage::backend::Backend<Db8> {
-    plx_platform::storage::backend::Backend::new(
+fn helper() -> ott_platform::storage::backend::Backend<Db8> {
+    ott_platform::storage::backend::Backend::new(
         Db8::default(), state::Flavor::Stable, "com.openottplay.player.native.storage".into())
 }
 
@@ -204,7 +204,7 @@ impl Parked {
     fn new() -> Parked {
         let (release, wait) = std::sync::mpsc::channel::<()>();
         let (started, running) = std::sync::mpsc::channel::<()>();
-        drop(plx_base::storage_worker::submit_retained(move || {
+        drop(ott_base::storage_worker::submit_retained(move || {
             let _ = started.send(());
             let _ = wait.recv();
         }));
@@ -216,7 +216,7 @@ impl Parked {
     }
 }
 
-fn queue_offset_edit() -> plx_base::storage_worker::TypedTicket<bool> {
+fn queue_offset_edit() -> ott_base::storage_worker::TypedTicket<bool> {
     queue_update_ticket(|current| {
         let mut next = current.clone();
         next.set_subtitle_offset_for("", "machine", "rk-queued", Some(2_000));
@@ -232,7 +232,7 @@ fn has_queued_offset() -> bool {
 /// queued offset edit IS written. Without this the drops could be a fixture that never writes.
 #[test]
 fn a_queued_offset_edit_is_written_when_nothing_changed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("tier1-queue-control");
     save(&signed_in());
     assert_eq!(peek().client_id, "cid-1");
@@ -247,7 +247,7 @@ fn a_queued_offset_edit_is_written_when_nothing_changed() {
 /// `client_id` and `account_token` match again, so only the tenure counter can drop the edit.
 #[test]
 fn a_queued_offset_edit_is_dropped_across_a_tenure_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _root = TempSession::new("tier1-queue-tenure");
     save(&signed_in());
     assert_eq!(peek().client_id, "cid-1");
@@ -267,7 +267,7 @@ fn a_queued_offset_edit_is_dropped_across_a_tenure_change() {
 /// different `account_token` with the same `client_id`.
 #[test]
 fn a_queued_offset_edit_is_dropped_across_a_client_id_or_account_token_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (tag, replacement) in [
         ("client", Session { client_id: "cid-2".into(), account_token: "acct".into(), ..Default::default() }),
         ("token", Session { client_id: "cid-1".into(), account_token: "acct-2".into(), ..Default::default() }),
@@ -290,7 +290,7 @@ fn a_queued_offset_edit_is_dropped_across_a_client_id_or_account_token_change() 
 /// the cache is revoked, and the file is not touched.
 #[test]
 fn an_install_write_is_refused_while_the_session_is_revoked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let root = TempSession::new("tier1-revoked");
     save(&signed_in());
     let on_disk = std::fs::read(root.path()).unwrap();

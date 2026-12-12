@@ -1,7 +1,7 @@
 //! Bounded native IO adapter; never called from a model/screen step.
 use super::protocol::{Config, Request, Response, BODY_LIMIT};
-use plx_base::task::{time::Budget, OffFrame};
-use plx_platform::storage::{private, CommitReceipt};
+use ott_base::task::{time::Budget, OffFrame};
+use ott_platform::storage::{private, CommitReceipt};
 use serde_json::Value;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -12,11 +12,11 @@ use std::time::Duration;
 
 pub(super) enum Outcome {
     NotificationMedia(Option<super::notifications::LoadedImage>),
-    LanDiscovery(Result<Vec<plx_net::control_discovery::ControlServer>, plx_net::control_discovery::Error>),
+    LanDiscovery(Result<Vec<ott_net::control_discovery::ControlServer>, ott_net::control_discovery::Error>),
     Loaded(Result<(Config, bool, String), &'static str>),
     Saved(Result<(), &'static str>),
     Http {
-        response: Result<Response, plx_net::net::RequestFailure>,
+        response: Result<Response, ott_net::net::RequestFailure>,
         elapsed_ms: u64,
     },
 }
@@ -47,7 +47,7 @@ fn launch(work: impl FnOnce(&OffFrame, &AtomicBool) -> Outcome + Send + 'static)
     let (sender, receiver) = mpsc::sync_channel(1);
     let canceled = Arc::new(AtomicBool::new(false));
     let flag = canceled.clone();
-    let launched = plx_base::task::spawn_off_frame("ott-control", move |worker| {
+    let launched = ott_base::task::spawn_off_frame("ott-control", move |worker| {
         if flag.load(Ordering::Acquire) {
             return;
         }
@@ -58,13 +58,13 @@ fn launch(work: impl FnOnce(&OffFrame, &AtomicBool) -> Outcome + Send + 'static)
         if let Ok(result) = result {
             let _ = sender.send(result);
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     });
     launched.then_some(Task { receiver, canceled })
 }
 pub(super) fn discover() -> Option<Task> {
     launch(|worker, canceled| Outcome::LanDiscovery(
-        plx_net::control_discovery::discover(worker, || canceled.load(Ordering::Acquire))))
+        ott_net::control_discovery::discover(worker, || canceled.load(Ordering::Acquire))))
 }
 pub(super) fn send(request: Request) -> Option<Task> {
     send_bounded(request, BODY_LIMIT)
@@ -81,7 +81,7 @@ pub(super) fn send_bounded(request: Request, body_limit: usize) -> Option<Task> 
         }
         let response = http_request(&request, &headers, body_limit);
         #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-        plx_platform::tv::secure::fixture::observe_local_control(request.method, &request.url,
+        ott_platform::tv::secure::fixture::observe_local_control(request.method, &request.url,
             request.body.as_deref(), response.as_ref().ok().map(|r| (r.status, r.body.as_slice())));
         let response = response.map(|r| Response {
             status: r.status,
@@ -106,24 +106,24 @@ pub(super) fn notification_media(request: Request, session: String,
 }
 
 fn http_request(request: &Request, headers: &[String], body_limit: usize)
-    -> Result<plx_net::net::Resp, plx_net::net::RequestFailure>
+    -> Result<ott_net::net::Resp, ott_net::net::RequestFailure>
 {
-    let timeouts = plx_net::net::Timeouts {
+    let timeouts = ott_net::net::Timeouts {
         connect_s: 4, total_s: 8, total_ms: 8000, low_speed_bps: 0, low_speed_s: 0,
     };
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if let Some(bundle) = plx_platform::tv::secure::fixture::control_ca_bundle(&request.url)
-        .map_err(|_| plx_net::net::RequestFailure::from(plx_net::net::RequestError::Transport))?
+    if let Some(bundle) = ott_platform::tv::secure::fixture::control_ca_bundle(&request.url)
+        .map_err(|_| ott_net::net::RequestFailure::from(ott_net::net::RequestError::Transport))?
     {
         // Only this IO adapter consumes the fixture grant. Redirects remain off,
         // so its trust cannot spill to an endpoint outside the declared origin.
-        return plx_net::net::request_ca_bundle_evidence(
+        return ott_net::net::request_ca_bundle_evidence(
             &request.url, headers, request.method,
             request.body.as_deref().map(str::as_bytes), timeouts, false,
             Some(body_limit), bundle,
         );
     }
-    plx_net::net::request_result_evidence(
+    ott_net::net::request_result_evidence(
         &request.url, headers, request.method, request.body.as_deref().map(str::as_bytes),
         timeouts, false, Some(body_limit), None, false,
     )
@@ -131,8 +131,8 @@ fn http_request(request: &Request, headers: &[String], body_limit: usize)
 
 /// Only closed labels and numeric transport evidence may reach a status message.
 /// Never format a request URL, header, response body, or arbitrary curl text.
-pub(super) fn failure_message(failure: &plx_net::net::RequestFailure) -> String {
-    use plx_net::net::RequestError;
+pub(super) fn failure_message(failure: &ott_net::net::RequestFailure) -> String {
+    use ott_net::net::RequestError;
     let label = if failure.body_limit.is_some() {
         "Response exceeds the size limit"
     } else if failure.cause == RequestError::TimedOut {
@@ -178,7 +178,7 @@ pub(super) fn load(device_id: String, runtime: String, permit: private::WritePer
     })
 }
 fn random_identity(prefix: &str) -> Result<String, &'static str> {
-    let generation = plx_platform::storage::state::Generation::random()
+    let generation = ott_platform::storage::state::Generation::random()
         .map_err(|_| "Native identity generation failed")?;
     let mut identity = prefix.to_owned();
     use std::fmt::Write;
@@ -199,9 +199,9 @@ fn confirm_config(config: Config, required: bool,
 fn load_config(device_id: String, permit: &private::WritePermit,
     confirm_existing: bool) -> Result<(Config, bool), &'static str> {
     #[cfg(all(target_os = "linux", target_arch = "arm", not(any(feature = "hostsim", test))))]
-    let stored = helper_control::load(permit, plx_platform::storage::control::load_guarded);
+    let stored = helper_control::load(permit, ott_platform::storage::control::load_guarded);
     #[cfg(not(all(target_os = "linux", target_arch = "arm", not(any(feature = "hostsim", test)))))]
-    let stored = private::load(plx_platform::tv::secure::Namespace::OttControl)
+    let stored = private::load(ott_platform::tv::secure::Namespace::OttControl)
         .map_err(|_| "Saved control configuration is locked or unavailable")
         .and_then(|value| value.map(Config::parse).transpose());
     match stored {
@@ -212,7 +212,7 @@ fn load_config(device_id: String, permit: &private::WritePermit,
     }
     let suppressed = private::imports_suppressed().map_err(|_| "Managed import policy is unavailable")?;
     let managed = if suppressed { Ok(None) } else {
-        plx_platform::storage::read_owned_bytes(&plx_base::paths::in_app_dir("ottplay-control.json"))
+        ott_platform::storage::read_owned_bytes(&ott_base::paths::in_app_dir("ottplay-control.json"))
     };
     match managed {
         Ok(Some((bytes, true))) if bytes.len() <= 65536 => {
@@ -233,7 +233,7 @@ fn load_config(device_id: String, permit: &private::WritePermit,
 fn bootstrap_public_identity(device_id: String, permit: &private::WritePermit)
     -> Result<(Config, bool), &'static str>
 {
-    use plx_platform::storage::public_preferences::{self, Patch};
+    use ott_platform::storage::public_preferences::{self, Patch};
     confirm_public_identity(device_id, permit,
         || public_preferences::load()
             .map(|snapshot| snapshot.and_then(|snapshot| snapshot.value.device_id))
@@ -281,11 +281,11 @@ pub(super) fn save(config: Config, permit: private::WritePermit) -> Option<Task>
 }
 fn save_config(config: &Config, permit: &private::WritePermit) -> Result<(), &'static str> {
     #[cfg(all(target_os = "linux", target_arch = "arm", not(any(feature = "hostsim", test))))]
-    let receipt = helper_control::save(config, permit, plx_platform::storage::control::save_guarded)?;
+    let receipt = helper_control::save(config, permit, ott_platform::storage::control::save_guarded)?;
     #[cfg(not(all(target_os = "linux", target_arch = "arm", not(any(feature = "hostsim", test)))))]
     let receipt = {
         let value: Value = serde_json::to_value(config).map_err(|_| "Invalid control configuration")?;
-        private::save_guarded(plx_platform::tv::secure::Namespace::OttControl, &value, permit)
+        private::save_guarded(ott_platform::tv::secure::Namespace::OttControl, &value, permit)
             .map_err(|_| "Protected control storage is unavailable")?
     };
     match receipt {
@@ -302,7 +302,7 @@ fn save_config(config: &Config, permit: &private::WritePermit) -> Result<(), &'s
 #[cfg(any(test, all(target_os = "linux", target_arch = "arm", not(feature = "hostsim"))))]
 mod helper_control {
     use super::*;
-    use plx_platform::storage::{control, wire::SecretString};
+    use ott_platform::storage::{control, wire::SecretString};
 
     fn decode(value: Value) -> Result<control::Config, ()> {
         // This is also the helper coordinator's required legacy decoder. Keep
@@ -376,7 +376,7 @@ mod helper_control {
             let permit = private::WritePermit::new();
             for error in [control::Error::Locked(private::Error::ProtectionUnavailable),
                 control::Error::Uncertain,
-                control::Error::Storage(private::Error::Store(plx_platform::storage::StoreError::HelperUnavailable))] {
+                control::Error::Storage(private::Error::Store(ott_platform::storage::StoreError::HelperUnavailable))] {
                 assert!(matches!(load(&permit, |_, _| Err(error)),
                     Err("Saved control configuration is locked or unavailable")));
             }
@@ -667,7 +667,7 @@ mod bootstrap_tests {
         let permit = private::WritePermit::new();
         for result in [Err("Public control identity could not be saved"),
             Ok(("dev_existing".into(), CommitReceipt::Uncertain {
-                stage: plx_platform::storage::CommitStage::ParentSync, errno: 5,
+                stage: ott_platform::storage::CommitStage::ParentSync, errno: 5,
             }))] {
             let outcome = confirm_public_identity("dev_candidate".into(), &permit,
                 || Ok(Some("dev_existing".into())),

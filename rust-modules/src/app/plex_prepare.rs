@@ -2,13 +2,13 @@
 //! registry, catalog, playback effect or persistence mechanism is created here.
 //! The returned proposal still requires the common runtime's admission check.
 
-use super::ott_plex_queue::{
+use super::plex_queue::{
     self as queue, LibraryError, LibraryRequest, PlexRequest, PrepareKind, PreparedQueue,
     QueueError, QueueRequest, WireError,
 };
-use plx_base::task::time::{Budget, Deadline};
-use plx_base::task::OffFrame;
-use plx_plex::plex::{remote, Client, ClientKey, Metadata, ServerId};
+use ott_base::task::time::{Budget, Deadline};
+use ott_base::task::OffFrame;
+use ott_plex::plex::{remote, Client, ClientKey, Metadata, ServerId};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
@@ -188,7 +188,7 @@ fn prepare_restore_with(
     ids: &queue::RestoreIds,
     check: &dyn Fn() -> Result<(), WireError>,
 ) -> Result<Prepared, WireError> {
-    if ids.as_slice().is_empty() || ids.as_slice().len() > plx_data::ott::favorites::ENTRY_COUNT {
+    if ids.as_slice().is_empty() || ids.as_slice().len() > ott_data::ott::favorites::ENTRY_COUNT {
         return Err(WireError::InvalidRequest);
     }
     check()?;

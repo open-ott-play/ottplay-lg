@@ -5,7 +5,7 @@ use super::*;
 use super::test_support::*;
 use crate::stores::paging::unpaged_line;
 
-type Container = plx_plex::plex::MediaContainer;
+type Container = ott_plex::plex::MediaContainer;
 
 fn item(key: usize) -> serde_json::Value {
     serde_json::json!({"ratingKey": key.to_string(), "type": "movie", "title": "Movie", "thumb": "/poster"})
@@ -65,7 +65,7 @@ fn ledger_keys_are_integers_unless_they_are_not() {
 
 #[test]
 fn a_listing_that_reshuffles_on_every_request_shows_every_item_exactly_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut listing = reshuffling(len);
     let first = listing(0, 24).unwrap();
@@ -94,7 +94,7 @@ fn a_listing_that_reshuffles_on_every_request_shows_every_item_exactly_once() {
 
 #[test]
 fn moving_back_from_the_ledger_returns_the_same_cards_in_the_same_order() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let listing = |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
     let mut rows = rows_of(0..24);
@@ -127,7 +127,7 @@ fn moving_back_from_the_ledger_returns_the_same_cards_in_the_same_order() {
 
 #[test]
 fn a_server_that_ignores_paging_is_read_once_and_only_the_window_is_kept() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 60;
     let mut reads = 0;
     // Every read answers with the whole listing from its first row, whatever was asked.
@@ -152,7 +152,7 @@ fn a_server_that_ignores_paging_is_read_once_and_only_the_window_is_kept() {
 
 #[test]
 fn a_key_the_server_no_longer_returns_is_dropped_and_the_window_closes_over_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let all = rows_of(0..48);
     let window: Vec<paging::Row> = all[24..48].iter().cloned().collect();
     let mut ledger = active(&all, 48);
@@ -183,8 +183,8 @@ const RECENT: &str = "/hubs/home/recentlyAdded?type=1";
 
 /// One server whose Home holds a single row, `id` over `key`, showing keys 0..12 of a listing of `len`.
 fn owner_with(id: &str, key: &str, len: usize) -> Owner {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("rows", "127.0.0.1", 9, "synthetic", "fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("rows", "127.0.0.1", 9, "synthetic", "fixture");
     let keys: Vec<String> = (0..12).map(|k| k.to_string()).collect();
     let mut shelf = shelf(0, "Row", id, &keys.iter().map(String::as_str).collect::<Vec<_>>());
     shelf.key = key.into();
@@ -210,7 +210,7 @@ fn answer(owner: &mut Owner, request: HubRequest, list: impl FnMut(usize, usize)
     let page = request.page.clone().unwrap();
     let build = fetch_row(request.sid, &page, request.window.as_ref(), 0, list, many);
     let landing = request.complete_for_test(build);
-    let landing = record::decode(record::encode(&landing), |_| plx_plex::plex::client_for(sid(0))).unwrap();
+    let landing = record::decode(record::encode(&landing), |_| ott_plex::plex::client_for(sid(0))).unwrap();
     let _ = super::land(&mut owner.state, &owner.adapter, &landing);
 }
 
@@ -220,7 +220,7 @@ fn shown(owner: &Owner) -> Vec<String> {
 
 #[test]
 fn a_recent_row_whose_listing_stops_holding_moves_to_its_ledger_and_still_reaches_everything() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut owner = owner_with("home.movies.recent", RECENT, len);
     let mut requests = 0;
@@ -247,7 +247,7 @@ fn a_recent_row_whose_listing_stops_holding_moves_to_its_ledger_and_still_reache
     assert_eq!(ever.len(), len, "an unstable listing no longer stops the row");
     assert!(ask_row(&mut owner, "home.movies.recent", RECENT, false).is_none());
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A row that is read through its ledger and has shown `known` keys, whose last rescan of the
@@ -270,7 +270,7 @@ fn ledger_owner(id: &str, known: usize, next: usize, len: usize) -> Owner {
 
 #[test]
 fn a_rescan_through_more_than_a_window_of_known_keys_does_not_end_the_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (len, known) = (1000, 600);
     // The ledger holds the first 600 listing rows, so the rescan from 0 reads 600 known rows
     // before the first unseen one.
@@ -290,7 +290,7 @@ fn a_rescan_through_more_than_a_window_of_known_keys_does_not_end_the_row() {
     assert_eq!(reached.len(), 12 + (len - known), "every unseen item was reached, none twice");
     assert!(ask_row(&mut owner, "home.movies.recent", RECENT, false).is_none(), "the server's end ends the row");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// What lets the shelf ask again at once after a landing that moved nothing it sees: the row's
@@ -299,7 +299,7 @@ fn a_rescan_through_more_than_a_window_of_known_keys_does_not_end_the_row() {
 /// the listing's end, so "ask again at once" cannot loop.
 #[test]
 fn every_landing_on_a_row_moves_its_epoch_and_a_failure_does_not_and_the_walk_ends() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (len, known) = (1000, 600);
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
     let mut owner = ledger_owner("home.movies.recent", known, 0, len);
@@ -328,12 +328,12 @@ fn every_landing_on_a_row_moves_its_epoch_and_a_failure_does_not_and_the_walk_en
     assert!((1..=8).contains(&fruitless), "fruitless landings: {fruitless}");
     assert!(!owner.state.srcs[0].last.as_ref().unwrap().shelves[0].more, "and the row ended at the listing's end");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_1000_item_listing_that_reshuffles_is_walked_to_its_last_item_and_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 1000;
     let mut owner = owner_with("home.movies.recent", RECENT, len);
     let mut requests = 0;
@@ -372,7 +372,7 @@ fn a_1000_item_listing_that_reshuffles_is_walked_to_its_last_item_and_back() {
     }
     assert_eq!(shown(&owner)[..12], windows[0][..12]);
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // ---- the frame-thread side of an ask does not scale with the ledger -----------------------------
@@ -382,7 +382,7 @@ fn a_1000_item_listing_that_reshuffles_is_walked_to_its_last_item_and_back() {
 /// O(keys) on the frame thread; `Keys::shares` is false for a copy.
 #[test]
 fn the_frame_thread_side_of_an_ask_shares_the_ledger_it_does_not_copy_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for known in [600, 20_000] {
         let mut owner = ledger_owner(RECENT_ID, known, known, known * 2);
         let held = find_shelf(&owner.state.srcs[0].last.as_ref().unwrap().shelves, RECENT_ID, RECENT).unwrap()
@@ -392,7 +392,7 @@ fn the_frame_thread_side_of_an_ask_shares_the_ledger_it_does_not_copy_it() {
         assert!(sent.keys.shares(&held.keys), "{known} keys: the request carries the row's own ledger");
         assert_eq!(held.keys.index_len(), known, "and every key has its position");
         reset(&mut owner.state, &owner.adapter);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -432,7 +432,7 @@ fn withdraw(owner: &mut Owner) { cancel_page(&mut owner.state, sid(0), RECENT_ID
 
 #[test]
 fn rocking_across_the_edge_never_has_two_reads_of_a_row_in_flight() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut owner = owner_with(RECENT_ID, RECENT, len);
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -447,14 +447,14 @@ fn rocking_across_the_edge_never_has_two_reads_of_a_row_in_flight() {
     answer(&mut owner, launched.remove(0), listing, batch(|_| true));
     assert_eq!(shown(&owner).len(), 24, "the adopted read moved the window");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The shelf repeats an ask nobody answered, so the same ask reaches the store again while its read
 /// is out: it starts no second read, and the one read answers the row once.
 #[test]
 fn a_repeated_ask_for_a_row_whose_read_is_in_flight_starts_no_second_read() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut owner = owner_with(RECENT_ID, RECENT, len);
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -468,12 +468,12 @@ fn a_repeated_ask_for_a_row_whose_read_is_in_flight_starts_no_second_read() {
     assert_ne!(shown(&owner), before, "and it moved the window");
     assert!(!owner.state.srcs[0].fetching && owner.state.srcs[0].page.is_none(), "answered once");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_withdrawn_read_is_discarded_and_frees_the_row_when_it_lands() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut owner = owner_with(RECENT_ID, RECENT, len);
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -487,12 +487,12 @@ fn a_withdrawn_read_is_discarded_and_frees_the_row_when_it_lands() {
     answer(&mut owner, again, listing, batch(|_| true));
     assert_eq!(shown(&owner).len(), 24);
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_launch_the_system_refused_is_not_a_failed_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner_with(RECENT_ID, RECENT, 100);
     let _ = request_page(&mut owner.state, &owner.adapter, sid(0), RECENT_ID, RECENT, false, &BrowseScope::standalone(),
         &mut |request| HubsPort::of(&owner.adapter).refused(hubs_addr(request.seq)));
@@ -511,18 +511,18 @@ fn a_launch_the_system_refused_is_not_a_failed_page() {
             |request| HubsPort::of(&owner.adapter).refused(hubs_addr(request.seq)));
     }
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // ---- an ask the store could not take is taken when the shelf repeats it ---------------------------
 //
 // The shelf repeats an unanswered ask on a ladder while focus stands in the edge zone
-// (`plx_ui::cards::Shelf::page_ask`); these pin that the store side of each dead end accepts the
+// (`ott_ui::cards::Shelf::page_ask`); these pin that the store side of each dead end accepts the
 // repeat once what stopped it is over, with no other input between.
 
 #[test]
 fn a_page_given_up_after_three_failed_reads_is_read_again_by_the_next_ask() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut owner = owner_with(RECENT_ID, RECENT, 100);
     assert!(ask_row(&mut owner, RECENT_ID, RECENT, false).is_some());
     for _ in 0..3 {
@@ -535,12 +535,12 @@ fn a_page_given_up_after_three_failed_reads_is_read_again_by_the_next_ask() {
         "and the row still says there is more");
     assert!(ask_row(&mut owner, RECENT_ID, RECENT, false).is_some(), "the repeat of the ask starts a fresh read");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn an_ask_refused_for_a_withdrawn_read_is_taken_once_that_read_has_landed() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let mut owner = owner_with(RECENT_ID, RECENT, len);
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -553,7 +553,7 @@ fn an_ask_refused_for_a_withdrawn_read_is_taken_once_that_read_has_landed() {
     answer(&mut owner, ghost, listing, batch(|_| true));
     assert!(ask_row(&mut owner, RECENT_ID, RECENT, false).is_some(), "the next repeat is taken");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 // ---- the preview rule ----------------------------------------------------------------------------
@@ -613,7 +613,7 @@ fn assert_each_once(windows: &[Vec<String>], expected: usize) {
 
 #[test]
 fn a_500_card_row_whose_listing_starts_with_its_preview_walks_to_its_end_and_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 500;
     let listing = |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
     let first = preview_shelf(&(0..12).collect::<Vec<_>>(), len);
@@ -634,7 +634,7 @@ fn a_500_card_row_whose_listing_starts_with_its_preview_walks_to_its_end_and_bac
 
 #[test]
 fn a_random_hub_in_sample_mode_shows_every_item_exactly_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let sample = [37, 5, 88, 61, 2, 99, 14, 70, 23, 46, 80, 9];
     let listing = |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -660,10 +660,10 @@ fn a_random_hub_in_sample_mode_shows_every_item_exactly_once() {
 
 #[test]
 fn a_row_with_a_key_the_pager_does_not_admit_keeps_its_preview_and_says_so_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let kind = "test.unadmitted.hub";
     let key = "/playlists/9/items";
-    assert!(!plx_plex::plex::is_pageable_hub_key(key));
+    assert!(!ott_plex::plex::is_pageable_hub_key(key));
     let line = unpaged_line(kind, key).expect("the first sighting is logged");
     assert!(line.contains(kind) && line.contains(key));
     assert!(unpaged_line(kind, key).is_none(), "and only the first");
@@ -705,7 +705,7 @@ fn walk_through_the_store(owner: &mut Owner, id: &str, mut list: impl FnMut(usiz
 
 #[test]
 fn a_500_card_hub_row_that_is_not_recently_added_pages_to_its_end_and_back_through_the_store() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 500;
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
     let mut owner = paged_owner("movie.genre", &(0..12).collect::<Vec<_>>(), len);
@@ -722,12 +722,12 @@ fn a_500_card_hub_row_that_is_not_recently_added_pages_to_its_end_and_back_throu
     assert_eq!(shown(&owner)[0], "0");
     assert_eq!(back.len(), windows.len() - 2, "every window of the way out is visited on the way back");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_500_card_collection_row_pages_to_its_end_and_back_through_the_store() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 500;
     let id = "custom.collection.1.42.0";
     for key in ["/library/collections/42/children", "/library/collections/42/children?includeGuids=1"] {
@@ -754,7 +754,7 @@ fn a_500_card_collection_row_pages_to_its_end_and_back_through_the_store() {
         assert_eq!(shown(&owner)[0], "0");
         assert_eq!(back, windows.len() - 2);
         reset(&mut owner.state, &owner.adapter);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -762,7 +762,7 @@ fn a_500_card_collection_row_pages_to_its_end_and_back_through_the_store() {
 /// row still reaches every item, on the way out and back, and keeps only its 24-card window.
 #[test]
 fn a_300_card_row_whose_server_ignores_the_window_is_walked_to_its_last_item_and_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 300;
     let mut reads = 0;
     let mut owner = paged_owner("movie.genre", &(0..12).collect::<Vec<_>>(), len);
@@ -780,12 +780,12 @@ fn a_300_card_row_whose_server_ignores_the_window_is_walked_to_its_last_item_and
     }
     assert_eq!(shown(&owner)[0], "0", "and the first item again");
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_random_hub_row_pages_through_the_store_and_shows_every_item_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let len = 100;
     let sample = [37, 5, 88, 61, 2, 99, 14, 70, 23, 46, 80, 9];
     let listing = move |start: usize, size: usize| Some(container(start, len, start..(start + size).min(len)));
@@ -794,12 +794,12 @@ fn a_random_hub_row_pages_through_the_store_and_shows_every_item_once() {
     assert_each_once(&windows, len);
     assert!(ask_row(&mut owner, "movie.random", HUB_KEY, false).is_none());
     reset(&mut owner.state, &owner.adapter);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_refresh_reloads_a_head_row_where_it_stood_and_keeps_a_sample_row_as_it_is() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for sampled in [false, true] {
         let len = 100;
         let sample = [37, 5, 88, 61, 2, 99, 14, 70, 23, 46, 80, 9];
@@ -817,6 +817,6 @@ fn a_refresh_reloads_a_head_row_where_it_stood_and_keeps_a_sample_row_as_it_is()
         assert_eq!(matches!(old.row.mode, paging::RowMode::Sample(_)), sampled);
         assert!(old.row.ledger.is_some(), "a moved row has kept the keys it showed");
         reset(&mut owner.state, &owner.adapter);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }

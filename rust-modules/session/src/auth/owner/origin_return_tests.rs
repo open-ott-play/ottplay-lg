@@ -1,7 +1,7 @@
 //! Typed owner-only regressions. No workers, storage or registry are executed.
 use super::*;
 use super::scenarios::step;
-use plx_machine::machine::RequestId;
+use ott_machine::machine::RequestId;
 
 fn reply() -> ReplyTo { ReplyTo { instance: 7, correlation: 11 } }
 fn owner() -> SessionMachine {
@@ -164,7 +164,7 @@ fn retry_and_new_flow_invalidate_old_address_and_return_receipt() {
 #[test]
 fn dev_account_start_keeps_legacy_boundary_and_no_return_origin() {
     let mut initial = SessionInit::captured_boot(PersistedSession::default(),
-        Some(plx_plex::plex::session::ServerRef { token: "dev".into(), ..Default::default() }), Vec::new());
+        Some(ott_plex::plex::session::ServerRef { token: "dev".into(), ..Default::default() }), Vec::new());
     initial.phase = Phase::Ready;
     let mut owner = SessionMachine::from_init(initial);
     let fx = step(&mut owner, SessionEvent::Command(Command::StartLoginFrom { origin: 9, reply: reply() }));
@@ -229,7 +229,7 @@ fn registry_commit_admission_retires_active_origin_before_it_can_return() {
     let plan = CommitPlan { registry_client_id: owner.state.persisted.client_id.clone(),
         expected_disk: owner.state.disk_identity.clone(), credentials: None, lifecycle: None,
         registry: vec![RegistryPlan::Revoke], purpose: PersistencePurpose::Background,
-        writes_durable: false, authority: plx_plex::plex::session::SaveAuthority::Routine };
+        writes_durable: false, authority: ott_plex::plex::session::SaveAuthority::Routine };
     assert!(owner.begin_commit(req, 1, false, plan, CommitDelta::default(), &mut |_| {}));
     assert!(owner.read().0.origin_cancel.is_none());
     let hash = owner.state.hash();

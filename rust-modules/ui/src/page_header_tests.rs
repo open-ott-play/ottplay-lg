@@ -68,7 +68,7 @@ fn overflow_is_an_item_between_the_names_and_the_controls_and_read_outs_take_no_
 /// outset past the first plate.
 #[test]
 fn the_focus_pill_stands_a_constant_outset_past_its_plate_whatever_the_label_is() {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
     let m = ShippedMeasure;
     let spec = PageHeaderSpec {
         left: vec![real("Movies", true), real("A Very Long Library Name Indeed Of Many Words", false)],
@@ -111,7 +111,7 @@ fn real(label: &str, selected: bool) -> HeaderItem {
 /// reverse (`b`'s pill and `a`'s plate): both are `SM`, whatever the names are.
 #[test]
 fn a_focused_pill_leaves_sm_of_air_before_its_neighbours_plate() {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
     let m = ShippedMeasure;
     let spec = PageHeaderSpec {
         left: vec![real("Movies", true), real("LDN Films bamx23", false), real("A Very Long Library Name Indeed", false)],
@@ -136,7 +136,7 @@ fn a_focused_pill_leaves_sm_of_air_before_its_neighbours_plate() {
 
 #[test]
 fn values_are_regular_weight_white_and_labels_are_65_percent() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = header("Title");
     let l = h.layout(1920.0, &Fixed);
     let runs = crate::draw_census::capture_runs(|| h.draw(Painter::recording(), &l, &TabStrip::new(), 1.0, None));
@@ -151,7 +151,7 @@ fn values_are_regular_weight_white_and_labels_are_65_percent() {
 
 #[test]
 fn the_filtered_readout_is_half_white_and_one_gap_left_of_collections() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut spec = header("Title").spec().clone();
     spec.right.insert(0, HeaderItem { readout: true, ..item("24 of 27", None) });
     let h = PageHeader::new(spec, &[], &Fixed);
@@ -170,7 +170,7 @@ fn the_filtered_readout_is_half_white_and_one_gap_left_of_collections() {
 /// (`library::header::pack_names`, the rule the product packs by).
 #[test]
 fn names_stand_one_gap_apart() {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
     let m = ShippedMeasure;
     let names = ["Movies", "LDN Films bamx23"];
     let spec = PageHeaderSpec { left: names.iter().map(|n| real(n, false)).collect(), ..Default::default() };
@@ -288,7 +288,7 @@ fn a_lifted_control_leaves_no_label_on_the_page() {
 /// the room a plate-wearing label would, so swapping the one for the other moves nothing.
 #[test]
 fn a_title_is_full_white_plain_text_with_no_plate_and_no_stop() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let sort = HeaderItem { fold_glyph: true, focusable: true, ..item("Sort", Some("Title")) };
     let spec = |left: HeaderItem| PageHeaderSpec { left: vec![left], right: vec![sort.clone()], ..Default::default() };
     let titled = PageHeader::new(spec(HeaderItem { title: true, ..item("Watchlist", None) }), std::slice::from_ref(&sort), &Fixed);
@@ -456,10 +456,10 @@ fn the_rows_motion_wakes_the_gate_but_never_holds_a_page_freeze() {
     let mut layout_moved = false;
     let mut page_moved = false;
     for _ in 0..90 {
-        plx_machine::idle::frame_begin(DT);
+        ott_machine::idle::frame_begin(DT);
         PageHeader::step(&layout, 0, 1, &mut capsules, &mut pop, DT);
-        layout_moved |= plx_machine::idle::page_layout_moving();
-        page_moved |= plx_machine::idle::page_moving();
+        layout_moved |= ott_machine::idle::page_layout_moving();
+        page_moved |= ott_machine::idle::page_moving();
         frames += 1;
     }
     assert_eq!(frames, 90);
@@ -593,7 +593,7 @@ fn swap_runs(row: &HeaderRow, swap: &HeaderSwap) -> Vec<(String, f32, f32)> {
 /// test's dissolve.
 #[test]
 fn a_changed_count_cross_fades_in_place_on_the_content_swap_clock() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (old, new) = (row_with(Some("4")), row_with(Some("7")));
     let mut swap = HeaderSwap::new();
     swap.begin(&old, &new);
@@ -627,7 +627,7 @@ fn a_changed_count_cross_fades_in_place_on_the_content_swap_clock() {
 /// twice at the same x.
 #[test]
 fn a_count_of_another_width_leaves_and_arrives_at_each_x() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (old, new) = (row_with(Some("4")), row_with(Some("12")));
     let (old_x, new_x) = (old.layout.items[0].text.x, new.layout.items[0].text.x);
     assert_eq!(old_x - new_x, 8.0, "premise: the wider count moves the label one digit left");
@@ -670,7 +670,7 @@ fn row_without_the_slotted_control() -> HeaderRow {
 /// header did not know yet reaches the row, now that an unknown count is not drawn.
 #[test]
 fn a_control_the_row_before_lacked_fades_in_where_it_stands() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (old, new) = (row_without_the_slotted_control(), row_with(Some("4")));
     let mut swap = HeaderSwap::new();
     swap.begin(&old, &new);
@@ -710,7 +710,7 @@ fn row_with_readout(text: &str, collections: Option<&str>) -> HeaderRow {
 /// plays), never a cut: opacities sum to the read-out's resting one on every frame.
 #[test]
 fn a_readout_that_moves_or_changes_dissolves_at_each_x() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let rest = theme::COUNT_FILTERED_INK[3];
     // Collections arrives (the read-out moves left), then leaves, then the text changes in place.
     for (old, new) in [
@@ -746,7 +746,7 @@ fn a_readout_that_moves_or_changes_dissolves_at_each_x() {
 /// new library has is simply there, and one only the old library had is not drawn (`Edge::Cut`).
 #[test]
 fn a_switch_cuts_a_readout_only_one_row_has() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let with = row_with_readout("24 of 27", Some("4"));
     let without = row_with(Some("4"));
     let mut swap = HeaderSwap::new();
@@ -763,7 +763,7 @@ fn a_switch_cuts_a_readout_only_one_row_has() {
 /// leaves the row exactly as the new row draws it.
 #[test]
 fn a_control_the_next_row_lacks_fades_out_in_place() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let old = row_with(Some("4"));
     let (spec, widest) = slotted(None, false);
     let page = PageHeader::new(PageHeaderSpec { right: spec.right[1..].to_vec(), ..spec }, &widest, &Fixed);
@@ -793,7 +793,7 @@ fn a_control_the_next_row_lacks_fades_out_in_place() {
 /// simply there at its resting opacity. A control both rows have still dissolves, number to number.
 #[test]
 fn a_switch_cuts_the_control_only_one_row_has_and_dissolves_the_one_both_have() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let with = |value: &str| row_with(Some(value));
     // The library without: the control is gone from the first frame, and no swap is left running.
     let mut swap = HeaderSwap::new();
@@ -828,7 +828,7 @@ fn a_switch_cuts_the_control_only_one_row_has_and_dissolves_the_one_both_have() 
 /// page of a library that has none. The fade is the left library's and ends with the switch.
 #[test]
 fn a_switch_arriving_during_a_fade_ends_it_and_draws_nothing_of_the_library_left() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (before, after) = (row_with(Some("4")), row_with(Some("7")));
     let other = row_without_the_slotted_control();
     let mut swap = HeaderSwap::new();
@@ -856,7 +856,7 @@ fn a_switch_arriving_during_a_fade_ends_it_and_draws_nothing_of_the_library_left
 /// cut each is painted through is the ink program's).
 #[test]
 fn a_label_the_focus_capsule_is_half_across_is_two_inks() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let h = header("Title");
     let l = h.layout(1920.0, &Fixed);
     let (mut capsules, mut pop) = settled(&l, -1, 0);
@@ -893,7 +893,7 @@ fn a_label_the_focus_capsule_is_half_across_is_two_inks() {
 /// rest.
 #[test]
 fn the_drawn_runs_of_a_library_header_stand_one_gap_apart() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let m = crate::widgets::LegacyMeasure;
     let collections = |value: &str| HeaderItem { value_slot: Some("9,999".into()), ..item("Collections", Some(value)) };
     let right = vec![
@@ -944,7 +944,7 @@ fn the_drawn_runs_of_a_library_header_stand_one_gap_apart() {
 /// (`run_w`) ends `FOLD_SIZE` after that: the draw and the width read one fold item.
 #[test]
 fn the_fold_glyph_stands_fold_gap_past_the_value() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     // The census paints with `LegacyMeasure`, so the row is laid out with it too: draw advances
     // and layout widths are then the same numbers, as on the device.
     let m = crate::widgets::LegacyMeasure;

@@ -9,7 +9,7 @@
 
 use super::*;
 use crate::placeholder::{self, Reason};
-use plx_machine::machine::PosterKey;
+use ott_machine::machine::PosterKey;
 use crate::tex::{Decoded, PosterReady, Source, Warm};
 use std::cell::Cell;
 
@@ -50,8 +50,8 @@ fn rig() {
     });
     let mut budget = crate::frame::Budget::new();
     budget.begin_frame(0);
-    let mut present = plx_machine::present::Present::new();
-    let mut handle = plx_machine::machine::PresentHandle::of(&mut present);
+    let mut present = ott_machine::present::Present::new();
+    let mut handle = ott_machine::machine::PresentHandle::of(&mut present);
     crate::tex::prepare(&mut budget, &mut Up, &mut handle, || 0);
 }
 
@@ -74,9 +74,9 @@ fn shown(owner: usize, n: u32) -> f32 {
 }
 
 fn asked_to_repaint() -> bool {
-    plx_machine::idle::frame_begin(1.0 / 60.0);
-    plx_machine::idle::note_present(0);
-    plx_machine::idle::should_present(0)
+    ott_machine::idle::frame_begin(1.0 / 60.0);
+    ott_machine::idle::note_present(0);
+    ott_machine::idle::should_present(0)
 }
 
 /// The defect: art that lands after the skeleton went from nothing to everything on one frame.
@@ -85,7 +85,7 @@ fn asked_to_repaint() -> bool {
 /// own duration, with no step anywhere near the whole range.
 #[test]
 fn art_that_lands_after_the_skeleton_dissolves_in_over_the_page_fades_duration() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     let owner = 9_101;
     for n in 0..5 {
@@ -116,7 +116,7 @@ fn art_that_lands_after_the_skeleton_dissolves_in_over_the_page_fades_duration()
 /// once, and so does a card whose fade was never started (a hit on its first draw).
 #[test]
 fn art_there_from_the_first_draw_shows_whole() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     land();
     let owner = 9_102;
@@ -129,7 +129,7 @@ fn art_there_from_the_first_draw_shows_whole() {
 /// forgets (a card scrolled off and back is not a skeleton).
 #[test]
 fn a_card_that_was_not_drawn_the_frame_before_does_not_dissolve() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     let owner = 9_103;
     assert_eq!(shown(owner, 0), 0.0, "a skeleton");
@@ -144,7 +144,7 @@ fn a_card_that_was_not_drawn_the_frame_before_does_not_dissolve() {
 /// settled page must not hold the panel awake).
 #[test]
 fn a_dissolve_in_flight_repaints_and_a_whole_picture_does_not() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     let owner = 9_104;
     shown(owner, 0);
@@ -167,7 +167,7 @@ fn a_dissolve_in_flight_repaints_and_a_whole_picture_does_not() {
 /// frame for ever. While the card waits it is counted; once its art is dissolving it is not.
 #[test]
 fn the_skeleton_under_a_dissolving_poster_is_not_counted() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     let owner = 9_105;
     let drawn = |n: u32| {
@@ -209,7 +209,7 @@ fn the_skeleton_under_a_dissolving_poster_is_not_counted() {
 fn late_art_dissolves_in_the_visible_walk_when_a_glass_source_replay_starts_with_it() {
     use crate::frame::backdrop::{self, Sources, Z};
     use std::{cell::RefCell, rc::Rc};
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     rig();
     let sources = Rc::new(RefCell::new(Sources::default()));
     let owner = 9_106;

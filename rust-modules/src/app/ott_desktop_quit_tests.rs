@@ -1,14 +1,14 @@
 //! Physical Q at the real SDL ingress. No direct Quit action or patched classifier.
 //! Disk durability and process reopen are a separate host-fixture acceptance step.
 use super::*;
-use plx_machine::machine::{InputKind, Key, TextEdit, UiMode};
+use ott_machine::machine::{InputKind, Key, TextEdit, UiMode};
 
 const Q: u32 = b'q' as u32;
 
 struct Paused(bool);
 impl Drop for Paused {
     fn drop(&mut self) {
-        plx_media::player::TX.commit_paused(self.0);
+        ott_media::player::TX.commit_paused(self.0);
     }
 }
 
@@ -107,7 +107,7 @@ fn editor_submission(app: &mut App) -> (u64, String, String) {
     screen_key(app, Key::Ok);
     let mut submissions: Vec<_> = app.bridge.take_ott_reqs().into_iter().filter_map(|output| {
         match output {
-            plx_screens::ott::OttOut::Action {
+            ott_screens::ott::OttOut::Action {
                 action: OttAction::SubmitSetting { session, key, value }, ..
             } => Some((session, key, value)),
             _ => None,
@@ -119,28 +119,28 @@ fn editor_submission(app: &mut App) -> (u64, String, String) {
 
 fn search_editing(app: &App) -> bool {
     app.pages.top_screen().expect("mounted Search").as_any().unwrap()
-        .downcast_ref::<plx_screens::search::SearchScreen>().expect("real Search screen")
+        .downcast_ref::<ott_screens::search::SearchScreen>().expect("real Search screen")
         .is_editing()
 }
 
 #[test]
 fn mac_physical_q_quits_ordinary_routes_in_both_modes_without_back_or_teardown() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for hud in [false, true] {
             let mut app = playing(mode);
             if hud { reveal_hud(&mut app); }
             let owner = app.pages.top_page();
-            let identity = plx_media::route::playback_identity(&app.player.session);
-            let position = plx_media::player::playpos_ns();
+            let identity = ott_media::route::playback_identity(&app.player.session);
+            let position = ott_media::player::playpos_ns();
             let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
             ingest(&mut app, physical(Q, 0, true, false));
             assert!(!app.running, "fresh physical Q must request ordinary loop exit");
             assert_eq!(app.pages.top_page(), owner, "Q is not Back navigation");
-            assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
-            assert_eq!(plx_media::player::playpos_ns(), position, "shutdown still owns checkpoint-before-teardown");
+            assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
+            assert_eq!(ott_media::player::playpos_ns(), position, "shutdown still owns checkpoint-before-teardown");
             assert!(app.inputs.is_empty(), "Q must not leave a second Back queued");
             assert_eq!(serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap(), before);
         }
@@ -165,8 +165,8 @@ fn mac_physical_q_quits_ordinary_routes_in_both_modes_without_back_or_teardown()
 
 #[test]
 fn mac_physical_q_does_not_promote_modified_synthetic_repeat_or_release_to_exit() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for modifier in [0x0001, 0x0002, 0x0040, 0x0080, 0x0100, 0x0200, 0x0400, 0x0800] {
         let mut app = playing(UiMode::Modern);
@@ -183,15 +183,15 @@ fn mac_physical_q_does_not_promote_modified_synthetic_repeat_or_release_to_exit(
             assert!(!app.desktop_quit_held, "a repeat alone does not own a future release");
         }
     }
-    assert_eq!(plx_ui::consts::classify(Q, 0), plx_ui::consts::Key::Back,
+    assert_eq!(ott_ui::consts::classify(Q, 0), ott_ui::consts::Key::Back,
         "TV/remote Q remains the shared Back spelling");
 }
 
 
 #[test]
 fn mac_physical_q_ignores_only_caps_and_num_lock_for_plain_quit() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for locks in [0x1000, 0x2000, 0x3000] {
@@ -205,8 +205,8 @@ fn mac_physical_q_ignores_only_caps_and_num_lock_for_plain_quit() {
 
 #[test]
 fn mac_physical_q_and_shift_q_reach_the_actual_editor_draft_exactly_once() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (modifiers, letter, expected) in [(0, b'q', "q"), (0x0001, b'Q', "Q")] {
@@ -235,8 +235,8 @@ fn mac_physical_q_and_shift_q_reach_the_actual_editor_draft_exactly_once() {
 
 #[test]
 fn mac_physical_q_and_shift_q_keep_real_search_open_and_insert_once() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (modifiers, letter, expected) in [(0, b'q', "q"), (0x0001, b'Q', "Q")] {
@@ -267,8 +267,8 @@ fn mac_physical_q_and_shift_q_keep_real_search_open_and_insert_once() {
 
 #[test]
 fn mac_physical_q_preserves_editor_text_and_retires_its_release_after_owner_loss() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = catalog(mode, "profiles");
@@ -319,8 +319,8 @@ fn mac_physical_q_preserves_editor_text_and_retires_its_release_after_owner_loss
 
 #[test]
 fn mac_physical_q_preserves_modal_pending_navigation_and_queued_input_ownership() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = playing(mode);
@@ -347,7 +347,7 @@ fn mac_physical_q_preserves_modal_pending_navigation_and_queued_input_ownership(
         assert!(app.running);
 
         let mut app = playing(mode);
-        ingest(&mut app, physical(plx_ui::consts::SDLK_RETURN, 0, true, false));
+        ingest(&mut app, physical(ott_ui::consts::SDLK_RETURN, 0, true, false));
         assert!(!app.inputs.is_empty(), "earlier real key is still queued");
         let queued = app.inputs.len();
         ingest(&mut app, physical(Q, 0, true, false));
@@ -359,8 +359,8 @@ fn mac_physical_q_preserves_modal_pending_navigation_and_queued_input_ownership(
 
 #[test]
 fn mac_physical_q_does_not_overtake_an_active_dispatcher_press() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         // Provider rows activate on Down. A Play card owns the press until release.
@@ -368,13 +368,13 @@ fn mac_physical_q_does_not_overtake_an_active_dispatcher_press() {
         {
             let focus = app.pages.focus().expect("channel card must own focus");
             let parts = app.pages.parts(Tick { ms: app.loop_t, dt_us: 16_000 });
-            let split = plx_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
+            let split = ott_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
             let cx = parts.cx::<bridge::AppHost>(split.views, split.measure);
             let screen = app.pages.top_screen().expect("mounted channel catalogue");
-            assert_eq!(screen.press_kind(&focus.elem, &cx), Some(plx_ui::screen::ElemKind::Card),
+            assert_eq!(screen.press_kind(&focus.elem, &cx), Some(ott_ui::screen::ElemKind::Card),
                 "the actual focused row must use the shared press lifecycle");
         }
-        ingest(&mut app, physical(plx_ui::consts::SDLK_RETURN, 0, true, false));
+        ingest(&mut app, physical(ott_ui::consts::SDLK_RETURN, 0, true, false));
         dispatch_queued(&mut app);
         assert!(app.pages.input.arm.is_some() || app.pages.input.press.is_active(),
             "real OK-down must leave an owned press awaiting release");
@@ -388,8 +388,8 @@ fn mac_physical_q_does_not_overtake_an_active_dispatcher_press() {
 
 #[test]
 fn mac_physical_q_is_not_disabled_merely_by_an_inactive_parental_pin() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = playing(mode);
@@ -404,13 +404,13 @@ fn mac_physical_q_is_not_disabled_merely_by_an_inactive_parental_pin() {
 
 #[test]
 fn mac_physical_q_cannot_bypass_a_pending_non_strict_kiosk_write() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     let mut app = playing(UiMode::Modern);
     let mut r = app.ott.take().unwrap();
     let pin = crate::app::ott_kiosk_stored::Stored::local_folder(
-        plx_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
+        ott_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
             source_alias: "Fixture".into(), subprofile: None },
         false, "fixture-root".into(), "a".repeat(64)).unwrap().encode().unwrap();
     r.saved.settings.insert("nativeKiosk".into(), pin);
@@ -444,8 +444,8 @@ fn mac_physical_q_cannot_bypass_a_pending_non_strict_kiosk_write() {
 
 #[test]
 fn mac_physical_q_respects_parental_editor_and_real_strict_kiosk_policy() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     let mut app = catalog(UiMode::Modern, "settings");
     app.ott.as_mut().unwrap().saved.settings.insert("parentPin".into(), json!(
@@ -459,7 +459,7 @@ fn mac_physical_q_respects_parental_editor_and_real_strict_kiosk_policy() {
         let mut app = playing(UiMode::Modern);
         let value = if malformed { json!(null) } else {
             crate::app::ott_kiosk_stored::Stored::local_folder(
-                plx_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
+                ott_data::ott::favorites::Origin { provider: "local".into(), profile: "Fixture".into(),
                     source_alias: "Fixture".into(), subprofile: None },
                 true, "fixture-root".into(), "a".repeat(64)).unwrap().encode().unwrap()
         };
@@ -474,8 +474,8 @@ fn mac_physical_q_respects_parental_editor_and_real_strict_kiosk_policy() {
 
 #[test]
 fn mac_physical_q_standby_gesture_only_wakes_and_next_fresh_gesture_quits() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     let mut app = playing(UiMode::Modern);
     app.ott_standby = true;
@@ -491,13 +491,13 @@ fn mac_physical_q_standby_gesture_only_wakes_and_next_fresh_gesture_quits() {
 
 #[test]
 fn mac_physical_q_preserves_controlled_bootstrap_input_fence() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     let mut app = playing(UiMode::Modern);
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     app.rec = crate::app::recorder::Recplay::recording_with_sink(
-        &initial, Box::new(plx_ui::rec::MemSink::default())).unwrap();
+        &initial, Box::new(ott_ui::rec::MemSink::default())).unwrap();
     app.boot_initial = Some(initial);
     ingest(&mut app, physical(Q, 0, true, false));
     assert!(app.running, "ordinary Q remapping must not bypass controlled input ownership");
@@ -505,11 +505,11 @@ fn mac_physical_q_preserves_controlled_bootstrap_input_fence() {
 
 #[test]
 fn mac_physical_q_retains_nonzero_checkpoint_projection_for_reopen() {
-    let _serial = plx_base::testlock::serial();
-    let _paused = Paused(plx_media::player::transport::paused());
+    let _serial = ott_base::testlock::serial();
+    let _paused = Paused(ott_media::player::transport::paused());
     let _reset = Reset;
     let mut app = playing(UiMode::Modern);
-    plx_media::player::SHARED.playpos_ns.store(23_700_000_000, Relaxed);
+    ott_media::player::SHARED.playpos_ns.store(23_700_000_000, Relaxed);
     let before = app.ott.as_ref().unwrap().saved.clone();
     ingest(&mut app, physical(Q, 0, true, false));
     assert!(!app.running);

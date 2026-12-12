@@ -85,7 +85,7 @@
 # Screen off is only the backlight, and it is fine for every measurement tier — ABR, transaction
 # cost, anything read out of the event log, and the fps scenes too (`tests/run.py --fps --mock`
 # blanks it by default). Nothing in the app reads the panel state, so the app keeps presenting at full rate:
-# `plx_machine::idle` keys on the UI's own changes ("nothing on screen changed, so don't repaint
+# `ott_machine::idle` keys on the UI's own changes ("nothing on screen changed, so don't repaint
 # it"), not on the physical panel. Measured on the dev TV 2026-10-24 (Home `grid-pong`, release
 # build): panel off 73 frames/cycle at 59.9 fps with 9 missed refreshes in cycles 2-60; panel on
 # 73 frames/cycle at 59.6-59.9 fps with 8, 13 and 14. It saves the panel over long runs and costs

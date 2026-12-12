@@ -1,24 +1,24 @@
 //! The existing OTT catalog presented on Player's modal stack. Navigation owns
 //! the surface; the native Player and Runtime keep their existing playback state.
 use super::*;
-use plx_screens::registry::PlayerCatalogRequest;
-use plx_ui::containers::modal::{Phase, Style};
+use ott_screens::registry::PlayerCatalogRequest;
+use ott_ui::containers::modal::{Phase, Style};
 
 const CHANGED: &str = "Playback changed before continuation";
 const UNRECORDED: &str = "source-bound player catalog navigation is not replayable";
 
 #[derive(Clone, PartialEq, Eq)]
 struct NativeSource {
-    identity: plx_media::route::PlaybackIdentity,
-    sid: plx_plex::plex::ServerId,
+    identity: ott_media::route::PlaybackIdentity,
+    sid: ott_plex::plex::ServerId,
     rk: String,
 }
 
 /// Presentation receipt only: never a playback, continuation or checkpoint owner.
 pub(super) struct NativeCatalog {
     source: NativeSource,
-    player: plx_machine::machine::InstanceId,
-    panel: Option<plx_machine::machine::InstanceId>,
+    player: ott_machine::machine::InstanceId,
+    panel: Option<ott_machine::machine::InstanceId>,
     opening_epoch: u64,
 }
 
@@ -30,8 +30,8 @@ fn native_source(runtime: &Runtime, app: &App) -> Option<NativeSource> {
 // Source eligibility only; callers admitting an action also reject pending navigation.
 fn native_playback_source(runtime: &Runtime, app: &App) -> Option<NativeSource> {
     if runtime.playing.is_some()
-        || runtime.interface_mode() != plx_machine::machine::UiMode::Classic
-        || app.bridge.ui_mode() != plx_machine::machine::UiMode::Classic
+        || runtime.interface_mode() != ott_machine::machine::UiMode::Classic
+        || app.bridge.ui_mode() != ott_machine::machine::UiMode::Classic
         || !ready(app) || !runtime.loaded || runtime.persistence_uncertain
         || public_preferences::write_refusal(runtime).is_some()
         || !app.bridge.session_ready_current()
@@ -39,20 +39,20 @@ fn native_playback_source(runtime: &Runtime, app: &App) -> Option<NativeSource> 
         || runtime.setup.is_some() || runtime.edit_session.is_some()
         || runtime.transient.accepted.is_some() || managed::profile(runtime).is_some()
         || retained_request_replaces_installed(app)
-        || plx_media::route::external_source(&app.player.session).is_some()
-        || plx_appkit::player_hud::transport_hidden(&app.player.session)
+        || ott_media::route::external_source(&app.player.session).is_some()
+        || ott_appkit::player_hud::transport_hidden(&app.player.session)
     { return None; }
-    let sid = plx_media::route::cur_sid(&app.player.session);
-    let rk = plx_media::route::cur_rk(&app.player.session);
-    if rk.is_empty() || plx_plex::plex::client_for(sid).is_none_or(|client| client.data_io_disabled()) { return None; }
+    let sid = ott_media::route::cur_sid(&app.player.session);
+    let rk = ott_media::route::cur_rk(&app.player.session);
+    if rk.is_empty() || ott_plex::plex::client_for(sid).is_none_or(|client| client.data_io_disabled()) { return None; }
     // The installed route owns playback identity. A show page may retain its
     // parent Detail while an episode plays, so display metadata is not a gate.
-    Some(NativeSource { identity: plx_media::route::playback_identity(&app.player.session)?, sid, rk })
+    Some(NativeSource { identity: ott_media::route::playback_identity(&app.player.session)?, sid, rk })
 }
 
 /// The fullscreen remote shares the same installed-source proof as More.
 pub(super) fn native_identity(runtime: &Runtime, app: &App)
-    -> Option<plx_media::route::PlaybackIdentity>
+    -> Option<ott_media::route::PlaybackIdentity>
 {
     native_source(runtime, app).map(|source| source.identity)
 }
@@ -60,8 +60,8 @@ pub(super) fn native_identity(runtime: &Runtime, app: &App)
 /// Only the real fullscreen Player or the checked More door may call this.
 /// Catalogue loading is explicit and never lends ownership of native playback.
 pub(super) fn open_native(runtime: &mut Runtime, app: &mut App,
-    expected: &plx_media::route::PlaybackIdentity,
-    dismiss: Option<plx_machine::machine::EntryId>, page: &'static str)
+    expected: &ott_media::route::PlaybackIdentity,
+    dismiss: Option<ott_machine::machine::EntryId>, page: &'static str)
     -> Result<(), &'static str>
 {
     let source = native_source(runtime, app).ok_or(CHANGED)?;
@@ -81,7 +81,7 @@ pub(super) fn open_native(runtime: &mut Runtime, app: &mut App,
 /// native queue. The target enters the ordinary source-bound Play admission.
 /// Returns true only when that target was queued; a singleton wrap is a no-op.
 pub(super) fn native_list_step(runtime: &mut Runtime, app: &mut App,
-    expected: &plx_media::route::PlaybackIdentity, offset: i64)
+    expected: &ott_media::route::PlaybackIdentity, offset: i64)
     -> Result<bool, &'static str>
 {
     const OPEN: &str = "Open the channel list for the playing source before changing items";
@@ -91,7 +91,7 @@ pub(super) fn native_list_step(runtime: &mut Runtime, app: &mut App,
     input_policy::replace_source(runtime)?;
     let profile = classic_source::profile(runtime).ok_or(OPEN)?;
     if runtime.effective_profile() != Some(profile) || profile.kind != ProviderKind::Plex
-        || plx_plex::plex::id_of_machine(&profile.source) != Some(source.sid)
+        || ott_plex::plex::id_of_machine(&profile.source) != Some(source.sid)
     { return Err(OPEN); }
     classic_source::guard_profile(runtime, app, profile)?;
     if classic_source::parental_authority(runtime)?.is_none() { return Err(OPEN); }
@@ -106,7 +106,7 @@ pub(super) fn native_list_step(runtime: &mut Runtime, app: &mut App,
     if runtime.view_selection().1 {
         for favorite in runtime.saved.favorites.entries() {
             if matches!(&favorite.locator,
-                plx_data::ott::favorites::Locator::Plex { server_id, rating_key }
+                ott_data::ott::favorites::Locator::Plex { server_id, rating_key }
                 if matches_source(server_id, rating_key))
             {
                 let id = format!("favorite:{}", favorite.identity());
@@ -129,7 +129,7 @@ pub(super) fn native_list_step(runtime: &mut Runtime, app: &mut App,
             (Some(entry), None) => !matches!(&entry.media, MediaLocator::Plex { server_id, rating_key }
                 if matches_source(server_id, rating_key)),
             (None, Some(favorite)) => !matches!(&favorite.locator,
-                plx_data::ott::favorites::Locator::Plex { server_id, rating_key }
+                ott_data::ott::favorites::Locator::Plex { server_id, rating_key }
                 if matches_source(server_id, rating_key)),
             _ => true,
         }
@@ -148,7 +148,7 @@ pub(super) fn native_list_step(runtime: &mut Runtime, app: &mut App,
 /// The first addressed refresh identifies the actual mounted panel created by
 /// open(). A later unrelated panel cannot inherit this presentation receipt.
 pub(super) fn bind_native_panel(runtime: &mut Runtime, app: &App,
-    reply: plx_machine::machine::InstanceId)
+    reply: ott_machine::machine::InstanceId)
 {
     let Some(source) = native_source(runtime, app) else { return; };
     if bridge::ott_catalog_surface(&app.pages).is_none()
@@ -176,8 +176,8 @@ pub(super) fn ready(app: &App) -> bool {
         && !app.pages.has_pending_navigation()
         && !app.pages.nav.tabs.stack.is_pending()
         && !app.pages.nav.tabs.stack.transition.in_flight()
-        && !plx_media::route::play_pending()
-        && plx_media::route::has_url(&app.player.session)
+        && !ott_media::route::play_pending()
+        && ott_media::route::has_url(&app.player.session)
 }
 
 /// Classic's current-row Enter returns to the retained Player. This is only a
@@ -186,8 +186,8 @@ pub(super) fn ready(app: &App) -> bool {
 pub(super) fn play_current(runtime: &mut Runtime, app: &mut App, id: &str)
     -> Result<bool, &'static str>
 {
-    if runtime.interface_mode() != plx_machine::machine::UiMode::Classic
-        || app.bridge.ui_mode() != plx_machine::machine::UiMode::Classic
+    if runtime.interface_mode() != ott_machine::machine::UiMode::Classic
+        || app.bridge.ui_mode() != ott_machine::machine::UiMode::Classic
         || !ready(app) || !runtime.loaded || runtime.persistence_uncertain
         || app.pages.has_pending_surface_navigation()
         || !runtime.play_work_allowed()
@@ -195,7 +195,7 @@ pub(super) fn play_current(runtime: &mut Runtime, app: &mut App, id: &str)
         || runtime.setup.is_some() || runtime.edit_session.is_some()
         || runtime.play_target.is_some() || runtime.resolver_next.is_some()
         || runtime.pending_play.is_some()
-        || plx_appkit::player_hud::transport_hidden(&app.player.session)
+        || ott_appkit::player_hud::transport_hidden(&app.player.session)
     { return Ok(false); }
     let Some(surface) = bridge::ott_catalog_surface(&app.pages) else { return Ok(false); };
     if runtime.reply.is_none() || runtime.reply != bridge::ott_ui_target(&app.pages) {
@@ -225,12 +225,12 @@ pub(super) fn play_current(runtime: &mut Runtime, app: &mut App, id: &str)
     } else {
         let native = native.expect("checked native presentation");
         if profile.kind != ProviderKind::Plex
-            || plx_plex::plex::id_of_machine(&profile.source) != Some(native.sid)
+            || ott_plex::plex::id_of_machine(&profile.source) != Some(native.sid)
             || request.local_selection.is_some() || request.transient_owner.is_some()
             || match (&entry, &favorite) {
                 (Some(entry), None) => !matches!(&entry.media, MediaLocator::Plex { server_id, rating_key }
                     if server_id == &profile.source && rating_key == &native.rk),
-                (None, Some(favorite)) => !matches!(&favorite.locator, plx_data::ott::favorites::Locator::Plex { server_id, rating_key }
+                (None, Some(favorite)) => !matches!(&favorite.locator, ott_data::ott::favorites::Locator::Plex { server_id, rating_key }
                     if server_id == &profile.source && rating_key == &native.rk),
                 _ => true,
             }
@@ -249,13 +249,13 @@ pub(super) fn play_current(runtime: &mut Runtime, app: &mut App, id: &str)
     }).map_err(kiosk_source::SourceError::message)?;
     runtime.reply = None;
     runtime.native_catalog = None;
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(surface));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(surface));
     Ok(true)
 }
 
 /// A frame publication for the More menu. At most that one menu may cover
 /// Player; another modal never lends its input authority to this entry point.
-pub(super) fn offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::PlaybackIdentity> {
+pub(super) fn offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::PlaybackIdentity> {
     if app.pages.has_pending_surface_navigation() { return None; }
     current_offer(runtime, app)
 }
@@ -264,14 +264,14 @@ pub(super) fn offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::Pl
 /// screen captures its first publication and cannot acquire another source later.
 /// Keep only the already-published, still-eligible identity; action admission
 /// continues through offer()/native_source(), which reject pending navigation.
-pub(super) fn display_offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::PlaybackIdentity> {
+pub(super) fn display_offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::PlaybackIdentity> {
     let source = current_offer(runtime, app)?;
     if app.pages.has_pending_surface_navigation()
         && app.bridge.ott_catalog_offer() != Some(&source) { return None; }
     Some(source)
 }
 
-fn current_offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::PlaybackIdentity> {
+fn current_offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::PlaybackIdentity> {
     if !ready(app) || !runtime.loaded || runtime.persistence_uncertain
         || input_policy::navigation(runtime).is_err() { return None; }
     let mut surfaces = app.pages.nav.modals.surfaces.iter()
@@ -280,7 +280,7 @@ fn current_offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::Playb
         if surfaces.next().is_some()
             || !matches!(surface.phase, Phase::Opening | Phase::Open)
             || !matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
-                if matches!(arg.kind, plx_screens::player::overlay::OverlayKind::More { .. }))
+                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
         { return None; }
     }
     let Some(playing) = runtime.playing.as_ref() else {
@@ -288,12 +288,12 @@ fn current_offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::Playb
     };
     if !playing_matches(playing, app) { return None; }
     let source = playing.identity.as_ref()?;
-    plx_media::route::playback_identity_matches(&app.player.session, source)
+    ott_media::route::playback_identity_matches(&app.player.session, source)
         .then(|| source.clone())
 }
 
 pub(super) fn menu_owner(runtime: &Runtime, app: &mut App, request: &PlayerCatalogRequest)
-    -> Result<plx_machine::machine::EntryId, &'static str>
+    -> Result<ott_machine::machine::EntryId, &'static str>
 {
     if replaying(app) {
         app.rec.refuse(UNRECORDED);
@@ -304,14 +304,14 @@ pub(super) fn menu_owner(runtime: &Runtime, app: &mut App, request: &PlayerCatal
         || app.bridge.ott_catalog_offer() != Some(&request.source)
     { return Err(CHANGED); }
     let entry = app.pages.nav.entry_of_instance(request.owner).ok_or(CHANGED)?;
-    if app.pages.nav.input_owner() != Some(plx_machine::machine::InputOwner::Entry(entry)) {
+    if app.pages.nav.input_owner() != Some(ott_machine::machine::InputOwner::Entry(entry)) {
         return Err(CHANGED);
     }
     let surface = app.pages.nav.modals.surfaces.iter()
         .find(|surface| surface.entry.id == entry).ok_or(CHANGED)?;
     if !matches!(surface.phase, Phase::Opening | Phase::Open)
         || !matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
-            if matches!(arg.kind, plx_screens::player::overlay::OverlayKind::More { .. }))
+            if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
         || surface.entry.inst.as_ref().is_none_or(|body| body.staged || body.id != request.owner)
     { return Err(CHANGED); }
 
@@ -333,7 +333,7 @@ pub(super) fn open(runtime: &mut Runtime, app: &mut App, request: &PlayerCatalog
 /// Shared presentation after the caller has validated its distinct input owner.
 /// `page` is already admitted; presenting never replaces the decoder.
 pub(super) fn present(runtime: &mut Runtime, app: &mut App,
-    dismiss: Option<plx_machine::machine::EntryId>, page: &'static str) {
+    dismiss: Option<ott_machine::machine::EntryId>, page: &'static str) {
     app.rec.refuse(UNRECORDED);
     runtime.cancel_setup();
     runtime.native_catalog = None;
@@ -347,16 +347,16 @@ pub(super) fn present(runtime: &mut Runtime, app: &mut App,
     app.bridge.publish_ott_catalog_offer(None);
     app.bridge.publish_ott_player_offer(None);
     if let Some(entry) = dismiss {
-        app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+        app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
     }
     app.pages.nav.next_style = Style::PlayerPanel { survives_failure: true };
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Present(AppArg::Ott));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Present(AppArg::Ott));
 }
 
 /// A committed strict policy retires inadmissible Player presentations even
 /// when they were opened without the OTT catalog. Info and the HUD remain valid.
 fn restricted_presentation(arg: &AppArg) -> bool {
-    use plx_screens::player::overlay::OverlayKind;
+    use ott_screens::player::overlay::OverlayKind;
     match arg {
         AppArg::Ott | AppArg::Settings(_) => true,
         AppArg::PlayerOverlay(panel) => match panel.kind {
@@ -384,7 +384,7 @@ pub(super) fn reconcile_strict_presentation(runtime: &mut Runtime, app: &mut App
     // Keep each permitted surface's own instance and state; only its forbidden
     // neighbours leave through the existing normal dismissal lifecycle.
     for id in ids {
-        app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(id));
+        app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(id));
     }
 }
 
@@ -435,7 +435,7 @@ pub(super) fn back(runtime: &mut Runtime, app: &mut App, action: &OttAction)
         runtime.native_catalog = None;
         runtime.cancel_editor();
         runtime.reply = None;
-        app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+        app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
     } else {
         // Settings/profiles return to the provider chooser without the ordinary
         // page Back path's catalog/play-request cancellation.
@@ -446,15 +446,15 @@ pub(super) fn back(runtime: &mut Runtime, app: &mut App, action: &OttAction)
 
 /// One presentation caller, never a source grant or persisted navigation state.
 pub(super) struct SettingsOrigin {
-    entry: plx_machine::machine::EntryId,
+    entry: ott_machine::machine::EntryId,
     owner: InstanceId,
-    player: Option<(InstanceId, plx_media::route::PlaybackIdentity)>,
+    player: Option<(InstanceId, ott_media::route::PlaybackIdentity)>,
     session: u64,
-    mode: plx_machine::machine::UiMode,
+    mode: ott_machine::machine::UiMode,
     source: String,
     page: &'static str,
     direct_categories_parent: Option<InstanceId>,
-    memory: plx_screens::ott::Memory,
+    memory: ott_screens::ott::Memory,
     returning: bool,
 }
 
@@ -480,7 +480,7 @@ fn settings_origin_current(origin: &SettingsOrigin, runtime: &Runtime, app: &App
         && match &origin.player {
             Some((player, source)) => app.pages.top_page() == Some(*player)
                 && matches!(app.route(), AppArg::Player)
-                && plx_media::route::playback_identity_matches(&app.player.session, source)
+                && ott_media::route::playback_identity_matches(&app.player.session, source)
                 && runtime.play_target.is_none() && runtime.pending_play.is_none()
                 && !app.player.lifecycle.awaiting_load() && !app.decoder_parked
                 && app.adapters.player.is_live(),
@@ -489,7 +489,7 @@ fn settings_origin_current(origin: &SettingsOrigin, runtime: &Runtime, app: &App
 }
 
 pub(super) fn capture_settings(runtime: &Runtime, app: &App, owner: InstanceId, revision: u64,
-    memory: plx_screens::ott::Memory) -> Option<SettingsOrigin> {
+    memory: ott_screens::ott::Memory) -> Option<SettingsOrigin> {
     if current_ui_owner(app) != Some(owner) || runtime.revision != revision
         || !matches!(runtime.page, "channels" | "categories" | "favorites")
         || app.pages.has_pending_navigation() || app.pages.has_pending_surface_navigation()
@@ -497,7 +497,7 @@ pub(super) fn capture_settings(runtime: &Runtime, app: &App, owner: InstanceId, 
     { return None; }
     let entry = app.pages.nav.entry_of_instance(owner)?;
     let player = if matches!(app.route(), AppArg::Player) {
-        Some((app.pages.top_page()?, plx_media::route::playback_identity(&app.player.session)?))
+        Some((app.pages.top_page()?, ott_media::route::playback_identity(&app.player.session)?))
     } else if matches!(app.route(), AppArg::Ott) { None } else { return None; };
     let origin = SettingsOrigin { entry, owner, player, session: app.bridge.auth_read().0.flow_epoch,
         mode: app.bridge.ui_mode(), source: settings_source(runtime), page: runtime.page,
@@ -528,9 +528,9 @@ pub(super) fn publish_settings_return(runtime: &mut Runtime, app: &mut App) -> b
         runtime.direct_categories = Some((player, runtime.navigation_epoch));
     }
     app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(origin.owner),
-        Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttBrowseReturn {
+        Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttBrowseReturn {
             snapshot: Arc::new(runtime.view()), memory: origin.memory,
-            classic: origin.mode == plx_machine::machine::UiMode::Classic,
+            classic: origin.mode == ott_machine::machine::UiMode::Classic,
         }))));
     runtime.catalog_diagnostics.view_published(runtime.generation);
     true

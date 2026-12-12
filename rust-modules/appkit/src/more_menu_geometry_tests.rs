@@ -1,14 +1,14 @@
 //! Geometry presentation contracts; native submission is qualified by the application tests.
 use super::*;
 fn menu(value: Option<Transform>) -> MoreMenuState {
-    plx_media::ff::force_speed_decoder_for_test(true);
-    let mut menu = MoreMenuState::new(&plx_media::route::PlaybackSession::IDLE);
-    menu.set_geometry(&plx_media::route::PlaybackSession::IDLE, value, false, false);
+    ott_media::ff::force_speed_decoder_for_test(true);
+    let mut menu = MoreMenuState::new(&ott_media::route::PlaybackSession::IDLE);
+    menu.set_geometry(&ott_media::route::PlaybackSession::IDLE, value, false, false);
     menu
 }
 fn enter(menu: &mut MoreMenuState, row: MoreRow) {
     assert!(menu.focus_key(row.key().0));
-    assert_eq!(menu.on_ok(&plx_media::route::PlaybackSession::IDLE), MoreOk::Navigated);
+    assert_eq!(menu.on_ok(&ott_media::route::PlaybackSession::IDLE), MoreOk::Navigated);
 }
 fn checked(menu: &mut MoreMenuState, row: MoreRow) -> bool {
     let i = menu.form.index_of(&row).expect("displayed geometry row");
@@ -16,8 +16,8 @@ fn checked(menu: &mut MoreMenuState, row: MoreRow) -> bool {
 }
 #[test]
 fn geometry_modes_and_zoom_are_independent_and_only_accepted_values_are_checked() {
-    let _lock = plx_base::testlock::serial();
-    let ps = &plx_media::route::PlaybackSession::IDLE;
+    let _lock = ott_base::testlock::serial();
+    let ps = &ott_media::route::PlaybackSession::IDLE;
     let old = Transform { mode: PictureMode::Fit, zoom: Zoom::X150 };
     let mut menu = menu(Some(old));
     enter(&mut menu, MoreRow::OpenPicture);
@@ -43,13 +43,13 @@ fn geometry_modes_and_zoom_are_independent_and_only_accepted_values_are_checked(
 }
 #[test]
 fn geometry_offer_removal_pops_the_page_and_removes_both_openers() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for row in [MoreRow::OpenPicture, MoreRow::OpenZoom] {
         let mut menu = menu(None);
         assert!(!menu.keys().contains(&row.key().0));
-        menu.set_geometry(&plx_media::route::PlaybackSession::IDLE, Some(Transform::default()), false, false);
+        menu.set_geometry(&ott_media::route::PlaybackSession::IDLE, Some(Transform::default()), false, false);
         enter(&mut menu, row);
-        menu.set_geometry(&plx_media::route::PlaybackSession::IDLE, None, false, false);
+        menu.set_geometry(&ott_media::route::PlaybackSession::IDLE, None, false, false);
         assert_eq!(menu.page(), None);
         for absent in [MoreRow::OpenPicture, MoreRow::OpenZoom, MoreRow::Picture(PictureMode::Fit), MoreRow::Zoom(Zoom::X100)] {
             assert!(!menu.focus_key(absent.key().0));
@@ -58,12 +58,12 @@ fn geometry_offer_removal_pops_the_page_and_removes_both_openers() {
 }
 #[test]
 fn geometry_page_back_restores_each_exact_opener_and_codes_stay_distinct() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut menu = menu(Some(Transform::default()));
     for (row, page) in [(MoreRow::OpenPicture, MorePage::Picture), (MoreRow::OpenZoom, MorePage::Zoom)] {
         enter(&mut menu, row);
         assert_eq!(menu.page(), Some(page));
-        assert!(menu.pop(&plx_media::route::PlaybackSession::IDLE));
+        assert!(menu.pop(&ott_media::route::PlaybackSession::IDLE));
         assert_eq!(menu.sel_id(), Some(row));
     }
     let keys = [MoreRow::OpenPicture, MoreRow::OpenZoom, MoreRow::Picture(PictureMode::Fit),
@@ -74,11 +74,11 @@ fn geometry_page_back_restores_each_exact_opener_and_codes_stay_distinct() {
 }
 #[test]
 fn geometry_forms_and_statuses_fit_all_shipped_locales() {
-    let _lock = plx_base::testlock::serial();
-    let ps = &plx_media::route::PlaybackSession::IDLE;
+    let _lock = ott_base::testlock::serial();
+    let ps = &ott_media::route::PlaybackSession::IDLE;
     let mut failures = Vec::new();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for mode in [PictureMode::Fit, PictureMode::Fill] {
             for zoom in [Zoom::X100, Zoom::X125, Zoom::X150, Zoom::X175] {
                 for row in [None, Some(MoreRow::OpenPicture), Some(MoreRow::OpenZoom)] {
@@ -88,8 +88,8 @@ fn geometry_forms_and_statuses_fit_all_shipped_locales() {
                     for (pending, failed) in [(false, false), (true, false), (false, true)] {
                         menu.set_geometry(ps, Some(value), pending, failed);
                         let table = &menu.form.table;
-                        failures.extend(table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-                        failures.extend(table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+                        failures.extend(table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+                        failures.extend(table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
                         failures.extend(table.app_fit_failures_hugged(language.tag()));
                         assert!(table.measured_height() <= NEED_H, "geometry page exceeds shared placement height: {}", language.tag());
                     }
@@ -97,5 +97,5 @@ fn geometry_forms_and_statuses_fit_all_shipped_locales() {
             }
         }
     }
-    plx_ui::table::assert_no_fit_failures(&failures);
+    ott_ui::table::assert_no_fit_failures(&failures);
 }

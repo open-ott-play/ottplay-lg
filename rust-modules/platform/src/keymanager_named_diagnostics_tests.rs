@@ -122,7 +122,7 @@ fn assert_private(error: KeymanagerFailure) {
 
 #[test]
 fn named_seal_denials_keep_stage_code_and_primary_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for stage in [
         KeymanagerStage::Generate,
         KeymanagerStage::Begin,
@@ -158,7 +158,7 @@ fn named_seal_denials_keep_stage_code_and_primary_failure() {
 
 #[test]
 fn named_seal_transport_and_malformed_json_fail_at_the_attempted_stage() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for stage in [
         KeymanagerStage::Generate,
         KeymanagerStage::Begin,
@@ -206,7 +206,7 @@ fn named_seal_transport_and_malformed_json_fail_at_the_attempted_stage() {
 
 #[test]
 fn named_seal_missing_required_fields_never_become_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (stage, response, abort) in [
         (
             KeymanagerStage::Generate,
@@ -242,7 +242,7 @@ fn named_seal_missing_required_fields_never_become_success() {
 
 #[test]
 fn named_seal_service_codes_are_bounded_and_payload_free() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (raw, expected) in [
         (json!(i32::MIN), Some(i32::MIN)),
         (json!(i32::MAX), Some(i32::MAX)),
@@ -272,7 +272,7 @@ fn named_seal_service_codes_are_bounded_and_payload_free() {
 
 #[test]
 fn existing_named_key_keeps_old_envelope_openable_after_failed_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let ciphertext = b64::encode(b"opaque synthetic ciphertext");
     let hook = Hook::new(vec![
         reply(
@@ -348,7 +348,7 @@ fn existing_named_key_keeps_old_envelope_openable_after_failed_replacement() {
 
 #[test]
 fn named_open_refuses_foreign_envelopes_before_rpc_and_labels_open_failures() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let hook = Hook::new(Vec::new());
     let mut sealed = Sealed {
         backend: Backend::Keymanager3,
@@ -404,7 +404,7 @@ fn typed_ls2_timeout_and_setup_failure_keep_their_distinct_categories() {
 
 #[test]
 fn named_rejection_does_not_infer_hub_origin_from_json_or_repeat_the_rpc() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let hook = Hook::new(vec![reply("generateKey", json!({
         "returnValue":false, "errorCode":-1000, "hub_error":true,
         "errorText":"private-response"

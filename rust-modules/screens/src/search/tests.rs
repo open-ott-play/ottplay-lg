@@ -7,15 +7,15 @@
 //! the dispatcher's press machine) is the Bridge tier's, in `app/search_owned_tests.rs`.
 use super::*;
 use crate::registry::AppMsg;
-use plx_data::search::view::SearchView;
-use plx_data::search::{Item, Shelf};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_ui::hit::{HitMap, PointerKind};
-use plx_ui::screen::{By, Focusable, Step};
-use plx_machine::machine::{FocusRead, Host, InputEvent, PressRead, Source, Stamped, Tick};
-use plx_machine::present::Present;
-use plx_ui::screen::{Activate, Hover, ScreenArg, Stop};
+use ott_data::search::view::SearchView;
+use ott_data::search::{Item, Shelf};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_ui::hit::{HitMap, PointerKind};
+use ott_ui::screen::{By, Focusable, Step};
+use ott_machine::machine::{FocusRead, Host, InputEvent, PressRead, Source, Stamped, Tick};
+use ott_machine::present::Present;
+use ott_ui::screen::{Activate, Hover, ScreenArg, Stop};
 
 #[derive(Clone)]
 struct Arg;
@@ -24,8 +24,8 @@ impl LogicalState for Arg {
     fn probe(&self, _: &mut String) {}
 }
 impl ScreenArg for Arg {
-    fn chrome(&self) -> plx_machine::machine::Chrome { plx_machine::machine::Chrome::None }
-    fn id(&self) -> plx_machine::machine::ScreenId { plx_machine::machine::ScreenId(1) }
+    fn chrome(&self) -> ott_machine::machine::Chrome { ott_machine::machine::Chrome::None }
+    fn id(&self) -> ott_machine::machine::ScreenId { ott_machine::machine::ScreenId(1) }
     fn title(&self) -> Option<&str> { None }
     fn same_instance(&self, _: &Self) -> bool { true }
 }
@@ -52,7 +52,7 @@ const DT_US: u32 = 16_667;
 fn tick(i: u32) -> Tick { Tick { ms: i * 16, dt_us: DT_US } }
 
 fn movie(rk: &str) -> Item {
-    Item::Media(plx_data::pms::PmsMovie { rk: rk.into(), title: format!("Synthetic {rk}"), ..Default::default() })
+    Item::Media(ott_data::pms::PmsMovie { rk: rk.into(), title: format!("Synthetic {rk}"), ..Default::default() })
 }
 
 /// A shelf of `n` synthetic items, addressed so two shelves never share a result identity.
@@ -61,15 +61,15 @@ fn shelf(kind: Kind, tag: &str, n: usize) -> Shelf {
 }
 
 struct Fixture {
-    store: plx_data::stores::search::SearchStore,
-    search: plx_data::stores::search::SearchSnapshot,
+    store: ott_data::stores::search::SearchStore,
+    search: ott_data::stores::search::SearchSnapshot,
     measure: FixtureMeasure,
 }
 
 impl Fixture {
     /// A store with no query, no shelves and no remembered terms — a fresh boot.
     fn new() -> Self {
-        let store = plx_data::stores::search::SearchStore::default();
+        let store = ott_data::stores::search::SearchStore::default();
         let search = store.snapshot();
         Self { store, search, measure: FixtureMeasure }
     }
@@ -178,10 +178,10 @@ fn hit(screen: &SearchScreen, fixture: &Fixture, elems: &[u32], x: f32, y: f32) 
 /// A profile that has remembered `terms`. The write comes BEFORE the switch deliberately: the
 /// recents store caches per profile GENERATION, so a file write behind an already-seated profile
 /// is not read until something moves that generation.
-fn watching(session: &plx_plex::plex::session::TempSession, who: &str, terms: &[&str]) {
+fn watching(session: &ott_plex::plex::session::TempSession, who: &str, terms: &[&str]) {
     let terms: Vec<String> = terms.iter().map(|t| (*t).to_owned()).collect();
     let who_owned = who.to_owned();
-    plx_plex::plex::session::update(|s| {
+    ott_plex::plex::session::update(|s| {
         let mut next = s.clone();
         next.set_recents_for(&who_owned, terms.clone());
         Some(next)
@@ -189,8 +189,8 @@ fn watching(session: &plx_plex::plex::session::TempSession, who: &str, terms: &[
     session.watching(who);
 }
 
-fn remembering(tag: &str, terms: &[&str]) -> plx_plex::plex::session::TempSession {
-    let session = plx_plex::plex::session::TempSession::new(tag);
+fn remembering(tag: &str, terms: &[&str]) -> ott_plex::plex::session::TempSession {
+    let session = ott_plex::plex::session::TempSession::new(tag);
     watching(&session, tag, terms);
     session
 }
@@ -203,8 +203,8 @@ fn remembering(tag: &str, terms: &[&str]) -> plx_plex::plex::session::TempSessio
 /// for a region it draws, so ▼ has nothing to link to. The four cases are unchanged.
 #[test]
 fn down_from_the_field_reaches_only_a_region_that_is_drawn() {
-    let _serial = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("owned-search-handoff");
+    let _serial = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("owned-search-handoff");
 
     // (1) no query, no terms: nothing is under the field at all.
     watching(&session, "owned-search-handoff-fresh", &[]);
@@ -246,12 +246,12 @@ fn down_from_the_field_reaches_only_a_region_that_is_drawn() {
 /// server, so the remembered terms must stay up rather than flicker out and back on a backspace.
 #[test]
 fn a_query_below_the_stores_own_threshold_keeps_the_remembered_terms() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let session = remembering("owned-search-threshold", &["gromit", "wallace"]);
     let mut fixture = Fixture::new();
     fixture.query("w");
     let screen = fixture.screen();
-    assert_eq!(fixture.store.state(), plx_data::search::State::Idle,
+    assert_eq!(fixture.store.state(), ott_data::search::State::Idle,
         "one character never reaches the server — `search::MIN_QUERY` is 2");
     assert_eq!(screen.recents.len(), 2, "so the remembered terms stay on screen");
     assert!(screen.rows.is_empty());
@@ -271,7 +271,7 @@ fn a_query_below_the_stores_own_threshold_keeps_the_remembered_terms() {
 /// `Seat::Projected` and `card_row::column_near_x`, on the drawn rect.
 #[test]
 fn a_vertical_step_between_shelves_keeps_the_visual_column() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("column").shelves(vec![shelf(Kind::Movie, "a", 20), shelf(Kind::Show, "b", 20)]);
     let mut screen = fixture.screen();
@@ -292,7 +292,7 @@ fn a_vertical_step_between_shelves_keeps_the_visual_column() {
 /// shelf clamps, the ends hold, and the cursor is where the user last actually stood.
 #[test]
 fn a_shelf_that_shrinks_under_the_cursor_re_seats_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     // Movies 8, Shows 2, Collections 5 — the shape a real search returns, on one poster lattice
     // so these assertions stay about the CLAMP rather than about an episode still's own width.
@@ -328,7 +328,7 @@ fn a_shelf_that_shrinks_under_the_cursor_re_seats_it() {
 /// standing in survives, so a shelf that lands again seats where they were.
 #[test]
 fn focus_is_clamped_when_the_shelves_shrink_under_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("clamp").shelves(vec![shelf(Kind::Movie, "c", 12)]);
     let mut screen = fixture.screen();
@@ -366,7 +366,7 @@ fn focus_is_clamped_when_the_shelves_shrink_under_it() {
 /// all until a shelf lands.
 #[test]
 fn an_empty_result_set_is_not_a_card() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("nothing");
     let screen = fixture.screen();
@@ -391,7 +391,7 @@ fn an_empty_result_set_is_not_a_card() {
 /// then stops on Clear — never onto a row that was never drawn, and never past the control.
 #[test]
 fn the_recents_cursor_stops_on_the_clear_control() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let session = remembering("owned-search-clear", &["gromit", "wallace", "preston"]);
     let fixture = Fixture::new();
     let mut screen = fixture.screen();
@@ -436,12 +436,12 @@ fn the_recents_cursor_stops_on_the_clear_control() {
 /// not a target at all. The clip is the page's floor, not the tile's own rect.
 #[test]
 fn a_tile_scrolled_under_the_chrome_is_not_a_pointer_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("chrome").shelves(vec![shelf(Kind::Movie, "t", 4)]);
     let mut screen = fixture.screen();
     let elem = screen.rows[0].elems[0];
-    let floor = plx_ui::widgets::TOP_BAR_BOTTOM;
+    let floor = ott_ui::widgets::TOP_BAR_BOTTOM;
     let rest = <SearchScreen as Focusable<HostFixture>>::place(&screen, &elem, &fixture.cx(None), At::Drawn).unwrap().rect;
 
     // Fully on screen: hit anywhere inside it.
@@ -468,10 +468,10 @@ fn a_tile_scrolled_under_the_chrome_is_not_a_pointer_target() {
 /// under the track it is pressable on the half you can see, and fully under it is not a target.
 #[test]
 fn the_fields_hit_rect_rides_the_scroll_and_stops_at_the_track() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut screen = fixture.screen();
-    let floor = plx_ui::widgets::TOP_BAR_BOTTOM;
+    let floor = ott_ui::widgets::TOP_BAR_BOTTOM;
     let at_rest = stop_of(&screen, &fixture, None, FIELD).unwrap();
     assert_eq!((at_rest.rect.y, at_rest.rect.h), (layout::FIELD.y, layout::FIELD.h),
         "an unscrolled screen must cost nothing: this is FIELD itself");
@@ -495,7 +495,7 @@ fn the_fields_hit_rect_rides_the_scroll_and_stops_at_the_track() {
 /// takes the field entirely under the tab track, where it is no longer a pointer target.
 #[test]
 fn revealing_the_second_shelf_carries_the_query_field_under_the_track() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("reveal").shelves(vec![shelf(Kind::Movie, "r0", 6), shelf(Kind::Show, "r1", 6)]);
     let mut screen = fixture.screen();
@@ -508,7 +508,7 @@ fn revealing_the_second_shelf_carries_the_query_field_under_the_track() {
     step_dir(&mut screen, &fixture, &mut engine, Dir::Down);
     assert!(screen.stack.target() > 0.0, "the second shelf is below the fold and must be revealed");
     for i in 0..120 { frame(&mut screen, &fixture, &engine, i); }
-    let floor = plx_ui::widgets::TOP_BAR_BOTTOM;
+    let floor = ott_ui::widgets::TOP_BAR_BOTTOM;
     assert!(screen.stack.scroll() > layout::FIELD.y + layout::FIELD.h - floor,
         "the field must end up wholly under the track (scroll {})", screen.stack.scroll());
     assert!(stop_of(&screen, &fixture, None, FIELD)
@@ -524,10 +524,10 @@ fn revealing_the_second_shelf_carries_the_query_field_under_the_track() {
 /// over-reporting animator costs the whole idle saving while every fps floor still passes.
 ///
 /// Graded on the DISPATCHER's gate (`Present`), which is what an owned page's `Effects` reach;
-/// `plx_machine::idle` is the loop's gate and the bridge ORs the two.
+/// `ott_machine::idle` is the loop's gate and the bridge ORs the two.
 #[test]
 fn the_scroll_spring_reports_while_it_runs_and_goes_quiet_at_rest() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("scroll").shelves(vec![shelf(Kind::Movie, "s", 4)]);
     let mut screen = fixture.screen();
@@ -549,7 +549,7 @@ fn the_scroll_spring_reports_while_it_runs_and_goes_quiet_at_rest() {
 /// gliding up from idle would report motion for the first frames of a screen that is not moving.
 #[test]
 fn the_fields_focus_fade_runs_when_focus_leaves_it_and_settles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("fade").shelves(vec![shelf(Kind::Movie, "f", 4)]);
     let mut screen = fixture.screen();
@@ -575,7 +575,7 @@ fn the_fields_focus_fade_runs_when_focus_leaves_it_and_settles() {
 /// frame would cost the whole idle saving to animate one 5px bar.
 #[test]
 fn the_caret_blinks_and_reports_only_on_the_flip() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut screen = fixture.screen();
     let engine = seated(&screen, &fixture);
@@ -615,7 +615,7 @@ fn the_caret_blinks_and_reports_only_on_the_flip() {
 /// somebody else sends and a return is this instance mounting over whatever is published.
 #[test]
 fn a_mount_seats_the_field_and_parks_every_cursor_without_replacing_the_search() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let session = remembering("owned-search-mount", &["gromit"]);
     let mut fixture = Fixture::new();
 
@@ -623,7 +623,7 @@ fn a_mount_seats_the_field_and_parks_every_cursor_without_replacing_the_search()
     let screen = fixture.screen();
     let mut probe = String::new();
     <SearchScreen as Screen<HostFixture>>::state(&screen).probe(&mut probe);
-    assert_eq!(fixture.store.state(), plx_data::search::State::Idle);
+    assert_eq!(fixture.store.state(), ott_data::search::State::Idle);
     assert!(probe.contains("editing=false") && probe.contains("caret=0") && probe.contains("rows=0"));
     assert_eq!(screen.stack.target(), 0.0);
     assert_eq!(screen.hot.pos, 1.0, "the field mounts focused and SEATED, or it reports motion on arrival");
@@ -661,7 +661,7 @@ fn a_mount_seats_the_field_and_parks_every_cursor_without_replacing_the_search()
 /// Cyrillic throughout: two bytes a letter, so a byte step would split a codepoint.
 #[test]
 fn the_panels_edit_keys_move_the_caret_clear_the_field_and_type_in_the_middle() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut screen = fixture.screen();
     let field = Some(FocusKey { entry: ENTRY, elem: FIELD });
@@ -697,20 +697,20 @@ fn the_panels_edit_keys_move_the_caret_clear_the_field_and_type_in_the_middle() 
         StoreCmd::Search(SearchCmd::SetQueryScoped { query, .. }))) if query == "сXуббота")),
         "every accepted edit is one scoped store command");
     let (handled, _, _) = deliver(&mut screen, &fixture, field,
-        key_event(Key::Other, plx_ui::consts::SDLK_BACKSPACE));
+        key_event(Key::Other, ott_ui::consts::SDLK_BACKSPACE));
     assert_eq!(handled, Handled::Yes, "editing, the screen consumes it");
     assert_eq!(screen.draft.query(), "суббота", "a whole codepoint, not one byte of a two-byte char");
 
     // Clear all is the whole field, wherever the caret was standing.
     deliver(&mut screen, &fixture, field, key_event(Key::Right, 0));
     let (handled, _, _) = deliver(&mut screen, &fixture, field,
-        key_event(Key::Other, plx_ui::consts::SDLK_CLEAR));
+        key_event(Key::Other, ott_ui::consts::SDLK_CLEAR));
     assert_eq!(handled, Handled::Yes, "the panel's Clear all is the screen's key");
     assert_eq!((screen.draft.query(), screen.draft.caret()), ("", 0));
 
     // An empty field still consumes Backspace — it is the field's — and edits nothing.
     let (handled, out, _) = deliver(&mut screen, &fixture, field,
-        key_event(Key::Other, plx_ui::consts::SDLK_BACKSPACE));
+        key_event(Key::Other, ott_ui::consts::SDLK_BACKSPACE));
     assert_eq!(handled, Handled::Yes);
     assert!(out.iter().all(|effect| !matches!(&effect.fx,
         Fx::App(AppFx::Store(StoreId::Search, StoreCmd::Search(SearchCmd::SetQueryScoped { .. }))))),
@@ -733,7 +733,7 @@ fn the_panels_edit_keys_move_the_caret_clear_the_field_and_type_in_the_middle() 
 /// without the page jumping under it.
 #[test]
 fn the_shelf_flow_is_frozen_unless_the_shelves_hold_focus_with_the_keyboard_down() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("frozen").shelves(vec![shelf(Kind::Movie, "f0", 4), shelf(Kind::Show, "f1", 4),
         shelf(Kind::Episode, "f2", 4)]);
@@ -775,10 +775,10 @@ fn the_shelf_flow_is_frozen_unless_the_shelves_hold_focus_with_the_keyboard_down
 /// layout: blocks measured at their destination (the focused row's caption band open, the others
 /// closed), the page's `CONTENT_TOP` as the margin.
 fn search_reveal_want(kinds: &[Kind], k: usize, cur: f32) -> f32 {
-    use plx_ui::cards::{reveal, under_band, under_band_for};
-    use plx_ui::consts::{MARGIN_Y, SCR_H};
+    use ott_ui::cards::{reveal, under_band, under_band_for};
+    use ott_ui::consts::{MARGIN_Y, SCR_H};
     // a poster row opens the band of the stored Under posters setting; a still or a headshot row, the legacy one
-    let policy = plx_ui::caption_policy::band_h(&crate::registry::captions::policy());
+    let policy = ott_ui::caption_policy::band_h(&crate::registry::captions::policy());
     let band = |kind, open: bool| if layout::is_poster(kind) { under_band_for(policy, open as i32 as f32) } else { under_band(open as i32 as f32) };
     let block = |n: usize, open: bool| layout::block_h(kinds[n], band(kinds[n], open));
     let top = layout::CONTENT_TOP + (0..k).map(|n| block(n, false)).sum::<f32>();
@@ -790,7 +790,7 @@ fn search_reveal_want(kinds: &[Kind], k: usize, cur: f32) -> f32 {
 /// headed (the target), which is not where it is (the live position) when keys outrun the glide.
 #[test]
 fn a_step_up_is_revealed_from_the_target_the_walk_down_left_not_from_the_lagging_position() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("walk").shelves(vec![shelf(Kind::Movie, "w0", 6), shelf(Kind::Show, "w1", 6),
         shelf(Kind::Episode, "w2", 6), shelf(Kind::Person, "w3", 6), shelf(Kind::Collection, "w4", 6)]);
@@ -814,15 +814,15 @@ fn a_step_up_is_revealed_from_the_target_the_walk_down_left_not_from_the_lagging
 // ---- the borrowed-source annotation -----------------------------------------------------------
 
 /// Three sources on one shelf: the household's own, and two shares with different handles.
-fn shared_shelf(fixture: &mut Fixture) -> [plx_plex::plex::ServerId; 3] {
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "annotation");
-    let a = plx_plex::plex::register_for_test("share-a", "127.0.0.1", 2, "a", "annotation");
-    let b = plx_plex::plex::register_for_test("share-b", "127.0.0.1", 3, "b", "annotation");
-    plx_plex::plex::describe_server(own, "own-machine", "", plx_plex::plex::GrantEvidence::ours());
-    plx_plex::plex::describe_server(a, "share-a", "friend", plx_plex::plex::GrantEvidence::outside());
-    plx_plex::plex::describe_server(b, "share-b", "other", plx_plex::plex::GrantEvidence::outside());
-    let item = |sid| Item::Media(plx_data::pms::PmsMovie { sid, rk: format!("annotated-{sid:?}"),
+fn shared_shelf(fixture: &mut Fixture) -> [ott_plex::plex::ServerId; 3] {
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test("own-machine", "127.0.0.1", 1, "own", "annotation");
+    let a = ott_plex::plex::register_for_test("share-a", "127.0.0.1", 2, "a", "annotation");
+    let b = ott_plex::plex::register_for_test("share-b", "127.0.0.1", 3, "b", "annotation");
+    ott_plex::plex::describe_server(own, "own-machine", "", ott_plex::plex::GrantEvidence::ours());
+    ott_plex::plex::describe_server(a, "share-a", "friend", ott_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(b, "share-b", "other", ott_plex::plex::GrantEvidence::outside());
+    let item = |sid| Item::Media(ott_data::pms::PmsMovie { sid, rk: format!("annotated-{sid:?}"),
         title: "Synthetic result".into(), ..Default::default() });
     fixture.query("annotated").shelves(vec![
         Shelf { epoch: 0, window: Default::default(), kind: Kind::Movie, items: vec![item(own), item(a), item(b)] },
@@ -839,7 +839,7 @@ fn shared_shelf(fixture: &mut Fixture) -> [plx_plex::plex::ServerId; 3] {
 /// out and leaves it absent.
 #[test]
 fn the_owner_annotation_swaps_its_words_only_while_it_is_invisible() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let _sids = shared_shelf(&mut fixture);
     let mut screen = fixture.screen();
@@ -892,7 +892,7 @@ fn the_owner_annotation_swaps_its_words_only_while_it_is_invisible() {
     for i in 480..560 { frame(&mut screen, &fixture, &engine, i); }
     assert_eq!(screen.owner_row, Some(1), "the annotation belongs to the row the cursor is in");
     assert_eq!(screen.owner, "", "…and that row's item is the household's own");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Legacy `results.rs`'s `a_settled_annotation_goes_quiet_and_a_moving_one_does_not` — the other
@@ -900,7 +900,7 @@ fn the_owner_annotation_swaps_its_words_only_while_it_is_invisible() {
 /// rising spring asks every frame while it travels, and a settled annotation asks for nothing.
 #[test]
 fn a_settled_annotation_goes_quiet_and_a_moving_one_does_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let _sids = shared_shelf(&mut fixture);
     let mut screen = fixture.screen();
@@ -924,7 +924,7 @@ fn a_settled_annotation_goes_quiet_and_a_moving_one_does_not() {
         assert!(!frame(&mut screen, &fixture, &engine, 600 + i),
             "frame {i}: a settled annotation asked for a repaint");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// **A collection hit routes to the collection page, by ratingKey first and by section + tag id
@@ -934,13 +934,13 @@ fn a_settled_annotation_goes_quiet_and_a_moving_one_does_not() {
 /// wire row.
 #[test]
 fn a_collection_hit_routes_by_rating_key_or_by_section_and_tag_id() {
-    use plx_plex::plex::collections::CollectionRef;
+    use ott_plex::plex::collections::CollectionRef;
     use crate::registry::ContentArg;
-    use plx_data::search::{CollectionHit, TagHit};
-    let sid = plx_plex::plex::ServerId::from_raw(3);
+    use ott_data::search::{CollectionHit, TagHit};
+    let sid = ott_plex::plex::ServerId::from_raw(3);
 
     // a full `type=collection` row (`includeCollections=1`): both ids ride along
-    let row = plx_plex::plex::Metadata {
+    let row = ott_plex::plex::Metadata {
         kind: "collection".into(),
         rating_key: "50007".into(),
         title: "Aardman Shorts".into(),
@@ -979,7 +979,7 @@ fn a_collection_hit_routes_by_rating_key_or_by_section_and_tag_id() {
     );
     // with no section or no tag id there is nothing to resolve, so there is no route
     let no_section = CollectionHit {
-        item: plx_data::pms::PmsMovie { sec: 0, ..hit.item.clone() },
+        item: ott_data::pms::PmsMovie { sec: 0, ..hit.item.clone() },
         ..hit.clone()
     };
     assert!(no_section.route().is_none(), "no section");
@@ -992,9 +992,9 @@ fn a_collection_hit_routes_by_rating_key_or_by_section_and_tag_id() {
 /// UI's formatter shared with every collection tile and the collection page).
 #[test]
 fn a_collection_shelf_counts_results_and_its_tiles_count_items() {
-    use plx_ui::fmt::item_count;
+    use ott_ui::fmt::item_count;
     assert_eq!(
-        (plx_data::search::Kind::Collection.count_label(3), item_count(12)),
+        (ott_data::search::Kind::Collection.count_label(3), item_count(12)),
         ("3 results".to_owned(), "12 items".to_owned())
     );
     assert_eq!(item_count(1), "1 item");
@@ -1018,7 +1018,7 @@ fn index_of(screen: &SearchScreen, elem: u32) -> Option<(GroupId, usize)> {
 }
 
 /// Result row `row`'s shelf in the page's stack.
-fn shelf_of(screen: &SearchScreen, row: usize) -> &plx_ui::cards::Shelf {
+fn shelf_of(screen: &SearchScreen, row: usize) -> &ott_ui::cards::Shelf {
     screen.stack.shelf(screen.section(row)).expect("the row has a shelf")
 }
 
@@ -1042,7 +1042,7 @@ fn pop_of(screen: &SearchScreen, fixture: &Fixture, focus: Option<FocusKey<u32>>
 /// not hand its neighbour's scroll or pop to itself.
 #[test]
 fn a_row_that_lands_above_keeps_the_neighbours_scroll_and_pop_with_the_neighbour() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("landing").shelves(vec![shelf(Kind::Show, "s", 20)]);
     let mut screen = fixture.screen();
@@ -1078,7 +1078,7 @@ fn a_row_that_lands_above_keeps_the_neighbours_scroll_and_pop_with_the_neighbour
 /// rest, so nothing stays lifted for a stale redraw to read.
 #[test]
 fn dismissing_a_hold_menu_and_moving_leaves_no_stale_lift() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("opener").shelves(vec![shelf(Kind::Movie, "m", 6)]);
     let mut screen = fixture.screen();
@@ -1189,7 +1189,7 @@ mod characterization {
         for i in 0..180 { frame(screen, fixture, engine, 1000 + i); }
     }
 
-    fn recents_fixture() -> (plx_plex::plex::session::TempSession, Fixture) {
+    fn recents_fixture() -> (ott_plex::plex::session::TempSession, Fixture) {
         (remembering("characterization-recents", &["gromit", "wallace", "preston", "feathers"]), Fixture::new())
     }
 
@@ -1202,7 +1202,7 @@ mod characterization {
 
     #[test]
     fn the_recents_page_groups_neighbours_and_places() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (_session, fixture) = recents_fixture();
         let screen = fixture.screen();
         let field = Some(screen.key(FIELD));
@@ -1222,7 +1222,7 @@ mod characterization {
 
     #[test]
     fn the_results_page_groups_neighbours_and_places() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let fixture = shelves_fixture();
         let screen = fixture.screen();
         let field = Some(screen.key(FIELD));
@@ -1241,7 +1241,7 @@ mod characterization {
     /// focused tile is placed, and that the field and the first shelf come back where they were.
     #[test]
     fn walking_down_through_every_shelf_and_back_scrolls_and_places_as_it_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let fixture = shelves_fixture();
         let mut screen = fixture.screen();
         let mut engine = seated(&screen, &fixture);
@@ -1270,7 +1270,7 @@ mod characterization {
 
     #[test]
     fn a_return_from_detail_restores_the_scroll_the_shelves_and_the_focus() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let fixture = shelves_fixture();
         let mut screen = fixture.screen();
         let mut engine = seated(&screen, &fixture);
@@ -1299,7 +1299,7 @@ mod characterization {
 
     #[test]
     fn replacing_the_results_under_focus_reconciles_to_the_same_slot_else_the_field() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut fixture = shelves_fixture();
         let mut screen = fixture.screen();
         let mut out = Vec::new();
@@ -1327,13 +1327,13 @@ mod characterization {
 /// never spends the kind's one showing.
 #[test]
 fn the_hold_hint_does_not_stand_on_a_collection_hit() {
-    let _serial = plx_base::testlock::serial();
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    let _serial = ott_base::testlock::serial();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut fixture = Fixture::new();
-    let hits = (0..5).map(|i| Item::Collection(plx_data::search::CollectionHit {
-        item: plx_data::pms::PmsMovie { rk: format!("c-{i}"), title: format!("Collection {i}"),
-            kind: plx_data::pms::KIND_COLLECTION, ..Default::default() },
+    let hits = (0..5).map(|i| Item::Collection(ott_data::search::CollectionHit {
+        item: ott_data::pms::PmsMovie { rk: format!("c-{i}"), title: format!("Collection {i}"),
+            kind: ott_data::pms::KIND_COLLECTION, ..Default::default() },
         tag: i,
     })).collect();
     fixture.query("hint").shelves(vec![Shelf { epoch: 0, window: Default::default(), kind: Kind::Collection, items: hits }]);
@@ -1344,16 +1344,16 @@ fn the_hold_hint_does_not_stand_on_a_collection_hit() {
         deliver(&mut screen, &fixture, card, ScreenEvent::Tick(tick(at)));
     }
     assert!(!screen.stack.hint_visible(), "a hold on a collection hit opens its page, not a menu");
-    assert!(!plx_ui::hold_hint::shown_this_run(), "and nothing is spent");
+    assert!(!ott_ui::hold_hint::shown_this_run(), "and nothing is spent");
 }
 
 /// The hold hint (`ui::hold_hint`) on a result card: it stands after the dwell on a settled card,
 /// not on the field (not a card), not while a menu owns focus, and not a second time this run.
 #[test]
 fn the_hold_hint_stands_on_a_resting_result_card_once_per_install() {
-    let _serial = plx_base::testlock::serial();
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    let _serial = ott_base::testlock::serial();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let mut fixture = Fixture::new();
     fixture.query("hint").shelves(vec![shelf(Kind::Movie, "m", 8)]);
     let mut screen = fixture.screen();
@@ -1370,10 +1370,10 @@ fn the_hold_hint_stands_on_a_resting_result_card_once_per_install() {
     assert!(!screen.stack.hint_visible(), "not before the dwell");
     // negatives first: a stand spends the run's latch and would make them vacuous
     rest(&mut screen, Some(FocusKey { entry: EntryId(900), elem: 0 }), 4.0);
-    assert!(!screen.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
+    assert!(!screen.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never while a menu owns focus");
     let field = Some(screen.key(FIELD));
     rest(&mut screen, field, 4.0);
-    assert!(!screen.stack.hint_visible() && !plx_ui::hold_hint::shown_this_run(), "never on the field");
+    assert!(!screen.stack.hint_visible() && !ott_ui::hold_hint::shown_this_run(), "never on the field");
     rest(&mut screen, card, 3.6);
     assert!(screen.stack.hint_visible(), "after the dwell, on a settled card");
     rest(&mut screen, Some(FocusKey { entry: EntryId(900), elem: 0 }), 1.0);
@@ -1386,8 +1386,8 @@ fn the_hold_hint_stands_on_a_resting_result_card_once_per_install() {
 /// edge, and when the window then slides the focused card is still the same element.
 #[test]
 fn a_row_with_hits_past_its_window_asks_for_the_next_one_and_keeps_the_focused_card_as_it_slides() {
-    let _serial = plx_base::testlock::serial();
-    let window = |start, before, after| plx_data::search::Window { start, before, after };
+    let _serial = ott_base::testlock::serial();
+    let window = |start, before, after| ott_data::search::Window { start, before, after };
     let mut fixture = Fixture::new();
     let mut first = shelf(Kind::Movie, "m", 24);
     first.window = window(0, false, true);
@@ -1421,10 +1421,10 @@ fn a_row_with_hits_past_its_window_asks_for_the_next_one_and_keeps_the_focused_c
 /// answers the ask: the next goes out at once, without waiting out a rung.
 #[test]
 fn a_search_row_repeats_an_unanswered_ask_and_asks_again_at_once_after_a_landing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut first = shelf(Kind::Movie, "m", 24);
-    first.window = plx_data::search::Window { start: 0, before: false, after: true };
+    first.window = ott_data::search::Window { start: 0, before: false, after: true };
     fixture.query("slide").shelves(vec![first.clone()]);
     let mut screen = fixture.screen();
     let pages = |out: &[Stamped<HostFixture>]| out.iter().filter(|e| matches!(&e.fx, Fx::App(AppFx::Store(
@@ -1447,10 +1447,10 @@ fn a_search_row_repeats_an_unanswered_ask_and_asks_again_at_once_after_a_landing
 /// sources answering afterwards cannot commit a window that takes the focused card out of the row.
 #[test]
 fn a_row_withdraws_its_slide_when_focus_walks_back_from_the_edge() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     let mut first = shelf(Kind::Movie, "m", 24);
-    first.window = plx_data::search::Window { start: 0, before: false, after: true };
+    first.window = ott_data::search::Window { start: 0, before: false, after: true };
     fixture.query("slide").shelves(vec![first]);
     let mut screen = fixture.screen();
     let count = |out: &[Stamped<HostFixture>], cancel: bool| out.iter().filter(|e| match &e.fx {
@@ -1490,16 +1490,16 @@ fn a_row_withdraws_its_slide_when_focus_walks_back_from_the_edge() {
 /// store holds. A held key then reaches the last hit and walks back to the first.
 #[test]
 fn no_landing_on_a_search_row_ever_moves_the_card_under_the_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     const TOTAL: usize = 24 + 12 * 8;
     let publication = |lo: usize, held: usize| Shelf {
         epoch: 0,
-        window: plx_data::search::Window { start: lo, before: lo > 0, after: lo + held < TOTAL },
+        window: ott_data::search::Window { start: lo, before: lo > 0, after: lo + held < TOTAL },
         kind: Kind::Movie,
         items: (lo..lo + held).map(|i| movie(&format!("m-{i}"))).collect(),
     };
     for seed in 1..=8u64 {
-        let mut rng = plx_ui::fixture::Walk(seed);
+        let mut rng = ott_ui::fixture::Walk(seed);
         let mut fixture = Fixture::new();
         // what the store holds: the preview, before any page was asked
         let (mut lo, mut held) = (0usize, 12usize);
@@ -1588,11 +1588,11 @@ fn no_landing_on_a_search_row_ever_moves_the_card_under_the_focus() {
 /// twelve puts its slot 11 at hit 23.
 #[test]
 fn a_slid_row_names_its_cards_by_listing_position() {
-    let window = plx_data::search::Window { start: 12, before: true, after: true };
+    let window = ott_data::search::Window { start: 12, before: true, after: true };
     let slid = cards::RowCards { kind: Kind::Movie, elems: &[], items: &[], sources: &[], window, epoch: 1 };
-    assert_eq!(plx_ui::cards::CardSource::<HostFixture>::global(&slid, 11), 23);
+    assert_eq!(ott_ui::cards::CardSource::<HostFixture>::global(&slid, 11), 23);
     let opening = cards::RowCards { window: Default::default(), ..slid };
-    assert_eq!(plx_ui::cards::CardSource::<HostFixture>::global(&opening, 11), 11);
+    assert_eq!(ott_ui::cards::CardSource::<HostFixture>::global(&opening, 11), 11);
 }
 
 /// **A poster result is worded by the one Under posters builder** (R13): the Title switch decides
@@ -1602,21 +1602,21 @@ fn a_slid_row_names_its_cards_by_listing_position() {
 #[test]
 fn a_poster_result_is_worded_by_the_under_posters_builder() {
     use crate::registry::captions::TEST_UNDER_POSTERS;
-    use plx_data::pms::PmsMovie;
-    use plx_data::search::scope::ScopeSource;
-    use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
-    let lines = |l: &plx_ui::cards::TileLabel| {
+    use ott_data::pms::PmsMovie;
+    use ott_data::search::scope::ScopeSource;
+    use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+    let lines = |l: &ott_ui::cards::TileLabel| {
         let text = |c: &Option<std::ffi::CString>| c.as_ref().map(|c| c.to_string_lossy().into_owned());
         [text(&l.title), text(&l.caption)]
     };
     let friend = [ScopeSource {
-        sid: plx_plex::plex::ServerId::UNSET, name: String::new(), libraries: Vec::new(), handle: "@alex".into(),
+        sid: ott_plex::plex::ServerId::UNSET, name: String::new(), libraries: Vec::new(), handle: "@alex".into(),
         owned: false, home: false, owner_id: 0, household: false, live: true,
     }];
     let label_of = |kind, item: Item, sources: &[ScopeSource]| {
         let items = [item];
         let cards = cards::RowCards { kind, elems: &[7], items: &items, sources, window: Default::default(), epoch: 0 };
-        plx_ui::cards::CardSource::<HostFixture>::label(&cards, 0)
+        ott_ui::cards::CardSource::<HostFixture>::label(&cards, 0)
     };
     let heat = || Item::Media(PmsMovie { title: "Heat".into(), year: 1995, genre: Some("Crime".into()), ..Default::default() });
     let at = |title, details, sources: &[ScopeSource]| {
@@ -1643,7 +1643,7 @@ fn a_poster_result_is_worded_by_the_under_posters_builder() {
 /// (the stack's Centre anchor, not a hand-written `(rect.h - a - b - MD) * 0.5`).
 #[test]
 fn empty_state_pair_is_one_md_apart_and_centred_in_its_area() {
-    use plx_ui::theme;
+    use ott_ui::theme;
     let area = Rect::new(10.0, 100.0, 800.0, 400.0);
     let (hh, sh) = (12.0, 30.0);
     let (header_y, statement_y) = super::render::empty_pair(area, hh, sh);
@@ -1659,17 +1659,17 @@ fn empty_state_pair_is_one_md_apart_and_centred_in_its_area() {
 /// remote's wheel (a whole step) still moves one table row.
 #[test]
 fn the_edge_glide_moves_the_results_by_poster_rows_and_a_wheel_notch_by_a_table_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut fixture = Fixture::new();
     fixture.query("glide").shelves(vec![shelf(Kind::Movie, "g0", 6), shelf(Kind::Show, "g1", 6), shelf(Kind::Movie, "g2", 6)]);
     let mut screen = fixture.screen();
     let engine = seated(&screen, &fixture);
     let wheel = |dy: f32| ScreenEvent::Input(InputEvent { at: Tick::default(),
-        source: plx_machine::machine::Source::Script, kind: InputKind::Wheel { dy } });
+        source: ott_machine::machine::Source::Script, kind: InputKind::Wheel { dy } });
     for _ in 0..10 { deliver(&mut screen, &fixture, engine.current(OWNER), wheel(-0.03)); }
     let glided = screen.stack.target();
-    assert!((glided - 0.3 * plx_ui::consts::ROW_PITCH).abs() < 0.01, "the glide moves by poster rows: {glided}");
+    assert!((glided - 0.3 * ott_ui::consts::ROW_PITCH).abs() < 0.01, "the glide moves by poster rows: {glided}");
     deliver(&mut screen, &fixture, engine.current(OWNER), wheel(-1.0));
-    assert!((screen.stack.target() - glided - plx_ui::table::ROW_H).abs() < 0.01,
+    assert!((screen.stack.target() - glided - ott_ui::table::ROW_H).abs() < 0.01,
         "a wheel notch moves one table row: {} -> {}", glided, screen.stack.target());
 }

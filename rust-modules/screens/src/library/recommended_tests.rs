@@ -2,16 +2,16 @@
 //! specific to a page that is only hub rows: server order, empty hubs dropped, the first seat, BACK,
 //! and a read-out that fits in every shipped language.
 use super::*;
-use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_ui::focus::{FocusEngine, Outcome};
+use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_ui::focus::{FocusEngine, Outcome};
 
 pub(super) struct HostFixture;
 #[derive(Clone, Copy)]
 pub(super) struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for HostFixture {
     type Arg = FixtureArg;
@@ -23,34 +23,34 @@ impl Host for HostFixture {
     type Memory = PageMemory;
 }
 impl LibraryLike for HostFixture {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.hubs }
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.hubs }
 }
 pub(super) const ENTRY: EntryId = EntryId(81);
 pub(super) const OWNER: InputOwner = InputOwner::Entry(ENTRY);
 
 pub(super) struct Fixture {
-    pub(super) stores: Option<plx_data::stores::Stores>,
-    pub(super) listing: plx_data::stores::browse::ListingSnapshot,
-    pub(super) directory: plx_data::stores::browse::DirectorySnapshot,
-    pub(super) hubs: plx_data::stores::browse::HubsSnapshot,
+    pub(super) stores: Option<ott_data::stores::Stores>,
+    pub(super) listing: ott_data::stores::browse::ListingSnapshot,
+    pub(super) directory: ott_data::stores::browse::DirectorySnapshot,
+    pub(super) hubs: ott_data::stores::browse::HubsSnapshot,
     measure: FixtureMeasure,
 }
 
 impl Fixture {
     pub(super) fn new() -> Self {
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        let listing = plx_data::browse::view::ListingSnapshot::fixture(sid, Vec::new(), Vec::new());
-        let directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-            plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
-                row: plx_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } }]);
-        Self { stores: None, listing, directory, hubs: plx_data::stores::browse::HubsSnapshot::empty_for_test(), measure: FixtureMeasure }
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        let listing = ott_data::browse::view::ListingSnapshot::fixture(sid, Vec::new(), Vec::new());
+        let directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+            ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+                row: ott_data::browse::SrcRow { section: 0, title: "Cinema".into(), pinned: true, current: true, ..Default::default() } }]);
+        Self { stores: None, listing, directory, hubs: ott_data::stores::browse::HubsSnapshot::empty_for_test(), measure: FixtureMeasure }
     }
     /// A library whose server published `titles` as hubs (`count` cards each), in that order.
     pub(super) fn shelves(titles: &[&str], count: usize) -> Self {
         let mut fixture = Self::new();
-        let stores = plx_data::stores::Stores::default();
+        let stores = ott_data::stores::Stores::default();
         stores.browse.borrow_mut().seed_two_source_table_for_test();
         stores.capture_browse(&mut fixture.directory);
         stores.browse_run_for_test(BrowseCmd::SetCur(0));
@@ -69,7 +69,7 @@ impl Fixture {
     /// every one pageable (so the store may give its cards up), the first window of a listing of 500.
     pub(super) fn named_shelves(rows: &[(String, String, String)], per_row: usize) -> Self {
         let mut fixture = Self::new();
-        let stores = plx_data::stores::Stores::default();
+        let stores = ott_data::stores::Stores::default();
         stores.browse.borrow_mut().seed_two_source_table_for_test();
         stores.capture_browse(&mut fixture.directory);
         stores.browse_run_for_test(BrowseCmd::SetCur(0));
@@ -104,7 +104,7 @@ impl Fixture {
 
 pub(super) fn deliver(page: &mut RecommendedScreen, engine: &mut FocusEngine<u32>, fixture: &Fixture, event: ScreenEvent<HostFixture>) -> usize {
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&event, &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     let mut remembers = 0;
@@ -128,7 +128,7 @@ pub(super) fn direction(page: &mut RecommendedScreen, engine: &mut FocusEngine<u
 
 fn effects_of(page: &mut RecommendedScreen, fixture: &Fixture, engine: &FocusEngine<u32>, event: ScreenEvent<HostFixture>) -> Vec<Fx<HostFixture>> {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&event, &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     out.into_iter().map(|effect| effect.fx).collect()
@@ -136,7 +136,7 @@ fn effects_of(page: &mut RecommendedScreen, fixture: &Fixture, engine: &FocusEng
 
 #[test]
 fn the_page_lists_the_servers_hubs_in_admin_order() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1", "movie.genre.1"], 6);
     let page = fixture.screen();
     let published: Vec<_> = fixture.hubs.view().shelves().iter().map(|shelf| shelf.id.clone()).collect();
@@ -147,7 +147,7 @@ fn the_page_lists_the_servers_hubs_in_admin_order() {
 
 #[test]
 fn a_library_with_no_hubs_reads_empty_not_loading() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&[], 0);
     let page = fixture.screen();
     assert!(page.shelves.is_empty());
@@ -156,7 +156,7 @@ fn a_library_with_no_hubs_reads_empty_not_loading() {
 
 #[test]
 fn the_first_tick_seats_focus_on_the_first_row_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1"], 6);
     let mut page = fixture.screen();
     let engine = FocusEngine::new();
@@ -172,14 +172,14 @@ fn the_first_tick_seats_focus_on_the_first_row_once() {
 /// press puts focus on that control again. (A scrolled page returns to its top first.)
 #[test]
 fn back_pops_the_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1"], 6);
     let mut page = fixture.screen();
     let engine = FocusEngine::new();
-    let back = ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Tick::default(), source: plx_machine::machine::Source::Script,
-        kind: plx_machine::machine::InputKind::Key { key: plx_machine::machine::Key::Back, sym: 0, wcode: 0,
-            edge: plx_machine::machine::Edge::Down, at_edge: false },
+    let back = ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Tick::default(), source: ott_machine::machine::Source::Script,
+        kind: ott_machine::machine::InputKind::Key { key: ott_machine::machine::Key::Back, sym: 0, wcode: 0,
+            edge: ott_machine::machine::Edge::Down, at_edge: false },
     });
     let fx = effects_of(&mut page, &fixture, &engine, back);
     assert!(fx.iter().any(|fx| matches!(fx, Fx::App(AppFx::Content(ContentReq::Back)))), "BACK is the page's own pop");
@@ -188,14 +188,14 @@ fn back_pops_the_page() {
 /// The page's only string fits its band in every shipped language: one line within the panel.
 #[test]
 fn the_empty_read_out_fits_in_every_shipped_language() {
-    use plx_base::fontcov::advances::ShippedMeasure;
-    let _guard = plx_base::testlock::serial();
-    for language in plx_platform::i18n::SHIPPED {
-        let _lang = plx_platform::i18n::language_on_this_thread_for_test(language);
-        let text = plx_platform::i18n::msg::recommended_page_empty();
+    use ott_base::fontcov::advances::ShippedMeasure;
+    let _guard = ott_base::testlock::serial();
+    for language in ott_platform::i18n::SHIPPED {
+        let _lang = ott_platform::i18n::language_on_this_thread_for_test(language);
+        let text = ott_platform::i18n::msg::recommended_page_empty();
         assert!(!text.is_empty(), "{}: empty string", language.tag());
-        let width = plx_machine::machine::Measure::width(&ShippedMeasure, &std::ffi::CString::new(text).unwrap(), plx_ui::theme::size::BODY, false);
-        assert!(width <= plx_ui::widgets::StatusOverlay::REASON_W * 1.6,
+        let width = ott_machine::machine::Measure::width(&ShippedMeasure, &std::ffi::CString::new(text).unwrap(), ott_ui::theme::size::BODY, false);
+        assert!(width <= ott_ui::widgets::StatusOverlay::REASON_W * 1.6,
             "{}: {text:?} is {width:.0} px wide, past what the read-out wraps in two lines", language.tag());
     }
 }
@@ -214,7 +214,7 @@ fn shelf_run_origins_are_bit_identical_to_the_straight_sum() {
     }
     assert_eq!(run.height().to_bits(), pitches.iter().sum::<f32>().to_bits());
     assert_eq!(run.pitch(5), pitches[5]);
-    assert_eq!(run.pitch(999), plx_ui::consts::ROW_PITCH);
+    assert_eq!(run.pitch(999), ott_ui::consts::ROW_PITCH);
 }
 
 /// **A shelf keeps the shared air under its band**: the pitch is the fixed part every shelf column is
@@ -230,7 +230,7 @@ fn shelf_pitch_keeps_the_shared_air() {
             assert!((shelf_pitch(true, band, expanded) - (want - shorter)).abs() < 1e-3, "landscape, band {band} expanded {expanded}");
         }
     }
-    assert_eq!(shelf_pitch(false, ui_cards::LEGACY_BAND_H, 1.0), plx_ui::consts::ROW_PITCH);
+    assert_eq!(shelf_pitch(false, ui_cards::LEGACY_BAND_H, 1.0), ott_ui::consts::ROW_PITCH);
 }
 
 #[test]
@@ -256,21 +256,21 @@ fn shelf_run_window_holds_exactly_the_shelves_meeting_the_span() {
 /// plate; the bold "Recommended · Movies" heading is gone.
 #[test]
 fn the_title_row_is_the_crumb_with_the_library_as_the_link_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1"], 6);
     let page = fixture.screen();
     let engine = FocusEngine::new();
     let cx = fixture.cx(engine.current(OWNER));
-    let runs = plx_ui::draw_census::capture_runs(|| {
-        let frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+    let runs = ott_ui::draw_census::capture_runs(|| {
+        let frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         page.draw_title(&frame);
     });
     let at = |text: &str| runs.iter().find(|r| r.text == text).unwrap_or_else(|| panic!("{text:?} drawn: {:?}", runs.iter().map(|r| &r.text).collect::<Vec<_>>()));
     let library = at("Movies");
-    assert_eq!(library.ink, plx_ui::theme::CONTROL_TEXT_REST, "the link is 65% white");
+    assert_eq!(library.ink, ott_ui::theme::CONTROL_TEXT_REST, "the link is 65% white");
     assert!(!library.bold);
-    assert!((library.at.x - plx_ui::page_header::TEXT_X0).abs() < 0.5, "the root starts at x 96, as on the Collections page");
-    let page_name = at(plx_platform::i18n::msg::library_header_recommended());
+    assert!((library.at.x - ott_ui::page_header::TEXT_X0).abs() < 0.5, "the root starts at x 96, as on the Collections page");
+    let page_name = at(ott_platform::i18n::msg::library_header_recommended());
     assert!(!page_name.bold, "no bold heading");
     assert!(page_name.at.x > library.at.x + library.at.w, "the page name follows the library and the chevron");
     assert!(runs.iter().all(|r| !r.text.contains('\u{b7}') || r.text.len() > 3), "the old 'Recommended · Movies' joined heading is gone");
@@ -280,12 +280,12 @@ fn the_title_row_is_the_crumb_with_the_library_as_the_link_back() {
 /// and OK on it is the page's Back.
 #[test]
 fn up_from_the_first_row_reaches_the_crumb_and_ok_on_it_goes_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1"], 6);
     let mut page = fixture.screen();
     let mut engine = FocusEngine::new();
     let first = page.shelves[0].elems[0];
-    engine.set(OWNER, FocusKey { entry: ENTRY, elem: first }, Some(page.shelves[0].group), plx_ui::screen::By::Restore);
+    engine.set(OWNER, FocusKey { entry: ENTRY, elem: first }, Some(page.shelves[0].group), ott_ui::screen::By::Restore);
     direction(&mut page, &mut engine, &fixture, Dir::Up);
     assert_eq!(engine.current(OWNER), Some(FocusKey { entry: ENTRY, elem: CRUMB_ELEM }), "UP lands on the crumb root");
     let fx = effects_of(&mut page, &fixture, &engine, ScreenEvent::Activate(CRUMB_ELEM));
@@ -296,7 +296,7 @@ fn up_from_the_first_row_reaches_the_crumb_and_ok_on_it_goes_back() {
 
 #[test]
 fn the_first_shelf_starts_at_the_grid_top_under_the_title_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1"], 6);
     let page = fixture.screen();
     assert_eq!(shelf_y(&page.run, 0, 0.0) - TITLE_DY, 244.0, "the first heading starts on the library page's grid top");
@@ -307,25 +307,25 @@ fn the_first_shelf_starts_at_the_grid_top_under_the_title_row() {
 /// y 244), on the Recommended page at rest.
 #[test]
 fn the_first_shelf_heading_starts_clear_of_the_title_row() {
-    use plx_ui::screen::Screen;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::screen::Screen;
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::shelves(&["movie.inprogress.1", "movie.recentlyadded.1"], 6);
     let mut page = fixture.screen();
     let engine = FocusEngine::new();
     let cx = fixture.cx(engine.current(OWNER));
-    let sources = std::rc::Rc::new(std::cell::RefCell::new(plx_ui::frame::backdrop::Sources::default()));
+    let sources = std::rc::Rc::new(std::cell::RefCell::new(ott_ui::frame::backdrop::Sources::default()));
     sources.borrow_mut().begin(vec![]);
     {
-        let _walk = plx_ui::frame::backdrop::discover(sources.clone());
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+        let _walk = ott_ui::frame::backdrop::discover(sources.clone());
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
         page.draw(&mut frame);
     }
     let paints: Vec<(String, [f32; 4])> = sources.borrow().paints.iter().map(|p| (p.kind().to_owned(), p.placed())).collect();
-    let title_row_bottom = plx_ui::page_header::TOP + plx_ui::page_header::HEIGHT;
+    let title_row_bottom = ott_ui::page_header::TOP + ott_ui::page_header::HEIGHT;
     let heading = paints.iter().filter(|(k, r)| k == "text" && r[1] > title_row_bottom - 20.0)
         .map(|(_, r)| r[1]).fold(f32::INFINITY, f32::min);
     // Clear of the row (204) AND its focus pill stood out by its outset, with air to spare.
-    let pill_bottom = title_row_bottom + plx_ui::widgets::PILL_FOCUS_OUTSET;
+    let pill_bottom = title_row_bottom + ott_ui::widgets::PILL_FOCUS_OUTSET;
     assert!(heading >= title_row_bottom + 24.0 && heading >= pill_bottom + 24.0, "the first heading's text starts at {heading}");
     assert_eq!(heading, 244.0, "…on the grid's content line");
 }
@@ -333,16 +333,16 @@ fn the_first_shelf_heading_starts_clear_of_the_title_row() {
 /// **The crumb row is built once per key, not once per question.** The page asks for the row in its
 /// focus questions, its placement, its motion and its paint, many times a frame; it is built when
 /// the library's name (or the locale) changes and held otherwise, by the one rule the Library's and
-/// the Watchlist's rows are held by (`plx_ui::page_header::SharedRow`).
+/// the Watchlist's rows are held by (`ott_ui::page_header::SharedRow`).
 #[test]
 fn the_crumb_row_is_built_once_per_key_not_once_per_question() {
-    use plx_ui::screen::{At, Focusable};
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::screen::{At, Focusable};
+    let _guard = ott_base::testlock::serial();
     let mut fixture = Fixture::shelves(&["movie.inprogress.1"], 6);
     let page = fixture.screen();
     let ask = |fixture: &Fixture| {
         let cx = fixture.cx(None);
-        let frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
         page.draw_title(&frame);
         Focusable::<HostFixture>::place(&page, &CRUMB_ELEM, &cx, At::Drawn).expect("the crumb root is a stop");
         Focusable::<HostFixture>::reconcile(&page, FocusKey { entry: ENTRY, elem: CRUMB_ELEM }, &cx);
@@ -352,10 +352,10 @@ fn the_crumb_row_is_built_once_per_key_not_once_per_question() {
     assert_eq!(built, 1, "the first question built the row");
     for _ in 0..60 { ask(&fixture); }
     assert_eq!(page.probe_header_builds(), built, "sixty frames of questions and paint build no row");
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-        plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
-            row: plx_data::browse::SrcRow { section: 0, title: "Renamed".into(), pinned: true, current: true, ..Default::default() } }]);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+            row: ott_data::browse::SrcRow { section: 0, title: "Renamed".into(), pinned: true, current: true, ..Default::default() } }]);
     ask(&fixture);
     assert_eq!(page.probe_header_builds(), built + 1, "the library's new name builds the row once");
     for _ in 0..10 { ask(&fixture); }

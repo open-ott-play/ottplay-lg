@@ -1,8 +1,8 @@
 //! Actual SDL-byte ingress, shared Player dispatch, and the ordinary content runner.
 //! The inherited engine is inert; these tests qualify commands and ownership, not a TV.
 use super::*;
-use plx_machine::machine::Edge;
-use plx_ui::consts;
+use ott_machine::machine::Edge;
+use ott_ui::consts;
 
 fn remote_app() -> App {
     let mut app = catalog_app();
@@ -67,7 +67,7 @@ fn queued(app: &App) -> Option<&str> {
 
 #[test]
 fn native_channel_rocker_steps_from_playing_item_not_browse_focus() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (raw, wanted) in [(300, "a"), (301, "b"), (480, "a"), (481, "b")] {
         let mut app = remote_app();
@@ -93,7 +93,7 @@ fn native_channel_rocker_steps_from_playing_item_not_browse_focus() {
     }
 }
 
-fn live_m3u_remote_app(mode: plx_machine::machine::UiMode, visible_hud: bool) -> App {
+fn live_m3u_remote_app(mode: ott_machine::machine::UiMode, visible_hud: bool) -> App {
     let mut app = continuity_catalog_app(mode);
     let runtime = app.ott.as_mut().unwrap();
     let profile = &mut runtime.saved.profiles.profiles[0];
@@ -115,7 +115,7 @@ fn live_m3u_remote_app(mode: plx_machine::machine::UiMode, visible_hud: bool) ->
     player::TX.commit_paused(false);
     player::swap_state_for_test(player::PlaybackState::Playing);
     publish(&mut app);
-    assert!(plx_appkit::info_panel::live_channel(app.bridge.metadata_view()));
+    assert!(ott_appkit::info_panel::live_channel(app.bridge.metadata_view()));
     let now = app.loop_t;
     let hud = &mut bridge::player_mut(&mut app.pages).unwrap().hud;
     if visible_hud {
@@ -131,7 +131,7 @@ fn live_m3u_remote_app(mode: plx_machine::machine::UiMode, visible_hud: bool) ->
 }
 
 fn live_m3u_rocker_case(visible_hud: bool) {
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (raw, wanted) in [(300, "a"), (301, "b"), (480, "a"), (481, "b")] {
             let mut app = live_m3u_remote_app(mode, visible_hud);
@@ -166,14 +166,14 @@ fn live_m3u_rocker_case(visible_hud: bool) {
 
 #[test]
 fn native_m3u_live_channel_rocker_with_hidden_hud_needs_no_duration() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     live_m3u_rocker_case(false);
 }
 
 #[test]
 fn native_m3u_live_channel_rocker_with_visible_hud_needs_no_duration() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     live_m3u_rocker_case(true);
 }
@@ -196,8 +196,8 @@ fn fail_live_m3u(app: &mut App) {
 
 #[test]
 fn native_m3u_failed_channel_rocker_keeps_exact_list_authority_after_cleanup() {
-    use plx_machine::machine::UiMode;
-    let _lock = plx_base::testlock::serial();
+    use ott_machine::machine::UiMode;
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (raw, wanted) in [(300, "a"), (301, "b"), (480, "a"), (481, "b")] {
@@ -223,11 +223,11 @@ fn native_m3u_failed_channel_rocker_keeps_exact_list_authority_after_cleanup() {
 
 #[test]
 fn failed_channel_recovery_rechecks_source_view_and_exact_media_before_dispatch() {
-    use plx_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
-    let _lock = plx_base::testlock::serial();
+    use ott_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for change in 0..7 {
-        let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Modern, false);
+        let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Modern, false);
         fail_live_m3u(&mut app);
         crate::app::ott_runtime::publish_remote_player_offer(&mut app);
         let request = OttPlayerRequest { owner: app.pages.top_page().unwrap(),
@@ -261,9 +261,9 @@ fn failed_channel_recovery_rechecks_source_view_and_exact_media_before_dispatch(
 
 #[test]
 fn native_m3u_number_one_uses_live_channel_owner_across_hud_and_failure() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         for visible_hud in [false, true] {
             for failed in [false, true] {
                 let mut app = live_m3u_remote_app(mode, visible_hud);
@@ -294,9 +294,9 @@ fn native_m3u_number_one_uses_live_channel_owner_across_hud_and_failure() {
 
 #[test]
 fn native_blue_opens_categories_and_back_keeps_the_same_paused_decoder() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = continuity_catalog_app(mode);
         bridge::player_mut(&mut app.pages).unwrap().hud.hide(false);
@@ -324,7 +324,7 @@ fn native_blue_opens_categories_and_back_keeps_the_same_paused_decoder() {
 
 #[test]
 fn native_paused_portal_ok_resumes_finite_transport_before_catalog() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     assert_eq!(app.ott.as_ref().unwrap().playing.as_ref().unwrap().profile.kind, ProviderKind::VPortal);
@@ -340,7 +340,7 @@ fn native_paused_portal_ok_resumes_finite_transport_before_catalog() {
 
 #[test]
 fn native_portal_seek_does_not_depend_on_browsed_category_membership() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     {
@@ -360,7 +360,7 @@ fn native_portal_seek_does_not_depend_on_browsed_category_membership() {
 
 #[test]
 fn native_visible_timeline_and_more_keep_their_current_input_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     native_edge(&mut app, consts::SDLK_UP, 82, Edge::Down);
@@ -379,7 +379,7 @@ fn native_visible_timeline_and_more_keep_their_current_input_owner() {
 
 #[test]
 fn native_queued_action_cannot_borrow_a_retired_playing_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     let identity = route::playback_identity(&app.player.session);
@@ -397,7 +397,7 @@ fn native_queued_action_cannot_borrow_a_retired_playing_owner() {
 
 #[test]
 fn native_strict_kiosk_refuses_catalog_and_channel_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     let mut runtime = app.ott.take().unwrap();
@@ -420,7 +420,7 @@ fn native_strict_kiosk_refuses_catalog_and_channel_changes() {
 
 #[test]
 fn controlled_replay_has_no_native_catalog_or_step_authority() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
@@ -437,7 +437,7 @@ fn controlled_replay_has_no_native_catalog_or_step_authority() {
 #[cfg(target_os = "macos")]
 #[test]
 fn physical_mac_arrow_keeps_desktop_volume_instead_of_native_portal_seek() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     player::volume::set_volume(&mut app.adapters.player, &mut app.player.volume,
@@ -458,7 +458,7 @@ fn physical_mac_arrow_keeps_desktop_volume_instead_of_native_portal_seek() {
 #[cfg(target_os = "macos")]
 #[test]
 fn queued_native_and_physical_keys_keep_each_events_provenance() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for native_first in [true, false] {
         let mut app = remote_app();
@@ -495,7 +495,7 @@ fn queued_native_and_physical_keys_keep_each_events_provenance() {
 
 #[test]
 fn queued_native_presses_keep_the_first_events_bare_hud_state() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     let first = crate::app::events::encode_key(consts::SDLK_UP, 82, true);
@@ -511,7 +511,7 @@ fn queued_native_presses_keep_the_first_events_bare_hud_state() {
 #[cfg(target_os = "macos")]
 #[test]
 fn queued_physical_back_cannot_replace_a_prior_native_press_hud_sample() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     let identity = route::playback_identity(&app.player.session);
@@ -531,7 +531,7 @@ fn queued_physical_back_cannot_replace_a_prior_native_press_hud_sample() {
 #[cfg(target_os = "macos")]
 #[test]
 fn queued_physical_command_arrow_never_borrows_native_seek_authority() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for native_first in [true, false] {
         let mut app = remote_app();
@@ -549,8 +549,8 @@ fn queued_physical_command_arrow_never_borrows_native_seek_authority() {
         let fr = dispatch_batch_observed(&mut app, &batch, |app, bytes| {
             if !native_first && bytes == &native {
                 assert!(app.inputs.iter().any(|event|
-                    event.source == plx_machine::machine::Source::Sdl
-                        && matches!(event.kind, plx_machine::machine::InputKind::Key {
+                    event.source == ott_machine::machine::Source::Sdl
+                        && matches!(event.kind, ott_machine::machine::InputKind::Key {
                             sym: consts::SDLK_RIGHT, .. })),
                     "physical Command+Shift+Right must really be queued for the shared Player");
             }
@@ -569,7 +569,7 @@ fn queued_physical_command_arrow_never_borrows_native_seek_authority() {
 
 #[test]
 fn native_first_repeat_marked_key_uses_fresh_press_sampling() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     app.ott.as_mut().unwrap().saving = true;
@@ -599,7 +599,7 @@ mod menu_pointer;
 
 #[test]
 fn notifications_overlay_preserves_physical_channel_dispatch_and_normal_selection() {
-    let _serial=plx_base::testlock::serial();
+    let _serial=ott_base::testlock::serial();
     let _globals=Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for visible in [false,true] {
         let mut app=remote_app();
@@ -619,8 +619,8 @@ fn notifications_overlay_preserves_physical_channel_dispatch_and_normal_selectio
 
 #[test]
 fn native_hud_step_commands_use_the_owned_ott_list_instead_of_plex_queue() {
-    use plx_appkit::player_hud::command::HudCommand;
-    let _lock = plx_base::testlock::serial();
+    use ott_appkit::player_hud::command::HudCommand;
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (command, wanted) in [(HudCommand::Next, "a"), (HudCommand::Previous, "b")] {
         let mut app = remote_app();
@@ -644,8 +644,8 @@ fn native_hud_step_commands_use_the_owned_ott_list_instead_of_plex_queue() {
 
 #[test]
 fn native_hud_step_rechecks_source_before_deferred_dispatch() {
-    use plx_appkit::player_hud::command::HudCommand;
-    let _lock = plx_base::testlock::serial();
+    use ott_appkit::player_hud::command::HudCommand;
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = remote_app();
     crate::app::ott_runtime::publish_remote_player_offer(&mut app);
@@ -665,9 +665,9 @@ fn native_hud_step_rechecks_source_before_deferred_dispatch() {
 
 #[test]
 fn failed_live_channel_keeps_bound_header_without_leaving_fullscreen_or_advancing() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, true);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, true);
     let title = app.ott.as_ref().unwrap().playing.as_ref().unwrap().entry.title.clone();
     let owner = app.pages.top_page();
     let started = app.ott.as_ref().unwrap().playing.as_ref().unwrap().identity.as_ref()
@@ -688,9 +688,9 @@ fn failed_live_channel_keeps_bound_header_without_leaving_fullscreen_or_advancin
 
 #[test]
 fn explicit_step_inspection_failure_does_not_reuse_outgoing_channel_anchor() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
     let original = route::playback_identity(&app.player.session);
     native_edge(&mut app, 0, 480, Edge::Down);
     assert_eq!(queued(&app), Some("a"));
@@ -712,10 +712,10 @@ fn explicit_step_inspection_failure_does_not_reuse_outgoing_channel_anchor() {
 
 #[test]
 fn explicit_failed_step_anchor_rejects_profile_media_catalog_and_navigation_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for change in ["profile", "media", "catalog", "navigation", "playback", "choice", "stop"] {
-        let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+        let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
         native_edge(&mut app, 0, 480, Edge::Down);
         let runtime = app.ott.as_mut().unwrap();
         let resolver = runtime.resolver_next.take().unwrap();
@@ -753,9 +753,9 @@ fn explicit_failed_step_anchor_rejects_profile_media_catalog_and_navigation_chan
 
 #[test]
 fn failed_live_center_opens_bound_catalogue_without_restart_or_implicit_navigation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, true);
         fail_live_m3u(&mut app);
         crate::app::ott_runtime::publish_remote_player_offer(&mut app);
@@ -774,9 +774,9 @@ fn failed_live_center_opens_bound_catalogue_without_restart_or_implicit_navigati
 
 #[test]
 fn paced_live_eof_recovery_preserves_header_and_explicit_catalogue_after_cancellation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         for revoke_source in [false, true] {
             let mut app = live_m3u_remote_app(mode, true);
             // A long outage keeps paced same-channel retries without starting
@@ -823,9 +823,9 @@ fn paced_live_eof_recovery_preserves_header_and_explicit_catalogue_after_cancell
             let offer = app.bridge.ott_player_offer().unwrap();
             assert!(offer.recovery_only);
             if revoke_source {
-                let request = plx_screens::registry::OttPlayerRequest {
+                let request = ott_screens::registry::OttPlayerRequest {
                     owner: app.pages.top_page().unwrap(), source: offer.source.clone(),
-                    action: plx_screens::registry::OttPlayerAction::OpenCatalog };
+                    action: ott_screens::registry::OttPlayerAction::OpenCatalog };
                 app.ott.as_mut().unwrap().saved.profiles.profiles[0].source = "https://other.invalid/list.m3u".into();
                 assert!(crate::app::ott_runtime::remote_player_action(&mut app, request).is_err());
                 assert!(!app.pages.has_pending_navigation());
@@ -843,10 +843,10 @@ fn paced_live_eof_recovery_preserves_header_and_explicit_catalogue_after_cancell
 
 #[test]
 fn pending_channel_footer_paints_new_target_before_admission_and_retires_stale_snapshot() {
-    use plx_data::ott::{epg::Programme, guide::{Context, Coverage, Request, ResultSet}};
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::{epg::Programme, guide::{Context, Coverage, Request, ResultSet}};
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         for absent_actual_metadata in [false, true] {
             let mut app = live_m3u_remote_app(mode, true);
             let identity = route::playback_identity(&app.player.session);
@@ -872,7 +872,7 @@ fn pending_channel_footer_paints_new_target_before_admission_and_retires_stale_s
             let candidate = selected_guide::Candidate::from_reply(&guide, now);
             assert!(runtime.retain_selected_guide(Some(candidate), None));
             if absent_actual_metadata {
-                app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+                app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
             }
             run::publish_pending_channel_display(&mut app);
             let page = bridge::player(&app.pages).unwrap();
@@ -881,16 +881,16 @@ fn pending_channel_footer_paints_new_target_before_admission_and_retires_stale_s
             let ott = display.ott.as_ref().unwrap();
             assert!(ott.confirmed_start_unix_ms.is_none());
             assert_eq!(ott.live.as_ref().unwrap().guide.as_ref().unwrap().current.as_ref().unwrap().title, "Target broadcast");
-            assert!(matches!(&ott.art, Some(plx_data::metadata::MediaArt::Http { url })
-                if Some(url) == plx_data::ott::http_url("https://media.invalid/target-logo.png").as_ref()),
+            assert!(matches!(&ott.art, Some(ott_data::metadata::MediaArt::Http { url })
+                if Some(url) == ott_data::ott::http_url("https://media.invalid/target-logo.png").as_ref()),
                 "the selected target's canonical logo must be preserved");
-            let mut motion = plx_appkit::player_hud::motion::HudMotion::new();
-            let model = plx_appkit::player_hud::model::HudModel { wall_now_s: Some(now), ..Default::default() };
-            let painted = plx_ui::draw_census::capture_text(|| plx_ui::record_walk(||
-                plx_appkit::player_hud::classic::draw_hud_for_display(&app.player.session, &model, &mut motion,
-                    &Default::default(), plx_appkit::player_hud::ControlSlot::Discs(plx_appkit::player_hud::Controls::NONE),
-                    plx_appkit::player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Working, c"Opening video…"),
-                    plx_appkit::player_hud::geometry::GROUP_ROW, 0, 0, app.loop_t, true, &plx_ui::fixture::FixtureMeasure,
+            let mut motion = ott_appkit::player_hud::motion::HudMotion::new();
+            let model = ott_appkit::player_hud::model::HudModel { wall_now_s: Some(now), ..Default::default() };
+            let painted = ott_ui::draw_census::capture_text(|| ott_ui::record_walk(||
+                ott_appkit::player_hud::classic::draw_hud_for_display(&app.player.session, &model, &mut motion,
+                    &Default::default(), ott_appkit::player_hud::ControlSlot::Discs(ott_appkit::player_hud::Controls::NONE),
+                    ott_appkit::player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Working, c"Opening video…"),
+                    ott_appkit::player_hud::geometry::GROUP_ROW, 0, 0, app.loop_t, true, &ott_ui::fixture::FixtureMeasure,
                     app.bridge.metadata_view(), mode, Some(display))))
                 .into_iter().map(|(text, _)| text).collect::<Vec<_>>().join(" ");
             assert!(painted.contains(&target.title) && painted.contains("Target broadcast"), "{mode:?}: {painted}");
@@ -931,10 +931,10 @@ mod pending_steps;
 
 #[test]
 fn numeric_channels_accept_only_the_owned_checkpoint_writer_and_not_a_stale_settings_writer_marker() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for checkpoint in [true, false] {
-        let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+        let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
         let mut runtime = app.ott.take().unwrap();
         runtime.saving = false;
         runtime.write_permit.revoke(); // an admitted writer cannot touch protected host state

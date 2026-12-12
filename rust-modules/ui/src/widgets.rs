@@ -9,7 +9,7 @@ use crate::text_view::TextView;
 use crate::theme;
 use crate::tile::{TileFacts, TileKind};
 use crate::{Env, Painter, Rect, Spring, View};
-use plx_gfx::text::{InkClip, InkShape, Keep};
+use ott_gfx::text::{InkClip, InkShape, Keep};
 use std::ffi::{CStr, CString};
 use std::os::raw::{c_char, c_int};
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -30,23 +30,23 @@ pub struct LegacyMeasure;
 
 impl LegacyMeasure {
     pub fn bounds(&self, s: &CStr, sz: c_int, bold: bool) -> (f32,f32) {
-        plx_gfx::text::text_bounds(s.as_ptr(),sz,bold as c_int)
+        ott_gfx::text::text_bounds(s.as_ptr(),sz,bold as c_int)
     }
 }
 
-impl plx_machine::machine::Measure for LegacyMeasure {
+impl ott_machine::machine::Measure for LegacyMeasure {
     fn width(&self, s: &CStr, sz: c_int, bold: bool) -> f32 {
-        plx_gfx::text::text_width(s.as_ptr(), crate::typography::current().pixels(sz), bold as c_int)
+        ott_gfx::text::text_width(s.as_ptr(), crate::typography::current().pixels(sz), bold as c_int)
     }
     fn cap_h(&self, sz: c_int) -> f32 {
-        plx_gfx::text::cap_h(crate::typography::current().pixels(sz), 0)
+        ott_gfx::text::cap_h(crate::typography::current().pixels(sz), 0)
     }
     fn line_h(&self, sz: c_int) -> f32 {
-        plx_gfx::text::text_height(crate::typography::current().pixels(sz), 0)
+        ott_gfx::text::text_height(crate::typography::current().pixels(sz), 0)
     }
-    fn font_scale(&self) -> plx_machine::machine::FontScale { crate::typography::current() }
+    fn font_scale(&self) -> ott_machine::machine::FontScale { crate::typography::current() }
     fn unscaled_width(&self, s: &CStr, sz: c_int, bold: bool) -> f32 {
-        plx_gfx::text::text_width(s.as_ptr(), sz, bold as c_int)
+        ott_gfx::text::text_width(s.as_ptr(), sz, bold as c_int)
     }
     fn live_font(&self) -> bool {
         true
@@ -76,8 +76,8 @@ impl Glass {
         rest_dy: f32,
         radius: f32,
         tint: [f32; 4],
-        rim: plx_gfx::gfx::GlassRim,
-        face: plx_gfx::gfx::GlassFace,
+        rim: ott_gfx::gfx::GlassRim,
+        face: ott_gfx::gfx::GlassFace,
         mat: theme::Material,
     ) -> bool {
         debug_assert!(rest_dy == 0.0, "a glass that slides must use `backdrop_rising`");
@@ -86,7 +86,7 @@ impl Glass {
 
     /// [`backdrop`](Self::backdrop) for a glass that slides in from its rest rect (`rest_dy` != 0
     /// while it does): its region keeps the extra margin that holds the whole slide
-    /// ([`plx_gfx::gfx::BLUR_MARGIN`]).
+    /// ([`ott_gfx::gfx::BLUR_MARGIN`]).
     #[must_use]
     pub fn backdrop_rising(
         self,
@@ -95,8 +95,8 @@ impl Glass {
         rest_dy: f32,
         radius: f32,
         tint: [f32; 4],
-        rim: plx_gfx::gfx::GlassRim,
-        face: plx_gfx::gfx::GlassFace,
+        rim: ott_gfx::gfx::GlassRim,
+        face: ott_gfx::gfx::GlassFace,
         mat: theme::Material,
     ) -> bool {
         self.backdrop_with(p, r, rest_dy, radius, tint, rim, face, mat, true)
@@ -109,14 +109,14 @@ impl Glass {
         rest_dy: f32,
         radius: f32,
         tint: [f32; 4],
-        rim: plx_gfx::gfx::GlassRim,
-        face: plx_gfx::gfx::GlassFace,
+        rim: ott_gfx::gfx::GlassRim,
+        face: ott_gfx::gfx::GlassFace,
         mat: theme::Material,
         rises: bool,
     ) -> bool {
         // A bare painter outside a frame cannot name an underlay. Never silently fall through
         // to the synthetic load dial's independent scratch-cache policy.
-        if !crate::frame::backdrop::active() || !plx_gfx::gfx::live_blur_available() { return false; }
+        if !crate::frame::backdrop::active() || !ott_gfx::gfx::live_blur_available() { return false; }
         p.backdrop_blur(r, rest_dy, radius, tint, rim, face, mat.deep(), rises)
     }
 }
@@ -132,8 +132,8 @@ pub fn declare_chrome_glass_for_test(p: Painter, rects: &[Rect]) {
             0.0,
             r.h * 0.5,
             [1.0, 1.0, 1.0, 1.0],
-            plx_gfx::gfx::GlassRim::Standing,
-            plx_gfx::gfx::GlassFace::NONE,
+            ott_gfx::gfx::GlassRim::Standing,
+            ott_gfx::gfx::GlassFace::NONE,
             theme::Material::UltraThin,
         ));
     }
@@ -246,8 +246,8 @@ fn paint_sheet(
 fn panel_tint_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("paneltint")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("panel: field tint swept to {v}"));
+        let v = ott_base::devtrig::read("paneltint")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("panel: field tint swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -287,8 +287,8 @@ fn panel_frost() -> ([f32; 4], [f32; 4]) {
 fn material_sweep() -> Option<theme::Material> {
     static SEEN: std::sync::OnceLock<Option<theme::Material>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let m = theme::Material::parse(&plx_base::devtrig::read("material")?)?;
-        plx_base::eventlog::log(&format!("glass: panel material swept to {m:?}"));
+        let m = theme::Material::parse(&ott_base::devtrig::read("material")?)?;
+        ott_base::eventlog::log(&format!("glass: panel material swept to {m:?}"));
         Some(m)
     })
 }
@@ -301,8 +301,8 @@ fn material_sweep() -> Option<theme::Material> {
 fn frost_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("panelfrost")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: panel frost swept to {v}"));
+        let v = ott_base::devtrig::read("panelfrost")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: panel frost swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -361,7 +361,7 @@ pub fn warm_tex_on(
 /// (the same thumbnail, but its EMPTY case draws a person glyph rather than a blank tile).
 pub enum Art<'a> {
     /// An issued local artwork capability. Dimensions and source remain in the owner store.
-    Local { key: &'a plx_machine::machine::PosterKey },
+    Local { key: &'a ott_machine::machine::PosterKey },
     /// Non-Plex artwork; the application validates and fetches it without a Plex token.
     Http { url: &'a str, res: (c_int, c_int) },
     /// The facts a poster tile reads of its catalog row — see [`TileFacts`], which the caller (a
@@ -546,7 +546,7 @@ pub fn still_line(
     sub: &str,
     press_plays: bool,
     has_bar: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     // The pair is one bottom-anchored VStack of cap bands, because that is what the two insets are
     // about: the sub line's baseline sits at the tile's own bottom inset and the label stacks above
@@ -627,7 +627,7 @@ pub fn still_overlay(
     card: Rect,
     rad: f32,
     press_plays: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     let show = if m.show_title.is_empty() {
         m.title
@@ -659,7 +659,7 @@ pub fn poster_label(
     card: Rect,
     rad: f32,
     text: &str,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     if text.is_empty() { return; }
     const INSET_X: f32 = 16.0;
@@ -710,7 +710,7 @@ pub const STILL_LINE_GAP: f32 = 8.0;
 /// (`img.rs`'s decode-budget note): a 2:3 headshot asked for at 300×300 comes back 300×450, and
 /// sampling all of it into a 190-px circle squashed every portrait-shot actor to two-thirds of
 /// their height. The crop's placement is the art's ([`art_crop`]); an undecoded texture is
-/// [`plx_gfx::gfx::UV_FULL`], as `Rect::cover_uv` documents.
+/// [`ott_gfx::gfx::UV_FULL`], as `Rect::cover_uv` documents.
 ///
 /// Pure, and the seam every art tile goes through — the shelf, the Library grid, Search, the
 /// person page's portrait, the profile picker, extras, cast — so no one of them can draw a picture
@@ -1117,8 +1117,8 @@ pub fn row_watch_state<T: crate::tile::Tile + ?Sized>(m: &T) -> PosterMark {
 ///
 /// Each names the OUTCOME its press produces, never the state the item is in — which is what lets
 /// a part-watched item show both at once without either being a lie.
-pub fn mark_watched_verb() -> &'static str { plx_platform::i18n::msg::widgets_action_mark_watched() }
-pub fn mark_unwatched_verb() -> &'static str { plx_platform::i18n::msg::widgets_action_mark_unwatched() }
+pub fn mark_watched_verb() -> &'static str { ott_platform::i18n::msg::widgets_action_mark_watched() }
+pub fn mark_unwatched_verb() -> &'static str { ott_platform::i18n::msg::widgets_action_mark_unwatched() }
 
 /// …and the third verb the same two surfaces share: **play this from 00:00, ignoring the resume
 /// point.** The detail hero's disc and the card menu's row are one action, so they carry one WORD —
@@ -1132,8 +1132,8 @@ pub fn mark_unwatched_verb() -> &'static str { plx_platform::i18n::msg::widgets_
 /// resembling a play mark. The two were reconciled onto one glyph for a day and it was wrong;
 /// `Icon::Restart`'s doc is the argument. One action, one word, and the mark chosen per surface for
 /// what that surface has to tell apart.
-pub fn play_from_start_verb() -> &'static str { plx_platform::i18n::msg::widgets_action_play_start() }
-pub fn play_trailer_verb() -> &'static str { plx_platform::i18n::msg::widgets_action_play_trailer() }
+pub fn play_from_start_verb() -> &'static str { ott_platform::i18n::msg::widgets_action_play_start() }
+pub fn play_trailer_verb() -> &'static str { ott_platform::i18n::msg::widgets_action_play_trailer() }
 
 /// The **watched tick** on a poster, as fractions of the tile's DRAWN width: the tick's box, its
 /// corner inset, then the veil's box. Anchored on the design system's `ArtTile` — a 26px tick inset
@@ -1188,7 +1188,7 @@ fn veil_tex() -> std::os::raw::c_uint {
             px[i + 3] = (a * 255.0).round() as u8;
         }
     }
-    let tex = plx_gfx::gfx::upload_rgba(0, n as std::os::raw::c_int, n as std::os::raw::c_int, px.as_ptr());
+    let tex = ott_gfx::gfx::upload_rgba(0, n as std::os::raw::c_int, n as std::os::raw::c_int, px.as_ptr());
     VEIL_TEX.store(tex, Relaxed);
     tex
 }
@@ -1392,7 +1392,7 @@ impl DipLatch {
 impl<const N: usize> CtlPop<N> {
     /// Captured geometry needs the spring velocity as well as its current scale: the next
     /// input may land after another Tick. GPU resources and paint palettes are not encoded.
-    pub fn write_motion(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_motion(&self, c: &mut ott_machine::machine::Canon) {
         let Self { sp, focused, dip: _ } = self;
         c.seq(sp.len());
         for spring in sp { c.f32(spring.pos).f32(spring.vel); }
@@ -1512,7 +1512,7 @@ pub fn draw_card_peaked(
 
 /// A pop spring's scale as a 0..1 focus factor against the `peak` it targets — what drives a
 /// card's folded shadow and an episode still's lift. `f > 0` is also what sends a card to the
-/// heavier focus program ([`plx_gfx::gfx::wants_focus_program`]) and out of the resting card split,
+/// heavier focus program ([`ott_gfx::gfx::wants_focus_program`]) and out of the resting card split,
 /// so a tile at rest must yield EXACTLY `0.0` (the pop springs land there: [`crate::Spring::land`]).
 pub fn pop_factor(scale: f32, peak: f32) -> f32 {
     ((scale - 1.0) / (peak - 1.0)).clamp(0.0, 1.0)
@@ -1543,7 +1543,7 @@ const SCRIM_CORNER_BANDS: usize = 3;
 ///   the focus pop moved the geometry. Splitting the band at the played fraction removes the overlap
 ///   rather than trying to tune around it.
 pub fn progress_bar(p: Painter, card: Rect, rad: f32, h: f32, frac: f32) {
-    let snap = |y: f32| plx_gfx::gfx::snap(y + p.dy) - p.dy;
+    let snap = |y: f32| ott_gfx::gfx::snap(y + p.dy) - p.dy;
     let bottom = card.y + card.h;
     let top = snap(bottom - h.min(card.h));
     if bottom <= top {
@@ -1586,7 +1586,7 @@ const KEYLINE_W: f32 = 1.5;
 const KEYLINE_BOLD: std::os::raw::c_int = 1;
 
 /// The width [`keyline_chip`] will occupy for `text` — the measure-first companion.
-pub fn keyline_chip_w(text: &str, measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub fn keyline_chip_w(text: &str, measure: &dyn ott_machine::machine::Measure) -> f32 {
     measure.width_str(text, theme::size::CAPTION, KEYLINE_BOLD != 0) + 2.0 * KEYLINE_PAD_X
 }
 
@@ -1611,7 +1611,7 @@ pub fn keyline_chip_w(text: &str, measure: &dyn plx_machine::machine::Measure) -
 /// The label is BOLD for the same reason the mock sets `font-weight:600` on it: two or three caps
 /// at `CAPTION` inside a ring have to hold their own against it, and regular weight is what made
 /// this chip read as an empty frame in the first device photograph of the identity line.
-pub fn keyline_chip(p: Painter, x: f32, cy: f32, text: &str, col: [f32; 4], measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub fn keyline_chip(p: Painter, x: f32, cy: f32, text: &str, col: [f32; 4], measure: &dyn ott_machine::machine::Measure) -> f32 {
     let lc = match std::ffi::CString::new(text) {
         Ok(c) => c,
         Err(_) => return 0.0,
@@ -1737,7 +1737,7 @@ impl CapLook {
 
 /// The width [`key_cap`] will occupy for `face` — the measure-first companion, so a caller can
 /// right-align or centre the whole line before drawing any of it.
-pub fn key_cap_w(face: CapFace<'_>, measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub fn key_cap_w(face: CapFace<'_>, measure: &dyn ott_machine::machine::Measure) -> f32 {
     key_cap_w_with(face, CapMetrics::ALERT, measure)
 }
 
@@ -1745,7 +1745,7 @@ pub fn key_cap_w(face: CapFace<'_>, measure: &dyn plx_machine::machine::Measure)
 pub fn key_cap_w_with(
     face: CapFace<'_>,
     metrics: CapMetrics,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let inner = match face {
         CapFace::Label(label) => measure.width(label, theme::size::MICRO, KEYCAP_BOLD != 0),
@@ -1761,7 +1761,7 @@ pub fn key_cap(
     cy: f32,
     face: CapFace<'_>,
     ink: [f32; 4],
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     key_cap_with(p, x, cy, face, CapLook::plain(ink), measure)
 }
@@ -1774,7 +1774,7 @@ pub fn key_cap_with(
     cy: f32,
     face: CapFace<'_>,
     look: CapLook,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let w = key_cap_w_with(face, look.metrics, measure);
     let r = Rect::new(x, cy - KEYCAP_H * 0.5, w, KEYCAP_H);
@@ -1873,12 +1873,12 @@ impl<'a> KeyHint<'a> {
     }
 
     /// Total width of the assembled line.
-    pub fn width(&self, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    pub fn width(&self, measure: &dyn ott_machine::machine::Measure) -> f32 {
         self.layout(measure).width
     }
 
     /// One set of advances for measuring and painting, including the catalog's own spaces.
-    fn layout(&self, measure: &dyn plx_machine::machine::Measure) -> KeyHintLayout {
+    fn layout(&self, measure: &dyn ott_machine::machine::Measure) -> KeyHintLayout {
         let sz = theme::size::CAPTION;
         let key_x = measure.width(&self.pre, sz, false)
             + if self.pre.is_empty() { 0.0 } else { self.fragment_gap };
@@ -1920,7 +1920,7 @@ impl<'a> KeyHint<'a> {
         p: Painter,
         x: f32,
         cy: f32,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         let sz = theme::size::CAPTION;
         let ty = crate::typography::text_vcenter_y(sz, 0, cy);
@@ -1996,7 +1996,7 @@ pub struct DottedRun<'a> {
     pad: f32,
     bold: c_int,
     lead_dot: bool,
-    measure: Option<&'a dyn plx_machine::machine::Measure>,
+    measure: Option<&'a dyn ott_machine::machine::Measure>,
 }
 
 impl<'a> DottedRun<'a> {
@@ -2022,7 +2022,7 @@ impl<'a> DottedRun<'a> {
     /// Take the cells' widths from `measure` instead of from the draw, so [`Self::width`] can say
     /// how wide the run will be before anything is drawn.
     #[must_use]
-    pub fn measured(mut self, measure: &'a dyn plx_machine::machine::Measure) -> Self {
+    pub fn measured(mut self, measure: &'a dyn ott_machine::machine::Measure) -> Self {
         self.measure = Some(measure);
         self
     }
@@ -2034,7 +2034,7 @@ impl<'a> DottedRun<'a> {
 
     /// The width [`Self::draw`] will give, without drawing: needs [`Self::measured`] (`measure`
     /// here stands in for it when the run was built without).
-    pub fn width<S: AsRef<str>>(&self, measure: &dyn plx_machine::machine::Measure, parts: &[S]) -> f32 {
+    pub fn width<S: AsRef<str>>(&self, measure: &dyn ott_machine::machine::Measure, parts: &[S]) -> f32 {
         self.lay(None, Some(measure), parts, 0.0)
     }
 
@@ -2044,7 +2044,7 @@ impl<'a> DottedRun<'a> {
     fn lay<S: AsRef<str>>(
         &self,
         paint: Option<(Painter, f32)>,
-        measure: Option<&dyn plx_machine::machine::Measure>,
+        measure: Option<&dyn ott_machine::machine::Measure>,
         parts: &[S],
         x: f32,
     ) -> f32 {
@@ -2202,7 +2202,7 @@ const SKEL_BAND: f32 = 0.35;
 const SKEL_STRIPS: usize = 6;
 
 /// Phase 0..1 from a millisecond clock, for a caller accumulating its own — [`Spinner::phase`]'s
-/// pattern. Stepping the clock itself needs no `plx_machine::idle` report (see that module: the six phase
+/// pattern. Stepping the clock itself needs no `ott_machine::idle` report (see that module: the six phase
 /// accumulators tick unconditionally); the report is [`skeleton_sheen`]'s, from the draw, exactly
 /// as [`Spinner::draw`] does it and for the same reason recorded there.
 pub fn skeleton_phase(ms: u32) -> f32 {
@@ -2211,13 +2211,13 @@ pub fn skeleton_phase(ms: u32) -> f32 {
 
 /// The sweep, over whatever ground the caller has already laid down.
 ///
-/// Reports to `plx_machine::idle` from HERE, not from the clock that feeds it — `Spinner::draw`'s rule:
+/// Reports to `ott_machine::idle` from HERE, not from the clock that feeds it — `Spinner::draw`'s rule:
 /// only a placeholder actually ON SCREEN should hold the loop awake, and reporting from draw can
 /// only latch the gate on for the next frame, never off, so it self-sustains for exactly as long as
 /// something keeps drawing one.
 fn skeleton_sheen(p: Painter, r: Rect, rad: f32, phase: f32) {
     // placeholder-exempt: the sweep is paint over a skeleton its caller (`skeleton_bar`, `skeleton_sheet`) counted first
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     let band = (r.w * SKEL_BAND).max(1.0);
     // travel from fully off the left edge to fully off the right, so the block is clean at both
     // ends of the cycle rather than starting mid-flash
@@ -2288,7 +2288,7 @@ pub fn tracked_run(
     (bx - track - x).max(0.0)
 }
 
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// **`/tmp/plxnative-tileglass` — an episode still's label band as a frosted MATERIAL instead
     /// of a black gradient.** An EXPERIMENT, default off, and it exists to be measured rather than
     /// to be shipped by whoever finds it.
@@ -2341,8 +2341,8 @@ pub fn still_ground(p: Painter, card: Rect, rad: f32, h: f32, a: f32) {
         0.0,
         rad,
         [1.0, 1.0, 1.0, 1.0],
-        plx_gfx::gfx::GlassRim::Standing,
-        plx_gfx::gfx::GlassFace::NONE,
+        ott_gfx::gfx::GlassRim::Standing,
+        ott_gfx::gfx::GlassFace::NONE,
         theme::Material::UltraThin,
     ) {
         // The frost the LABEL is read against. A blur alone is not legibility — a bright still
@@ -2380,7 +2380,7 @@ pub fn art_scrim(p: Painter, card: Rect, rad: f32, h: f32, a: f32) {
     // disagree by up to a pixel, and the row between them is covered by neither the gradient nor the
     // first band: the artwork shows through it as a bright hairline across the whole tile. It only
     // appears once the strip's scroll spring settles somewhere fractional, which is nearly always.
-    let snap = |y: f32| plx_gfx::gfx::snap(y + p.dy) - p.dy;
+    let snap = |y: f32| ott_gfx::gfx::snap(y + p.dy) - p.dy;
     let bottom = card.y + card.h;
     let top = snap(bottom - h);
     let seam = snap(bottom - rad).max(top);
@@ -2529,7 +2529,7 @@ pub fn hero_scrim_right_a(x: f32, y: f32, strength: f32) -> f32 {
 ///
 /// **Quad 0 and quad 1 abut exactly**, and must keep doing so: quad 0's bottom pair (`bl→br` =
 /// edge→none) is identical to quad 1's top pair (`tl→tr` = edge→none) at every x, and the two share
-/// one float y. The reflex here is to reach for [`plx_gfx::gfx::snap`] — don't. [`art_scrim`]'s fallback snaps
+/// one float y. The reflex here is to reach for [`ott_gfx::gfx::snap`] — don't. [`art_scrim`]'s fallback snaps
 /// because an integer-truncated *scissor* meets a float *fill*; these are fill-to-fill quads
 /// sharing an edge, where the rasterizer's own fill rule already guarantees neither a gap (one row
 /// of unscrimmed BRIGHT artwork) nor a double-cover (one row of doubled scrim). Snapping would be
@@ -2616,7 +2616,7 @@ pub fn set_hero_ground(on: bool) {
 /// May a hero draw its ground in one pass? Both halves must hold: the trigger, and a program that
 /// actually linked (`gfx::hero_ground_ok`) — a driver that refused it keeps the shipped picture.
 pub fn hero_ground_armed() -> bool {
-    HERO_GROUND.load(std::sync::atomic::Ordering::Relaxed) && plx_gfx::gfx::hero_ground_ok()
+    HERO_GROUND.load(std::sync::atomic::Ordering::Relaxed) && ott_gfx::gfx::hero_ground_ok()
 }
 
 /// The one-pass ground's WEDGE field, exactly as `fs_hero.frag` evaluates it from the same four
@@ -2800,9 +2800,9 @@ impl TopFocus {
 /// `max(u_tint.a * cov, rimw)`, so the rim is deliberately allowed to exceed its surface's own
 /// coverage and a tint faded to nothing leaves a full-strength hairline behind. At `e == 1` this is
 /// the track's face to the bit — the band is ONE material at rest, which is the whole claim.
-pub(crate) fn chip_face(face: plx_gfx::gfx::GlassFace, e: f32) -> plx_gfx::gfx::GlassFace {
+pub(crate) fn chip_face(face: ott_gfx::gfx::GlassFace, e: f32) -> ott_gfx::gfx::GlassFace {
     let fade = |c: [f32; 4]| [c[0], c[1], c[2], c[3] * e];
-    plx_gfx::gfx::GlassFace {
+    ott_gfx::gfx::GlassFace {
         scrim_top: fade(face.scrim_top),
         scrim_bot: fade(face.scrim_bot),
         rim: fade(face.rim),
@@ -2846,7 +2846,7 @@ fn chip_capsule(
     p: Painter,
     cap: Rect,
     e: f32,
-    bar_material: Option<plx_gfx::gfx::GlassFace>,
+    bar_material: Option<ott_gfx::gfx::GlassFace>,
     frozen: Option<u32>,
 ) -> bool {
     let face = match bar_material {
@@ -2862,7 +2862,7 @@ fn chip_capsule(
             sharp,
             None,
             [1.0, 1.0, 1.0, e],
-            plx_gfx::gfx::GlassRim::Standing,
+            ott_gfx::gfx::GlassRim::Standing,
             face,
         );
     }
@@ -2874,7 +2874,7 @@ fn chip_capsule(
         [1.0, 1.0, 1.0, e],
         // A container, exactly as the track is one — same lamp, same 12px chamfer, same 24px lens.
         // The two capsules are the same object seen twice, so nothing about the edge may differ.
-        plx_gfx::gfx::GlassRim::Standing,
+        ott_gfx::gfx::GlassRim::Standing,
         face,
         theme::Material::UltraThin,
     )
@@ -2944,9 +2944,9 @@ pub struct ChromeRead<'a> {
 pub fn profile_chip_text(
     label: &str,
     initial: &str,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> (CString, CString, f32) {
-    let name = CString::new(plx_gfx::text::elide_by(label, CHIP_NAME_MAX, false, |t| {
+    let name = CString::new(ott_gfx::text::elide_by(label, CHIP_NAME_MAX, false, |t| {
         measure.width_str(t, theme::size::BODY, true)
     }))
     .unwrap_or_default();
@@ -2960,7 +2960,7 @@ pub fn profile_chip_text(
 /// `Bridge`), while `bar_material` comes from the application-owned `GlassPlan`. Normal chrome and
 /// its bare-`fn` lift receive those same owner publications rather than recovering either through
 /// a static.
-pub fn profile_chip_with(p: Painter, data: ProfileChipRead<'_>, chip_expand: f32, bar_material: Option<plx_gfx::gfx::GlassFace>) {
+pub fn profile_chip_with(p: Painter, data: ProfileChipRead<'_>, chip_expand: f32, bar_material: Option<ott_gfx::gfx::GlassFace>) {
     profile_chip_on(p, data, chip_expand, bar_material, None);
 }
 
@@ -2971,7 +2971,7 @@ fn profile_chip_on(
     p: Painter,
     data: ProfileChipRead<'_>,
     chip_expand: f32,
-    bar_material: Option<plx_gfx::gfx::GlassFace>,
+    bar_material: Option<ott_gfx::gfx::GlassFace>,
     frozen: Option<u32>,
 ) {
     let r = CHIP_FRAME;
@@ -3090,7 +3090,7 @@ pub fn lift_profile_chip(
     p: Painter,
     data: ProfileChipRead<'_>,
     chip_expand: f32,
-    bar_material: Option<plx_gfx::gfx::GlassFace>,
+    bar_material: Option<ott_gfx::gfx::GlassFace>,
     ground: &crate::underlay::UnderlayField,
 ) {
     let Some(ground) = ground.ground_tex() else { return };
@@ -3624,7 +3624,7 @@ impl Spinner {
 }
 impl View for Spinner {
     fn draw(&self, _e: &Env, p: Painter) {
-        // A spinner is driven by a CLOCK, not a spring, so `plx_machine::idle`'s spring instrumentation
+        // A spinner is driven by a CLOCK, not a spring, so `ott_machine::idle`'s spring instrumentation
         // cannot see it: before this line, a Home waiting on /hubs — the exact state the read-out
         // exists for — drew a STOPPED spinner. Reported here, in `draw`, and that is deliberate:
         // only a spinner actually ON SCREEN should hold the loop awake, whereas the six phase
@@ -3639,8 +3639,8 @@ impl View for Spinner {
         // Not while the screenshot pipeline holds the clocks (`stillclock`): the phase this draws
         // from is then a constant, so the next frame would be identical and a waiting screen
         // (the sign-in QR's "Waiting for you to sign in…") could never come to rest.
-        if !plx_machine::motion::phase_clocks_held() {
-            plx_machine::idle::invalidate();
+        if !ott_machine::motion::phase_clocks_held() {
+            ott_machine::idle::invalidate();
         }
         #[cfg_attr(feature = "placeholder-sentinel", allow(unused_variables))]
         let period = if self.ott_orbit { Self::OTT_PERIOD_MS } else { Self::PERIOD_MS };
@@ -3692,7 +3692,7 @@ mod ott_orbit_tests {
 
     #[test]
     fn opt_in_orbit_keeps_default_spinner_unchanged_and_draws_four_separated_dots() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let ordinary = rectangles(Spinner::new(100.0, 100.0, Spinner::R_PAGE));
         assert_eq!(ordinary.len(), 10);
         assert!(ordinary.iter().all(|(kind, _)| *kind == 1));
@@ -3715,7 +3715,7 @@ mod ott_orbit_tests {
 
     #[test]
     fn playback_orbit_stays_in_the_desktop_top_left_buffering_box() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Desktop #buffering: left/top 10px, width/height 30px on 1280x720.
         // Every animated dot, including its rim, must fit the corresponding
         // 15,15..60,60 box on the native 1920x1080 canvas.
@@ -3733,27 +3733,27 @@ mod ott_orbit_tests {
 
     #[test]
     fn ott_orbit_requests_frames_only_when_drawn_and_not_under_a_held_clock() {
-        let _serial = plx_base::testlock::serial();
-        let _ = plx_machine::idle::take_local_damage();
+        let _serial = ott_base::testlock::serial();
+        let _ = ott_machine::idle::take_local_damage();
         let spinner = Spinner::ott_orbit(100.0, 100.0).phase(100);
-        assert_eq!(plx_machine::idle::take_local_damage(), 0);
+        assert_eq!(ott_machine::idle::take_local_damage(), 0);
         let _ = rectangles(spinner);
-        assert!(plx_machine::idle::take_local_damage() > 0);
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "retired cover leaves no animation worker");
+        assert!(ott_machine::idle::take_local_damage() > 0);
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "retired cover leaves no animation worker");
         #[cfg(feature = "devtriggers")]
         {
             struct Restore(Option<u32>);
-            impl Drop for Restore { fn drop(&mut self) { plx_machine::motion::hold_phase_clocks(self.0); } }
-            let _restore = Restore(plx_machine::motion::held_clock_ms());
-            plx_machine::motion::hold_phase_clocks(Some(100));
+            impl Drop for Restore { fn drop(&mut self) { ott_machine::motion::hold_phase_clocks(self.0); } }
+            let _restore = Restore(ott_machine::motion::held_clock_ms());
+            ott_machine::motion::hold_phase_clocks(Some(100));
             let _ = rectangles(Spinner::ott_orbit(100.0, 100.0));
-            assert_eq!(plx_machine::idle::take_local_damage(), 0);
+            assert_eq!(ott_machine::idle::take_local_damage(), 0);
         }
     }
 
     #[test]
     fn ott_orbit_rotates_and_breathes_then_repeats_at_the_shared_period() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let start = rectangles(Spinner::ott_orbit(100.0, 100.0));
         let quarter = rectangles(Spinner::ott_orbit(100.0, 100.0).phase(400));
         let half = rectangles(Spinner::ott_orbit(100.0, 100.0).phase(800));
@@ -3919,7 +3919,7 @@ impl AmbientWash {
     /// Dissolve toward `target` at rate `k`. Every channel shares one rate, so the corners move as
     /// one wash rather than twelve independent fades.
     ///
-    /// **A channel that has [`settled`](plx_machine::idle::settled) is landed on its target** (the
+    /// **A channel that has [`settled`](ott_machine::idle::settled) is landed on its target** (the
     /// idle gate has stopped asking for frames for it, which is what that function's export is
     /// for), so the wash's last drawn codes are the codes its target maps to, and [`at_rest`](Self::at_rest)
     /// is exact. Without the landing a critically damped tail keeps moving the float's low bits
@@ -3928,7 +3928,7 @@ impl AmbientWash {
         for (c, t) in self.corners.iter_mut().zip(target) {
             for (sp, v) in c.iter_mut().zip(t) {
                 sp.step(v, k, dt);
-                if plx_machine::idle::settled(sp.pos, v, sp.vel) {
+                if ott_machine::idle::settled(sp.pos, v, sp.vel) {
                     // Change-guarded, so a wash already at rest reports nothing frame after frame.
                     sp.jump(v);
                 }
@@ -4021,11 +4021,11 @@ impl AmbientWash {
         ramp: Option<WashRamp>,
     ) -> bool {
         let art = art.filter(|a| a.tex != 0);
-        let split = art.and_then(|a| art_wash_split(r, a.rect)).filter(|_| plx_gfx::gfx::art_wash_ok());
+        let split = art.and_then(|a| art_wash_split(r, a.rect)).filter(|_| ott_gfx::gfx::art_wash_ok());
         let art_taken = split.is_some();
         let resting = self.at_rest();
         // The ramp sits over the art: it can only join the wash if the art did (or there is none).
-        let ramp = ramp.filter(|_| plx_gfx::gfx::wash_ink_ok() && (art.is_none() || art_taken));
+        let ramp = ramp.filter(|_| ott_gfx::gfx::wash_ink_ok() && (art.is_none() || art_taken));
         let (over, bands) = match split {
             Some((over, bands)) => (Some(over), bands),
             None => (None, [Some(r), None, None, None]),
@@ -4226,7 +4226,7 @@ impl PageGround {
 
     /// Canonical animation state, not GL resources. A held target and spring velocity influence
     /// subsequent frames even when two grounds currently draw the same colours.
-    pub fn write_motion(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_motion(&self, c: &mut ott_machine::machine::Canon) {
         let Self { wash, target } = self;
         let AmbientWash { corners } = wash;
         for corner in target {
@@ -4653,7 +4653,7 @@ impl<'a> StatusOverlay<'a> {
     /// Whether `reason` would be cut short in a `Failed` read-out's two-line slot [`Self::REASON_W`]
     /// wide, measured through the slot's own view, with `headroom` of the width to spare.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn failed_reason_truncates(reason: &core::ffi::CStr, measure: &dyn plx_machine::machine::Measure, headroom: f32) -> bool {
+    pub fn failed_reason_truncates(reason: &core::ffi::CStr, measure: &dyn ott_machine::machine::Measure, headroom: f32) -> bool {
         let o = StatusOverlay::new(Rect::FULL, c"", StatusKind::Failed);
         let width = Self::REASON_W * headroom;
         match Self::reason_segments(reason.to_str().unwrap_or("")) {
@@ -4797,7 +4797,7 @@ impl<'a> StatusOverlay<'a> {
     /// The verdict's and the reason's bands of a page-placed `Failed` read-out that HAS a reason, for
     /// a caller that draws its own text into the same slots (the Watchlist's full-screen read-outs):
     /// the overlay's own placement, the reason's reserved two-line slot included, not a copy of it.
-    pub fn failed_page_text_bands(frame: Rect, measure: &dyn plx_machine::machine::Measure) -> (Rect, Rect) {
+    pub fn failed_page_text_bands(frame: Rect, measure: &dyn ott_machine::machine::Measure) -> (Rect, Rect) {
         let bands = Self::new(frame, c"", StatusKind::Failed)
             .page(crate::icons::Icon::ServerBadgeMinus)
             .reason(c"-")
@@ -4806,7 +4806,7 @@ impl<'a> StatusOverlay<'a> {
         (cap, bands.reason.unwrap_or(Rect::new(frame.x, cap.y + cap.h, frame.w, 0.0)))
     }
 
-    fn bands_measured(&self, measure: &dyn plx_machine::machine::Measure) -> StatusBands {
+    fn bands_measured(&self, measure: &dyn ott_machine::machine::Measure) -> StatusBands {
         let (cap_sz, _, _) = Self::verdict_face(self.kind);
         let (reason_sz, _) = Self::reason_face(self.kind);
         self.bands_from_heights(measure.line_h(cap_sz), self.reason_h(measure.line_h(reason_sz)))
@@ -4879,7 +4879,7 @@ impl<'a> StatusOverlay<'a> {
     /// The note's band: `space::MD` under the row when there is one, in the row's place when not.
     /// A note on its way is one line (its spinner sits on it); a settled one is its wrapped view's
     /// height inside [`Self::REASON_W`].
-    fn note_band(&self, bands: &StatusBands, measure: &dyn plx_machine::machine::Measure) -> Option<Rect> {
+    fn note_band(&self, bands: &StatusBands, measure: &dyn ott_machine::machine::Measure) -> Option<Rect> {
         let line = self.note?;
         let h = if self.note_busy {
             self.note_view(c"").line_h()
@@ -4913,19 +4913,19 @@ impl<'a> StatusOverlay<'a> {
     }
 
     /// Owned-screen placement uses the same metrics capability as its draw, including replay.
-    pub fn action_frame_measured(&self, measure: &dyn plx_machine::machine::Measure) -> Option<Rect> {
+    pub fn action_frame_measured(&self, measure: &dyn ott_machine::machine::Measure) -> Option<Rect> {
         self.action_frames_measured(measure)[0]
     }
 
     /// Every control, by slot (0 the primary, 1 the secondary), through the geometry the draw uses.
-    pub fn action_frames_measured(&self, measure: &dyn plx_machine::machine::Measure) -> [Option<Rect>; 2] {
+    pub fn action_frames_measured(&self, measure: &dyn ott_machine::machine::Measure) -> [Option<Rect>; 2] {
         let row = self.row_frames_measured(measure);
         [row[0], row[1]]
     }
 
     /// Every control of the row, by slot (0 the primary, 1 the secondary, 2.. the `extra`
     /// slots), through the geometry the draw uses.
-    pub fn row_frames_measured(&self, measure: &dyn plx_machine::machine::Measure) -> [Option<Rect>; STATUS_ROW_MAX] {
+    pub fn row_frames_measured(&self, measure: &dyn ott_machine::machine::Measure) -> [Option<Rect>; STATUS_ROW_MAX] {
         if self.action.is_none() {
             return [None; STATUS_ROW_MAX];
         }
@@ -4939,7 +4939,7 @@ impl<'a> StatusOverlay<'a> {
     /// The verdict band through the draw's own geometry — for a screen's test that two read-outs
     /// stand on one line.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn verdict_band_measured(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    pub fn verdict_band_measured(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.bands_measured(measure).cap
     }
 
@@ -4950,7 +4950,7 @@ impl<'a> StatusOverlay<'a> {
 
     /// Render through the very geometry used by `action_frames_measured`, without live font
     /// measurements deciding the hit target behind the host's measurement capability.
-    pub fn draw_measured(&self, e: &Env, p: Painter, measure: &dyn plx_machine::machine::Measure) {
+    pub fn draw_measured(&self, e: &Env, p: Painter, measure: &dyn ott_machine::machine::Measure) {
         let bands = self.bands_measured(measure);
         let frames = self.row_frames_measured(measure);
         self.draw_geometry(e, p, bands, frames, measure);
@@ -4972,7 +4972,7 @@ impl<'a> StatusOverlay<'a> {
         p: Painter,
         b: StatusBands,
         frames: [Option<Rect>; STATUS_ROW_MAX],
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         // spinner above, caption below, the pair centred on the frame
         let cy = self.frame.cy();
@@ -5332,10 +5332,10 @@ pub fn diagnostic_lines(value: &str, width: f32, bold: bool) -> Vec<String> {
     // called directly before, so the measured widths are unchanged.
     #[cfg(not(any(test, feature = "test-support")))]
     let measure = |s: &str| {
-        use plx_machine::machine::Measure;
+        use ott_machine::machine::Measure;
         CString::new(s)
             .ok()
-            .map(|c| plx_gfx::text::TtfMeasure.width(&c, FIELD_VAL_SZ, bold))
+            .map(|c| ott_gfx::text::TtfMeasure.width(&c, FIELD_VAL_SZ, bold))
             .filter(|w| *w > 0.0)
     };
     // The library unit-test target deliberately does not link SDL_ttf.  Its conservative fallback
@@ -5532,7 +5532,7 @@ pub struct TabPill {
 }
 impl TabPill {
     /// Width from the actual bold glyph advances, shared by paint and hit geometry.
-    pub fn width_measured(label: &str, sz: c_int, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    pub fn width_measured(label: &str, sz: c_int, measure: &dyn ott_machine::machine::Measure) -> f32 {
         measure.width_str(label, sz, true) + 44.0
     }
     pub fn new(label: *const c_char, sz: c_int, frame: Rect) -> Self {
@@ -6085,7 +6085,7 @@ pub fn strip_layout_measured(
     x0: f32,
     sz: c_int,
     gap: f32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> Vec<StripLay> {
     strip_layout_by(labels, x0, gap, |label| measure.width(label, sz, true))
 }
@@ -6190,7 +6190,7 @@ impl TabStrip {
     pub const SHAPE: &'static str = "TabStrip{sel:Capsule{x:Spring{pos:f32,vel:f32},w:Spring{pos:f32,vel:f32},a:Spring{pos:f32,vel:f32},at:u32},foc:Capsule{x:Spring{pos:f32,vel:f32},w:Spring{pos:f32,vel:f32},a:Spring{pos:f32,vel:f32},at:u32}}";
 
     /// Held capsule geometry and velocity determine the next frame even before a new target.
-    pub fn write_motion(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write_motion(&self, c: &mut ott_machine::machine::Canon) {
         let Self { sel, foc } = self;
         for capsule in [sel, foc] {
             let Capsule { x, w, a, at } = capsule;
@@ -6559,7 +6559,7 @@ fn over(dst: [f32; 4], src: [f32; 4], a: f32) -> [f32; 4] {
 
 /// Paint a pill's content once per [`InkRegion`]: `draw(focus, selected)` receives the mixes to ink
 /// that region with, and the text and marks it paints are cut per FRAGMENT by the region's side of
-/// each capsule's drawn rounded shape (`plx_gfx::text::InkClip`, evaluated in `fs_text_ink.frag`), so
+/// each capsule's drawn rounded shape (`ott_gfx::text::InkClip`, evaluated in `fs_text_ink.frag`), so
 /// a glyph the capsule's arc crosses is two inks on its two sides of the arc. `p` is the painter the
 /// pill's rects are in. A pill with one unconditioned region is drawn once, plain, exactly as before.
 /// The callback must paint ONLY ink (labels and marks): a fill drawn in it would be drawn once per
@@ -6578,13 +6578,13 @@ struct InkClipScope(Option<InkClip>);
 
 impl InkClipScope {
     fn open(clip: Option<InkClip>) -> Self {
-        Self(plx_gfx::text::set_ink_clip(clip))
+        Self(ott_gfx::text::set_ink_clip(clip))
     }
 }
 
 impl Drop for InkClipScope {
     fn drop(&mut self) {
-        plx_gfx::text::set_ink_clip(self.0);
+        ott_gfx::text::set_ink_clip(self.0);
     }
 }
 
@@ -6844,7 +6844,7 @@ impl StripRender {
     /// through `ChromeSnapshot::pulse`; no screen does.
     pub fn pulse(&mut self, idx: usize) {
         self.pulse = Some(TabPulse { idx, age: 0.0 });
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// The running pulse as `(pill index, envelope)`, `None` at rest.
@@ -6940,13 +6940,13 @@ enum BarMaterial {
     /// driver with no render target, or a source pass
     Flat,
     /// the glass track's solved face; the chip reproduces it locally without sampling the backdrop
-    Glass(plx_gfx::gfx::GlassFace),
+    Glass(ott_gfx::gfx::GlassFace),
 }
 
 /// **How fast the drawn weight follows the solve, and why the two rates are not the same number.**
 ///
 /// [`track_alpha_for`] is exact and it is also a STEP. The ground can only be read twice a second
-/// (a hero holds for seconds — [`plx_gfx::gfx::sample_ground`] holds that reasoning) and the answer
+/// (a hero holds for seconds — [`ott_gfx::gfx::sample_ground`] holds that reasoning) and the answer
 /// is one of 25 rungs, so applied straight to the draw the bar's weight changes in visible jumps as
 /// artwork moves under it. Reported from the panel as the bar "glitching", which is the right word
 /// for it: a material that steps does not read as responding to the picture, it reads as broken.
@@ -7013,7 +7013,7 @@ impl TabBand {
         track_density_step(dt, &mut self.density);
     }
 
-    pub fn face(&self) -> Option<plx_gfx::gfx::GlassFace> {
+    pub fn face(&self) -> Option<ott_gfx::gfx::GlassFace> {
         match self.material {
             BarMaterial::Flat => None,
             BarMaterial::Glass(face) => Some(face),
@@ -7040,7 +7040,7 @@ impl TabBand {
     }
 
     #[cfg(any(test, feature = "test-support"))]
-    pub fn set_face(&mut self, face: plx_gfx::gfx::GlassFace) {
+    pub fn set_face(&mut self, face: ott_gfx::gfx::GlassFace) {
         self.material = BarMaterial::Glass(face);
     }
 }
@@ -7066,7 +7066,7 @@ fn track_density(ground: [f32; 3], d: &mut TrackDensity) -> f32 {
 /// Called from [`StripRender::update`] — the one function all three screens wearing this bar go
 /// through, and the same reason the strip's scroll and its capsules are stepped there rather than
 /// in each screen. On a still screen the readback returns the same bytes, so the solve is
-/// bit-identical, the spring is already on it, and `plx_machine::idle` hears nothing: the present gate is
+/// bit-identical, the spring is already on it, and `ott_machine::idle` hears nothing: the present gate is
 /// not defeated by a bar that adapts.
 fn track_density_step(dt: f32, d: &mut TrackDensity) {
     if d.seeded {
@@ -7169,11 +7169,11 @@ fn track_lift(ground: [f32; 3], a: f32) -> f32 {
 fn lift_floor() -> f32 {
     static SEEN: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let Some(v) = plx_base::devtrig::read("tracklift").and_then(|v| v.trim().parse::<f32>().ok())
+        let Some(v) = ott_base::devtrig::read("tracklift").and_then(|v| v.trim().parse::<f32>().ok())
         else {
             return theme::TAB_GLASS_LIFT_FLOOR;
         };
-        plx_base::eventlog::log(&format!("glass: track lift swept to floor={v}"));
+        ott_base::eventlog::log(&format!("glass: track lift swept to floor={v}"));
         v.clamp(0.0, 1.0)
     })
 }
@@ -7293,7 +7293,7 @@ fn track_alpha_for(ground: [f32; 3]) -> f32 {
 /// also exactly the trade the reference makes, and the criticism it takes for it.
 /// The fixed-weight leg's density, read ONCE at boot like every other sweep here.
 ///
-/// It was `plx_base::devtrig::read("tabglassdim")` inline in [`tab_glass_stops`], i.e. a `read_to_string`
+/// It was `ott_base::devtrig::read("tabglassdim")` inline in [`tab_glass_stops`], i.e. a `read_to_string`
 /// of a `/tmp` path on **every drawn frame** of every screen that wears the bar — a syscall on the
 /// 60 fps path, in every dev and harness build, which is what the fps scenes measure.
 ///
@@ -7304,15 +7304,15 @@ fn track_alpha_for(ground: [f32; 3]) -> f32 {
 fn tab_glass_dim_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("tabglassdim")?
+        let v = ott_base::devtrig::read("tabglassdim")?
             .trim()
             .parse::<f32>()
             .ok()?;
         if !(0.0..=1.0).contains(&v) {
-            plx_base::eventlog::log("glass: tabglassdim ignored (want 0..1)");
+            ott_base::eventlog::log("glass: tabglassdim ignored (want 0..1)");
             return None;
         }
-        plx_base::eventlog::log(&format!("glass: track density pinned to {v}"));
+        ott_base::eventlog::log(&format!("glass: track density pinned to {v}"));
         Some(v)
     })
 }
@@ -7321,8 +7321,8 @@ fn tab_glass_dim_sweep() -> Option<f32> {
 fn density_max_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("trackmax")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: density ceiling swept to {v}"));
+        let v = ott_base::devtrig::read("trackmax")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: density ceiling swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -7376,8 +7376,8 @@ fn track_rim(density: f32) -> ([f32; 4], [f32; 4]) {
 fn rim_max_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("rimmax")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: rim ceiling swept to {v}"));
+        let v = ott_base::devtrig::read("rimmax")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: rim ceiling swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -7494,35 +7494,35 @@ const GLASS_TRACK_MAX: f32 = if GLASS_TRACK_TOUCH_MAX < GLASS_TRACK_BUDGET_MAX {
 /// The widest track that still leaves [`BAND_AIR`] between the unfurled chip and the centred strip.
 const GLASS_TRACK_TOUCH_MAX: f32 = crate::consts::SCR_W - 2.0 * (CHIP_CAP_MAX_R + BAND_AIR);
 
-/// The track's blurred region HEIGHT, in authored px — priced at [`plx_gfx::gfx::BLUR_MARGIN`], the
+/// The track's blurred region HEIGHT, in authored px — priced at [`ott_gfx::gfx::BLUR_MARGIN`], the
 /// margin of a glass that RISES. The band's glass never rises, so its real region is grown
-/// [`plx_gfx::gfx::blur_region_for`]'s `BLUR_REACH` (68) only: 20 px less each side. This constant,
+/// [`ott_gfx::gfx::blur_region_for`]'s `BLUR_REACH` (68) only: 20 px less each side. This constant,
 /// [`GLASS_TRACK_BUDGET_MAX`] and the budget tests stay on the wider figure on purpose — an upper
 /// bound, so a width that fits it fits the real region with room to spare, and the track the owner
 /// sees is unchanged.
 ///
 /// The top clamps to 0 — the track's own top edge (`TOP_BAR_Y - TAB_TRACK_PAD` = 54) is inside
-/// [`plx_gfx::gfx::BLUR_MARGIN`] 88 of the panel edge — so the whole region is
+/// [`ott_gfx::gfx::BLUR_MARGIN`] 88 of the panel edge — so the whole region is
 /// `0 .. TOP_BAR_BOTTOM + BLUR_MARGIN`. If the bar ever drops far enough that the top stops
 /// clamping, this over-states the region and [`the_whole_bands_glass_fits_one_region_budget`] (which
 /// asks `gfx::blur_region` itself, not this) is what will say so.
-const BAND_REGION_H: f32 = TOP_BAR_BOTTOM + plx_gfx::gfx::BLUR_MARGIN;
+const BAND_REGION_H: f32 = TOP_BAR_BOTTOM + ott_gfx::gfx::BLUR_MARGIN;
 
-/// [`plx_gfx::gfx::GLASS_REGION_BUDGET`], restated here because that constant is `cfg(test)` on a
+/// [`ott_gfx::gfx::GLASS_REGION_BUDGET`], restated here because that constant is `cfg(test)` on a
 /// deliberate argument — *"a number the shipping build never reads should not pretend to"* — and
 /// this one IS read by the shipping build, through [`GLASS_TRACK_MAX`]. The duplication is closed by
 /// an equality ([`tests::the_band_budget_restated_here_is_the_measured_one`]) rather than by a
 /// comment, which is the same trade `CHIP_CAP_MAX_R` makes against the rect `chip_cap` draws.
 const BAND_REGION_BUDGET: f32 = 300_000.0;
 
-/// The band's blurred region LEFT edge — the chip capsule's own left grown [`plx_gfx::gfx::BLUR_MARGIN`],
+/// The band's blurred region LEFT edge — the chip capsule's own left grown [`ott_gfx::gfx::BLUR_MARGIN`],
 /// clamped to the panel. It used to clamp to 0 and no longer does: the capsule starts at `MARGIN_X`
 /// 96 (it was 82 when the chip sat at a 90px margin with no [`TAB_TRACK_PAD`] inset), so the grab
 /// begins at 8. Written out because [`GLASS_TRACK_BUDGET_MAX`] is a closed form of what
 /// `gfx::blur_region_union` computes, and an assumed-0 left edge silently overcharges it by 16px of
 /// track — which is safe but wrong, and wrong in a constant the shipping build reads.
 const BAND_REGION_X0: f32 = {
-    let x = CHIP_FRAME.x - TAB_TRACK_PAD - plx_gfx::gfx::BLUR_MARGIN;
+    let x = CHIP_FRAME.x - TAB_TRACK_PAD - ott_gfx::gfx::BLUR_MARGIN;
     if x > 0.0 {
         x
     } else {
@@ -7534,7 +7534,7 @@ const BAND_REGION_X0: f32 = {
 /// `[BAND_REGION_X0, (SCR_W + w) / 2 + BLUR_MARGIN] x BAND_REGION_H`.
 const GLASS_TRACK_BUDGET_MAX: f32 = 2.0
     * (BAND_REGION_BUDGET / BAND_REGION_H + BAND_REGION_X0
-        - (crate::consts::SCR_W * 0.5 + plx_gfx::gfx::BLUR_MARGIN));
+        - (crate::consts::SCR_W * 0.5 + ott_gfx::gfx::BLUR_MARGIN));
 
 /// Is the shared tab track wearing glass this frame?
 ///
@@ -7551,7 +7551,7 @@ fn tab_glass_on(track_w: f32) -> bool {
 }
 
 /// Trigger probes are latched; paint must not perform a filesystem stat per surface.
-use plx_base::devtrig::latched_flag;
+use ott_base::devtrig::latched_flag;
 
 latched_flag!(
     /// `/tmp/plxnative-flattabs` — the material off, for an A/B against the flat capsule.
@@ -7609,7 +7609,7 @@ fn tab_metrics_from(faces: &[TabFace], measure: impl Fn(&std::ffi::CStr) -> f32)
 
 /// Measure a published vocabulary once when it changes. The same metric rule feeds paint and
 /// input geometry; the capability keeps host fixtures independent of a loaded SDL font.
-pub fn tab_widths(faces: &[TabFace], measure: &dyn plx_machine::machine::Measure) -> Vec<f32> {
+pub fn tab_widths(faces: &[TabFace], measure: &dyn ott_machine::machine::Measure) -> Vec<f32> {
     tab_metrics_from(faces, |word| measure.width(word, theme::size::BODY, true)).1
 }
 
@@ -7665,7 +7665,7 @@ fn with_tab_metrics_for<R>(data: TabLabels<'_>, f: impl FnOnce(&[TabFace], &[CSt
             // geometry. Paint receives the same captured labels but no `Measure` capability, so these
             // renderer entry points use `LegacyMeasure`; it wraps the same `text_width`, preserving
             // identical glyph widths on both paths.
-            use plx_machine::machine::Measure as _;
+            use ott_machine::machine::Measure as _;
             let measure = LegacyMeasure;
             // An icon face has no word to measure: it gets the fixed square width, so `faces.len()`
             // stays the pill count, which is what the draw and the hit test both walk.
@@ -7824,11 +7824,11 @@ impl StripRender {
         // dismissed, and damage under that fading menu re-captured the host and re-latched the
         // dim's field on every one of its frames.
         if let Some(mut pulse) = self.pulse.take() {
-            plx_machine::idle::decorative(|| {
+            ott_machine::idle::decorative(|| {
                 pulse.age = pulse.age + dt; // the strip's own step, as its springs take
                 if pulse.age < TAB_PULSE_S {
                     self.pulse = Some(pulse);
-                    plx_machine::idle::note_motion();
+                    ott_machine::idle::note_motion();
                 }
             });
         }
@@ -7911,7 +7911,7 @@ impl StripRender {
         let (cr, cg, cb) = theme::CLEAR_RGB; // the app ground, as the token that names it
         let flat_ground = [cr, cg, cb];
         let ground = if glass_on || groundlog {
-            plx_gfx::gfx::sample_ground([track.x, track.y, track.w, track.h], settled)
+            ott_gfx::gfx::sample_ground([track.x, track.y, track.w, track.h], settled)
                 .unwrap_or(flat_ground)
         } else {
             flat_ground
@@ -7934,11 +7934,11 @@ impl StripRender {
                 // the bar had never been drawn — an instrument's first line reading as a bug in the
                 // thing it was armed to watch.
                 let drawn = track_density(ground, &mut band.density);
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "track_ground rgb={:.3},{:.3},{:.3} L*={:.1} span={:.1} want={:.3} drawn={:.3} rect={:.0},{:.0},{:.0},{:.0}",
                     ground[0], ground[1], ground[2],
                     lstar([ground[0], ground[1], ground[2], 1.0]),
-                    plx_gfx::gfx::ground_span(),
+                    ott_gfx::gfx::ground_span(),
                     track_alpha_for(ground), drawn,
                     track.x, track.y, track.w, track.h,
                 ));
@@ -7953,7 +7953,7 @@ impl StripRender {
             let face = {
                 let (gt, gb) = tab_glass_stops(ground, &mut band.density);
                 let (rim, rim_lit) = track_rim(gt[3]);
-                plx_gfx::gfx::GlassFace {
+                ott_gfx::gfx::GlassFace {
                     scrim_top: gt,
                     scrim_bot: gb,
                     rim,
@@ -7974,7 +7974,7 @@ impl StripRender {
                 // and the one the panel treatment gets wrong here: 76px tall has 20px of interior
                 // left once a 28px chamfer has run in from both edges, so the "rim" stops being an
                 // edge and becomes most of the object.
-                plx_gfx::gfx::GlassRim::Standing,
+                ott_gfx::gfx::GlassRim::Standing,
                 face,
                 // The bar is UltraThin by construction: it takes no extra sample, so the page comes
                 // through as sharp as the chain left it. Its FROST is not read from the scale at all
@@ -8750,7 +8750,7 @@ impl Button {
         // retained-leaf trait is out of this lane's scope) as well as from a host test that
         // deliberately compares this exact formula against `RawTextMeasure`. `TtfMeasure` wraps the
         // identical `text_width` this line called directly.
-        use plx_machine::machine::Measure as _;
+        use ott_machine::machine::Measure as _;
         let advance = LegacyMeasure.width(
             unsafe { std::ffi::CStr::from_ptr(label) },
             sz,
@@ -8760,7 +8760,7 @@ impl Button {
     }
 
     pub fn pill_w_measured(label: &core::ffi::CStr, sz: c_int, icon: bool, trailing: Option<crate::icons::Icon>,
-        measure: &dyn plx_machine::machine::Measure) -> f32 {
+        measure: &dyn ott_machine::machine::Measure) -> f32 {
         Self::pill_w_from_advance(measure.width(label, sz, true), sz, icon, trailing)
     }
 
@@ -8903,7 +8903,7 @@ impl View for Button {
         // `Button` draws through the generic retui `View::draw` (no `Measure` parameter; see the
         // identical note on `TabPill::draw` above). `TtfMeasure` wraps the same `text_width`.
         let tw = {
-            use plx_machine::machine::Measure as _;
+            use ott_machine::machine::Measure as _;
             LegacyMeasure.width(
                 unsafe { std::ffi::CStr::from_ptr(self.label) },
                 self.sz,
@@ -9034,7 +9034,7 @@ const PASS_CHARS: [&std::ffi::CStr; 9] = [c"P", c"L", c"E", c"X", c" ", c"P", c"
 /// [`VEIL_TEX`], applied to a float memo.
 static PASS_W: AtomicU32 = AtomicU32::new(0);
 
-fn pass_label_w(measure: &dyn plx_machine::machine::Measure) -> f32 {
+fn pass_label_w(measure: &dyn ott_machine::machine::Measure) -> f32 {
     // The width reads 0 until `init_text` has run (a live `TtfMeasure`) — never cache a pre-init
     // measurement (the same guard `ctrl_slot`'s width memo keeps, and for the same reason). Under
     // replay the threaded `Measure` is a `TableMeasure`, which answers from the recorded table
@@ -9056,7 +9056,7 @@ fn pass_label_w(measure: &dyn plx_machine::machine::Measure) -> f32 {
 }
 
 /// Layout width of the capsule — for right-anchoring and row flow.
-pub fn pass_capsule_w(measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub fn pass_capsule_w(measure: &dyn ott_machine::machine::Measure) -> f32 {
     pass_label_w(measure) + 2.0 * PASS_PAD_X
 }
 
@@ -9077,7 +9077,7 @@ pub fn pass_capsule(
     x: f32,
     cy: f32,
     filled: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let w = pass_capsule_w(measure);
     let r = Rect::new(x, cy - BADGE_H * 0.5, w, BADGE_H);
@@ -9100,7 +9100,7 @@ pub fn pass_capsule(
 pub fn badge_w(
     text: &str,
     icon: Option<crate::icons::Icon>,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     const PAD: f32 = 12.0;
     const MIN_W: f32 = 56.0;
@@ -9119,7 +9119,7 @@ pub fn badge(
     text: &str,
     icon: Option<crate::icons::Icon>,
     style: BadgeStyle,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let lc = match std::ffi::CString::new(text) {
         Ok(c) => c,
@@ -9243,7 +9243,7 @@ fn rating_walk<'a>(
     x: f32,
     caption: &str,
     cells: &'a [RatingCell<'a>],
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
     mut each: impl FnMut(RatingPart<'a>, crate::hstack::Span),
 ) -> f32 {
     use crate::hstack::{Flow, Item};
@@ -9274,7 +9274,7 @@ fn rating_walk<'a>(
 pub fn rating_group_w(
     caption: &str,
     cells: &[RatingCell],
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     if caption.contains('\0') {
         return 0.0;
@@ -9286,7 +9286,7 @@ pub fn rating_group_w(
 /// drawable and its width; drawing a warm cell does no CString construction or measurement.
 pub(crate) fn rating_cell_fitted(
     p: Painter, cx: f32, cy: f32, budget: f32, cell: &RatingCell,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     debug_assert!(cell.suffix.is_empty(), "caption scores carry their unit in the value");
     let lead = if cell.mark.is_empty() { 0.0 } else { RATING_MARK_D + RATING_GAP };
@@ -9307,7 +9307,7 @@ pub fn rating_group(
     cy: f32,
     caption: &str,
     cells: &[RatingCell],
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     if caption.contains('\0') {
         return 0.0;
@@ -9351,9 +9351,9 @@ pub fn rating_group(
 #[cfg(test)]
 #[test]
 fn rating_group_measures_each_run_once_and_returns_its_drawn_width() {
-    use plx_machine::machine::Measure;
+    use ott_machine::machine::Measure;
     use std::cell::Cell;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Counting(Cell<usize>);
     impl Measure for Counting {
         fn width(&self, s: &CStr, sz: i32, _: bool) -> f32 {
@@ -9373,7 +9373,7 @@ fn rating_group_measures_each_run_once_and_returns_its_drawn_width() {
     let drawn = rating_group(Painter::recording(), 64.0, 100.0, "Provider", &cells, &measure);
     assert!((drawn - expected).abs() < 0.001);
     assert_eq!(measure.0.get(), runs, "the draw must not repeat its entire measurement walk");
-    plx_gfx::text::take_measure_fault();
+    ott_gfx::text::take_measure_fault();
 }
 
 #[cfg(test)]
@@ -9431,7 +9431,7 @@ mod art_crop_tests;
 #[cfg(test)]
 #[test]
 fn a_painted_rating_group_keeps_each_token_gap_between_its_runs() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let m = LegacyMeasure;
     let mark: &[MarkLayer] = &[(crate::icons::Icon::Check, theme::TEXT_PRIMARY)];
     let cells = [
@@ -9460,7 +9460,7 @@ fn a_painted_rating_group_keeps_each_token_gap_between_its_runs() {
 #[cfg(test)]
 #[test]
 fn a_painted_still_line_stands_its_sub_line_one_gap_from_the_glyphs_ink() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let m = LegacyMeasure;
     let card = Rect::new(100.0, 100.0, 300.0, 170.0);
     let mut icons = Vec::new();
@@ -9499,7 +9499,7 @@ fn transport_button_disabled_never_draws_a_focused_face() {
 #[cfg(test)]
 #[test]
 fn local_art_shares_an_asset_without_sharing_placement_history() {
-    use plx_machine::machine::PosterKey;
+    use ott_machine::machine::PosterKey;
     let left = Box::new(PosterKey(701));
     let right = Box::new(PosterKey(701));
     let a = Art::Local { key: &left }.motion_identity().unwrap();
@@ -9522,7 +9522,7 @@ mod interface_palette_renderer_tests {
 
     #[test]
     fn retained_wash_and_controls_repaint_and_reset_without_reconstruction() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore(palette::current());
         palette::project(Config::default());
         let wash = AmbientWash::flat(theme::SURFACE_APP);
@@ -9555,7 +9555,7 @@ mod interface_palette_renderer_tests {
 
     #[test]
     fn custom_scrim_preserves_artwork_coverage_and_inherited_geometry() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore(palette::current());
         palette::project(Config::default());
         let (base, count) = hero_scrim_quads(0.75, true);

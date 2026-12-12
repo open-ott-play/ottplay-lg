@@ -15,8 +15,8 @@ use crate::aq::AuQueue;
 use crate::player::threads::SendPtr;
 use crate::player::report::IoFailureDetails;
 use crate::player::SHARED;
-use plx_net::stream::HttpStream;
-use plx_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
+use ott_net::stream::HttpStream;
+use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome};
 use std::ffi::CString;
 use std::os::raw::{c_char, c_int, c_long, c_uchar, c_uint, c_void};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -428,7 +428,7 @@ pub struct AVSubtitleRect {
 // One consequence worth knowing: the `cfg(test)` gate is gone. With no link directive the host
 // suite links unconditionally, and a test that calls into FFmpeg now fails by taking `dlopen`'s
 // None branch on Darwin instead of by failing to link.
-plx_base::dynlib! {
+ott_base::dynlib! {
     avformat: [
         // The ELF the app SHIPS, and the Mach-O the desktop simulator builds beside it
         // (`HOST=1 ci/build-ffmpeg.sh` — same version, same component list). A candidate
@@ -487,7 +487,7 @@ plx_base::dynlib! {
     fn avio_flush(s: *mut AVIOContext);
     fn avformat_free_context(s: *mut AVFormatContext);
 }}
-plx_base::dynlib! {
+ott_base::dynlib! {
     avcodec: [
         // The ELF the app SHIPS, and the Mach-O the desktop simulator builds beside it
         // (`HOST=1 ci/build-ffmpeg.sh` — same version, same component list). A candidate
@@ -541,7 +541,7 @@ plx_base::dynlib! {
     fn avcodec_flush_buffers(ctx: *mut AVCodecContext);
     fn avcodec_find_decoder_by_name(name: *const c_char) -> *const AVCodec;
 }}
-plx_base::dynlib! {
+ott_base::dynlib! {
     // avformat_version lives in libavformat, not libavutil — but it was declared here and the
     // loader resolves by symbol, not by header, so it must move to the library that defines it or
     // the whole avutil table reports Incomplete on every device.
@@ -576,7 +576,7 @@ plx_base::dynlib! {
     fn av_dict_set(dict: *mut *mut AVDictionary, key: *const c_char, value: *const c_char, flags: c_int) -> c_int;
     fn av_dict_free(dict: *mut *mut AVDictionary);
 }}
-plx_base::dynlib! {
+ott_base::dynlib! {
     swscale: [
         // The ELF the app SHIPS, and the Mach-O the desktop simulator builds beside it
         // (`HOST=1 ci/build-ffmpeg.sh` — same version, same component list). A candidate
@@ -837,7 +837,7 @@ unsafe fn audio_stream_matching(fmt: *mut AVFormatContext, want: &str) -> Option
 /// FFmpeg's codec name against the payload codec, through the shared canonicaliser: FFmpeg says
 /// `dts` where PMS (and so the payload codec) says `dca`.
 fn audio_name_matches(ffmpeg_name: &str, want: &str) -> bool {
-    plx_platform::devcaps::audio_codec_id(ffmpeg_name) == plx_platform::devcaps::audio_codec_id(want)
+    ott_platform::devcaps::audio_codec_id(ffmpeg_name) == ott_platform::devcaps::audio_codec_id(want)
 }
 
 /// The ffmpeg stream index of the `n`-th audio stream in file order (for native audio-track
@@ -1140,21 +1140,21 @@ impl Venc {
     ) -> Option<Box<Venc>> {
         ensure_registered(); // the file's ONE network-init guard
         if !SWS_OK.load(Ordering::Relaxed) {
-            plx_base::eventlog::log("venc: libswscale is not loaded (RELEASE build) — mpeg1 capture off");
+            ott_base::eventlog::log("venc: libswscale is not loaded (RELEASE build) — mpeg1 capture off");
             return None;
         }
         unsafe {
             let cname = b"mpeg1video\0".as_ptr() as *const c_char;
             let codec = avcodec_find_encoder_by_name(cname);
             if codec.is_null() {
-                plx_base::eventlog::log("venc: mpeg1video encoder absent");
+                ott_base::eventlog::log("venc: mpeg1video encoder absent");
                 return None;
             }
             let fmt_yuv = av_get_pix_fmt(b"yuv420p\0".as_ptr() as *const c_char);
             let fmt_rgba = av_get_pix_fmt(b"rgba\0".as_ptr() as *const c_char);
             let fmt_nv12 = av_get_pix_fmt(b"nv12\0".as_ptr() as *const c_char);
             if fmt_yuv < 0 || fmt_rgba < 0 || fmt_nv12 < 0 {
-                plx_base::eventlog::log("venc: pix fmt lookup failed");
+                ott_base::eventlog::log("venc: pix fmt lookup failed");
                 return None;
             }
             let ctx = avcodec_alloc_context3(codec);
@@ -1214,7 +1214,7 @@ impl Venc {
             set(b"dct\0", "fastint".into());
             let r = avcodec_open2(ctx, codec, std::ptr::null_mut());
             if r < 0 {
-                plx_base::eventlog::log(&format!("venc: avcodec_open2 failed ({r})"));
+                ott_base::eventlog::log(&format!("venc: avcodec_open2 failed ({r})"));
                 return None; // Drop frees ctx
             }
             // Runtime ABI self-check: the options set above must round-trip through the
@@ -1229,7 +1229,7 @@ impl Venc {
             // our model stays a read-only PREFIX, which is all it was ever used as.
             let par = avcodec_parameters_alloc();
             if par.is_null() {
-                plx_base::eventlog::log("venc: avcodec_parameters_alloc failed");
+                ott_base::eventlog::log("venc: avcodec_parameters_alloc failed");
                 return None;
             }
             let ok = avcodec_parameters_from_context(par, ctx) >= 0
@@ -1237,7 +1237,7 @@ impl Venc {
                 && (*par).height == h
                 && (*par).format == fmt_yuv;
             if !ok {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "venc: ABI self-check FAILED (par {}x{} fmt {} vs {}x{} fmt {}) — mpeg off",
                     (*par).width,
                     (*par).height,
@@ -1262,7 +1262,7 @@ impl Venc {
             poke_i32(frame, OFF_FRAME_HEIGHT, h);
             poke_i32(frame, OFF_FRAME_FORMAT, fmt_yuv);
             if av_frame_get_buffer(frame, 32) < 0 {
-                plx_base::eventlog::log("venc: frame buffer alloc failed");
+                ott_base::eventlog::log("venc: frame buffer alloc failed");
                 return None;
             }
             v.sws = sws_getContext(
@@ -1278,7 +1278,7 @@ impl Venc {
                 std::ptr::null(),
             );
             if v.sws.is_null() {
-                plx_base::eventlog::log("venc: sws_getContext failed");
+                ott_base::eventlog::log("venc: sws_getContext failed");
                 return None;
             }
             // ---- muxer over custom AVIO ----
@@ -1290,7 +1290,7 @@ impl Venc {
                 std::ptr::null(),
             );
             if r < 0 || oc.is_null() {
-                plx_base::eventlog::log(&format!("venc: no mpegts muxer in this build ({r})"));
+                ott_base::eventlog::log(&format!("venc: no mpegts muxer in this build ({r})"));
                 return None;
             }
             v.oc = oc;
@@ -1328,7 +1328,7 @@ impl Venc {
             // sink.fd is still -1 here: header bytes buffer in the 32KB AVIO buffer and
             // reach the socket with the first flushed frame.
             if avformat_write_header(oc, std::ptr::null_mut()) < 0 {
-                plx_base::eventlog::log("venc: write_header failed");
+                ott_base::eventlog::log("venc: write_header failed");
                 return None;
             }
             v.st_tb = stream_time_base(st);
@@ -1336,7 +1336,7 @@ impl Venc {
             if v.pkt.is_null() {
                 return None;
             }
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "venc: mpeg1/ts up {}x{} @{}bps (st_tb {}/{})",
                 w, h, bitrate_bps, v.st_tb.num, v.st_tb.den
             ));
@@ -1406,7 +1406,7 @@ impl Venc {
             self.pts += 1;
             let r = avcodec_send_frame(self.ctx, self.frame);
             if r < 0 {
-                plx_base::eventlog::log(&format!("venc: send_frame failed ({r})"));
+                ott_base::eventlog::log(&format!("venc: send_frame failed ({r})"));
                 return false;
             }
             loop {
@@ -1415,7 +1415,7 @@ impl Venc {
                     break;
                 }
                 if r < 0 {
-                    plx_base::eventlog::log(&format!("venc: receive_packet failed ({r})"));
+                    ott_base::eventlog::log(&format!("venc: receive_packet failed ({r})"));
                     return false;
                 }
                 av_packet_rescale_ts(self.pkt, VENC_TB, self.st_tb);
@@ -1432,7 +1432,7 @@ impl Venc {
             self.t_enc_us += t1.elapsed().as_micros() as u64;
             self.t_n += 1;
             if self.t_last_log.elapsed().as_secs_f32() >= 5.0 && self.t_n > 0 {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "venc: {} frm, sws {:.1}ms enc {:.1}ms avg",
                     self.t_n,
                     self.t_sws_us as f32 / self.t_n as f32 / 1000.0,
@@ -1568,7 +1568,7 @@ fn load_libraries() -> bool {
     // The bundled FFmpeg lives beside the binary, which is on no library search path — so it is
     // opened by ABSOLUTE PATH. That is not a convenience: webOS 11.2.0 ships FFmpeg 6 itself, and
     // a bare SONAME there could open the television's copy instead of ours.
-    let dir = Some(plx_base::paths::app_dir());
+    let dir = Some(ott_base::paths::app_dir());
 
     // DEPENDENCY ORDER, and it is load-bearing. libavformat NEEDs libavcodec NEEDs libavutil by
     // SONAME, and these libraries carry no rpath (FFmpeg's configure evals its flags, so
@@ -1583,19 +1583,19 @@ fn load_libraries() -> bool {
         ("avformat", avformat::load(dir)),
     ] {
         match verdict {
-            plx_base::dynlib::Loaded::Ok(soname) => {
-                plx_base::eventlog::log(&format!("ff: bound {what} -> {soname}"))
+            ott_base::dynlib::Loaded::Ok(soname) => {
+                ott_base::eventlog::log(&format!("ff: bound {what} -> {soname}"))
             }
-            plx_base::dynlib::Loaded::NoLibrary => {
+            ott_base::dynlib::Loaded::NoLibrary => {
                 ok = false;
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "ff: {what} is MISSING from the app directory — the bundled FFmpeg did not \
                      deploy. Playback will refuse; reinstall the package."
                 ));
             }
-            plx_base::dynlib::Loaded::Incomplete(soname, n) => {
+            ott_base::dynlib::Loaded::Incomplete(soname, n) => {
                 ok = false;
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "ff: {soname} is missing {n} symbol(s) we need — named above"
                 ));
             }
@@ -1607,12 +1607,12 @@ fn load_libraries() -> bool {
     // failure, and refused to play anything — in the configuration users actually receive, and in
     // no configuration ever tested here.
     match swscale::load(dir) {
-        plx_base::dynlib::Loaded::Ok(soname) => {
+        ott_base::dynlib::Loaded::Ok(soname) => {
             SWS_OK.store(true, Ordering::Relaxed);
-            plx_base::eventlog::log(&format!("ff: bound swscale -> {soname}"));
+            ott_base::eventlog::log(&format!("ff: bound swscale -> {soname}"));
         }
         _ => {
-            plx_base::eventlog::log("ff: no swscale (expected in a RELEASE build) — dev capture JPEG/MPEG1 off")
+            ott_base::eventlog::log("ff: no swscale (expected in a RELEASE build) — dev capture JPEG/MPEG1 off")
         }
     }
     ok
@@ -1685,7 +1685,7 @@ pub fn boot() {
     crate::curlio::boot();
     if !load_libraries() {
         ABI_OK.store(false, std::sync::atomic::Ordering::Relaxed);
-        plx_base::eventlog::log("ff: FFmpeg unavailable — the app runs, playback will refuse");
+        ott_base::eventlog::log("ff: FFmpeg unavailable — the app runs, playback will refuse");
         return;
     }
     unsafe {
@@ -1711,7 +1711,7 @@ pub fn boot() {
         let bad = (fmt >> 16, cod >> 16, utl >> 16) != (63, 63, 61);
         ABI_OK.store(!bad, Ordering::Relaxed);
         if bad {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "ff: BUNDLED FFmpeg is not the one this build expects (want avformat 63 / \
                  avcodec 63 / avutil 61) — the app directory holds a stale or foreign \
                  libav*-plx; refusing to demux",
@@ -1720,7 +1720,7 @@ pub fn boot() {
     }
     // Phase A dev trigger: /tmp/plxnative-ffprobe holds a media URL to open + dump streams,
     // confirming the FFmpeg-3.3 struct offsets against known media before we build on them.
-    if let Some(u) = plx_base::devtrig::read("ffprobe") {
+    if let Some(u) = ott_base::devtrig::read("ffprobe") {
         if !u.is_empty() {
             probe(&u);
         }
@@ -1836,12 +1836,12 @@ enum Src {
 impl Src {
     /// What the transport has RECEIVED of the current body beyond what FFmpeg has read — the
     /// one completion question both sources answer (`stream::BodyReceipt`).
-    fn body_receipt(&mut self) -> plx_net::stream::BodyReceipt {
+    fn body_receipt(&mut self) -> ott_net::stream::BodyReceipt {
         match self {
-            Src::Socket { hs, .. } => plx_net::stream::http_body_receipt(*hs),
+            Src::Socket { hs, .. } => ott_net::stream::http_body_receipt(*hs),
             Src::Curl(cs) => cs.body_receipt(),
-            Src::Local(_) => plx_net::stream::BodyReceipt { ahead:0, finished:false, stepped:false },
-            Src::Idle => plx_net::stream::BodyReceipt {
+            Src::Local(_) => ott_net::stream::BodyReceipt { ahead:0, finished:false, stepped:false },
+            Src::Idle => ott_net::stream::BodyReceipt {
                 ahead: 0,
                 finished: false,
                 stepped: false,
@@ -2258,11 +2258,11 @@ struct BlockingDeadline {
 }
 
 impl TransportWatchdog {
-    fn for_origin(origin: &plx_plex::plex::Origin) -> Self {
+    fn for_origin(origin: &ott_plex::plex::Origin) -> Self {
         let inactivity = if origin.is_tls() {
             crate::curlio::media_stall_budget()
         } else {
-            plx_net::stream::media_stall_budget()
+            ott_net::stream::media_stall_budget()
         };
         Self::with_inactivity(inactivity)
     }
@@ -2617,7 +2617,7 @@ impl AvioState {
     fn transfer_finished(&self) -> bool {
         match &self.src {
             Src::Idle => true,
-            Src::Socket { hs, .. } => plx_net::stream::http_body_done(*hs),
+            Src::Socket { hs, .. } => ott_net::stream::http_body_done(*hs),
             Src::Curl(cs) => cs.body_complete(),
             Src::Local(_) => self.size >= 0 && self.off >= self.size,
         }
@@ -2673,7 +2673,7 @@ impl AvioState {
             let read_started = std::time::Instant::now();
             let n = match &mut self.src {
                 Src::Socket { hs, .. } => {
-                    plx_net::stream::http_drain_available(*hs, &mut self.bounce[start..])
+                    ott_net::stream::http_drain_available(*hs, &mut self.bounce[start..])
                 }
                 Src::Curl(cs) => cs.drain_available(&mut self.bounce[start..]),
                 Src::Local(_) => 0,
@@ -2748,7 +2748,7 @@ fn classify_hls_avio_operation(
             });
         }
         if let Src::Socket { hs, .. } = &state.src {
-            if plx_net::stream::http_body_truncated(*hs) {
+            if ott_net::stream::http_body_truncated(*hs) {
                 return Some(hls_short_body_failure());
             }
         }
@@ -2869,8 +2869,8 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
             // the open and the transport waits consult. See `StallGuard`.
             s.note_received();
             if let Some(acquisition) = &mut s.acquisition {
-                if plx_base::checkpoint::Checkpoint::check(acquisition)
-                    == plx_base::checkpoint::Flow::Stop
+                if ott_base::checkpoint::Checkpoint::check(acquisition)
+                    == ott_base::checkpoint::Flow::Stop
                 {
                     return avio_stopped(s);
                 }
@@ -2900,8 +2900,8 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
             // Both sources use the same three-way return — >0 bytes, 0 clean end, <0 error — so
             // the EOF decision below stays one branch rather than one per transport.
             let read_started = std::time::Instant::now();
-            let mut unarmed = plx_base::checkpoint::NoCheckpoint;
-            let checkpoint: &mut dyn plx_base::checkpoint::Checkpoint = match &mut s.acquisition {
+            let mut unarmed = ott_base::checkpoint::NoCheckpoint;
+            let checkpoint: &mut dyn ott_base::checkpoint::Checkpoint = match &mut s.acquisition {
                 Some(acquisition) => acquisition,
                 None => &mut unarmed,
             };
@@ -2909,7 +2909,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
                 // Parked at the end by `seek_cb`: the clean end, without asking a transport whose
                 // stream sits elsewhere.
                 _ if s.parked_at_end => 0,
-                Src::Socket { hs, .. } => plx_net::stream::http_read_until(
+                Src::Socket { hs, .. } => ott_net::stream::http_read_until(
                     *hs,
                     dst as *mut c_uchar,
                     n,
@@ -2931,7 +2931,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
                 Src::Idle => return AVERROR_EOF,
             };
             let wake =
-                if r == plx_net::stream::HTTP_READ_DEADLINE || r == crate::curlio::READ_DEADLINE {
+                if r == ott_net::stream::HTTP_READ_DEADLINE || r == crate::curlio::READ_DEADLINE {
                     let current_rebuffering = SHARED.hls_rebuffering.load(Ordering::Acquire);
                     match (blocking_deadline, s.transport_watchdog.as_ref()) {
                         (Some(attempted), Some(watchdog)) => Some(observe_hls_deadline(
@@ -2971,7 +2971,7 @@ extern "C" fn read_cb(op: *mut c_void, dst: *mut u8, n: c_int) -> c_int {
                     }
                 }
             }
-            if r == plx_net::stream::HTTP_READ_STOPPED || r == crate::curlio::READ_STOPPED {
+            if r == ott_net::stream::HTTP_READ_STOPPED || r == crate::curlio::READ_STOPPED {
                 return avio_stopped(s);
             }
             if let Some(wake) = wake {
@@ -3117,10 +3117,10 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
                 port,
                 path,
             } => {
-                plx_net::stream::http_close(*hs);
-                let origin = plx_plex::plex::Origin::http(&host.to_string_lossy(), *port);
+                ott_net::stream::http_close(*hs);
+                let origin = ott_plex::plex::Origin::http(&host.to_string_lossy(), *port);
                 let from = path.to_string_lossy().into_owned();
-                let req = plx_net::stream::redirect::Request {
+                let req = ott_net::stream::redirect::Request {
                     origin: &origin,
                     path: &from,
                     credentials: None,
@@ -3129,12 +3129,12 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
                     same_origin_only: false,
                     credential_gate: crate::curlio::media_request_allowed,
                 };
-                match plx_net::stream::redirect::open_following(
+                match ott_net::stream::redirect::open_following(
                     *hs,
                     &req,
-                    &mut plx_base::checkpoint::NoCheckpoint,
+                    &mut ott_base::checkpoint::NoCheckpoint,
                 ) {
-                    Ok(plx_net::stream::redirect::Opened::Socket(t)) => {
+                    Ok(ott_net::stream::redirect::Opened::Socket(t)) => {
                         if let (Ok(h), Ok(p)) =
                             (CString::new(t.origin.host()), CString::new(t.path))
                         {
@@ -3148,8 +3148,8 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
                         // sized body knows where it is going, so it is held to the same rule: a
                         // 206 that starts at the byte asked for, or a 200 for a request from 0.
                         // An unsized body (a transcode) has no such position to hold it to.
-                        let start = plx_net::stream::hs_range_start(*hs);
-                        let status = plx_net::stream::hs_status(*hs);
+                        let start = ott_net::stream::hs_range_start(*hs);
+                        let status = ott_net::stream::hs_status(*hs);
                         let crossed = !sized
                             || (status == 206 && start == target)
                             || (status == 200 && target == 0);
@@ -3157,11 +3157,11 @@ extern "C" fn seek_cb(op: *mut c_void, offset: i64, whence: c_int) -> i64 {
                             crate::player::log(&format!(
                                 "ff: seek_cb reopen refused: status={status} range_start={start} wanted={target}"
                             ));
-                            plx_net::stream::http_close(*hs);
+                            ott_net::stream::http_close(*hs);
                         }
                         crossed
                     }
-                    Ok(plx_net::stream::redirect::Opened::Tls(t)) => {
+                    Ok(ott_net::stream::redirect::Opened::Tls(t)) => {
                         match open_curl_hop(&t.url(), target, aq) {
                             Ok(cs) => {
                                 hopped_to_tls = Some(cs);
@@ -3655,7 +3655,7 @@ fn is_dv_enhancement_layer(nal: &[u8]) -> bool {
 
 /// PURE: does this configuration record describe a Dolby Vision **Profile 7 that is converted to
 /// Profile 8.1 on the feed path** — dual layer (`el_present_flag`) with a cross-compatible base
-/// layer? The demuxer-side twin of `plx_data::metadata::Dovi::converts_to_p81`, which decides the
+/// layer? The demuxer-side twin of `ott_data::metadata::Dovi::converts_to_p81`, which decides the
 /// route and the Load payload from what the server reported; this one decides what is fed, from
 /// what the file itself carries.
 fn dovi_converts_to_p81(d: &AVDOVIDecoderConfigurationRecord) -> bool {
@@ -4042,7 +4042,7 @@ mod dts_core_tests {
     #[test]
     fn the_lossy_bit_is_the_loads_own_and_does_not_change_the_shape() {
         use crate::ff_pcm::PcmOut;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let shape = Some(PcmOut::exact(48_000, 16, 2));
         super::set_pcm_out(shape, true);
         assert!(super::pcm_lossy());
@@ -4060,7 +4060,7 @@ mod dts_core_tests {
     #[test]
     fn the_declared_pcm_roundtrips_with_the_source_rate_and_the_lossy_flag_beside_it() {
         use crate::ff_pcm::PcmOut;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         for out in [
             PcmOut::exact(48_000, 16, 2),
             PcmOut { rate: 48_000, bits: 32, channels: 2, source_rate: 96_000 },
@@ -4424,17 +4424,17 @@ fn hls_curl_open_outcome(error: crate::curlio::OpenErr) -> TraceOutcome {
     }
 }
 
-fn classify_plaintext_open_failure(error: plx_net::stream::HttpOpenError) -> HlsExit {
+fn classify_plaintext_open_failure(error: ott_net::stream::HttpOpenError) -> HlsExit {
     match error {
-        plx_net::stream::HttpOpenError::Deadline => HlsExit::PrimeExpired,
-        plx_net::stream::HttpOpenError::Status(404) => HlsExit::NotReady,
-        plx_net::stream::HttpOpenError::Aborted => HlsExit::Aborted,
-        plx_net::stream::HttpOpenError::Stopped => UNLATCHED_STOP,
-        plx_net::stream::HttpOpenError::Status(status) => HlsExit::OpenFailed {
+        ott_net::stream::HttpOpenError::Deadline => HlsExit::PrimeExpired,
+        ott_net::stream::HttpOpenError::Status(404) => HlsExit::NotReady,
+        ott_net::stream::HttpOpenError::Aborted => HlsExit::Aborted,
+        ott_net::stream::HttpOpenError::Stopped => UNLATCHED_STOP,
+        ott_net::stream::HttpOpenError::Status(status) => HlsExit::OpenFailed {
             reason: "HTTP request failed", outcome: hls_open_status_outcome(status),
         },
         // This combines malformed input/headers, local setup and network errors.
-        plx_net::stream::HttpOpenError::Transport => HlsExit::OpenFailed {
+        ott_net::stream::HttpOpenError::Transport => HlsExit::OpenFailed {
             reason: "HTTP request failed", outcome: TraceOutcome::Inconclusive,
         },
     }
@@ -4473,7 +4473,7 @@ fn hls_open_source(
     deadline: Option<std::time::Instant>,
     // Consulted by every blocking wait of the open with a deadline. Playlist fetches pass
     // `NoCheckpoint`; a segment fetch passes its acquisition runtime.
-    checkpoint: &mut dyn plx_base::checkpoint::Checkpoint,
+    checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
 ) -> Result<(Src, i64, crate::hls::Resource), HlsExit> {
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(HlsExit::Aborted);
@@ -4506,7 +4506,7 @@ fn hls_open_segment_source(
     aq: *mut AuQueue,
     net: &mut HlsNet,
     deadline: Option<std::time::Instant>,
-    checkpoint: &mut dyn plx_base::checkpoint::Checkpoint,
+    checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
     transport: HlsSegmentTransport,
 ) -> Result<(Src, i64, crate::hls::Resource), HlsExit> {
     match transport {
@@ -4557,7 +4557,7 @@ fn hls_open_curl(
     aq: *mut AuQueue,
     net: &mut HlsNet,
     deadline: Option<std::time::Instant>,
-    checkpoint: &mut dyn plx_base::checkpoint::Checkpoint,
+    checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
 ) -> Result<(Src, i64), HlsExit> {
     if let Some(mut cs) = net.curl.take() {
         let reopened = cs.reopen_until(url, deadline, &mut *checkpoint);
@@ -4643,20 +4643,20 @@ fn hls_open_curl(
 /// stay on the PMS origin. Also returns the resource the open landed on: a playlist's children
 /// resolve against it, not against the path that was requested.
 fn hls_open_plain(
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     request_path: &str,
     aq: *mut AuQueue,
     net: &mut HlsNet,
     deadline: Option<std::time::Instant>,
-    checkpoint: &mut dyn plx_base::checkpoint::Checkpoint,
+    checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
 ) -> Result<(Src, i64, crate::hls::Resource), HlsExit> {
-    use plx_net::stream::redirect::{FollowError, Opened};
+    use ott_net::stream::redirect::{FollowError, Opened};
     let hs = net.hs;
     if deadline.is_some_and(|at| std::time::Instant::now() >= at) {
         return Err(HlsExit::PrimeExpired);
     }
     // Keep-alive: `http_open` reuses the live fd when the previous body was drained.
-    let req = plx_net::stream::redirect::Request {
+    let req = ott_net::stream::redirect::Request {
         origin,
         path: request_path,
         credentials: None,
@@ -4666,7 +4666,7 @@ fn hls_open_plain(
         same_origin_only: true,
         credential_gate: crate::curlio::media_request_allowed,
     };
-    let opened = plx_net::stream::redirect::open_following(hs, &req, &mut *checkpoint);
+    let opened = ott_net::stream::redirect::open_following(hs, &req, &mut *checkpoint);
     if unsafe { crate::aq::aq_is_aborted(aq) } {
         return Err(HlsExit::Aborted);
     }
@@ -4677,7 +4677,7 @@ fn hls_open_plain(
         Err(error) => {
             SHARED
                 .dg_http_status
-                .store(plx_net::stream::hs_status(hs), Ordering::Relaxed);
+                .store(ott_net::stream::hs_status(hs), Ordering::Relaxed);
             return Err(match error {
                 FollowError::Open(error) => classify_plaintext_open_failure(error),
                 FollowError::TooManyHops
@@ -4694,8 +4694,8 @@ fn hls_open_plain(
     let port = target.origin.port() as c_int;
     let path =
         CString::new(target.path).map_err(|_| HlsExit::Failed("invalid HLS request path"))?;
-    let status = plx_net::stream::hs_status(hs);
-    let size = plx_net::stream::hs_content_length(hs);
+    let status = ott_net::stream::hs_status(hs);
+    let size = ott_net::stream::hs_content_length(hs);
     SHARED.dg_http_status.store(status, Ordering::Relaxed);
     SHARED.file_size.store(size, Ordering::Release);
     Ok((
@@ -4737,13 +4737,13 @@ fn open_curl_hop(
 /// on the curl source. Publishes the same two diagnostics the TLS arm of `demux` does.
 fn open_plain_progressive(
     hs_p: *mut HttpStream,
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     path: &str,
     aq_p: *mut AuQueue,
 ) -> Result<(Src, i64), MediaOpenFail> {
-    use plx_net::stream::redirect::Opened;
-    plx_net::stream::http_close(hs_p);
-    let req = plx_net::stream::redirect::Request {
+    use ott_net::stream::redirect::Opened;
+    ott_net::stream::http_close(hs_p);
+    let req = ott_net::stream::redirect::Request {
         origin,
         path,
         credentials: None,
@@ -4752,12 +4752,12 @@ fn open_plain_progressive(
         same_origin_only: false,
         credential_gate: crate::curlio::media_request_allowed,
     };
-    match plx_net::stream::redirect::open_following(hs_p, &req, &mut plx_base::checkpoint::NoCheckpoint)
+    match ott_net::stream::redirect::open_following(hs_p, &req, &mut ott_base::checkpoint::NoCheckpoint)
     {
         Ok(Opened::Socket(t)) => {
-            let size = plx_net::stream::hs_content_length(hs_p);
+            let size = ott_net::stream::hs_content_length(hs_p);
             SHARED.file_size.store(size, Ordering::Release);
-            let st = plx_net::stream::hs_status(hs_p);
+            let st = ott_net::stream::hs_status(hs_p);
             SHARED.dg_http_status.store(st, Ordering::Relaxed);
             crate::player::log(&format!("ff: open status={st} clen={size}"));
             let (Ok(host), Ok(path)) = (CString::new(t.origin.host()), CString::new(t.path)) else {
@@ -4794,7 +4794,7 @@ fn open_plain_progressive(
             if unsafe { crate::aq::aq_is_aborted(aq_p) } {
                 return Err(MediaOpenFail::Aborted);
             }
-            let st = plx_net::stream::hs_status(hs_p);
+            let st = ott_net::stream::hs_status(hs_p);
             SHARED.dg_http_status.store(st, Ordering::Relaxed);
             crate::player::log(&format!("ff: http_open FAILED status={st} ({e:?})"));
             Err(MediaOpenFail::Failed)
@@ -4815,14 +4815,14 @@ fn hls_source_read(
         return Err(HlsExit::Aborted);
     }
     let read = match src {
-        Src::Socket { hs, .. } => plx_net::stream::http_read_until(
+        Src::Socket { hs, .. } => ott_net::stream::http_read_until(
             *hs,
             dst.as_mut_ptr(),
             dst.len() as c_int,
             deadline,
-            &mut plx_base::checkpoint::NoCheckpoint,
+            &mut ott_base::checkpoint::NoCheckpoint,
         ),
-        Src::Curl(cs) => cs.read_until(dst, deadline, &mut plx_base::checkpoint::NoCheckpoint),
+        Src::Curl(cs) => cs.read_until(dst, deadline, &mut ott_base::checkpoint::NoCheckpoint),
         Src::Local(_) => return Err(HlsExit::Failed("HLS source is not an HTTP resource")),
         Src::Idle => return Err(HlsExit::Failed("HLS source idle")),
     };
@@ -4835,7 +4835,7 @@ fn hls_source_read(
         }
         return Err(HlsExit::Aborted);
     }
-    if read == plx_net::stream::HTTP_READ_DEADLINE || read == crate::curlio::READ_DEADLINE {
+    if read == ott_net::stream::HTTP_READ_DEADLINE || read == crate::curlio::READ_DEADLINE {
         Err(HlsExit::PrimeExpired)
     } else if read < 0 {
         Err(HlsExit::Failed("HLS response body failed"))
@@ -4887,7 +4887,7 @@ fn hls_fetch_text(
             aq,
             net,
             Some(effective.at),
-            &mut plx_base::checkpoint::NoCheckpoint,
+            &mut ott_base::checkpoint::NoCheckpoint,
         ) {
             Ok(opened) => {
                 // A complete response head is transport progress and begins a fresh inactivity
@@ -4966,11 +4966,11 @@ fn hls_wait(
     aq: *mut AuQueue,
     duration: std::time::Duration,
     absolute_deadline: Option<std::time::Instant>,
-    checkpoint: &mut dyn plx_base::checkpoint::Checkpoint,
+    checkpoint: &mut dyn ott_base::checkpoint::Checkpoint,
 ) -> Result<(), HlsExit> {
     let nominal_end = std::time::Instant::now() + duration;
     let wait_until = absolute_deadline.map_or(nominal_end, |at| at.min(nominal_end));
-    let mut pacer = plx_base::checkpoint::Pacer::new(checkpoint);
+    let mut pacer = ott_base::checkpoint::Pacer::new(checkpoint);
     while std::time::Instant::now() < wait_until {
         if unsafe { crate::aq::aq_is_aborted(aq) } {
             return Err(HlsExit::Aborted);
@@ -6195,7 +6195,7 @@ struct HlsCursor {
 }
 
 fn hls_cursor_open(
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     path: &str,
     aq: *mut AuQueue,
     net: &mut HlsNet,
@@ -6309,7 +6309,7 @@ fn hls_cursor_next(
                 aq,
                 poll,
                 reserve_snapshot,
-                &mut plx_base::checkpoint::NoCheckpoint,
+                &mut ott_base::checkpoint::NoCheckpoint,
             ) {
                 Err(HlsExit::PrimeExpired) => {
                     if reserve.as_deref_mut().map_or(true, |reserve| {
@@ -7608,9 +7608,9 @@ unsafe fn hls_prefetch_same_encoder(
 }
 
 fn hls_demux(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     native_epoch: u32,
-    origin: &plx_plex::plex::Origin,
+    origin: &ott_plex::plex::Origin,
     path: &str,
     acodec: &str,
     abr: Option<(crate::route::HlsAbrControl, crate::route::WorkerTicket)>,
@@ -8554,7 +8554,7 @@ fn hls_demux(
             crate::player::log("abr: candidate spent its exploration reserve in the control plane");
             continue;
         }
-        let candidate_url = plx_plex::plex::StreamUrl::parse(&primed.url);
+        let candidate_url = ott_plex::plex::StreamUrl::parse(&primed.url);
         if candidate_url.origin != *origin {
             control.abandon(&primed.encoder_session);
             reject_hls_abr_after_transaction(
@@ -9540,7 +9540,7 @@ mod pcm_load_guard_tests {
             ("dts", false), // lossy: the app's only when the Load itself claimed the lossy decode
             ("mp3", false), ("vorbis", false), ("truehd", false), // likewise
         ] {
-            let app_decoded = plx_platform::devcaps::app_decoded_by_ffmpeg_name(name).is_some_and(|c| !c.lossy);
+            let app_decoded = ott_platform::devcaps::app_decoded_by_ffmpeg_name(name).is_some_and(|c| !c.lossy);
             assert_eq!(app_decoded, decodable, "{name}: the table the guard reads");
             assert_eq!(pcm_load_feeds_raw(true, true, app_decoded), !decodable, "{name}");
         }
@@ -9818,7 +9818,7 @@ fn settle_hls_demux(native_epoch: u32, outcome: std::thread::Result<Result<(), H
 
 /// The demux thread body (spawned by `engine::start_bufferfeed`).
 ///
-/// Takes an [`Origin`](plx_plex::plex::Origin) rather than a `(host, port)` pair because **the scheme
+/// Takes an [`Origin`](ott_plex::plex::Origin) rather than a `(host, port)` pair because **the scheme
 /// decides the transport**: `http` reads through the Engine's `stream.rs` socket, `https` through
 /// [`crate::curlio`]. An origin is parsed from a URL and never rebuilt from an address, which is
 /// what keeps the `plex.direct` hostname TLS validates against intact all the way down here
@@ -9827,9 +9827,9 @@ fn settle_hls_demux(native_epoch: u32, outcome: std::thread::Result<Result<(), H
 /// `native_epoch` is captured by the Engine before spawn and scopes failure details;
 /// callers without a native session pass zero, which cannot publish those details.
 pub fn demux(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     native_epoch: u32,
-    origin: plx_plex::plex::Origin,
+    origin: ott_plex::plex::Origin,
     path: String,
     acodec: String,
     abr: Option<(crate::route::HlsAbrControl, crate::route::WorkerTicket)>,
@@ -9852,21 +9852,21 @@ pub enum HlsTrackSelection {
 }
 
 pub fn demux_external(
-    off:&plx_base::task::OffFrame, native_epoch:u32, source:ExternalSource, duration_ns:Option<i64>, video_codec:String, acodec:String,
+    off:&ott_base::task::OffFrame, native_epoch:u32, source:ExternalSource, duration_ns:Option<i64>, video_codec:String, acodec:String,
     audio:Option<HlsTrackSelection>, aq:SendPtr<AuQueue>,aqa:SendPtr<AuQueue>,hs:SendPtr<HttpStream>,
     text_style: crate::player::text_style::TextStyle,
 ) {
     let (origin,path)=match &source {
         ExternalSource::Local(_) | ExternalSource::HeldLocal(_)=>(None,String::new()),
         ExternalSource::Http(url)|ExternalSource::OwnedHttp(url)|ExternalSource::Hls(url)=>{
-            let parsed=plx_plex::plex::StreamUrl::parse(url);(Some(parsed.origin),parsed.path)
+            let parsed=ott_plex::plex::StreamUrl::parse(url);(Some(parsed.origin),parsed.path)
         }
     };
     demux_inner(off,native_epoch,origin,path,Some(source),Some(video_codec),duration_ns,audio,acodec,None,None,aq,aqa,hs,text_style)
 }
 
 fn demux_inner(
-    off:&plx_base::task::OffFrame, native_epoch:u32, origin:Option<plx_plex::plex::Origin>,path:String,
+    off:&ott_base::task::OffFrame, native_epoch:u32, origin:Option<ott_plex::plex::Origin>,path:String,
     external:Option<ExternalSource>,external_video:Option<String>,external_duration:Option<i64>,audio:Option<HlsTrackSelection>,acodec:String,
     abr:Option<(crate::route::HlsAbrControl,crate::route::WorkerTicket)>,
     auto_original:Option<crate::route::AutoOriginalWatch>,
@@ -10041,7 +10041,7 @@ fn demux_inner(
                         .take()
                         .expect("TLS reserved its abort handle above");
                     let opened = if matches!(external, Some(ExternalSource::OwnedHttp(_))) {
-                        crate::curlio::CurlSource::open_owned_reserved_checked(&url, 0, reservation, None, &mut plx_base::checkpoint::NoCheckpoint)
+                        crate::curlio::CurlSource::open_owned_reserved_checked(&url, 0, reservation, None, &mut ott_base::checkpoint::NoCheckpoint)
                     } else {
                         crate::curlio::CurlSource::open_reserved(&url, 0, reservation)
                     };
@@ -10263,7 +10263,7 @@ fn demux_inner(
                     )).to_string_lossy();
                     // A lossy codec is the app's only when the Load declared PCM for it (the attempt
                     // decodes it in the app); otherwise it is native audio and the set's decoder takes it.
-                    plx_platform::devcaps::app_decoded_by_ffmpeg_name(&name)
+                    ott_platform::devcaps::app_decoded_by_ffmpeg_name(&name)
                         .filter(|c| !c.lossy || pcm_lossy())
                         .map(|_| name.into_owned())
                 } else {
@@ -10459,7 +10459,7 @@ fn demux_inner(
                 // A Dolby Vision Profile 7 with a cross-compatible base layer is converted to
                 // Profile 8.1 while it is fed (`packet_to_annexb` drops the enhancement layer and
                 // rewrites the RPUs), so the pipeline is handed the single-layer stream the Load
-                // payload declares (`plx_data::metadata::Dovi::converts_to_p81`). Armed whether or
+                // payload declares (`ott_data::metadata::Dovi::converts_to_p81`). Armed whether or
                 // not a node was sent: undeclared, what remains is the HDR10 base layer.
                 let dv_p7 = is_hevc && dovi_conf(vcp).is_some_and(|d| dovi_converts_to_p81(&d));
                 if dv_p7 {
@@ -10485,7 +10485,7 @@ fn demux_inner(
                 };
                 let av1_cfg = if is_av1 { parse_av1c(av1_ed) } else { Vec::new() };
                 let av1_framing = if is_av1 {
-                    Av1Framing::from_trigger(plx_base::devtrig::read("av1obu").as_deref())
+                    Av1Framing::from_trigger(ott_base::devtrig::read("av1obu").as_deref())
                 } else {
                     Av1Framing::DEFAULT
                 };
@@ -11086,13 +11086,13 @@ mod companion_namespace_tests {
 
     #[test]
     fn plaintext_hls_cannot_open_a_loopback_companion_control_resource() {
-        let _serial = plx_base::testlock::serial();
-        let mut hs = plx_net::stream::http_stream_boxed();
+        let _serial = ott_base::testlock::serial();
+        let mut hs = ott_net::stream::http_stream_boxed();
         let mut aq = crate::aq::aq_new(4096);
         let mut net = HlsNet { hs: &mut *hs, curl: None };
-        let origin = plx_plex::plex::Origin::http("127.0.0.1", 0);
+        let origin = ott_plex::plex::Origin::http("127.0.0.1", 0);
         let result = hls_open_plain(&origin, "/companion/fixture/v1/torrent/sources",
-            &mut *aq, &mut net, None, &mut plx_base::checkpoint::NoCheckpoint);
+            &mut *aq, &mut net, None, &mut ott_base::checkpoint::NoCheckpoint);
         assert!(matches!(result, Err(HlsExit::Failed("insecure credential transport refused"))));
     }
 }
@@ -11103,7 +11103,7 @@ mod audio_presence_tests {
 
     #[test]
     fn av_to_video_only_to_av_clears_the_previous_pcm_declaration() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore(bool, u64);
         impl Drop for Restore {
             fn drop(&mut self) {

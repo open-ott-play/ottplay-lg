@@ -27,7 +27,7 @@
 //! The FFmpeg tests need the host build of the bundled FFmpeg and the `ffmpeg` / `ffprobe` CLI, so
 //! they are `#[ignore]`d in the plain suite (they skip, loudly, when the CLI is absent):
 //! `cd rust-modules && PLX_FFMPEG_DIR=<dir holding libav*-plx.*.dylib> CARGO_INCREMENTAL=0
-//! cargo test --lib -p plx_media ff::eof_seek_tests -- --ignored`.
+//! cargo test --lib -p ott_media ff::eof_seek_tests -- --ignored`.
 
 use super::*;
 use std::io::{Read, Write};
@@ -109,7 +109,7 @@ impl StrictServer {
         let (log, accept_stop) = (served.clone(), stop.clone());
         std::thread::spawn(move || {
             while !accept_stop.load(Ordering::Acquire) {
-                match plx_base::testnet::accept(&listener) {
+                match ott_base::testnet::accept(&listener) {
                     Ok((s, _)) => {
                         let (file, log) = (file.clone(), log.clone());
                         std::thread::spawn(move || serve_one(s, &file, &log));
@@ -296,8 +296,8 @@ fn a_socket_seek_to_the_end_answers_the_size_without_a_request() {
     let body = pattern();
     let server = StrictServer::start(Virtual::flat(body.clone()));
     let mut aq = crate::aq::aq_new(1 << 20);
-    let mut hs = plx_net::stream::http_stream_boxed();
-    let origin = plx_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
+    let mut hs = ott_net::stream::http_stream_boxed();
+    let origin = ott_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
     let (src, size) =
         open_plain_progressive(&mut *hs, &origin, "/library/parts/1/file.mp4", &mut *aq)
             .unwrap_or_else(|e| panic!("fixture: the plain open failed: {e:?}"));
@@ -309,7 +309,7 @@ fn a_socket_seek_to_the_end_answers_the_size_without_a_request() {
     let mut st = avio_over(src, size, &mut *aq);
     seek_to_the_end_is_a_position(&server, &mut st, &body);
     drop(st);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -319,8 +319,8 @@ fn a_socket_seek_to_the_end_answers_the_size_without_a_request() {
 #[test]
 fn a_curl_seek_to_the_end_answers_the_size_without_a_request() {
     // The curlio suite's own gate: serialised, and a skip where libcurl's multi table is absent.
-    let _g = plx_base::testlock::serial();
-    if !(plx_net::net::global_init() && crate::curlio::available()) {
+    let _g = ott_base::testlock::serial();
+    if !(ott_net::net::global_init() && crate::curlio::available()) {
         eprintln!("SKIP: libcurl multi is not available on this host");
         return;
     }
@@ -431,8 +431,8 @@ fn a_socket_seek_inside_the_file_still_reopens_with_a_range() {
     let body = pattern();
     let server = StrictServer::start(Virtual::flat(body.clone()));
     let mut aq = crate::aq::aq_new(1 << 20);
-    let mut hs = plx_net::stream::http_stream_boxed();
-    let origin = plx_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
+    let mut hs = ott_net::stream::http_stream_boxed();
+    let origin = ott_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
     let (src, size) =
         open_plain_progressive(&mut *hs, &origin, "/library/parts/1/file.mp4", &mut *aq)
             .unwrap_or_else(|e| panic!("fixture: the plain open failed: {e:?}"));
@@ -444,15 +444,15 @@ fn a_socket_seek_inside_the_file_still_reopens_with_a_range() {
     let mut st = avio_over(src, size, &mut *aq);
     a_seek_inside_the_file_still_reopens_with_a_range(&server, &mut st, &body);
     drop(st);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
 /// The same on the https arm's source.
 #[test]
 fn a_curl_seek_inside_the_file_still_reopens_with_a_range() {
-    let _g = plx_base::testlock::serial();
-    if !(plx_net::net::global_init() && crate::curlio::available()) {
+    let _g = ott_base::testlock::serial();
+    if !(ott_net::net::global_init() && crate::curlio::available()) {
         eprintln!("SKIP: libcurl multi is not available on this host");
         return;
     }
@@ -481,8 +481,8 @@ fn an_unsized_source_still_asks_the_transport() {
     let body = pattern();
     let server = StrictServer::start(Virtual::flat(body.clone()));
     let mut aq = crate::aq::aq_new(1 << 20);
-    let mut hs = plx_net::stream::http_stream_boxed();
-    let origin = plx_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
+    let mut hs = ott_net::stream::http_stream_boxed();
+    let origin = ott_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
     let (src, _) = open_plain_progressive(&mut *hs, &origin, "/library/parts/1/file.mp4", &mut *aq)
         .unwrap_or_else(|e| panic!("fixture: the plain open failed: {e:?}"));
     let mut st = avio_over(src, -1, &mut *aq);
@@ -494,7 +494,7 @@ fn an_unsized_source_still_asks_the_transport() {
     );
     assert_eq!(server.refused(), vec![Some(64)], "{:?}", server.served());
     drop(st);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -673,15 +673,15 @@ fn demux_video_aus(file: Virtual, want: usize) -> (usize, Vec<(Option<u64>, u16)
     let (video_cap, audio_cap) = crate::player::engine::aq_caps();
     let mut video = crate::aq::aq_new(video_cap as c_long);
     let mut audio = crate::aq::aq_new(audio_cap as c_long);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let (vp, ap, hp) = (
         SendPtr(&mut *video as *mut AuQueue),
         SendPtr(&mut *audio as *mut AuQueue),
         SendPtr(&mut *hs as *mut HttpStream),
     );
-    let origin = plx_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
+    let origin = ott_plex::plex::Origin::http("127.0.0.1", i32::from(server.port));
     let thread = std::thread::spawn(move || {
-        let off = plx_base::task::OffFrame::for_test();
+        let off = ott_base::task::OffFrame::for_test();
         demux(
             &off,
             0,
@@ -717,7 +717,7 @@ fn demux_video_aus(file: Virtual, want: usize) -> (usize, Vec<(Option<u64>, u16)
     }
     crate::aq::aq_abort(&mut *video);
     crate::aq::aq_abort(&mut *audio);
-    plx_net::stream::http_shutdown(&mut *hs);
+    ott_net::stream::http_shutdown(&mut *hs);
     let stop_by = Instant::now() + Duration::from_secs(10);
     while !thread.is_finished() && Instant::now() < stop_by {
         std::thread::sleep(Duration::from_millis(10));
@@ -728,7 +728,7 @@ fn demux_video_aus(file: Virtual, want: usize) -> (usize, Vec<(Option<u64>, u16)
     );
     let _ = thread.join();
     let served = server.served();
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video);
     crate::aq::aq_destroy(&mut *audio);
     (aus, served)
@@ -763,7 +763,7 @@ fn moov_at_end_with_chapters_plays(tag: &str, moov_at: u64) {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn a_23_gb_moov_at_end_mp4_with_chapters_opens_and_plays() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     moov_at_end_with_chapters_plays("23gb", REPORTED_MOOV_AT);
 }
 
@@ -772,6 +772,6 @@ fn a_23_gb_moov_at_end_mp4_with_chapters_opens_and_plays() {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn a_2_gb_moov_at_end_mp4_with_chapters_opens_and_plays() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     moov_at_end_with_chapters_plays("2gb", SMALLER_MOOV_AT);
 }

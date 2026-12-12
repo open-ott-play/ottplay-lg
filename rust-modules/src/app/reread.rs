@@ -25,9 +25,9 @@
 //! retries on the next one.
 
 use super::*;
-use plx_machine::machine::{Delivery, EntryId, Fx, MachineId};
-use plx_screens::registry::{AppMsg, ContentArg, DetailRefreshPhase};
-use plx_ui::screen::ScreenEvent;
+use ott_machine::machine::{Delivery, EntryId, Fx, MachineId};
+use ott_screens::registry::{AppMsg, ContentArg, DetailRefreshPhase};
+use ott_ui::screen::ScreenEvent;
 
 /// Frames a page stays covered before it is re-read. About two seconds of loop iterations.
 pub(crate) const COVER_FRAMES: u32 = 120;
@@ -149,7 +149,7 @@ pub(crate) fn action(arg: &AppArg, covered: bool) -> Action {
 /// Once per loop iteration: decide what is owed and spend it.
 pub(super) fn run(
     reread: &mut Reread,
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
     bridge: &mut bridge::Bridge,
 ) {
     let stack: Vec<EntryId> = pages.nav.tabs.stack.entries.iter().map(|e| e.id).collect();
@@ -161,7 +161,7 @@ pub(super) fn run(
         let instance = entry.inst.as_ref().map(|i| i.id);
         match action(&arg, covered) {
             Action::HomeQuiet => for sid in bridge.hub_source_ids() {
-                let _ = bridge.hubs_run(plx_data::stores::hubs::HubsCmd::RefetchSourceQuiet { sid });
+                let _ = bridge.hubs_run(ott_data::stores::hubs::HubsCmd::RefetchSourceQuiet { sid });
             },
             Action::ReadBack => {
                 let keys = bridge.held_keys(&arg);
@@ -192,7 +192,7 @@ pub(super) fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_plex::plex::ServerId;
+    use ott_plex::plex::ServerId;
 
     fn detail(rk: &str) -> AppArg {
         AppArg::Content(ContentArg::Detail { sid: ServerId::UNSET, rk: rk.into() })
@@ -289,19 +289,19 @@ mod tests {
         assert_eq!(action(&AppArg::Player, true), Action::Nothing);
     }
 
-    fn mounted() -> (plx_ui::dispatch::Dispatcher<bridge::AppHost>, bridge::Bridge, u32) {
-        (plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new(), bridge::Bridge::for_test(|| 0), 0)
+    fn mounted() -> (ott_ui::dispatch::Dispatcher<bridge::AppHost>, bridge::Bridge, u32) {
+        (ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new(), bridge::Bridge::for_test(|| 0), 0)
     }
 
-    fn frame(pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, n: &mut u32) {
-        let (_, report) = bridge::frame(pages, rig, plx_machine::machine::Tick { ms: *n * 16, dt_us: 16_000 }, Vec::new());
+    fn frame(pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, n: &mut u32) {
+        let (_, report) = bridge::frame(pages, rig, ott_machine::machine::Tick { ms: *n * 16, dt_us: 16_000 }, Vec::new());
         *n += 1;
         pages.prune(&report.unmounted);
     }
 
-    fn search_results(rks: &[&str]) -> Vec<plx_data::search::Shelf> {
-        vec![plx_data::search::Shelf { epoch: 0, window: Default::default(), kind: plx_data::search::Kind::Movie,
-            items: rks.iter().map(|rk| plx_data::search::Item::Media(plx_data::pms::PmsMovie {
+    fn search_results(rks: &[&str]) -> Vec<ott_data::search::Shelf> {
+        vec![ott_data::search::Shelf { epoch: 0, window: Default::default(), kind: ott_data::search::Kind::Movie,
+            items: rks.iter().map(|rk| ott_data::search::Item::Media(ott_data::pms::PmsMovie {
                 sid: ServerId::UNSET, rk: (*rk).into(), ..Default::default() })).collect() }]
     }
 
@@ -309,7 +309,7 @@ mod tests {
     /// only while the network is free and no recording is armed.
     #[test]
     fn covered_page_read_back_is_spent_only_when_allowed() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut pages, mut rig, mut n) = mounted();
         let mut r = Reread::default();
         bridge::show_page(&mut pages, AppArg::Search);
@@ -339,7 +339,7 @@ mod tests {
     /// merely being visible, or uncovered, reads nothing.
     #[test]
     fn visible_detail_is_read_back_on_resume_only() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut pages, mut rig, mut n) = mounted();
         let mut r = Reread::default();
         bridge::show_page(&mut pages, AppArg::Search);
@@ -360,11 +360,11 @@ mod tests {
     /// reports no gap, whatever pages are on the stack.
     #[test]
     fn notify_pump_without_an_owned_server_owes_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (_pages, mut rig, _n) = mounted();
         let held = [ContentArg::Detail { sid: ServerId::UNSET, rk: "d".into() }];
         for _ in 0..5 {
-            let (resynced, endpoints) = rig.notify_pump(&held, plx_data::stores::notify_map::Shown::ALL);
+            let (resynced, endpoints) = rig.notify_pump(&held, ott_data::stores::notify_map::Shown::ALL);
             assert!(!resynced, "no owned server, no feed, no gap");
             assert!(endpoints.is_empty());
         }
@@ -374,7 +374,7 @@ mod tests {
     /// A Detail page under the top is told `Deferred`; the top page is untouched.
     #[test]
     fn covered_detail_gets_deferred_reconcile() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let (mut pages, mut rig, mut n) = mounted();
         let mut r = Reread::default();
         bridge::show_page(&mut pages, detail("a"));
@@ -383,9 +383,9 @@ mod tests {
         bridge::nav_push(&mut pages, detail("b"));
         frame(&mut pages, &mut rig, &mut n);
         let top = pages.nav.top_page().expect("B mounted").id;
-        let phase = |pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>, id| pages.nav.entry(id)
+        let phase = |pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>, id| pages.nav.entry(id)
             .and_then(|e| e.inst.as_ref()).and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::detail::DetailScreen>())
+            .and_then(|s| s.downcast_ref::<ott_screens::detail::DetailScreen>())
             .expect("Detail").refresh_for_test();
         for _ in 0..COVER_FRAMES - 1 { run(&mut r, &mut pages, &mut rig); }
         frame(&mut pages, &mut rig, &mut n);

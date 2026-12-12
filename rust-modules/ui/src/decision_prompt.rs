@@ -2,7 +2,7 @@
 //! The host consumes a boolean answer; no application command or persistence lives here.
 use std::ffi::CStr;
 use crate::decision_alert::{Choice, DecisionAlert, Tone};
-use plx_machine::machine::{Cx, Edge, EntryId, FocusKey, GroupId, Handled, Host, InputEvent, InputKind, Key};
+use ott_machine::machine::{Cx, Edge, EntryId, FocusKey, GroupId, Handled, Host, InputEvent, InputKind, Key};
 use crate::screen::{Activate, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, GroupKind, GroupSpec, Hover, Placed, ScreenEvent, Seat, Step, Stop};
 use crate::{Painter, Rect};
 
@@ -80,14 +80,14 @@ impl DecisionPrompt {
         FocusKey { entry, elem }
     }
 
-    fn rect(&self, elem: u32, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn rect(&self, elem: u32, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let (cancel, affirm) = self.alert.frames(measure);
         if elem == self.affirm { affirm } else { cancel }
     }
 
     /// `Focusable::groups`: while open, the answers are the ONLY group — push it and return
     /// `true` so the host adds none of its own.
-    pub fn groups(&self, out: &mut Vec<GroupSpec>, measure: &dyn plx_machine::machine::Measure) -> bool {
+    pub fn groups(&self, out: &mut Vec<GroupSpec>, measure: &dyn ott_machine::machine::Measure) -> bool {
         if !self.is_open() {
             return false;
         }
@@ -123,7 +123,7 @@ impl DecisionPrompt {
     }
 
     /// `Focusable::place` while open.
-    pub fn place(&self, key: u32, measure: &dyn plx_machine::machine::Measure) -> Option<Option<Placed>> {
+    pub fn place(&self, key: u32, measure: &dyn ott_machine::machine::Measure) -> Option<Option<Placed>> {
         if !self.is_open() {
             return None;
         }

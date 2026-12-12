@@ -11,12 +11,12 @@
 //! wears the Add face, because the PUT is idempotent.
 use std::convert::Infallible;
 
-use plx_data::catalog::Membership;
-use plx_data::watchlist::model::Kind;
-use plx_ui::form::FormSection;
-use plx_ui::form::RowKind;
-use plx_ui::icons::Icon;
-use plx_ui::table::Row;
+use ott_data::catalog::Membership;
+use ott_data::watchlist::model::Kind;
+use ott_ui::form::FormSection;
+use ott_ui::form::RowKind;
+use ott_ui::icons::Icon;
+use ott_ui::table::Row;
 
 use super::{Action, ItemRow};
 
@@ -36,30 +36,30 @@ pub struct Face {
 
 /// `plex://movie|show/<24 hex>`, the key the Remove write and the page's removal landing use.
 pub fn guid_of(kind: Kind, hex: &[u8; 12]) -> String {
-    plx_data::watchlist::guid_of(kind, hex)
+    ott_data::watchlist::guid_of(kind, hex)
 }
 
 /// The catalog id at the tail of a `plex://movie|show/<24 hex>` guid.
 pub fn hex_of(guid: &str) -> Option<[u8; 12]> {
-    plx_data::watchlist::decode_hex(guid.rsplit('/').next()?)
+    ott_data::watchlist::decode_hex(guid.rsplit('/').next()?)
 }
 
 type Built = (ItemRow, Action, Row);
 
 fn add_row(hex: [u8; 12], show_label: bool) -> Built {
     let label = if show_label {
-        plx_platform::i18n::msg::watchlist_action_add_show()
+        ott_platform::i18n::msg::watchlist_action_add_show()
     } else {
-        plx_platform::i18n::msg::watchlist_action_add()
+        ott_platform::i18n::msg::watchlist_action_add()
     };
     (ItemRow::WatchlistAdd, Action::WatchlistAdd { hex }, Row::new(label).licon(Icon::Bookmark))
 }
 
 fn remove_row(guid: String, show_label: bool) -> Built {
     let label = if show_label {
-        plx_platform::i18n::msg::watchlist_action_remove_show()
+        ott_platform::i18n::msg::watchlist_action_remove_show()
     } else {
-        plx_platform::i18n::msg::watchlist_action_remove()
+        ott_platform::i18n::msg::watchlist_action_remove()
     };
     (ItemRow::WatchlistRemove, Action::WatchlistRemove(guid), Row::new(label).licon(Icon::Close).destructive(true))
 }

@@ -1,7 +1,7 @@
 //! Fullscreen channel changes reopen the real catalogue at their accepted row.
 //! Resolver observations and native resources are inert; input and panel mount are real.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 pub(super) fn forty_channels(mode: UiMode) -> App {
     let mut app = live_m3u_remote_app(mode, false);
@@ -30,7 +30,7 @@ pub(super) fn forty_channels(mode: UiMode) -> App {
     app
 }
 
-pub(super) fn open_fullscreen_catalog(app: &mut App) -> plx_machine::machine::InstanceId {
+pub(super) fn open_fullscreen_catalog(app: &mut App) -> ott_machine::machine::InstanceId {
     bridge::player_mut(&mut app.pages).unwrap().hud.hide(false);
     native_edge(app, consts::SDLK_RETURN, 40, Edge::Down);
     native_edge(app, consts::SDLK_RETURN, 40, Edge::Up);
@@ -41,7 +41,7 @@ pub(super) fn open_fullscreen_catalog(app: &mut App) -> plx_machine::machine::In
 
 #[test]
 fn browsed_category_focus_preview_and_kiosk_designation_do_not_borrow_the_playing_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = forty_channels(UiMode::Classic);
     {
@@ -135,13 +135,13 @@ pub(super) fn admit_latest_channel(app: &mut App, wanted: &str) {
     info.duration_ns = 0;
     // A resolved .m3u8 is an HLS source. Passing it as ordinary HTTP is
     // correctly rejected by native route admission before resource preparation.
-    let source = ReadySource::External(plx_media::ff::ExternalSource::Hls(
+    let source = ReadySource::External(ott_media::ff::ExternalSource::Hls(
         format!("https://media.invalid/{wanted}.m3u8")), info, None);
     app.ott.as_ref().unwrap().tx.send(Job::Play(queued.generation, queued.profile,
         Ok((queued.entry.unwrap(), source))))
         .unwrap_or_else(|_| panic!("fixture play receiver disappeared"));
     let mut resources = CatalogAcceptedResources::default();
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(app, clock, |runtime, app, profile, entry, source| {
         runtime.start_resolved_with_kiosk_using(app, profile, entry, source,
             |runtime, app, profile, entry, source|
@@ -174,7 +174,7 @@ fn step_to_thirty_three(app: &mut App, code: u32, presses: usize) {
 
 #[test]
 fn fullscreen_channel_steps_reopen_a_fresh_catalogue_at_thirty_three() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (code, presses) in [(480, 32), (481, 8)] {
@@ -211,7 +211,7 @@ fn fullscreen_channel_steps_reopen_a_fresh_catalogue_at_thirty_three() {
 
 #[test]
 fn browsing_after_channel_change_survives_publication_without_following_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = forty_channels(mode);

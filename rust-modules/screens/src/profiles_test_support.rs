@@ -1,17 +1,17 @@
 //! Shared fixtures and helpers for the `screens::profiles` test modules split out below.
 
 use super::*;
-pub use plx_ui::fixture::FixtureMeasure;
-pub use plx_machine::machine::{
+pub use ott_ui::fixture::FixtureMeasure;
+pub use ott_machine::machine::{
     Edge, FocusKey, FocusRead, InputEvent, InputKind, InputOwner, InstanceId, MachineId,
     PressRead, Source, Stamped, Tick,
 };
-pub use plx_machine::present::Present;
+pub use ott_machine::present::Present;
 pub use std::sync::LazyLock;
 
 pub struct SessionHost;
 
-impl plx_machine::machine::Host for SessionHost {
+impl ott_machine::machine::Host for SessionHost {
     type Arg = super::super::family::SettingsPage;
     type Fx = AppFx;
     type Msg = AppMsg;
@@ -97,7 +97,7 @@ pub fn bare(pad: Pad) -> ProfilesScreen {
         row: AvatarRow::new(),
         footer_pop: CtlPop::new(),
         spin_ms: 0.0,
-        spin_phase: plx_machine::motion::Phase::default(),
+        spin_phase: ott_machine::motion::Phase::default(),
         ground: RouteGround::new(),
         pad,
         users: Arc::from(Vec::<auth::UserTile>::new()),
@@ -182,12 +182,12 @@ pub fn click(hit: Option<u32>) -> ScreenEvent<SessionHost> {
 
 pub fn commit_avatar(s: &mut ProfilesScreen, index: u32, read: &auth::owner::SessionSnapshot) -> Vec<Stamped<SessionHost>> {
     let entry = s.entry;
-    step_ev_with(s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)),
+    step_ev_with(s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)),
         Some(FocusKey { entry, elem: index }), read, InstanceId(17)).1
 }
 
 pub fn accept_selection(s: &mut ProfilesScreen, correlation: u32, epoch: u64, read: &auth::owner::SessionSnapshot) {
-    step_ev_with(s, &ScreenEvent::Async(plx_machine::machine::RequestId(correlation),
+    step_ev_with(s, &ScreenEvent::Async(ott_machine::machine::RequestId(correlation),
         AppMsg::SelectionReply { correlation, accepted: true, flow_epoch: epoch }),
         None, read, InstanceId(17));
 }
