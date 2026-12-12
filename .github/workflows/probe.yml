@@ -4,10 +4,12 @@ on:
     paths: ['.github/workflows/probe.yml']
 permissions:
   contents: read
+  pull-requests: write
 jobs:
   entry:
     permissions:
       contents: read
+      pull-requests: write
     uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@82452723b58b5339f37a2b8be745ff4c7a3dff27
     with:
       task: verify
