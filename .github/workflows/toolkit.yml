@@ -1,8 +1,12 @@
 # The toolkit entry point: verify the revision we will execute, then run its checks.
 #
-# The pin in both `uses:` lines below is the only reference this repository holds to the
-# toolkit. A toolkit release moves the `channel/prototype` tag; this file does not change.
-# `.release-policy.json` carries the allow-list that decides which revision is acceptable.
+# The pins below are the only references this repository holds to the toolkit. A toolkit
+# release moves the `channel/prototype` tag; this file does not change. `.release-policy.json`
+# carries the allow-list that decides which revision is acceptable.
+#
+# `policy-fallback: head` is bootstrap only: the policy is not on the default branch yet, so
+# the verifier reads the pull request's copy and records that in the run summary. Remove it
+# once the policy is merged.
 name: Toolkit entry
 
 on:
@@ -27,10 +31,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Resolve and verify the toolkit revision
-        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@44701d4ae499736cd1a0626a8710763ea7e4a3c3
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@5944f49f184fcef506c0be039cfd2d02d7292c2d
         with:
           mode: verify
           channel: prototype
+          policy-fallback: head
 
   contracts:
     name: Toolkit workflow checks
@@ -41,8 +46,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Run the toolkit's workflow checks
-        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@44701d4ae499736cd1a0626a8710763ea7e4a3c3
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@5944f49f184fcef506c0be039cfd2d02d7292c2d
         with:
           mode: contracts
           contracts-mode: all
           channel: prototype
+          policy-fallback: head
+
+  entry:
+    name: Toolkit entry workflow
+    permissions:
+      contents: read
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@5944f49f184fcef506c0be039cfd2d02d7292c2d
+    with:
+      task: contracts
+      channel: prototype
+      policy-fallback: head
