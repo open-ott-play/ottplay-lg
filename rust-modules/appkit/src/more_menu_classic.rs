@@ -38,8 +38,14 @@ impl MoreMenuState {
 
     pub(super) fn paint_classic(&self, p: Painter, measure: &dyn Measure) {
         self.panel_rect_for_mode(UiMode::Classic, measure);
-        let layout = Layout::new(Rect::FULL, measure, false);
-        plx_ui::classic::ground(p, Rect::FULL);
+        // The menu keeps the video in the top-left preview slot, as the Classic
+        // channel list does, so the ground is painted AROUND that aperture rather
+        // than over the whole frame. A page with no preview keeps the plain ground.
+        let layout = Layout::new(Rect::FULL, measure, true);
+        let aperture = if layout.preview.w > 0.0 && layout.preview.h > 0.0 { layout.preview } else { Rect::FULL };
+        if aperture == Rect::FULL { plx_ui::classic::ground(p, Rect::FULL); }
+        else { plx_ui::classic::ground_around(p, Rect::FULL, aperture,
+            plx_ui::palette::color(plx_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND)); }
         plx_ui::classic::caption(p, layout, self.form.table.title().unwrap_or_else(|| msg::classic_player_menu()), measure);
         self.form.table.draw(p, layout.list, measure);
         {
