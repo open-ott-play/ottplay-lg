@@ -19,7 +19,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(fromJSON('["4alvit","californiantiramisu","renovate[bot]"]'), github.event.pull_request.user.login) &&
       !github.event.pull_request.draft
-    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@b3dc07945a3960ad92d174b88971ad66b9004577
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@5944f49f184fcef506c0be039cfd2d02d7292c2d
     with:
       task: approve
       channel: prototype
