@@ -1438,7 +1438,7 @@ impl Adapter {
 }
 
 fn row(id: String, title: String, detail: String, action: OttAction) -> OttRow {
-    OttRow { current_programme: None, content_title: None, guide: None,
+    OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None,
         id,
         title,

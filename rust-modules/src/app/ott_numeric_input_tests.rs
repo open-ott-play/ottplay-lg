@@ -5,7 +5,7 @@ use ott_machine::machine::{InputEvent, InputKind, Key, Source as InputSource, Te
 
 fn torrent_number_row(id: &str, action: OttAction, title: &str) -> OttRow {
     OttRow {
-        current_programme: None, content_title: Some(title.into()), guide: None,
+        current_programme: None, next_programme: None, content_title: Some(title.into()), guide: None,
         guide_available: false, records_available: false, media: None,
         id: id.into(), title: title.into(), detail: String::new(), description: String::new(),
         poster: None, action, enabled: true, favorite: false,

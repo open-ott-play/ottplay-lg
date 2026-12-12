@@ -2,7 +2,7 @@ use super::*;
 
 fn row(id: &str, title: &str, action: &str, enabled: bool) -> OttRow {
     OttRow {
-        current_programme: None, content_title: None,
+        current_programme: None, next_programme: None, content_title: None,
         guide: None,
         guide_available: false, records_available: false,
         media: None,

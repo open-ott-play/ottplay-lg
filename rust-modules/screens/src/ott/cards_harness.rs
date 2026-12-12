@@ -19,7 +19,7 @@ const ENTRY: EntryId = EntryId(9);
 struct Harness { screen: OttScreen, focus: Option<FocusKey<u32>>, press: f32, ms: u32 }
 pub(crate) fn mount(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new(n)) }
 fn item(id: String) -> OttRow {
-    OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: Some(OttMedia { kind: OttMediaKind::Movie, duration_ms: None, progress: None, synopsis: None }),
+    OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: Some(OttMedia { kind: OttMediaKind::Movie, duration_ms: None, progress: None, synopsis: None }),
         title: id.clone(), action: OttAction::Play(id.clone()), id,
         detail: String::new(), description: String::new(), poster: None, enabled: true, favorite: false }
 }

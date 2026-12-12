@@ -3,7 +3,7 @@ use ott_data::ott::SynopsisSpan;
 
 fn row(full: &str, start: usize) -> OttRow {
     OttRow {
-        current_programme: None,
+        current_programme: None, next_programme: None,
         content_title: Some("Displayed title".into()),
         guide: None,
         guide_available: false,

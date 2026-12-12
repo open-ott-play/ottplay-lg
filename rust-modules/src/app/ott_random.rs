@@ -77,7 +77,7 @@ pub(super) fn resolve(runtime: &Runtime, action: OttAction) -> Result<OttAction,
 mod tests {
     use super::*;
     fn row(id: &str, enabled: bool) -> OttRow {
-        OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
+        OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
             poster: None, media: None, enabled, favorite: false, action: OttAction::Play(id.into()) }
     }
     #[test]

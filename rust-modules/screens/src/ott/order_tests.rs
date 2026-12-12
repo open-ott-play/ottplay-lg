@@ -7,7 +7,7 @@ fn actions_door_uses_existing_form_and_never_adds_direct_shuffle_or_repeat_contr
         Arc::new(OttView {
             order_context: context,
             page_id: "channels".into(),
-            rows: vec![OttRow { current_programme: None, content_title: None, guide: None,
+            rows: vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
                 guide_available: false, records_available: false,
                 id: "movie".into(),
                 title: "Movie".into(),
@@ -45,7 +45,7 @@ fn actions_door_uses_existing_form_and_never_adds_direct_shuffle_or_repeat_contr
 #[test]
 fn actions_page_delivers_typed_operations_and_keeps_back_available() {
     let mut screen = OttScreen::new(EntryId(122), InstanceId(122));
-    let row = |id: &str, action, enabled| OttRow { current_programme: None, content_title: None, guide: None,
+    let row = |id: &str, action, enabled| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false,
         id: id.into(),
         title: id.into(),
@@ -112,7 +112,7 @@ fn order_context_is_part_of_the_canonical_screen_state() {
 
 fn contextual_actions_view() -> OttView {
     let row = |id: &str, action| OttRow {
-        current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
+        current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
         id: id.into(), title: "Same visible title".into(), detail: String::new(),
         description: String::new(), poster: None, media: None, enabled: true,
         favorite: false, action,

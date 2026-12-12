@@ -5,7 +5,7 @@ use organization_runtime::{Mode, View};
 use ott_platform::i18n::msg;
 
 fn row(id: String, title: String, action: OttAction, enabled: bool) -> OttRow {
-    OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
+    OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
         id, title, action, enabled, media: None, detail: String::new(),
         description: String::new(), poster: None, favorite: false,
     }

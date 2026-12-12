@@ -441,7 +441,7 @@ fn compact_programme_labels_do_not_require_the_selected_rows_full_guide() {
     row.media = Some(OttMedia { kind: OttMediaKind::Video, duration_ms: None, progress: None, synopsis: None });
     let selected_guide = row.guide.take();
     row.current_programme = Some(CurrentProgramme {
-        title: "Other programme".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
+        title: "Other programme".into(), description: String::new(), start_s: 1_700_000_000, end_s: 1_700_000_060,
     });
     let on = ott_appkit::classic_settings::Preferences::default();
     assert_eq!(classic::list_label(&row, on, None), "Station  Other programme");
@@ -478,7 +478,7 @@ fn compact_current_programme_reaches_the_sidebar_without_a_fabricated_next_or_sy
     row.guide = None;
     row.description.clear();
     row.current_programme = Some(CurrentProgramme {
-        title: "COMPACT_CURRENT".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
+        title: "COMPACT_CURRENT".into(), description: String::new(), start_s: 1_700_000_000, end_s: 1_700_000_060,
     });
     let before = row.clone();
     let preferences = ott_appkit::classic_settings::Preferences::default();
@@ -501,7 +501,7 @@ fn compact_sidebar_obeys_full_guide_authority_and_exclusive_expiry() {
     let _serial = ott_base::testlock::serial();
     let mut row = fixture("NEXT_SYNOPSIS").snapshot.rows[0].clone();
     row.current_programme = Some(CurrentProgramme {
-        title: "COMPACT_OLD".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
+        title: "COMPACT_OLD".into(), description: String::new(), start_s: 1_700_000_000, end_s: 1_700_000_060,
     });
     for full in [true, false] {
         if !full { row.guide = Some(OttNowNext { now_s: 1_700_000_010, current: None, next: None }); }
@@ -558,7 +558,7 @@ fn classic_file_metadata_never_inherits_compact_television_programmes() {
     let _serial = ott_base::testlock::serial();
     let mut row = file_choices().snapshot.rows[0].clone();
     row.description = "SELECTED_FILE_SYNOPSIS".into();
-    row.current_programme = Some(CurrentProgramme { title: "FOREIGN_PROGRAMME".into(), start_s: 10, end_s: 20 });
+    row.current_programme = Some(CurrentProgramme { title: "FOREIGN_PROGRAMME".into(), description: String::new(), start_s: 10, end_s: 20 });
     row.guide_available = false;
     for kind in [OttMediaKind::Video, OttMediaKind::Movie, OttMediaKind::Episode, OttMediaKind::LocalVideo] {
         row.media = Some(OttMedia { kind, duration_ms: Some(12_000), progress: None, synopsis: None });
@@ -628,7 +628,7 @@ fn compact_progress_uses_only_valid_live_intervals() {
     let _serial = ott_base::testlock::serial();
     let mut row = fixture("SYNOPSIS_B").snapshot.rows[0].clone();
     row.current_programme = Some(CurrentProgramme {
-        title: "Other programme".into(), start_s: 1_700_001_000, end_s: 1_700_001_060,
+        title: "Other programme".into(), description: String::new(), start_s: 1_700_001_000, end_s: 1_700_001_060,
     });
     assert_eq!(classic::list_progress_interval(&row, Some(1_700_000_010)), Some((1_700_000_000, 1_700_000_060)));
     row.guide = None;
@@ -669,6 +669,7 @@ fn authoritative_empty_full_guide_does_not_resurrect_compact_title_or_progress()
     row.content_title = Some("Station".into());
     row.current_programme = Some(CurrentProgramme {
         title: "Older compact programme".into(), start_s: 1_700_000_000, end_s: 1_700_000_060,
+        description: String::new(),
     });
     row.guide.as_mut().unwrap().current = None;
     row.guide.as_mut().unwrap().next = None;

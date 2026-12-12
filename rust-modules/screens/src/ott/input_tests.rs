@@ -353,7 +353,7 @@ fn boot(favorite: bool) -> (Dispatcher<TestHost>, TestRig) {
         page_id: if favorite { "favorites" } else { "channels" }.into(),
         revision: 1, title: "Fixture videos".into(), description: String::new(),
         status: String::new(), selected_row: Some("video-one".into()),
-        rows: vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "video-one".into(), title: "Video one".into(),
+        rows: vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "video-one".into(), title: "Video one".into(),
             detail: String::new(), description: "A complete description.".into(),
             poster: None, action: OttAction::Play("video-one".into()), enabled: true, favorite }],
     });
@@ -390,7 +390,7 @@ fn assert_focus(d: &Dispatcher<TestHost>, id: &str) {
 }
 
 fn navigation_row(id: &str, action: OttAction) -> OttRow {
-    OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
+    OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: id.into(), title: id.into(), detail: String::new(), description: String::new(),
         poster: None, action, enabled: true, favorite: false }
 }
 
@@ -785,7 +785,7 @@ fn dispatcher_navigation_and_editor_keep_immediate_ok() {
 fn dispatcher_description_follows_selected_row_and_async_metadata() {
     let _guard = ott_base::testlock::serial();
     let rows = [("empty-first", ""), ("described", "Complete description."), ("empty-last", "")]
-        .into_iter().map(|(id, description)| OttRow { current_programme: None, content_title: None, guide: None,
+        .into_iter().map(|(id, description)| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
             guide_available: false, records_available: false, media: None,
             id: id.into(), title: id.into(), detail: String::new(), description: description.into(),
             poster: None, action: OttAction::Play(id.into()), enabled: true, favorite: false,
@@ -852,7 +852,7 @@ fn dispatcher_editor_cancel_returns_to_add_profile_and_can_reopen_it() {
     let snapshot = Arc::new(OttView { shelf_context: None, shelves: Vec::new(), status_working: false, startup_pending: false, startup_target: None, pending_display: None, osd_opacity: Default::default(), pending_play_ordinal: None, pending_play: None, pending_step: None, pending_step_sdl: false, classic_preferences: Default::default(), volume_available: false, category_label: None, order_context: None, preview_context: Some("source-fixture".into()), random_context: None, catalog_progress: None, search: None,
         page_id: "profiles:m3u".into(), revision: 1, title: "Profiles".into(),
         description: String::new(), status: String::new(), selected_row: Some("profile.add".into()),
-        rows: vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "profile.add".into(), title: "Add profile".into(),
+        rows: vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "profile.add".into(), title: "Add profile".into(),
             detail: String::new(), description: String::new(), poster: None,
             action: OttAction::EditSetting("profile.add".into()), enabled: true, favorite: false }],
     });
@@ -926,7 +926,7 @@ fn dispatcher_editor_pending_cancel_and_stale_ack_keep_the_new_session() {
 #[test]
 fn dispatcher_search_uses_addressed_editor_and_never_the_settings_protocol() {
     let _guard = ott_base::testlock::serial();
-    let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, content_title: None, guide: None,
+    let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None,
         id: "video-one".into(), title: "Video one".into(), detail: String::new(),
         description: "Description".into(), poster: None, action: OttAction::Play("video-one".into()),
@@ -972,7 +972,7 @@ fn dispatcher_browse_is_separate_and_back_returns_to_the_same_media_item() {
 #[test]
 fn dispatcher_disabled_media_never_opens_another_items_description() {
     let _guard = ott_base::testlock::serial();
-    let rows = ["enabled", "disabled"].into_iter().map(|id| OttRow { current_programme: None, content_title: None, guide: None,
+    let rows = ["enabled", "disabled"].into_iter().map(|id| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None,
         id: id.into(), title: id.into(), detail: String::new(), description: "Full description".into(),
         poster: None, action: OttAction::Play(id.into()), enabled: id == "enabled", favorite: false,
@@ -994,7 +994,7 @@ fn dispatcher_disabled_media_never_opens_another_items_description() {
 
 fn card_snapshot(page: &str, revision: u64, kind: OttMediaKind, ids: &[&str], selected: &str) -> Arc<OttView> {
     let mut view = (*navigation_view(page, revision, Vec::new(), Some(selected))).clone();
-    view.rows = ids.iter().map(|id| OttRow { current_programme: None, content_title: None, guide: None,
+    view.rows = ids.iter().map(|id| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: Some(OttMedia { kind, duration_ms: None, progress: None, synopsis: None }),
         id: (*id).into(), title: (*id).into(), detail: String::new(), description: "Full description".into(),
         poster: None, action: OttAction::Play((*id).into()), enabled: true, favorite: false,
@@ -1148,7 +1148,7 @@ fn dispatcher_search_and_description_pointer_targets_keep_their_actions() {
     let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     for percent in [20, 100, 200] {
         for selected in [1, 2] {
-            let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
+            let mut snapshot = (*navigation_view("channels", 1, vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
                 media: None, id: "video-one".into(), title: "Video one".into(), detail: String::new(),
                 description: "Full description".into(), poster: None, action: OttAction::Play("video-one".into()),
                 enabled: true, favorite: false,

@@ -24,13 +24,14 @@ fn batch_fixture() -> (App, ClockSample, Guide) {
         .expect("complete ordinary M3U catalogue");
     let programmes = ["guide-channel", "second", "third"].into_iter().map(|id| (
         id.into(), CurrentProgramme {
-            title: format!("Programme for {id}"), start_s: now - 10,
+            title: format!("Programme for {id}"), description: String::new(), start_s: now - 10,
             end_s: now + if id == "second" { 5 } else { 60 },
         },
     )).collect::<HashMap<_, _>>();
     reply.row_guide = Some(super::super::super::row_guide::Reply {
         request, outcome: Outcome {
-            snapshot: Some(Snapshot { now_s: now, next_transition_s: Some(now + 5), programmes }),
+            snapshot: Some(Snapshot { now_s: now, next_transition_s: Some(now + 5), programmes,
+                upcoming: HashMap::new() }),
             report: CoverageReport {
                 state: CoverageState::Complete, reasons: BTreeSet::new(),
                 requested: 3, matched: 3, current: 3,

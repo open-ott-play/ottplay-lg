@@ -196,6 +196,22 @@ impl Runtime {
         }
     }
 
+    /// The upcoming programme for one row, from the same retained snapshot. No
+    /// schedule is queried again and no catalogue scan runs; it is the entry the
+    /// Classic details panel draws under the current programme.
+    pub(super) fn next_row_programme(&self, entry: &CatalogEntry) -> Option<CurrentProgramme> {
+        let cache = self.row_guide.as_ref()?;
+        let now_s = self.wall_now_s()?;
+        if !cache.request.current(self) || now_s < cache.snapshot.now_s
+            || !cache.request.matches_entry(entry) {
+            return None;
+        }
+        let current = cache.snapshot.programmes.get(&entry.id)?;
+        cache.snapshot.upcoming.get(&entry.id)
+            .filter(|next| next.start_s >= current.end_s)
+            .cloned()
+    }
+
     pub(super) fn current_row_programme(&self, entry: &CatalogEntry) -> Option<CurrentProgramme> {
         let cache = self.row_guide.as_ref()?;
         let now_s = self.wall_now_s()?;
