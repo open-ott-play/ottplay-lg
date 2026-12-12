@@ -9,17 +9,17 @@
 //! never baked.
 //!
 //! **Rendered once.** The poster worker bakes on the CPU into ONE image, persists it as PNG under
-//! a stamp-keyed [`plx_platform::imgcache::classify_baked`] entry, and delivers it as an ordinary
+//! a stamp-keyed [`ott_platform::imgcache::classify_baked`] entry, and delivers it as an ordinary
 //! decoded poster through the store's normal admission, upload and LRU. The members' pixels live
 //! only for the duration of one bake on one worker (three ~375 KB decodes plus the 540 KB output)
 //! and never become GL textures. A warm disk hit decodes the baked PNG and fetches nothing.
 //!
 //! A custom poster (`/library/metadata/{rk}/thumb/…`) is untouched: only a path that
-//! [`plx_plex::plex::collections::composite_parts`] reads as a composite is rerouted, at key
+//! [`ott_plex::plex::collections::composite_parts`] reads as a composite is rerouted, at key
 //! build time, to the synthetic `/plx/fan/{rk}/{stamp}` key this module parses back. The server's
 //! composite is never a fallback: no usable member art is [`Got::Final`].
 
-use plx_plex::plex::collections::composite_parts;
+use ott_plex::plex::collections::composite_parts;
 
 /// The store key prefix of a baked fan. Not a server path: the worker recognises it before any
 /// request is built, and it carries no token by construction.
@@ -103,7 +103,7 @@ impl Rgba {
 }
 
 /// One fanned member: its decoded poster and, when the server sent a non-black one, its
-/// `UltraBlurColors` in [`plx_plex::plex::models::UltraBlurColors::corners`]' ring order (0–1).
+/// `UltraBlurColors` in [`ott_plex::plex::models::UltraBlurColors::corners`]' ring order (0–1).
 pub(super) struct Member {
     pub poster: Rgba,
     pub blur: Option<[[f32; 3]; 4]>,
@@ -142,13 +142,13 @@ const RIM_W_MOCK: f32 = 1.0;
 const RIM_ALPHA: f32 = 0.18;
 /// `.scr { height:45%; background:linear-gradient(transparent, rgba(0,0,0,.55)) }`: the scrim
 /// starts at 55% of the height and darkens LINEARLY to 0.55 at the bottom edge.
-const SCRIM_FROM: f32 = plx_ui::collection_tile::FAN_SCRIM_FROM;
+const SCRIM_FROM: f32 = ott_ui::collection_tile::FAN_SCRIM_FROM;
 const SCRIM_MAX: f32 = 0.55;
 
 // The deck — where each member lands, its tilt and the deck's scale — is shared with the name's
 // placement (`ui::collection_tile::fan_member`), so the name's band is computed from the members
 // this bake actually draws.
-use plx_ui::collection_tile::{FanMember, FAN_BACK_LEFT as BACK_LEFT, FAN_BACK_RIGHT as BACK_RIGHT,
+use ott_ui::collection_tile::{FanMember, FAN_BACK_LEFT as BACK_LEFT, FAN_BACK_RIGHT as BACK_RIGHT,
     FAN_FRONT as FRONT};
 
 /// Composite the fan in the mock's paint order: the UltraBlur ground (`.ubg`), the scrim
@@ -217,7 +217,7 @@ fn draw(dst: &mut Rgba, src: &Rgba, p: &FanMember) {
         return;
     }
     let (wf, hf) = (dst.w as f32, dst.h as f32);
-    let placed = plx_ui::collection_tile::fan_member(p, wf, hf);
+    let placed = ott_ui::collection_tile::fan_member(p, wf, hf);
     let (hw, hh, cx, cy) = (placed.hw, placed.hh, placed.cx, placed.cy);
     let r = mock_px(MEMBER_RADIUS_MOCK);
     let rim = mock_px(RIM_W_MOCK);
@@ -300,7 +300,7 @@ pub(super) trait FanIo {
 /// is one opaque [`FAN_W`]×[`FAN_H`] image, delivered as an ordinary decoded poster.
 pub(super) fn bake(io: &mut dyn FanIo) -> Got<Rgba> {
     if let Some(bytes) = io.cached() {
-        match plx_gfx::img::img_decode_owned(&bytes) {
+        match ott_gfx::img::img_decode_owned(&bytes) {
             Some((w, h, px)) if w == FAN_W && h == FAN_H => {
                 return Got::Ok(Rgba { w, h, px })
             }
@@ -337,7 +337,7 @@ pub(super) fn bake(io: &mut dyn FanIo) -> Got<Rgba> {
     // A member that failed transiently would freeze a degraded fan on disk until the stamp
     // moves; show it now, but let the next demand bake the whole one.
     if !transient {
-        if let Some(png) = plx_gfx::img::img_encode_png(out.w, out.h, &out.px) {
+        if let Some(png) = ott_gfx::img::img_encode_png(out.w, out.h, &out.px) {
             io.persist(&png);
         }
     }

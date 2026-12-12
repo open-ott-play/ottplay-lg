@@ -1,12 +1,12 @@
 //! Original event phase and typed live-source qualification.
 use super::*;
 
-fn send_info_key(key: Key, page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
+fn send_info_key(key: Key, page: &mut PlayerScreen, session: &ott_media::route::PlaybackSession,
     offer: &OttPlayerOffer, mode: UiMode, live: bool, archive: bool,
     edge: Edge, at_edge: bool) -> Vec<PlayerReq> {
-    use plx_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttArchivePlaying};
-    let mut store = plx_data::stores::metadata::MetadataStore::default();
-    store.run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(NowPlaying {
+    use ott_data::metadata::{NowPlaying, OttNowPlaying, OttLivePlaying, OttArchivePlaying};
+    let mut store = ott_data::stores::metadata::MetadataStore::default();
+    store.run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(NowPlaying {
         ott: Some(OttNowPlaying { live: live.then(|| OttLivePlaying {
             channel_title: "Channel".into(), ordinal: None, guide: None }),
             archive: archive.then_some(OttArchivePlaying { start_s: 1, end_s: 2 }),
@@ -23,13 +23,13 @@ fn send_info_key(key: Key, page: &mut PlayerScreen, session: &plx_media::route::
             wcode: if key == Key::Up { 82 } else { 79 }, edge, at_edge },
         at: cx.tick, source: Source::RemoteFifo });
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(OWNER), &mut present));
     output.into_iter().filter_map(|item| match item.fx {
         Fx::App(AppFx::Player(request)) => Some(request), _ => None }).collect()
 }
 
-fn send_info(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
+fn send_info(page: &mut PlayerScreen, session: &ott_media::route::PlaybackSession,
     offer: &OttPlayerOffer, mode: UiMode, live: bool, archive: bool,
     edge: Edge, at_edge: bool) -> Vec<PlayerReq> {
     send_info_key(Key::Right, page, session, offer, mode, live, archive, edge, at_edge)
@@ -37,7 +37,7 @@ fn send_info(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSessio
 
 #[test]
 fn live_up_reveals_then_expands_in_both_themes_without_channel_step() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut page = bare(&session);
@@ -58,7 +58,7 @@ fn live_up_reveals_then_expands_in_both_themes_without_channel_step() {
 
 #[test]
 fn finite_and_archive_up_keep_existing_channel_or_sequence_step() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (seek, live, archive) in [(true, false, false), (true, true, false),
@@ -74,7 +74,7 @@ fn finite_and_archive_up_keep_existing_channel_or_sequence_step() {
 
 #[test]
 fn classic_live_info_phase_is_captured_before_later_hud_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     let mut page = bare(&session);
     let first = send_info(&mut page, &session, &offer, UiMode::Classic, true, false, Edge::Down, false);
@@ -93,7 +93,7 @@ fn classic_live_info_phase_is_captured_before_later_hud_changes() {
 
 #[test]
 fn modern_finite_and_archive_visible_right_keep_existing_focus_ownership() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback();
     for (mode, seek, live, archive) in [(UiMode::Modern, false, true, false),
         (UiMode::Classic, true, true, false), (UiMode::Classic, false, false, false),

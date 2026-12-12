@@ -45,7 +45,7 @@ mod favorites_kiosk {
     }
 
     fn inspection(pending: bool) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup(pending);
         let runtime = app.ott.as_ref().unwrap();
         let before = serde_json::to_value(&runtime.saved).unwrap();
@@ -60,11 +60,11 @@ mod favorites_kiosk {
         let export = call(&mut app, json!({"op":"export","snapshot_id":snapshot,
             "offset":0,"max_bytes":65536}));
         assert_eq!(export["status"], "ok");
-        assert_eq!(export["data"]["data_base64"], plx_base::b64::encode(&bytes));
+        assert_eq!(export["data"]["data_base64"], ott_base::b64::encode(&bytes));
         assert_eq!(export["data"]["eof"], true);
         assert_eq!(export["data"]["size_bytes"], bytes.len());
         assert_eq!(export["data"]["document_sha256"],
-            plx_data::ott::favorites_wire::hash(&bytes));
+            ott_data::ott::favorites_wire::hash(&bytes));
         let runtime = app.ott.as_ref().unwrap();
         assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
         assert_eq!((runtime.generation, runtime.play_generation, runtime.playback_epoch), epochs);
@@ -75,7 +75,7 @@ mod favorites_kiosk {
     }
 
     fn mutations_stay_blocked(pending: bool) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup(pending);
         let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
         let error = if pending {
@@ -149,7 +149,7 @@ fn pin(strict: bool) -> Value {
 }
 #[test]
 fn protected_kiosk_designation_is_denied_before_any_saved_candidate_or_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -168,7 +168,7 @@ fn protected_kiosk_designation_is_denied_before_any_saved_candidate_or_worker() 
 }
 #[test]
 fn normal_pin_allows_browsing_but_refuses_provider_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime
@@ -181,7 +181,7 @@ fn normal_pin_allows_browsing_but_refuses_provider_replacement() {
 }
 #[test]
 fn strict_pin_keeps_footer_requests_but_rejects_transport_and_exit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime
@@ -203,7 +203,7 @@ fn strict_pin_keeps_footer_requests_but_rejects_transport_and_exit() {
 }
 #[test]
 fn strict_status_remains_available_at_real_dispatcher() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     app.ott
         .as_mut()
@@ -218,7 +218,7 @@ fn strict_status_remains_available_at_real_dispatcher() {
 
 #[test]
 fn strict_kiosk_can_be_turned_off_remotely_without_parental_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     {
         let r = app.ott.as_mut().unwrap();
@@ -241,7 +241,7 @@ fn strict_kiosk_can_be_turned_off_remotely_without_parental_grant() {
 }
 #[test]
 fn unavailable_policy_rejects_transport_but_keeps_footer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let r = app.ott.as_mut().unwrap();
     r.saved.settings.insert("nativeKiosk".into(), json!(null));
@@ -254,7 +254,7 @@ fn unavailable_policy_rejects_transport_but_keeps_footer() {
 
 #[test]
 fn normal_pinned_back_closes_browse_without_retiring_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime
@@ -275,7 +275,7 @@ fn normal_pinned_back_closes_browse_without_retiring_source() {
 
 fn plex_invocation(runtime: &mut Runtime, action: &str, mut params: Value) -> Invocation {
     params["runtime"] = json!(runtime.remote.runtime());
-    let id: String = plx_base::sha256::sha256(&serde_json::to_vec(&json!([action, &params])).unwrap())
+    let id: String = ott_base::sha256::sha256(&serde_json::to_vec(&json!([action, &params])).unwrap())
         .iter().take(16).map(|byte| format!("{byte:02x}")).collect();
     let body = json!({"commands":[],"server_time":1000,"requests":[{
         "id":&id[..32],"action":action,"params":params,"expires_at":1020
@@ -289,7 +289,7 @@ fn plex_invocation(runtime: &mut Runtime, action: &str, mut params: Value) -> In
 }
 #[test]
 fn strict_kiosk_allows_plex_inspection_but_not_queue_transport() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let r = app.ott.as_mut().unwrap();
     r.saved.settings.insert("nativeKiosk".into(), pin(true));
@@ -309,7 +309,7 @@ fn strict_kiosk_allows_plex_inspection_but_not_queue_transport() {
 }
 #[test]
 fn strict_plex_status_reaches_the_real_queue_dispatcher() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime
@@ -325,7 +325,7 @@ fn strict_plex_status_reaches_the_real_queue_dispatcher() {
 }
 #[test]
 fn pinned_plex_prepare_is_refused_before_any_catalog_or_native_mutation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime
@@ -354,7 +354,7 @@ fn pinned_plex_prepare_is_refused_before_any_catalog_or_native_mutation() {
 }
 #[test]
 fn plex_prepare_requires_parental_provider_access_before_resolver_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let r = app.ott.as_mut().unwrap();
     r.saved.settings.insert("parentPin".into(), json!(RECORD));
@@ -373,7 +373,7 @@ fn plex_prepare_requires_parental_provider_access_before_resolver_admission() {
 }
 #[test]
 fn plex_inspection_cannot_hide_a_mutating_operation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let r = app.ott.as_mut().unwrap();
     r.saved.settings.insert("nativeKiosk".into(), pin(true));
@@ -388,7 +388,7 @@ fn plex_inspection_cannot_hide_a_mutating_operation() {
 }
 #[test]
 fn normal_pin_keeps_member_navigation_and_stop_available() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = fixture();
     let r = app.ott.as_mut().unwrap();
     r.saved.settings.insert("nativeKiosk".into(), pin(false));
@@ -435,7 +435,7 @@ mod exit_ingress {
     fn fifo(app: &mut App, token: &str) {
         app.remote = Some(crate::remote::Remote::buffered_for_test(&format!("{token}\n")));
         let mut frame = run::Frame {
-            ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+            ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
             now: clock::now(),
             dt: 0.016,
             underlay_moving: false,
@@ -449,7 +449,7 @@ mod exit_ingress {
 
     #[test]
     fn fifo_exit_terminates_owned_catalog() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         let page = app.pages.top_page();
@@ -461,7 +461,7 @@ mod exit_ingress {
 
     #[test]
     fn fifo_exit_terminates_owned_player() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         mount_player(&mut app);
@@ -473,10 +473,10 @@ mod exit_ingress {
 
     #[test]
     fn fifo_exit_terminates_owned_settings() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
-        bridge::show_page(&mut app.pages, AppArg::Settings(plx_screens::family::SettingsPage::Root));
+        bridge::show_page(&mut app.pages, AppArg::Settings(ott_screens::family::SettingsPage::Root));
         settle_pages(&mut app);
         assert!(bridge::owns_input(&app.pages));
         fifo(&mut app, "exit");
@@ -485,7 +485,7 @@ mod exit_ingress {
 
     #[test]
     fn normal_pin_does_not_swallow_explicit_exit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(false));
@@ -496,7 +496,7 @@ mod exit_ingress {
 
     #[test]
     fn strict_kiosk_still_blocks_explicit_exit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(true));
@@ -508,7 +508,7 @@ mod exit_ingress {
 
     #[test]
     fn pending_kiosk_still_blocks_explicit_exit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(false));
@@ -527,7 +527,7 @@ mod exit_ingress {
 
     #[test]
     fn unavailable_kiosk_policy_still_blocks_explicit_exit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), json!(null));
@@ -538,7 +538,7 @@ mod exit_ingress {
 
     #[test]
     fn fifo_exit_release_alone_does_not_terminate() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
         fifo(&mut app, "holdup:exit");
@@ -547,10 +547,10 @@ mod exit_ingress {
 
     #[test]
     fn fifo_back_on_classic_channels_opens_exit_and_default_no_keeps_the_list() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _events = Events::new();
         let mut app = catalog();
-        let mode = plx_machine::machine::UiMode::Classic;
+        let mode = ott_machine::machine::UiMode::Classic;
         let mut runtime = app.ott.take().unwrap();
         runtime.saved.settings.insert("interfaceMode".into(), json!(mode.index()));
         let profile = synthetic_profile();
@@ -583,9 +583,9 @@ mod exit_ingress {
             assert_eq!(runtime.navigation_epoch, navigation);
             assert_eq!(app.pages.top_page(), page);
             assert!(!app.bridge.take_reqs().iter().any(|req| matches!(req,
-                plx_screens::registry::LoopReq::BackAtRoot)));
+                ott_screens::registry::LoopReq::BackAtRoot)));
             if key == "back" {
-                assert_eq!(app.pages.focus().unwrap().elem, plx_screens::registry::ALERT,
+                assert_eq!(app.pages.focus().unwrap().elem, ott_screens::registry::ALERT,
                     "the exit question opens with No focused");
             } else {
                 assert_eq!(app.pages.focus(), Some(focus), "No restores the channel-list cursor");
@@ -600,57 +600,57 @@ mod exit_ingress {
 mod native_preferences_admission {
     use super::*;
     use crate::app::preferences::admission_probe::Probe;
-    use plx_machine::machine::{InputOwner, Key, NavOp};
-    use plx_screens::registry::{PreferenceCmd, AccountPreferenceReply};
+    use ott_machine::machine::{InputOwner, Key, NavOp};
+    use ott_screens::registry::{PreferenceCmd, AccountPreferenceReply};
     use std::sync::mpsc::{self, Receiver};
 
     struct PlaybackReset(u8);
     impl Drop for PlaybackReset {
         fn drop(&mut self) {
-            plx_media::player::SHARED.reset_session();
-            plx_media::player::TX.reset();
-            plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
-            plx_media::player::restore_state_for_test(self.0);
+            ott_media::player::SHARED.reset_session();
+            ott_media::player::TX.reset();
+            ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
+            ott_media::player::restore_state_for_test(self.0);
         }
     }
     fn playing(app: &mut App) -> PlaybackReset {
-        let old = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Idle);
+        let old = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Idle);
         let mut info = unsupported_info();
         info.video_codec = "h264".into();
-        plx_media::route::request_external_source(&mut app.player.session, &info,
-            plx_media::ff::ExternalSource::Http("https://media.invalid/preference-test.mp4".into()),
-            "preference-test", "Preference admission", plx_platform::devcaps::assumed_shared())
+        ott_media::route::request_external_source(&mut app.player.session, &info,
+            ott_media::ff::ExternalSource::Http("https://media.invalid/preference-test.mp4".into()),
+            "preference-test", "Preference admission", ott_platform::devcaps::assumed_shared())
             .expect("fixture has a genuine logical playback identity");
-        plx_media::route::reset_player_control_for_test(&app.player.session);
-        plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+        ott_media::route::reset_player_control_for_test(&app.player.session);
+        ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
         PlaybackReset(old)
     }
-    fn settings(app: &mut App) -> plx_machine::machine::InstanceId {
+    fn settings(app: &mut App) -> ott_machine::machine::InstanceId {
         app.running = true;
         bridge::show_page(&mut app.pages,
-            AppArg::Settings(plx_screens::family::SettingsPage::Language));
+            AppArg::Settings(ott_screens::family::SettingsPage::Language));
         settle_pages(app);
         let owner = app.pages.top_page().expect("mounted native Settings page");
         let entry = app.pages.nav.entry_of_instance(owner).unwrap();
         assert_eq!(app.pages.nav.input_owner(), Some(InputOwner::Entry(entry)));
         owner
     }
-    fn emit(app: &mut App, owner: plx_machine::machine::InstanceId, command: PreferenceCmd) {
+    fn emit(app: &mut App, owner: ott_machine::machine::InstanceId, command: PreferenceCmd) {
         app.pages.emit(MachineId::Instance(owner), Fx::App(AppFx::Preferences(command)));
         let tick = next_tick(app);
         bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
     }
-    fn language(app: &mut App, owner: plx_machine::machine::InstanceId) -> Receiver<plx_screens::registry::LanguageApplyResult> {
+    fn language(app: &mut App, owner: ott_machine::machine::InstanceId) -> Receiver<ott_screens::registry::LanguageApplyResult> {
         let (reply, receipt) = mpsc::channel();
         emit(app, owner, PreferenceCmd::Language {
-            language: plx_platform::i18n::Preference::System, reply,
+            language: ott_platform::i18n::Preference::System, reply,
         });
         receipt
     }
     fn drain(app: &mut App) {
         let tick = next_tick(app);
         let frame = run::Frame {
-            ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+            ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
             now: tick.ms, dt: 0.016, underlay_moving: false,
             player: matches!(app.route(), AppArg::Player), present: false,
             deferred: false, rn: "settings",
@@ -666,19 +666,19 @@ mod native_preferences_admission {
         assert!(matches!(&completion, Job::Saved(Err(_), Some(_), false, _)));
         completion
     }
-    fn assert_playing(app: &App, identity: &Option<plx_media::route::PlaybackIdentity>) {
-        assert_eq!(&plx_media::route::playback_identity(&app.player.session), identity);
+    fn assert_playing(app: &App, identity: &Option<ott_media::route::PlaybackIdentity>) {
+        assert_eq!(&ott_media::route::playback_identity(&app.player.session), identity);
         assert!(identity.is_some());
-        assert_eq!(plx_media::player::state(&app.player.session), plx_media::player::PlaybackState::Playing);
+        assert_eq!(ott_media::player::state(&app.player.session), ott_media::player::PlaybackState::Playing);
     }
 
     #[test]
     fn native_preferences_real_language_picker_reaches_current_owner_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let _playback = playing(&mut app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         settings(&mut app);
         // Select a different language through the real native Form, then press Save's
         // actual choice row. No fake screen or direct preferences executor is used.
@@ -694,11 +694,11 @@ mod native_preferences_admission {
 
     #[test]
     fn native_preferences_queued_mutation_rechecks_saved_strict_policy() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let _playback = playing(&mut app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(false));
         let owner = settings(&mut app);
         let receipt = language(&mut app, owner);
@@ -713,17 +713,17 @@ mod native_preferences_admission {
         assert!(policy::strict(app.ott.as_ref().unwrap()));
         drain(&mut app);
         assert!(probe.calls().is_empty(), "old UI command must not reach persistence");
-        assert_eq!(receipt.try_recv().expect("refusal must settle the native picker"), plx_screens::registry::LanguageApplyResult::Failed);
+        assert_eq!(receipt.try_recv().expect("refusal must settle the native picker"), ott_screens::registry::LanguageApplyResult::Failed);
         assert_playing(&app, &identity);
     }
 
     #[test]
     fn native_preferences_queued_mutation_rejects_deposed_owner() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let _playback = playing(&mut app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         let owner = settings(&mut app);
         let receipt = language(&mut app, owner);
         app.pages.request(MachineId::Nav, NavOp::Root(AppArg::Ott));
@@ -731,13 +731,13 @@ mod native_preferences_admission {
         assert_ne!(app.pages.top_page(), Some(owner));
         drain(&mut app);
         assert!(probe.calls().is_empty());
-        assert_eq!(receipt.try_recv().expect("stale picker receives explicit refusal"), plx_screens::registry::LanguageApplyResult::Failed);
+        assert_eq!(receipt.try_recv().expect("stale picker receives explicit refusal"), ott_screens::registry::LanguageApplyResult::Failed);
         assert_playing(&app, &identity);
     }
 
     #[test]
     fn native_preferences_pending_transition_blocks_write_not_inspection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(false));
@@ -748,17 +748,17 @@ mod native_preferences_admission {
         emit(&mut app, owner, PreferenceCmd::Load { reply });
         drain(&mut app);
         assert_eq!(probe.calls(), vec!["load"]);
-        assert_eq!(receipt.try_recv().unwrap(), plx_screens::registry::LanguageApplyResult::Failed);
+        assert_eq!(receipt.try_recv().unwrap(), ott_screens::registry::LanguageApplyResult::Failed);
         assert!(loaded.try_recv().is_ok(), "read-only request retains its existing result path");
     }
 
     #[test]
     fn native_preferences_failed_strict_save_restores_prior_normal_policy() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let _playback = playing(&mut app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), pin(false));
         let owner = settings(&mut app);
         let before = app.ott.as_ref().unwrap().saved.clone();
@@ -772,13 +772,13 @@ mod native_preferences_admission {
         let receipt = language(&mut app, owner);
         drain(&mut app);
         assert_eq!(probe.calls(), vec!["language"]);
-        assert_eq!(receipt.try_recv().unwrap(), plx_screens::registry::LanguageApplyResult::LiveApplied);
+        assert_eq!(receipt.try_recv().unwrap(), ott_screens::registry::LanguageApplyResult::LiveApplied);
         assert_playing(&app, &identity);
     }
 
     #[test]
     fn native_preferences_stale_read_only_owner_is_refused_too() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let owner = settings(&mut app);
@@ -788,21 +788,21 @@ mod native_preferences_admission {
         settle_pages(&mut app);
         drain(&mut app);
         assert!(probe.calls().is_empty());
-        assert_eq!(receipt.try_recv().unwrap().outcome.err(), Some(plx_plex::plex::account::PreferenceError::Refused));
+        assert_eq!(receipt.try_recv().unwrap().outcome.err(), Some(ott_plex::plex::account::PreferenceError::Refused));
     }
 
-    fn opening_audio_settings(app: &mut App) -> plx_machine::machine::EntryId {
+    fn opening_audio_settings(app: &mut App) -> ott_machine::machine::EntryId {
         app.running = true;
         bridge::show_page(&mut app.pages, AppArg::Ott);
         settle_pages(app);
-        bridge::open_settings_at(&mut app.pages, plx_screens::family::SettingsPage::AudioSubtitles);
+        bridge::open_settings_at(&mut app.pages, ott_screens::family::SettingsPage::AudioSubtitles);
         let tick = next_tick(app);
         bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
         let surface = app.pages.nav.modals.surfaces.iter().find(|surface|
             matches!(surface.entry.arg, AppArg::Settings(_)))
             .expect("real Audio & Subtitles surface mounted on its first frame");
         assert!(surface.entry.inst.is_some());
-        assert_eq!(surface.phase, plx_ui::containers::modal::Phase::Opening);
+        assert_eq!(surface.phase, ott_ui::containers::modal::Phase::Opening);
         assert_eq!(app.pages.nav.input_owner(), Some(InputOwner::Entry(surface.entry.id)),
             "Opening is already the modal input owner");
         assert!(!app.pages.has_pending_navigation(), "the committed opener is not a pending page move");
@@ -811,7 +811,7 @@ mod native_preferences_admission {
 
     #[test]
     fn native_preferences_initial_audio_load_executes_once_while_opening() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         opening_audio_settings(&mut app);
@@ -824,16 +824,16 @@ mod native_preferences_admission {
 
     #[test]
     fn native_preferences_initial_audio_load_rejects_superseded_opening() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let previous = opening_audio_settings(&mut app);
         // Root(Ott) is deliberately idempotent over the existing Ott host. Use
         // a different real root so the Settings modal actually loses ownership.
         app.pages.request(MachineId::Nav, NavOp::Root(AppArg::Settings(
-            plx_screens::family::SettingsPage::Language)));
+            ott_screens::family::SettingsPage::Language)));
         settle_pages(&mut app);
-        assert!(matches!(app.route(), AppArg::Settings(plx_screens::family::SettingsPage::Language)));
+        assert!(matches!(app.route(), AppArg::Settings(ott_screens::family::SettingsPage::Language)));
         assert!(!app.pages.has_pending_navigation());
         assert!(!app.pages.nav.tabs.stack.is_pending());
         assert_ne!(app.pages.nav.input_owner(), Some(InputOwner::Entry(previous)),
@@ -844,7 +844,7 @@ mod native_preferences_admission {
 
     #[test]
     fn native_preferences_initial_audio_load_rejects_covered_opening() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = Probe::new();
         let mut app = fixture();
         let settings = opening_audio_settings(&mut app);

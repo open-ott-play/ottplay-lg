@@ -1,39 +1,39 @@
 //! Real fullscreen screen admission: the passive offer cannot enable playback.
 use super::*;
 use crate::registry::{AppMsg, MetadataLike, PageMemory};
-use plx_appkit::{multiview_chrome::{ChromeFrame, Event, SlotState, SlotView, ViewState},
+use ott_appkit::{multiview_chrome::{ChromeFrame, Event, SlotState, SlotView, ViewState},
     multiview_layout::{Layout, Mode}};
-use plx_machine::machine::{Host, InputEvent, InputOwner, Key, MachineId, Source, Tick};
-use plx_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{Host, InputEvent, InputOwner, Key, MachineId, Source, Tick};
+use ott_ui::fixture::FixtureMeasure;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    session: &'a plx_media::route::PlaybackSession,
-    metadata: plx_data::metadata::MetadataView<'a>,
+    session: &'a ott_media::route::PlaybackSession,
+    metadata: ott_data::metadata::MetadataView<'a>,
     offer: Option<&'a ChromeFrame>,
 }
 struct TestHost;
 impl Host for TestHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
     type Views<'a> = Views<'a>;
-    type Init = plx_ui::fixture::FixtureArg;
+    type Init = ott_ui::fixture::FixtureArg;
     type Memory = PageMemory;
 }
 impl PlayerLike for TestHost {
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.session }
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.session }
     fn multiview_offer(cx: &Cx<'_, Self>) -> Option<ChromeFrame> { cx.views.offer.cloned() }
 }
 impl MetadataLike for TestHost {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.metadata }
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.metadata }
 }
 fn frame(owned: bool) -> ChromeFrame {
     let mut frame = ChromeFrame::new(Layout::new(Rect::FULL, Mode::Pip, 1.0).unwrap(),
         &[SlotView { id: 0, title: "Legacy window label".into(), state: SlotState::Playing }],
         ViewState { revision: 415, geometry_revision: 19, active: Some(0), audio: Some(0), focused: Some(0), input_owned: owned }).unwrap();
-    frame.set_footer(0, plx_data::metadata::NowPlaying { title: "Admitted fixture main".into(),
+    frame.set_footer(0, ott_data::metadata::NowPlaying { title: "Admitted fixture main".into(),
         ott: None, is_episode: false, is_real_episode: false, ep_title: String::new(), season: 0,
         index: 0, summary: String::new(), year: 0, dur_ms: 0, rating: String::new(),
         thumb: String::new(), detail_rk: String::new() });
@@ -48,13 +48,13 @@ fn deliver(page: &mut PlayerScreen, offer: Option<&ChromeFrame>, kind: InputKind
 }
 fn deliver_screen(page: &mut PlayerScreen, offer: Option<&ChromeFrame>, event: ScreenEvent<TestHost>)
     -> (Handled, Vec<PlayerReq>) {
-    let session = plx_media::route::PlaybackSession::IDLE;
-    let store = plx_data::stores::metadata::MetadataStore::default();
+    let session = ott_media::route::PlaybackSession::IDLE;
+    let store = ott_data::stores::metadata::MetadataStore::default();
     let cx = Cx::<TestHost> { views: Views { session: &session, metadata: store.view(), offer },
         tick: Tick { ms: 1_000, dt_us: 0 }, measure: &FixtureMeasure,
         focus: Default::default(), press: Default::default(), owner: InputOwner::Entry(EntryId(53)) };
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(&event, &cx,
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(8)), &mut present));
     (handled, output.into_iter().filter_map(|item| match item.fx {
@@ -63,7 +63,7 @@ fn deliver_screen(page: &mut PlayerScreen, offer: Option<&ChromeFrame>, event: S
 }
 #[test]
 fn admitted_multiview_primary_click_and_keys_emit_revision_bound_events() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let frame = frame(true);
     let mut page = PlayerScreen::new(EntryId(53));
     let inset = frame.layout().slot(1).unwrap().bounds;
@@ -80,7 +80,7 @@ fn admitted_multiview_primary_click_and_keys_emit_revision_bound_events() {
 
 #[test]
 fn local_window_actions_share_keyboard_and_magic_remote_targets() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut frame = frame(true);
     frame.enable_window_actions();
     let mut page = PlayerScreen::new(EntryId(53));
@@ -110,7 +110,7 @@ fn local_window_actions_share_keyboard_and_magic_remote_targets() {
 }
 #[test]
 fn absent_or_nonowning_offer_retains_identical_ordinary_fullscreen_input() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let inactive = frame(false);
     for sym in [consts::SDLK_UP, consts::SDLK_RIGHT, consts::SDLK_RETURN, consts::WCODE_PAUSE] {
         let baseline = deliver(&mut PlayerScreen::new(EntryId(53)), None, sdl_key(sym, Edge::Down));
@@ -121,7 +121,7 @@ fn absent_or_nonowning_offer_retains_identical_ordinary_fullscreen_input() {
 }
 #[test]
 fn owned_selection_does_not_activate_on_hover_scroll_drag_keyup_or_outside_click() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let frame = frame(true);
     for kind in [InputKind::Pointer { x: 100.0, y: 100.0, hit: None },
         InputKind::Wheel { dy: 1.0 }, InputKind::Drag { x: 100.0, y: 100.0, hit: None },
@@ -133,7 +133,7 @@ fn owned_selection_does_not_activate_on_hover_scroll_drag_keyup_or_outside_click
 }
 #[test]
 fn local_repair_modal_wins_over_admitted_scene_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let frame = frame(true);
     let mut page = PlayerScreen::new(EntryId(53));
     page.repair_alert.open(c"Existing repair");
@@ -144,17 +144,17 @@ fn local_repair_modal_wins_over_admitted_scene_selection() {
 }
 #[test]
 fn real_player_draw_uses_admitted_frame_and_absence_draws_no_slot_chrome() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let frame = frame(false);
-    let session = plx_media::route::PlaybackSession::IDLE;
-    let store = plx_data::stores::metadata::MetadataStore::default();
+    let session = ott_media::route::PlaybackSession::IDLE;
+    let store = ott_data::stores::metadata::MetadataStore::default();
     for offer in [None, Some(&frame)] {
         let cx = Cx::<TestHost> { views: Views { session: &session, metadata: store.view(), offer },
             tick: Tick::default(), measure: &FixtureMeasure, focus: Default::default(),
             press: Default::default(), owner: InputOwner::Entry(EntryId(53)) };
         let mut page = PlayerScreen::new(EntryId(53));
-        let runs = plx_ui::draw_census::capture_runs(|| {
-            let mut draw = DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let runs = ott_ui::draw_census::capture_runs(|| {
+            let mut draw = DrawFrame::new(&cx, ott_ui::Painter::recording());
             Screen::<TestHost>::draw(&mut page, &mut draw);
         });
         assert_eq!(runs.iter().any(|run| run.text == "Admitted fixture main"), offer.is_some());
@@ -164,7 +164,7 @@ fn real_player_draw_uses_admitted_frame_and_absence_draws_no_slot_chrome() {
 
 #[test]
 fn scene_selection_rejects_delayed_hud_activation_from_previous_input_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let frame = frame(true);
     let mut page = PlayerScreen::new(EntryId(53));
     let (handled, requests) = deliver_screen(&mut page, Some(&frame),

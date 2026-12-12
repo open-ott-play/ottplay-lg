@@ -1,7 +1,7 @@
 //! Exact, receiver-attested name-only migration in the existing Saved writer.
 //! The portable resolver stays strict. No alias history or second writer exists.
 use super::*;
-use plx_data::ott::favorites::{Document, Locator};
+use ott_data::ott::favorites::{Document, Locator};
 
 const REFUSED: &str = "Profile rename cannot preserve its current Favorites bindings";
 const BUSY: &str = "Stop using this profile before renaming it";

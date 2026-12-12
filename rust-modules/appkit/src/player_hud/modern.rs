@@ -5,13 +5,13 @@ use super::model::{now_playing_context, HudModel, NowPlayingKind, OsdOpacity};
 use super::motion::HudMotion;
 use super::state::*;
 use super::HudBand;
-use plx_data::metadata::NowPlaying;
-use plx_machine::machine::Measure;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::{Button, ControlGround, TransportButton};
-use plx_ui::{theme, Painter, Rect, View};
+use ott_data::metadata::NowPlaying;
+use ott_machine::machine::Measure;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::{Button, ControlGround, TransportButton};
+use ott_ui::{theme, Painter, Rect, View};
 use std::ffi::CString;
 
 pub(super) struct Layout {
@@ -29,7 +29,7 @@ pub fn shows_timeline(model: &HudModel, playing: Option<&NowPlaying>) -> bool {
 }
 
 pub(super) fn focused_label(slot: ControlSlot, focused: Option<i32>) -> &'static str {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let (ControlSlot::Discs(controls), Some(index)) = (slot, focused) else { return ""; };
     if !controls.enabled(index) { return ""; }
     match index {
@@ -50,10 +50,10 @@ fn control_rects(controls: Controls, motion: &HudMotion, focused: Option<i32>,
     label: &str, rail: Rect, measure: &dyn Measure) -> [Option<Rect>; BTN_N as usize] {
     let caption = CString::new(label).unwrap_or_default();
     let h = super::classic::CTRL_H.max(
-        TextView::new("", theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+        TextView::new("", theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
             .with_measure(measure).line_h() + theme::space::SM * 2.0);
     let scales: [f32; BTN_N as usize] = std::array::from_fn(|i|
-        motion.scale(i as i32).max(plx_ui::widgets::CTRL_FOCUS_SCALE));
+        motion.scale(i as i32).max(ott_ui::widgets::CTRL_FOCUS_SCALE));
     let widths: [f32; BTN_N as usize] = std::array::from_fn(|i| {
         let natural = if focused == Some(i as i32) && !label.is_empty() {
             // Round strictly outward before recovering the text budget in draw_controls:
@@ -85,12 +85,12 @@ fn control_rects(controls: Controls, motion: &HudMotion, focused: Option<i32>,
 pub(super) fn compose(mut geometry: HudGeometry, slot: ControlSlot, motion: &HudMotion,
     focused: Option<i32>, label: &str, playing: Option<&NowPlaying>, wall_now_s: Option<i64>,
     measure: &dyn Measure) -> Layout {
-    let line_h = TextView::new("", theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+    let line_h = TextView::new("", theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
         .with_measure(measure).line_h();
     let mut content_bottom = geometry.row.y - theme::space::LG;
     if let ControlSlot::Discs(controls) = slot {
         let scale = (0..BTN_N).map(|i| motion.scale(i))
-            .fold(plx_ui::widgets::CTRL_FOCUS_SCALE, f32::max);
+            .fold(ott_ui::widgets::CTRL_FOCUS_SCALE, f32::max);
         let h = super::classic::CTRL_H.max(line_h + theme::space::SM * 2.0) * scale;
         geometry.row = Rect::new(super::classic::SB_X,
             super::classic::SB_Y - theme::space::LG - h, super::classic::sb_w(), h);
@@ -109,8 +109,8 @@ pub(super) fn compose(mut geometry: HudGeometry, slot: ControlSlot, motion: &Hud
     let width = super::classic::sb_w();
     // Preserve the existing stand-in geometry. Metadata yields whole lines
     // when a wide localized Up Next card consumes the upper part of the panel.
-    let available = (content_bottom - plx_ui::consts::MARGIN_Y - theme::space::LG).max(0.0);
-    let title_view = TextView::new(title, theme::size::TITLE, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+    let available = (content_bottom - ott_ui::consts::MARGIN_Y - theme::space::LG).max(0.0);
+    let title_view = TextView::new(title, theme::size::TITLE, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
         .bold().with_measure(measure);
     let title_lines = if title.is_empty() { 0 } else {
         ((available / title_view.line_h()).floor() as usize).min(2)
@@ -136,7 +136,7 @@ pub(super) fn compose(mut geometry: HudGeometry, slot: ControlSlot, motion: &Hud
     let mut lines = [empty; 3];
     for span in stack.placed() { lines[span.i] = Rect::new(empty.x, span.y, width, span.h); }
     let top = (content_bottom - stack.height() - theme::space::LG)
-        .min(geometry.row.y - theme::space::SM).max(plx_ui::consts::MARGIN_Y);
+        .min(geometry.row.y - theme::space::SM).max(ott_ui::consts::MARGIN_Y);
     let art = playing.and_then(|playing| playing.ott.as_ref()).and_then(|info| info.art.as_ref())
         .filter(|_| stack.height() > 0.0).map(|_| {
             let side = stack.height().min(120.0);
@@ -148,7 +148,7 @@ pub(super) fn compose(mut geometry: HudGeometry, slot: ControlSlot, motion: &Hud
     geometry.band = HudBand::from_controls_top(top);
     Layout { geometry, art, context: lines[0], title: lines[1], title_lines, detail: lines[2],
         panel: Rect::new(super::classic::SB_X - theme::space::SM, top,
-            width + 2.0 * theme::space::SM, plx_ui::consts::SCR_H - plx_ui::consts::MARGIN_Y - top) }
+            width + 2.0 * theme::space::SM, ott_ui::consts::SCR_H - ott_ui::consts::MARGIN_Y - top) }
 }
 
 pub(super) fn draw_panel(p: Painter, layout: &Layout, opacity: OsdOpacity) {
@@ -175,7 +175,7 @@ fn draw_clocked_text(p: Painter, frame: Rect, clock: &str, text: TextView<'_>,
     max_lines: usize, measure: &dyn Measure) {
     let [clock_frame, text_frame] = clocked_frames(frame, clock, measure);
     if clock_frame.w > 0.0 {
-        TextView::new(clock, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+        TextView::new(clock, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .max_lines(1).with_measure(measure).draw(p, clock_frame);
     }
     // compose measured the full-width title. Adding the clock may change its wrap,
@@ -191,7 +191,7 @@ fn draw_programme_text(p: Painter, mut frame: Rect, clock: &str, end: &str,
     text: TextView<'_>, max_lines: usize, measure: &dyn Measure) {
     let width = measure.width_str(end, theme::size::CAPTION, false).min(frame.w * 0.2);
     if width > 0.0 {
-        TextView::new(end, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+        TextView::new(end, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .max_lines(1).with_measure(measure).draw(p, Rect::new(frame.x + frame.w - width, frame.y, width, frame.h));
         frame.w = (frame.w - width - theme::space::SM).max(0.0);
     }
@@ -209,23 +209,23 @@ pub(super) fn draw_information(p: Painter, layout: &Layout, playing: Option<&Now
     clocks.refresh_ends(playing.ott.as_ref(), wall_now_s, None);
     if let (Some(frame), Some(art)) = (layout.art, playing.ott.as_ref().and_then(|info| info.art.as_ref())) {
         let art = match art {
-            plx_data::metadata::MediaArt::Plex { server, key } => plx_ui::widgets::Art::Thumb { sid: *server, key, res: (240, 240) },
-            plx_data::metadata::MediaArt::Http { url } => plx_ui::widgets::Art::Http { url, res: (240, 240) },
-            plx_data::metadata::MediaArt::Local { key } => plx_ui::widgets::Art::Local { key },
+            ott_data::metadata::MediaArt::Plex { server, key } => ott_ui::widgets::Art::Thumb { sid: *server, key, res: (240, 240) },
+            ott_data::metadata::MediaArt::Http { url } => ott_ui::widgets::Art::Http { url, res: (240, 240) },
+            ott_data::metadata::MediaArt::Local { key } => ott_ui::widgets::Art::Local { key },
         };
-        plx_ui::widgets::card_contained(p, frame, art, theme::space::XS);
+        ott_ui::widgets::card_contained(p, frame, art, theme::space::XS);
     }
     let state = match content.kind {
-        NowPlayingKind::Live => plx_platform::i18n::msg::modern_player_live(),
-        NowPlayingKind::Replay => plx_platform::i18n::msg::modern_player_replay(),
-        NowPlayingKind::Video => plx_platform::i18n::msg::modern_player_video(),
+        NowPlayingKind::Live => ott_platform::i18n::msg::modern_player_live(),
+        NowPlayingKind::Replay => ott_platform::i18n::msg::modern_player_replay(),
+        NowPlayingKind::Video => ott_platform::i18n::msg::modern_player_video(),
     };
     if layout.context.h > 0.0 {
         let mut context = layout.context;
         let technical = clocks.technical();
         let width = measure.width_str(technical, theme::size::CAPTION, false).min(context.w * 0.45);
         if width > 0.0 {
-            TextView::new(technical, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+            TextView::new(technical, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
                 .max_lines(1).with_measure(measure).draw(p, Rect::new(context.x + context.w - width, context.y, width, context.h));
             context.w = (context.w - width - theme::space::MD).max(0.0);
         }
@@ -242,22 +242,22 @@ pub(super) fn draw_information(p: Painter, layout: &Layout, playing: Option<&Now
         if !content.context.is_empty() && context_room > 0.0 { items[2] = Item::new(context_room); }
         for span in HStack::new(&items, theme::space::SM, Align::Leading(context.x)).placed() {
             let text = match span.i { 0 => state, 1 => &ordinal, _ => content.context };
-            let view = TextView::new(text, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+            let view = TextView::new(text, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
                 .max_lines(1).with_measure(measure);
             let view = if span.i == 0 { view.bold() } else { view };
             view.draw(p, Rect::new(span.x, context.y, span.w, context.h));
         }
     }
     if layout.title.h > 0.0 {
-        let title = TextView::new(content.title, theme::size::TITLE, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+        let title = TextView::new(content.title, theme::size::TITLE, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
             .bold().with_measure(measure);
         draw_programme_text(p, layout.title, clocks.current(), clocks.remaining(), title, layout.title_lines, measure);
     }
     if layout.detail.h > 0.0 {
-        let detail = TextView::new(content.next.unwrap_or(content.description), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+        let detail = TextView::new(content.next.unwrap_or(content.description), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
             .max_lines(1).with_measure(measure);
         let detail = if content.next.is_some() {
-            detail.lead(plx_platform::i18n::msg::modern_player_next(), plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+            detail.lead(ott_platform::i18n::msg::modern_player_next(), ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
         } else { detail };
         draw_programme_text(p, layout.detail,
             if content.next.is_some() { clocks.next() } else { "" },
@@ -267,7 +267,7 @@ pub(super) fn draw_information(p: Painter, layout: &Layout, playing: Option<&Now
 
 pub(super) fn draw_controls(p: Painter, layout: &Layout, controls: Controls, motion: &HudMotion,
     focused: Option<i32>, label: &str, measure: &dyn Measure) {
-    let _clip = plx_ui::screen::ClipScope::open_in(p, layout.geometry.row);
+    let _clip = ott_ui::screen::ClipScope::open_in(p, layout.geometry.row);
     let env = super::classic::hud_env();
     for i in 0..BTN_N {
         let Some(rect) = layout.geometry.items[i as usize] else { continue; };

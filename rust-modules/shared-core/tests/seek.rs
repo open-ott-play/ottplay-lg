@@ -1,4 +1,4 @@
-use plx_shared_core::{Error, Planner, SeekPlan, SeekRequest, SeekTarget};
+use ott_shared_core::{Error, Planner, SeekPlan, SeekRequest, SeekTarget};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -32,7 +32,7 @@ fn canonical_seek_fixtures_match_in_quickjs() {
 #[test]
 fn non_json_numbers_are_rejected_without_becoming_null() {
     let planner = Planner::new().unwrap();
-    let mut request = SeekRequest::finite(plx_shared_core::SeekIntent::Offset, 10.0, 30.0, 60.0);
+    let mut request = SeekRequest::finite(ott_shared_core::SeekIntent::Offset, 10.0, 30.0, 60.0);
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         request.value = Some(value);
         assert_eq!(planner.seek_plan(None, &request), Err(Error::InvalidInput));
@@ -45,10 +45,10 @@ fn invalid_target_does_not_poison_the_next_valid_request() {
     let mut target = SeekTarget {
         source_id: "fixture".into(),
         channel_id: "".into(),
-        kind: plx_shared_core::PlaybackKind::Vod,
+        kind: ott_shared_core::PlaybackKind::Vod,
         archive_start: None,
     };
-    let request = SeekRequest::finite(plx_shared_core::SeekIntent::Offset, 10.0, 30.0, 60.0);
+    let request = SeekRequest::finite(ott_shared_core::SeekIntent::Offset, 10.0, 30.0, 60.0);
     assert_eq!(
         planner.seek_plan(Some(&target), &request),
         Err(Error::InvalidInput)
@@ -59,7 +59,7 @@ fn invalid_target_does_not_poison_the_next_valid_request() {
         Ok(SeekPlan::Seek { position: 40.0 })
     );
     assert_eq!(
-        plx_shared_core::seek_plan(Some(&target), &request),
+        ott_shared_core::seek_plan(Some(&target), &request),
         Ok(SeekPlan::Seek { position: 40.0 })
     );
 }

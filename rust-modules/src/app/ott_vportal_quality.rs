@@ -30,7 +30,7 @@ struct Pending {
     saving: bool,
 }
 fn digest(value: &impl serde::Serialize) -> String {
-    plx_data::ott::favorites_wire::hash(&serde_json::to_vec(value).expect("quality identity is serializable"))
+    ott_data::ott::favorites_wire::hash(&serde_json::to_vec(value).expect("quality identity is serializable"))
 }
 fn setting(profile: &ProviderProfile) -> String { format!("{SETTING_PREFIX}{}", digest(&profile.id)) }
 fn fingerprint(profile: &ProviderProfile) -> String { digest(&(profile.kind, &profile.source)) }
@@ -83,7 +83,7 @@ fn current(runtime: &Runtime, app: &App, context: &Context) -> bool {
         && runtime.reply == Some(context.owner) && current_ui_owner(app) == Some(context.owner)
         && context.navigation == Some(runtime.navigation_epoch) && context.catalog == runtime.generation
         && !runtime.play_cancel.load(Ordering::Acquire)
-        && runtime.play_ticket.is_some_and(plx_media::route::play_request_is_current)
+        && runtime.play_ticket.is_some_and(ott_media::route::play_request_is_current)
         && context.play == runtime.play_generation && runtime.play_target.as_ref() == Some(&context.request)
         && matches!(super::super::ott_kiosk_stored::read(&runtime.saved.settings), Ok(None))
         && runtime.prepare_play_request(context.request.clone()).is_ok_and(|(request, profile, entry, favorite)|
@@ -151,7 +151,7 @@ pub(super) fn view(runtime: &Runtime) -> Option<OttView> {
     let selected_row = pending.selected.and_then(|index| pending.choices.options.get(index))
         .map(|option| row_id(context, &variant_token(context, &option.key)));
     Some(OttView { page_id: format!("vportal-quality:{}", context.token), revision: runtime.revision,
-        title: plx_platform::i18n::msg::settings_playback_quality().into(), status: runtime.status.clone(),
+        title: ott_platform::i18n::msg::settings_playback_quality().into(), status: runtime.status.clone(),
         rows, selected_row, ..OttView::default() })
 }
 pub(super) fn action(runtime: &mut Runtime, app: &mut App, action: &OttAction) -> Option<Result<(), &'static str>> {
@@ -225,18 +225,18 @@ pub(super) fn settled(runtime: &mut Runtime, app: &mut App, success: bool) {
     // previous-session barrier. No lock is held during probe or cleanup IO.
     let prepared = Arc::new(std::sync::Mutex::new(Some((pending.entry, pending.choices))));
     let work = prepared.clone();
-    let started = plx_base::task::spawn_off_frame("ott-media", move |worker| {
+    let started = ott_base::task::spawn_off_frame("ott-media", move |worker| {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (entry, choices) = work.lock().unwrap_or_else(|poison| poison.into_inner())
                 .take().ok_or("VPortal quality selection is stale")?;
             let resolved = choices.choose(worker, Some(index), &cancel)?;
             let ready = observation.inspect(||
-                inspect(plx_media::ff::ExternalSource::Http(resolved.url), resolved.lease, &cancel))?;
+                inspect(ott_media::ff::ExternalSource::Http(resolved.url), resolved.lease, &cancel))?;
             Ok((entry, ready))
         })).unwrap_or(Err("Media worker failed"));
         if result.is_err() { observation.failed(); }
         let _ = sender.send(Job::Play(generation, profile, result));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     });
     runtime.resolver_busy = started;
     if !started {
@@ -247,9 +247,9 @@ pub(super) fn settled(runtime: &mut Runtime, app: &mut App, success: bool) {
         runtime.cancel_play_request(); runtime.status = "Could not open media worker".into();
     }
 }
-pub(super) fn inspect(source: plx_media::ff::ExternalSource, lease: Option<Lease>, cancel: &Arc<AtomicBool>)
+pub(super) fn inspect(source: ott_media::ff::ExternalSource, lease: Option<Lease>, cancel: &Arc<AtomicBool>)
     -> Result<ReadySource, &'static str> {
-    let result = plx_media::ff::inspect::source(&source, cancel.clone());
+    let result = ott_media::ff::inspect::source(&source, cancel.clone());
     if cancel.load(Ordering::Acquire) || result.is_err() {
         if let Some(lease) = lease { lease.finish_off_frame()?; }
         return Err(result.err().unwrap_or("Playback request cancelled"));

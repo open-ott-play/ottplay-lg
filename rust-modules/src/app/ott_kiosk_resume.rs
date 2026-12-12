@@ -39,7 +39,7 @@ fn stored_scope(saved: &Saved) -> Option<Scope> {
     let bytes = serde_json::to_vec(&("local-kiosk-resume-v1", source_fingerprint, &folder)).ok()?;
     Some(Scope {
         source_id: source_id.into(),
-        fingerprint: plx_data::ott::favorites_wire::hash(&bytes),
+        fingerprint: ott_data::ott::favorites_wire::hash(&bytes),
     })
 }
 

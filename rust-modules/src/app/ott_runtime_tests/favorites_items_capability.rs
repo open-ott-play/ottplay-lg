@@ -18,7 +18,7 @@ fn request(app: &mut App, serial: u64, action: &str, params: Value) -> Value {
 }
 #[test]
 fn native_advertises_the_exact_items_v1_marker() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app_fixture();
     let response = request(&mut app, 1, "capabilities", json!({}));
     assert_eq!(
@@ -28,7 +28,7 @@ fn native_advertises_the_exact_items_v1_marker() {
 }
 #[test]
 fn native_empty_items_list_is_a_typed_read_not_an_unsupported_command() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app_fixture();
     app.ott.as_mut().unwrap().loaded = true;
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();

@@ -1,7 +1,7 @@
 //! Physical desktop Quit plus Mac playback keys; TV and injected keys keep their map.
 use super::*;
 use crate::app::events;
-use plx_ui::consts::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_UP};
+use ott_ui::consts::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_UP};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
@@ -115,7 +115,7 @@ struct Held {
     last_ms: u32,
 }
 enum HeldSource {
-    Native { identity: plx_media::route::PlaybackIdentity, ticket: plx_media::route::PlayRequestTicket },
+    Native { identity: ott_media::route::PlaybackIdentity, ticket: ott_media::route::PlayRequestTicket },
     Local { runtime: String, scene: String },
 }
 impl HeldSource {
@@ -125,8 +125,8 @@ impl HeldSource {
             let scene = runtime.multiview.scene_status(runtime)?;
             return Some(Self::Local { runtime: scene.runtime, scene: scene.scene });
         }
-        Some(Self::Native { identity: plx_media::route::playback_identity(&app.player.session)?,
-            ticket: plx_media::route::play_request_ticket() })
+        Some(Self::Native { identity: ott_media::route::playback_identity(&app.player.session)?,
+            ticket: ott_media::route::play_request_ticket() })
     }
     fn current(&self, runtime: &Runtime, app: &App, action: Action) -> bool {
         match self {
@@ -134,8 +134,8 @@ impl HeldSource {
                 && runtime.multiview.scene_status(runtime).is_some_and(|current| current.runtime == *owner && current.scene == *scene),
             Self::Native { identity, ticket } =>
                 !(matches!(action, Action::Volume(_) | Action::Mute) && super::local_volume_owned(runtime))
-                && plx_media::route::playback_identity_matches(&app.player.session, identity)
-                && plx_media::route::play_request_is_current(*ticket),
+                && ott_media::route::playback_identity_matches(&app.player.session, identity)
+                && ott_media::route::play_request_is_current(*ticket),
         }
     }
 }
@@ -214,8 +214,8 @@ fn input_context(runtime: &Runtime, app: &App, now: u32, action: Action) -> bool
     // Menu is available with or without the HUD. It never steals a field,
     // active press, queued input, or a surface that is about to mount.
     app.running
-        && runtime.interface_mode() == plx_machine::machine::UiMode::Classic
-        && app.bridge.ui_mode() == plx_machine::machine::UiMode::Classic
+        && runtime.interface_mode() == ott_machine::machine::UiMode::Classic
+        && app.bridge.ui_mode() == ott_machine::machine::UiMode::Classic
         && app.inputs.is_empty()
         && !app.pages.has_pending_surface_navigation()
         && app.pages.input.arm.is_none() && !app.pages.input.press.is_active()
@@ -245,9 +245,9 @@ fn perform(
             let owner = app.pages.top_page().ok_or("The player page is no longer active")?;
             // Use the ordinary dispatcher/content path. The captured source and
             // actual Player owner are checked again before More can be opened.
-            app.pages.emit(MachineId::Instance(owner), Fx::App(plx_screens::registry::AppFx::Player(
-                plx_screens::registry::PlayerReq::OttAction(plx_screens::registry::OttPlayerRequest {
-                    owner, source: offer.source, action: plx_screens::registry::OttPlayerAction::OpenMenu,
+            app.pages.emit(MachineId::Instance(owner), Fx::App(ott_screens::registry::AppFx::Player(
+                ott_screens::registry::PlayerReq::OttAction(ott_screens::registry::OttPlayerRequest {
+                    owner, source: offer.source, action: ott_screens::registry::OttPlayerAction::OpenMenu,
                 }))));
             return Ok(());
         }
@@ -270,7 +270,7 @@ fn perform(
                 Action::Volume(step) => {
                     let step = step.signum() * runtime.volume_step();
                     let level = (i32::from(current.level()) + step).clamp(0, 100);
-                    plx_media::player::volume::DesiredVolume::new(level, false)
+                    ott_media::player::volume::DesiredVolume::new(level, false)
                         .ok_or("Invalid volume")?
                 }
                 Action::Mute => current.with_muted(!current.muted()),
@@ -324,7 +324,7 @@ pub(super) fn volume_step(runtime: &mut Runtime, app: &mut App, direction: i8) -
     if !matches!(direction, -1 | 1) { return Err("Invalid volume direction"); }
     let source_owned = if super::local_volume_owned(runtime) { super::player_volume_ready(runtime, app) }
         else { runtime.playing.as_ref().and_then(|playing| playing.identity.as_ref()).is_some_and(|identity|
-            plx_media::route::playback_identity_matches(&app.player.session, identity)) };
+            ott_media::route::playback_identity_matches(&app.player.session, identity)) };
     if !app.running || !playback_allowed(app) || !runtime.loaded || runtime.persistence_uncertain
         || runtime.edit_session.is_some() || runtime.setup.is_some()
         || !source_owned

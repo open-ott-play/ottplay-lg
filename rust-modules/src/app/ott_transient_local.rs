@@ -175,7 +175,7 @@ fn command_inner(runtime: &mut Runtime, app: &mut App, invocation: &Invocation, 
     let reports_opening = request.op != LocalOp::Sources;
     runtime.transient.put_local_candidate(LocalCandidate {
         inventory: Vec::new(),
-        admission_ticket: plx_media::route::play_request_ticket(),
+        admission_ticket: ott_media::route::play_request_ticket(),
         owner: OwnerToken(runtime.generation),
         pending: local::PendingLocal::new(
             request.clone(),
@@ -629,7 +629,7 @@ pub(in crate::app::ott_runtime) fn scan_result(
                 fail_candidate(runtime, app, candidate, LocalError::NativeError);
                 return true;
             };
-            if !plx_media::route::play_request_is_current(candidate.admission_ticket) {
+            if !ott_media::route::play_request_is_current(candidate.admission_ticket) {
                 fail_candidate(runtime, app, candidate, LocalError::RuntimeChanged);
                 return true;
             }
@@ -1101,9 +1101,9 @@ pub(in crate::app::ott_runtime) fn observe_local_loss(runtime: &mut Runtime, app
         playing.local_selection.as_ref().is_some_and(&lost));
     if playing_lost {
         if runtime.playing.as_ref().is_some_and(|playing| playing_matches(playing, app)) {
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
-            plx_media::route::forget_external_source(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
+            ott_media::route::forget_external_source(&mut app.player.session);
         }
         runtime.playing = None;
         runtime.release_active_lease();

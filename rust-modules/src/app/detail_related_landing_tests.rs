@@ -6,17 +6,17 @@ use super::test_support::*;
 
 /// A page whose Related row is a 3-card head and a 24-card window of its tail starting at tail
 /// position `from`; card `t{n}` is tail position `n`.
-fn with_tail(sid: plx_plex::plex::ServerId, from: usize) -> plx_data::metadata::Detail {
-    let card = |rk: String| plx_data::pms::PmsMovie { sid, rk, sec: 1, ..Default::default() };
+fn with_tail(sid: ott_plex::plex::ServerId, from: usize) -> ott_data::metadata::Detail {
+    let card = |rk: String| ott_data::pms::PmsMovie { sid, rk, sec: 1, ..Default::default() };
     let mut related: Vec<_> = (0..3).map(|i| card(format!("h{i}"))).collect();
     related.extend((from..from + 24).map(|n| card(format!("t{n}"))));
-    plx_data::metadata::Detail {
+    ott_data::metadata::Detail {
         sid,
         rk: "movie".into(),
         kind: "movie".into(),
         related,
-        related_tail: plx_data::metadata::RelatedTail {
-            hubs: vec![plx_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 3, len: Some(100) }],
+        related_tail: ott_data::metadata::RelatedTail {
+            hubs: vec![ott_data::metadata::TailHub { key: "/library/metadata/1/similar".into(), preview: 3, len: Some(100) }],
             head: 3,
             positions: (from..from + 24).collect(),
             offset: from,
@@ -38,13 +38,13 @@ fn with_tail(sid: plx_plex::plex::ServerId, from: usize) -> plx_data::metadata::
 /// page calls focused must be the card that holds focus.
 #[test]
 fn a_related_window_that_lands_is_never_drawn_before_the_page_has_heard_of_it() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("related-landing", "127.0.0.1", 9, "synthetic", "fixture");
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("related-landing", "127.0.0.1", 9, "synthetic", "fixture");
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     // Installed before the mount: the page keys its element identities from the item it finds.
-    plx_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), Some(with_tail(sid, 0)));
+    ott_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), Some(with_tail(sid, 0)));
     d.request(MachineId::Nav, NavOp::Root(AppArg::Content(ContentArg::Detail { sid, rk: "movie".into() })));
     let mut now = 0u32;
     let mut turn = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge| {
@@ -65,7 +65,7 @@ fn a_related_window_that_lands_is_never_drawn_before_the_page_has_heard_of_it() 
     d.set_focus_in(Some(to), None);
     let instance = d.nav.instance_of(entry).unwrap();
     d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
-        Delivery::Screen(ScreenEvent::FocusMoved { from, to, by: plx_machine::machine::By::Dir })));
+        Delivery::Screen(ScreenEvent::FocusMoved { from, to, by: ott_machine::machine::By::Dir })));
     // the card in the Related slot the page reports focus on, read from the store the draw reads
     let shown = |d: &Dispatcher<AppHost>, rig: &Bridge| {
         let probe = content_probe(d, rig);
@@ -78,13 +78,13 @@ fn a_related_window_that_lands_is_never_drawn_before_the_page_has_heard_of_it() 
     assert_eq!((d.focus(), shown(&d, &rig).as_str()), (Some(to), "t20"), "premise: focus is on t20");
 
     // the read the row asked for answers: the window twelve further on
-    plx_data::metadata::land_related_for_test(rig.stores.metadata.adapter_ref(), (0, 24), &with_tail(sid, 12));
+    ott_data::metadata::land_related_for_test(rig.stores.metadata.adapter_ref(), (0, 24), &with_tail(sid, 12));
     for n in 0..4 {
         turn(&mut d, &mut rig);
         assert_eq!(d.focus(), Some(to), "turn {n}: focus keeps its key");
         assert_eq!(shown(&d, &rig), "t20", "turn {n}: the slot drawn focused holds the focused card");
     }
     assert_eq!(rig.metadata_view().current().unwrap().related_tail.offset, 12, "the window did slide");
-    plx_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), None);
-    plx_plex::plex::reset_servers_for_test();
+    ott_data::metadata::set_current_for_test(rig.stores.metadata.state_mut(), None);
+    ott_plex::plex::reset_servers_for_test();
 }

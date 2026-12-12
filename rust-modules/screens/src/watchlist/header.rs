@@ -1,9 +1,9 @@
-//! The page header: the Library's one row (`plx_ui::page_header::PageHeader`, container left 76 /
+//! The page header: the Library's one row (`ott_ui::page_header::PageHeader`, container left 76 /
 //! right 129, top 148, 56 tall, text edges x 96 and x 1771). The title "Watchlist" stands on the
 //! left as plain text (`HeaderItem::title`: no plate, which means "current among siblings", and no
 //! pill, which means "focusable"; design review S10); on the right a filter
 //! read-out ("12 of 40", only while a Type or Show filter narrows the list, at the read-out ink and
-//! one [`GAP`](plx_ui::page_header::GAP) before the control) and the one control, "Sort & Filter · <value> ▾".
+//! one [`GAP`](ott_ui::page_header::GAP) before the control) and the one control, "Sort & Filter · <value> ▾".
 //!
 //! This file DECLARES the row ([`Row::new`]); its layout, paint, motion (the focus capsule that
 //! travels, the pop) and focus group are the ui's, the same ones the Library, Collections and
@@ -14,12 +14,12 @@
 //!
 //! The row is built here as a value ([`Row`]) from the measure, the summary and the read-out, and
 //! every consumer (paint, the focus rect, the menu's anchor) reads that one value.
-use plx_machine::machine::Measure;
-use plx_ui::page_header::{self, HeaderFocus, HeaderItem, HeaderRow, ItemRect, PageHeader, PageHeaderSpec, Slot};
+use ott_machine::machine::Measure;
+use ott_ui::page_header::{self, HeaderFocus, HeaderItem, HeaderRow, ItemRect, PageHeader, PageHeaderSpec, Slot};
 #[cfg(feature = "devtriggers")]
-use plx_ui::theme;
-use plx_ui::widgets::{focus_pill, CtlPop, TabStrip};
-use plx_ui::{Painter, Rect};
+use ott_ui::theme;
+use ott_ui::widgets::{focus_pill, CtlPop, TabStrip};
+use ott_ui::{Painter, Rect};
 
 /// The count the page holds: the whole list, or what a Type / Show filter leaves of it. Only the
 /// narrowed form is ever drawn (the Library's rule: "312 of 1,284" while filtered, nothing else).
@@ -45,8 +45,8 @@ impl Count {
     /// do (`LocaleContext::number`).
     pub fn readout(&self) -> Option<String> {
         let Count::Of { shown, total } = *self else { return None };
-        let locale = plx_platform::i18n::current();
-        Some(plx_platform::i18n::msg::library_header_filtered_of(
+        let locale = ott_platform::i18n::current();
+        Some(ott_platform::i18n::msg::library_header_filtered_of(
             &locale.number(shown as i64),
             &locale.number(total as i64),
         ))
@@ -76,7 +76,7 @@ pub struct Row {
 impl Row {
     /// Build the row for `summary` and the read-out `count`.
     pub fn new(measure: &dyn Measure, summary: &str, count: Option<Count>) -> Self {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         let left = vec![HeaderItem {
             label: msg::watchlist_page_title().to_owned(),
             title: true,
@@ -94,7 +94,7 @@ impl Row {
             ..Default::default()
         });
         let page = PageHeader::new(PageHeaderSpec { left, right, ..Default::default() }, &[], measure);
-        let layout = page.layout(plx_ui::consts::SCR_W, measure);
+        let layout = page.layout(ott_ui::consts::SCR_W, measure);
         let sort = layout.items.iter().position(|it| matches!(it.slot, Slot::Right(_)) && it.focusable)
             .unwrap_or(layout.items.len().saturating_sub(1));
         Self { row: HeaderRow::new(page, layout, vec![(super::page::PILL_ELEM, sort)]), sort }
@@ -117,7 +117,7 @@ impl Row {
     }
 
     /// The row as one focus group (`id`), for the page's declaration of its header section.
-    pub fn focus(&self, entry: plx_machine::machine::EntryId, id: plx_machine::machine::GroupId) -> HeaderFocus<'_> {
+    pub fn focus(&self, entry: ott_machine::machine::EntryId, id: ott_machine::machine::GroupId) -> HeaderFocus<'_> {
         self.row.focus(entry, id, (0.0, 0.0), Rect::FULL)
     }
 
@@ -141,7 +141,7 @@ impl Row {
 
     /// One frame of the row's motion on the page's `capsules` and `pop`, from the engine's
     /// `current` focus and the page's `entry` ([`HeaderRow::step`]).
-    pub fn step(&self, entry: plx_machine::machine::EntryId, current: Option<plx_machine::machine::FocusKey<u32>>, capsules: &mut TabStrip, pop: &mut CtlPop<1>, dt: f32) {
+    pub fn step(&self, entry: ott_machine::machine::EntryId, current: Option<ott_machine::machine::FocusKey<u32>>, capsules: &mut TabStrip, pop: &mut CtlPop<1>, dt: f32) {
         self.row.step(entry, current, capsules, pop, dt);
     }
 
@@ -164,7 +164,7 @@ impl Row {
 /// build, so nightly and stable cannot draw it (Q8: no toast, no notice for users).
 #[cfg(feature = "devtriggers")]
 pub fn dev_blocked_text() -> &'static std::ffi::CStr {
-    plx_platform::i18n::msg::watchlist_page_debug_write_blocked_c()
+    ott_platform::i18n::msg::watchlist_page_debug_write_blocked_c()
 }
 
 /// Draw [`dev_blocked_text`] `dy` from the document origin: left on the title's text edge, centred
@@ -173,6 +173,6 @@ pub fn dev_blocked_text() -> &'static std::ffi::CStr {
 pub fn draw_dev_blocked(p: Painter, dy: f32) {
     let band = BLOCK_H - page_header::HEIGHT;
     let cy = HEADER_TOP + page_header::HEIGHT + band * 0.5 + dy;
-    let y = plx_ui::typography::text_vcenter_y(CUE_SIZE, 0, cy);
+    let y = ott_ui::typography::text_vcenter_y(CUE_SIZE, 0, cy);
     p.text(dev_blocked_text().as_ptr(), page_header::TEXT_X0, y, CUE_SIZE, theme::TEXT_SECONDARY, 0, 0);
 }

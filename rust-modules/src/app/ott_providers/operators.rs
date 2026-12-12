@@ -1,7 +1,7 @@
 //! Native transport for the canonical closed operator registry. The worker owns all IO.
 use super::{ott, CatalogEntry, MediaLocator, ProviderHttp, ProviderProfile, Request};
 use ott::{OperatorId, ProviderKind};
-use plx_shared_core::operators::{
+use ott_shared_core::operators::{
     self as core, CatalogProfile, NamedProfile, Phase, SourceAction, StreamProfile,
 };
 use serde_json::{json, Value};

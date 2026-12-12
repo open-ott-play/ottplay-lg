@@ -22,7 +22,7 @@ struct Row { on_top: bool, captured: bool, content: (f32, f32, bool, i64, usize)
 
 fn library_content(d: &Dispatcher<AppHost>) -> Option<(f32, f32, bool, i64, usize)> {
     let entry = d.nav.top_page()?;
-    let page = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<plx_screens::library::LibraryScreen>()?;
+    let page = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<ott_screens::library::LibraryScreen>()?;
     Some(page.probe_content())
 }
 
@@ -31,22 +31,22 @@ fn library_content(d: &Dispatcher<AppHost>) -> Option<(f32, f32, bool, i64, usiz
 /// in the store `frame` frames into the trace, `None` for an answer that has not arrived by its end.
 /// `command` is `(frame, cmd)`: a library command sent to the top page that frame, the way the
 /// dev triggers and the scripted scenarios send one.
-fn trace(frames: usize, land: Option<(usize, usize)>, command: Option<(usize, plx_screens::registry::LibraryCmd)>)
+fn trace(frames: usize, land: Option<(usize, usize)>, command: Option<(usize, ott_screens::registry::LibraryCmd)>)
     -> (Vec<Row>, usize) {
     struct Cleanup;
-    impl Drop for Cleanup { fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); } }
+    impl Drop for Cleanup { fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); } }
     let _cleanup = Cleanup;
-    let session = plx_plex::plex::session::TempSession::new("library-collections-arrival");
+    let session = ott_plex::plex::session::TempSession::new("library-collections-arrival");
     session.watching("u-library-collections-arrival");
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("coll-own", "127.0.0.1", 9, "synthetic", "fixture");
-    let shared = plx_plex::plex::register_for_test("coll-shared", "127.0.0.1", 10, "synthetic", "fixture");
-    plx_plex::plex::set_current(sid);
-    let mut d = Dispatcher::<AppHost>::with_transition(Box::new(plx_ui::containers::transition::PageDip::new()));
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("coll-own", "127.0.0.1", 9, "synthetic", "fixture");
+    let shared = ott_plex::plex::register_for_test("coll-shared", "127.0.0.1", 10, "synthetic", "fixture");
+    ott_plex::plex::set_current(sid);
+    let mut d = Dispatcher::<AppHost>::with_transition(Box::new(ott_ui::containers::transition::PageDip::new()));
     let mut rig = Bridge::for_test(|| 0);
     rig.stores.browse.borrow_mut().seed_registered_table_for_test([sid, shared]);
     rig.refresh_browse_directory();
-    rig.browse_run(plx_data::stores::browse::BrowseCmd::SetCur(0));
+    rig.browse_run(ott_data::stores::browse::BrowseCmd::SetCur(0));
     rig.stores.browse.borrow_mut().seed_items_for_test(120);
     rig.stores.browse.borrow_mut().seed_shelves_for_test(0, &[], 4);
     let _held = ImageHeld;
@@ -54,7 +54,7 @@ fn trace(frames: usize, land: Option<(usize, usize)>, command: Option<(usize, pl
     let mut ms = 0u32;
     let mut step = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, rows: Option<&mut Vec<Row>>| {
         ms += 16;
-        plx_machine::idle::frame_begin(0.016);
+        ott_machine::idle::frame_begin(0.016);
         super::frame(d, rig, Tick { ms, dt_us: 16_000 }, vec![]);
         let Some(paint) = dip.plan(d, ms) else { return };
         if let (Some(rows), Some(content)) = (rows, library_content(d)) {
@@ -90,7 +90,7 @@ fn trace(frames: usize, land: Option<(usize, usize)>, command: Option<(usize, pl
 /// does the floor image the dip captures.
 #[test]
 fn the_collections_page_never_draws_the_parent_listings_tiles_while_its_own_is_in_flight() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, films) = trace(40, None, None);
     let stale: Vec<_> = rows.iter().enumerate()
         .filter(|(_, r)| r.on_top && r.content.0 * r.content.1 > 0.0 && r.content.4 > 0)
@@ -103,7 +103,7 @@ fn the_collections_page_never_draws_the_parent_listings_tiles_while_its_own_is_i
 /// ...and it swaps ONCE: the first frame with tiles is the collections themselves.
 #[test]
 fn the_collections_arrive_in_one_swap_from_the_loading_read_out() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, films) = trace(80, Some((30, 3)), None);
     let shown: Vec<usize> = rows.iter().filter(|r| r.on_top && r.content.0 * r.content.1 > 0.0)
         .map(|r| r.content.4).filter(|n| *n > 0).collect();
@@ -119,8 +119,8 @@ fn the_collections_arrive_in_one_swap_from_the_loading_read_out() {
 /// gave up. The page is the same screen: the cell is seated.
 #[test]
 fn a_grid_seat_command_reaches_the_collections_page() {
-    let _guard = plx_base::testlock::serial();
-    let (rows, _) = trace(90, Some((20, 5)), Some((50, plx_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 2 })));
+    let _guard = ott_base::testlock::serial();
+    let (rows, _) = trace(90, Some((20, 5)), Some((50, ott_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 2 })));
     let last = rows.last().expect("frames were traced");
     assert!(last.on_top, "premise: the Collections page is on top");
     assert_eq!(last.seat, Some((0, 2)), "the page reports focus on the cell the command named");

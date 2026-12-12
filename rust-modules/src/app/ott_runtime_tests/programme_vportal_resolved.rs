@@ -4,7 +4,7 @@ use super::*;
 
 fn queued_selection() -> (Box<App>, ResolveRequest, CatalogEntry, String) {
     let profile = synthetic_profile();
-    let catalog = plx_data::ott::parse_vportal_response(&json!({
+    let catalog = ott_data::ott::parse_vportal_response(&json!({
         "type":"videoportal", "request":{"key":"echo-not-authority"}, "items":[
             {"type":"category", "title":"Collection", "items":[
                 {"type":"category", "title":"Nested", "items":[
@@ -31,7 +31,7 @@ fn queued_selection() -> (Box<App>, ResolveRequest, CatalogEntry, String) {
         .expect("structural nested category").id;
     assert_ne!(category, "Collection / Nested", "selection binds a structural ID, not a label");
     let mut saved = app.ott.as_ref().unwrap()
-        .interface_mode_candidate(plx_machine::machine::UiMode::Classic);
+        .interface_mode_candidate(ott_machine::machine::UiMode::Classic);
     saved.profiles.profiles = vec![profile.clone()];
     saved.category = category.clone();
     saved.profiles.active_profile = Some(profile.id.clone());
@@ -48,7 +48,7 @@ fn queued_selection() -> (Box<App>, ResolveRequest, CatalogEntry, String) {
             .unwrap_or_else(|_| panic!("fixture load receiver disappeared"));
     }
     runtime_tick(&mut app);
-    assert_eq!(app.bridge.ui_mode(), plx_machine::machine::UiMode::Classic);
+    assert_eq!(app.bridge.ui_mode(), ott_machine::machine::UiMode::Classic);
     {
         let runtime = app.ott.as_mut().unwrap();
         assert_eq!(runtime.active(), Some(&profile));
@@ -76,10 +76,10 @@ fn queued_selection() -> (Box<App>, ResolveRequest, CatalogEntry, String) {
     let focus = app.pages.focus().expect("real catalogue focus");
     {
         let parts = app.pages.parts(Tick { ms: app.loop_t, dt_us: 16_000 });
-        let split = plx_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
+        let split = ott_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
         let cx = parts.cx::<bridge::AppHost>(split.views, split.measure);
         let screen = &app.pages.nav.entry(focus.entry).unwrap().inst.as_ref().unwrap().screen;
-        assert_eq!(screen.press_kind(&focus.elem, &cx), Some(plx_ui::screen::ElemKind::Card));
+        assert_eq!(screen.press_kind(&focus.elem, &cx), Some(ott_ui::screen::ElemKind::Card));
     }
     assert_ne!(app.ott.as_ref().unwrap().selected.as_deref(), Some(entry.id.as_str()));
     key(&mut app, Key::Down);
@@ -125,13 +125,13 @@ fn resolve(app: &App, queued: &ResolveRequest) -> ReadySource {
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     info.duration_ns = 60_000_000_000;
-    let resolved_source = plx_media::ff::ExternalSource::Http(url);
+    let resolved_source = ott_media::ff::ExternalSource::Http(url);
     ReadySource::External(resolved_source, info, None)
 }
 
 #[test]
 fn parsed_vportal_row_resolves_admits_and_reopens_its_structural_category() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, queued, entry, category) = queued_selection();
     let profile = queued.profile.clone();
@@ -144,7 +144,7 @@ fn parsed_vportal_row_resolves_admits_and_reopens_its_structural_category() {
         Ok((queued.entry.unwrap(), ready))))
         .unwrap_or_else(|_| panic!("fixture play receiver disappeared"));
     let mut resources = CatalogAcceptedResources::default();
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     tick_with_start(&mut app, clock, |runtime, app, profile, entry, source| {
         runtime.start_resolved_with_kiosk_using(app, profile, entry, source,
             |runtime, app, profile, entry, source|

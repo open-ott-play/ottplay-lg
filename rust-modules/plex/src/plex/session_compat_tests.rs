@@ -98,7 +98,7 @@ fn profile_plex_tv_credential_stays_only_in_the_protected_canonical_half() {
 
 #[test]
 fn plex_tv_credential_never_borrows_owner_or_pms_tokens_for_a_managed_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _temp = super::test_support::TempSession::new("managed-plex-tv-credential");
     let mut stored = dialable_home(2, "u-1", false);
     stored.account_token = "owner-account".into();
@@ -119,7 +119,7 @@ fn plex_tv_credential_never_borrows_owner_or_pms_tokens_for_a_managed_profile() 
 
 #[test]
 fn legacy_owner_credential_fallback_requires_admin_scope_and_the_same_stored_user() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _temp = super::test_support::TempSession::new("legacy-owner-plex-tv-credential");
     let mut stored = dialable_home(2, "u-0", false);
     stored.account_token = "owner-account".into();
@@ -134,7 +134,7 @@ fn legacy_owner_credential_fallback_requires_admin_scope_and_the_same_stored_use
 
 #[test]
 fn legacy_single_user_owner_with_no_identity_fields_uses_the_account_credential() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _temp = super::test_support::TempSession::new("legacy-zero-id-owner-plex-tv-credential");
     let mut stored = dialable_home(0, "", false);
     stored.account_token = "owner-account".into();
@@ -256,7 +256,7 @@ const MINIMAL_PROTECTED_AUTH: &str = r#"{"format":"plxnative-session-auth","vers
 /// `preferences` blob must not silently turn the hero trailer off.
 #[test]
 fn join_canonical_with_null_preferences_keeps_trailer_autoplay_on() {
-    let public = plx_platform::storage::state::PublicPayload::default();
+    let public = ott_platform::storage::state::PublicPayload::default();
     assert_eq!(public.preferences, Value::Null);
     let session = join_canonical(&public, MINIMAL_PROTECTED_AUTH).unwrap();
     assert!(session.trailer_autoplay());
@@ -264,7 +264,7 @@ fn join_canonical_with_null_preferences_keeps_trailer_autoplay_on() {
 
 #[test]
 fn join_canonical_with_explicit_false_keeps_trailer_autoplay_off() {
-    let mut public = plx_platform::storage::state::PublicPayload::default();
+    let mut public = ott_platform::storage::state::PublicPayload::default();
     public.preferences = serde_json::json!({"trailer_autoplay": false});
     let session = join_canonical(&public, MINIMAL_PROTECTED_AUTH).unwrap();
     assert!(!session.trailer_autoplay());
@@ -274,7 +274,7 @@ fn join_canonical_with_explicit_false_keeps_trailer_autoplay_off() {
 /// same public preference even though it never sees the decrypted credentials.
 #[test]
 fn public_session_with_null_preferences_keeps_trailer_autoplay_on() {
-    let public = plx_platform::storage::state::PublicPayload::default();
+    let public = ott_platform::storage::state::PublicPayload::default();
     assert_eq!(public.preferences, Value::Null);
     let session = public_session(&public);
     assert!(session.trailer_autoplay());
@@ -282,7 +282,7 @@ fn public_session_with_null_preferences_keeps_trailer_autoplay_on() {
 
 #[test]
 fn public_session_with_explicit_false_keeps_trailer_autoplay_off() {
-    let mut public = plx_platform::storage::state::PublicPayload::default();
+    let mut public = ott_platform::storage::state::PublicPayload::default();
     public.preferences = serde_json::json!({"trailer_autoplay": false});
     let session = public_session(&public);
     assert!(!session.trailer_autoplay());
@@ -389,7 +389,7 @@ fn the_subtitle_tone_survives_the_canonical_split() {
     assert_eq!(joined.subtitle_tone(), SubtitleTone::DarkGrey);
     assert_eq!(public_session(&public).subtitle_tone(), SubtitleTone::DarkGrey);
     // …and a null preferences blob is white, not a failure
-    let empty = plx_platform::storage::state::PublicPayload::default();
+    let empty = ott_platform::storage::state::PublicPayload::default();
     assert_eq!(public_session(&empty).subtitle_tone(), SubtitleTone::White);
 }
 
@@ -440,7 +440,7 @@ fn a_pre_441_library_sorts_entry_loads_as_a_sort_only_view() {
     };
     // as the canonical `preferences` blob …
     let preferences = format!(r#"{{"library_sorts":{before}}}"#);
-    let public = plx_platform::storage::state::PublicPayload {
+    let public = ott_platform::storage::state::PublicPayload {
         preferences: serde_json::from_str(&preferences).unwrap(),
         ..Default::default()
     };
@@ -592,7 +592,7 @@ fn the_session_file_carries_no_subtitle_offset() {
 // `plex`) cannot name `Session`.
 #[test]
 fn preferences_soft_parse_without_losing_the_session() {
-    use plx_platform::i18n::Preference;
+    use ott_platform::i18n::Preference;
     for raw in [
         r#"{}"#,
         r#"{"language":"future"}"#,

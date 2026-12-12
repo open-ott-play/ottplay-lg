@@ -4,7 +4,7 @@
 use super::*;
 use super::test_support::*;
 
-type Container = plx_plex::plex::MediaContainer;
+type Container = ott_plex::plex::MediaContainer;
 
 /// One server's Continue Watching listing, newest first: `(rating key, last viewed)`.
 #[derive(Default)]
@@ -70,10 +70,10 @@ fn deck_owner(listings: &[&Listing]) -> Owner {
 
 /// [`deck_owner`] with each server registered at the loopback port given for it.
 fn deck_owner_at(listings: &[&Listing], ports: &[i32]) -> Owner {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut srcs = Vec::new();
     for (i, listing) in listings.iter().enumerate() {
-        let slot = plx_plex::plex::register_for_test(&format!("deck-{i}"), "127.0.0.1", ports[i], "synthetic", "fixture").raw();
+        let slot = ott_plex::plex::register_for_test(&format!("deck-{i}"), "127.0.0.1", ports[i], "synthetic", "fixture").raw();
         srcs.push(listing.source(slot));
     }
     settle_deck(&mut srcs, false);
@@ -110,14 +110,14 @@ fn move_deck(owner: &mut Owner, listings: &[&Listing], before: bool, fail: Optio
             read.ok().map(|()| SourceBuild { lane, ..SourceBuild::default() })
         };
         let landing = request.complete_for_test(build);
-        let landing = record::decode(record::encode(&landing), |_| plx_plex::plex::client_for(landing.sid)).unwrap();
+        let landing = record::decode(record::encode(&landing), |_| ott_plex::plex::client_for(landing.sid)).unwrap();
         let _ = super::land(&mut owner.state, &owner.adapter, &landing);
     }
 }
 
 #[test]
 fn the_row_reaches_every_in_progress_item_of_every_server_and_comes_back() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..40).map(|i| 9000 - i * 20));
     let b = Listing::new(1, (0..30).map(|i| 8990 - i * 20));
     let listings = [&a, &b];
@@ -136,14 +136,14 @@ fn the_row_reaches_every_in_progress_item_of_every_server_and_comes_back() {
     for _ in 0..20 { move_deck(&mut owner, &listings, true, None); }
     assert_eq!(rks(&owner.state, 0), want[..24].to_vec());
     assert_eq!(hubs(&owner.state)[0].offset, 0);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The deck's page ask rides `HubsCmd::Page` like any Home row's, so it is refused the same way when
 /// it names a window the deck has since moved, and honoured from the window that stands.
 #[test]
 fn a_deck_ask_computed_from_a_window_the_deck_has_since_moved_is_refused() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..60).map(|i| 9000 - i * 20));
     let b = Listing::new(1, (0..60).map(|i| 8990 - i * 20));
     let listings = [&a, &b];
@@ -162,12 +162,12 @@ fn a_deck_ask_computed_from_a_window_the_deck_has_since_moved_is_refused() {
     assert_eq!(rks(&owner.state, 0), moved);
     let _ = controlled_work(&mut owner.state, &owner.adapter, cmd(now), 0.0, &mut |_| { launched += 1; true });
     assert!(launched > 0, "from the window that stands it is honoured");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_server_that_does_not_answer_does_not_stop_the_others() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..60).map(|i| 9000 - i * 20));
     let b = Listing::new(1, (0..60).map(|i| 8990 - i * 20));
     let listings = [&a, &b];
@@ -179,12 +179,12 @@ fn a_server_that_does_not_answer_does_not_stop_the_others() {
     let window = rks(&owner.state, 0);
     assert_ne!(window, held, "the deck moved");
     assert!(window.iter().any(|key| key.starts_with("s0-") && !held.contains(key)), "the healthy server's cards came in");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_card_removed_from_the_deck_leaves_the_window_and_the_next_page_repeats_nothing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..60).map(|i| 9000 - i * 20));
     let listings = [&a];
     let mut owner = deck_owner(&listings);
@@ -206,7 +206,7 @@ fn a_card_removed_from_the_deck_leaves_the_window_and_the_next_page_repeats_noth
     }
     assert!(shown.iter().all(|key| *key != gone));
     assert_eq!(shown.len(), 59 - 12, "everything past the first page, once");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Moves forward until a move has to read, and returns that read's requests with their worker
@@ -236,7 +236,7 @@ fn land_all(owner: &mut Owner, answers: Vec<(HubRequest, Option<SourceBuild>)>) 
 
 #[test]
 fn a_card_removed_while_a_deck_page_is_in_flight_does_not_come_back_when_it_lands() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..60).map(|i| 9000 - i * 20));
     let listings = [&a];
     let mut owner = deck_owner(&listings);
@@ -250,12 +250,12 @@ fn a_card_removed_while_a_deck_page_is_in_flight_does_not_come_back_when_it_land
     let lane = &owner.state.srcs[0].last.as_ref().unwrap().lane;
     assert!(lane.rows.iter().all(|row| row.m.rk != gone), "the landing put the removed card back in the lane");
     assert!(!rks(&owner.state, 0).contains(&gone), "the removed card is back in the row");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_card_marked_watched_while_a_deck_page_is_in_flight_stays_watched_when_it_lands() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..60).map(|i| 9000 - i * 20));
     let listings = [&a];
     let mut owner = deck_owner(&listings);
@@ -268,7 +268,7 @@ fn a_card_marked_watched_while_a_deck_page_is_in_flight_stays_watched_when_it_la
     let lane = &owner.state.srcs[0].last.as_ref().unwrap().lane;
     assert!(lane.rows.iter().any(|row| row.m.rk == marked), "the landed lane holds the card");
     assert!(lane.rows.iter().filter(|row| row.m.rk == marked).all(|row| row.m.watched), "the landing undid the mark");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A plain-HTTP server on a loopback port that answers `/hubs/continueWatching/items` from a
@@ -362,8 +362,8 @@ fn move_deck_over_the_wire(owner: &mut Owner, before: bool) {
 
 #[test]
 fn a_two_server_deck_reads_through_the_workers_to_its_end_and_back() {
-    let _guard = plx_base::testlock::serial();
-    if !plx_net::net::global_init() { return; }
+    let _guard = ott_base::testlock::serial();
+    if !ott_net::net::global_init() { return; }
     let a = Listing::new(0, (0..40).map(|i| 9000 - i * 20));
     let b = Listing::new(1, (0..30).map(|i| 8990 - i * 20));
     let (Some(first), Some(second)) = (Loopback::serve(&a), Loopback::serve(&b)) else { return };
@@ -386,7 +386,7 @@ fn a_two_server_deck_reads_through_the_workers_to_its_end_and_back() {
         assert!(server.hits.load(std::sync::atomic::Ordering::Acquire) > 0, "the pages came over the wire");
     }
     assert_eq!(hubs(&owner.state)[0].offset, 0);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The shelf takes an ask as answered when the store publishes, and Home resets the deck row's
@@ -395,7 +395,7 @@ fn a_two_server_deck_reads_through_the_workers_to_its_end_and_back() {
 /// its server, commits a publication.
 #[test]
 fn every_landing_of_a_deck_read_publishes_so_the_row_needs_no_epoch_of_its_own() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..40).map(|i| 9000 - i * 20));
     let b = Listing::new(1, (0..30).map(|i| 8990 - i * 20));
     let listings = [&a, &b];
@@ -409,7 +409,7 @@ fn every_landing_of_a_deck_read_publishes_so_the_row_needs_no_epoch_of_its_own()
         moves += 1;
     }
     assert!(moves >= 4, "the walk took {moves} moves");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 
@@ -430,7 +430,7 @@ fn walk_forward(owner: &mut Owner, listings: &[&Listing]) -> Vec<String> {
 /// server's copy at the head must stay hidden until the winner is paged in, never shown twice.
 #[test]
 fn a_copy_read_pages_later_stays_hidden() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // A's show sits 21 rows down its deck, past the window but inside the lookahead its lane holds; B lists the same show first of all.
     let a = Listing::new(0, (0..40).map(|i| 9000 - i * 20)).episode(21, 4, true);
     let b = Listing::new(1, (0..6).map(|i| 9500 - i * 20)).episode(0, 4, true);
@@ -440,13 +440,13 @@ fn a_copy_read_pages_later_stays_hidden() {
     let shown = walk_forward(&mut owner, &listings);
     assert!(!shown.contains(&"s1-0".to_string()), "B's copy never shows: {shown:?}");
     assert_eq!(shown.iter().filter(|key| *key == "s0-21").count(), 1, "A's copy shows once, where it sorts");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The roster-first copy the window has already left behind keeps hiding the later server's.
 #[test]
 fn an_unshown_roster_first_copy_hides_a_later_servers_copy() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..50).map(|i| 9000 - i * 20)).episode(0, 4, true);
     let b = Listing::new(1, (0..50).map(|i| 8990 - i * 20)).episode(30, 4, true);
     let listings = [&a, &b];
@@ -455,13 +455,13 @@ fn an_unshown_roster_first_copy_hides_a_later_servers_copy() {
     let shown = walk_forward(&mut owner, &listings);
     assert!(!rks(&owner.state, 0).contains(&"s0-0".to_string()), "premise: the window has left A's copy behind");
     assert!(!shown.contains(&"s1-30".to_string()), "B's copy of the same show never shows: {shown:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A winner that left its server (removed from the deck) hides nothing; the other copy shows.
 #[test]
 fn a_winner_that_left_its_server_no_longer_hides_the_other_copy() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let a = Listing::new(0, (0..50).map(|i| 9000 - i * 20)).episode(2, 4, true);
     let b = Listing::new(1, (0..50).map(|i| 8990 - i * 20)).episode(30, 4, true);
     let listings = [&a, &b];
@@ -472,14 +472,14 @@ fn a_winner_that_left_its_server_no_longer_hides_the_other_copy() {
     let listings = [&a, &b];
     let shown = walk_forward(&mut owner, &listings);
     assert!(shown.contains(&"s1-30".to_string()), "with A's copy gone B's copy is the tile: {shown:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Twenty-four shows on both servers: the row pages to its end with every show once, however short
 /// a window the hidden copies leave, and it keeps asking on while a window of copies is all hidden.
 #[test]
 fn a_window_of_hidden_copies_asks_on() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut a, mut b) = (Listing::new(0, (0..30).map(|i| 9000 - i * 20)), Listing::new(1, (0..30).map(|i| 8990 - i * 20)));
     for i in 0..30 { a = a.episode(i, i as u8, true); b = b.episode(i, i as u8, true); }
     let listings = [&a, &b];
@@ -489,7 +489,7 @@ fn a_window_of_hidden_copies_asks_on() {
     let own: Vec<_> = shown.iter().filter(|key| key.starts_with("s0-")).collect();
     assert_eq!(own.len(), 30, "every show once, from the roster-first server: {shown:?}");
     assert!(shown.iter().all(|key| key.starts_with("s0-")), "and never the other server's copy: {shown:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A mirrored household whose second server is read long ago: every copy on it sorts after the
@@ -498,7 +498,7 @@ fn a_window_of_hidden_copies_asks_on() {
 /// of the listing it stays where the last visible card was.
 #[test]
 fn a_window_of_only_hidden_copies_keeps_the_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut a, mut b) = (Listing::new(0, (0..40).map(|i| 9000 - i * 20)), Listing::new(1, (0..40).map(|i| 5000 - i * 20)));
     for i in 0..40 { a = a.episode(i, i as u8, true); b = b.episode(i, i as u8, true); }
     let listings = [&a, &b];
@@ -512,7 +512,7 @@ fn a_window_of_only_hidden_copies_keeps_the_row() {
     }
     assert_eq!(shown.iter().filter(|key| key.starts_with("s0-")).count(), 40, "every show once: {shown:?}");
     assert!(shown.iter().all(|key| key.starts_with("s0-")), "never the other server's copy: {shown:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A loopback PMS for one source's refresh: `/hubs` answers per `hubs_ok`, the dedicated Continue
@@ -575,18 +575,18 @@ fn serve_refresh(hubs_ok: bool) -> (i32, Arc<std::sync::Mutex<Vec<String>>>, Arc
 /// every retry.
 #[test]
 fn a_failing_hub_list_costs_no_read_ahead() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for hubs_ok in [false, true] {
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        plx_plex::plex::reset_servers_for_test();
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        ott_plex::plex::reset_servers_for_test();
         let (port, seen, stop, thread) = serve_refresh(hubs_ok);
-        let sid = plx_plex::plex::register_for_test("refresh-deck", "127.0.0.1", port, "synthetic", "fixture");
-        let client = plx_plex::plex::client_for(sid).unwrap();
-        client.set_link(plx_plex::plex::probe::Location::Local);
+        let sid = ott_plex::plex::register_for_test("refresh-deck", "127.0.0.1", port, "synthetic", "fixture");
+        let client = ott_plex::plex::client_for(sid).unwrap();
+        client.set_link(ott_plex::plex::probe::Location::Local);
         let build = fetch_source(client, sid, &[]);
         stop.store(true, std::sync::atomic::Ordering::Release);
         thread.join().unwrap();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let paths = seen.lock().unwrap().clone();
         let read_ahead = paths.iter().filter(|p| *p == "/hubs/continueWatching/items").count();
         assert!(paths.iter().any(|p| p == "/hubs/continueWatching"), "the deck is asked for either way: {paths:?}");

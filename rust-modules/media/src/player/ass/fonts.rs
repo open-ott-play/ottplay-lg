@@ -1,7 +1,7 @@
 //! The faces every subtitle renderer starts with, and the order it adds them (plan D6).
 //!
 //! libass here runs with no font provider: it finds a face by FAMILY NAME among the faces handed
-//! to `plx_ass_add_font`, and anything those faces lack falls to the default path (the CJK file,
+//! to `ott_ass_add_font`, and anything those faces lack falls to the default path (the CJK file,
 //! with no coverage check). So Thai, Devanagari, Arabic and the other scripts of the account
 //! language picker are reachable only because a face named for them is in the library:
 //!

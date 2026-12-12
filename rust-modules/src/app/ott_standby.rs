@@ -8,12 +8,12 @@ use super::{bridge, content, lifecycle, run, App};
 /// press. Use their normal cancellation paths so the visual spring can finish
 /// without emitting a Hold/Commit on the covered screen.
 fn cancel_interaction(
-    shared: &mut plx_ui::input::InputMachine<u32>,
-    legacy: &mut plx_ui::press::Press,
+    shared: &mut ott_ui::input::InputMachine<u32>,
+    legacy: &mut ott_ui::press::Press,
     down_sym: &mut u32,
     ok_armed: &mut bool,
     pointer: &mut super::input::Pointer,
-    queued: &mut Vec<plx_machine::machine::InputEvent<u32>>,
+    queued: &mut Vec<ott_machine::machine::InputEvent<u32>>,
 ) {
     shared.cancel_press();
     legacy.cancel();
@@ -67,15 +67,15 @@ pub(super) fn set(app: &mut App, standby: bool) -> bool {
         // an already suspended session must not capture the suspension's pause
         // or overwrite its saved position on another Standby command.
         let needs_park = !app.player.lifecycle.awaiting_load()
-            && !plx_media::route::preview_request(&app.player.session)
-            && (plx_media::route::play_pending()
+            && !ott_media::route::preview_request(&app.player.session)
+            && (ott_media::route::play_pending()
                 || app.adapters.player.is_live()
-                || plx_media::route::has_url(&app.player.session));
+                || ott_media::route::has_url(&app.player.session));
         if needs_park {
             run::park_playback(app);
         }
         if changed || flight_parked || needs_park {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     } else if changed {
         if app.window_activity.allow_present(true) {
@@ -84,7 +84,7 @@ pub(super) fn set(app: &mut App, standby: bool) -> bool {
                 run::claim_parked_foreground(app, lifecycle::ForegroundInput::DidForeground);
             }
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     changed
@@ -93,7 +93,7 @@ pub(super) fn set(app: &mut App, standby: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Edge, EntryId, FocusKey, InputEvent, InputKind, InstanceId, Key, MachineId, PressArm,
         PressFrom, Source, Tick,
     };
@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn standby_cancels_held_and_click_presses_even_when_the_release_is_swallowed() {
         for (from, holdable) in [(PressFrom::Key, true), (PressFrom::Pointer, false)] {
-            let mut shared = plx_ui::input::InputMachine::new();
+            let mut shared = ott_ui::input::InputMachine::new();
             shared.arm(
                 PressArm {
                     key: FocusKey {
@@ -114,7 +114,7 @@ mod tests {
                 MachineId::Instance(InstanceId(1)),
                 1_000,
             );
-            let mut legacy = plx_ui::press::Press::new();
+            let mut legacy = ott_ui::press::Press::new();
             legacy.begin(1_000);
             let mut down_sym = 13;
             let mut ok_armed = true;

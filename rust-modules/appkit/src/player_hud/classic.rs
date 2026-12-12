@@ -12,14 +12,14 @@ use super::model::{HudModel, OsdOpacity};
 use super::motion::*;
 use super::state::*;
 use super::HudBand;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::theme;
-use plx_ui::widgets::{
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::theme;
+use ott_ui::widgets::{
     ControlGround, Spinner, StatusKind, StatusOverlay, TabPill,
 };
-use plx_ui::{Env, Painter, Rect, View};
+use ott_ui::{Env, Painter, Rect, View};
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -35,9 +35,9 @@ pub(super) fn hud_env() -> Env {
 // The HUD package format's `HUD_TITLE` type rung (`hud_format::schema::SIZE_RUNGS`) reads this very const.
 pub(crate) const HUD_TITLE_SZ: i32 = 54;
 
-/// the shared playback clock ([`plx_ui::fmt::clock`]) with the HUD's leading '-' for remaining
+/// the shared playback clock ([`ott_ui::fmt::clock`]) with the HUD's leading '-' for remaining
 pub(super) fn fmt_time(ns: i64, neg: bool) -> String {
-    let c = plx_ui::fmt::clock(ns / 1_000_000);
+    let c = ott_ui::fmt::clock(ns / 1_000_000);
     if neg {
         format!("-{c}")
     } else {
@@ -48,7 +48,7 @@ pub(super) fn fmt_time(ns: i64, neg: bool) -> String {
 // ---- HUD geometry (shared by draw_hud + the pointer hit-tests in app.rs) ----
 // scrubber (and title, and the bottom tab pills) left margin — the app's own, not a second copy of
 // it: this was a literal 90 and so stayed put when `MARGIN_X` moved to the overscan-safe 96
-pub(super) const SB_X: f32 = plx_ui::consts::MARGIN_X;
+pub(super) const SB_X: f32 = ott_ui::consts::MARGIN_X;
 pub const fn sb_w() -> f32 {
     SCR_W - 2.0 * SB_X
 }
@@ -72,7 +72,7 @@ pub const CTRL_Y: f32 = BTN_Y;
 /// The mock's `right: 80` put the Subtitles/Audio/`…` discs 16px past the 5% overscan frame, and the
 /// track and `…` panels were aligned to the same 80 (`track_menu`/`more_menu`). All three moved onto
 /// `MARGIN_X` together on 2026-08-23 — they are one right edge by design, so they take one number.
-pub const CTRL_RIGHT: f32 = SCR_W - plx_ui::consts::MARGIN_X;
+pub const CTRL_RIGHT: f32 = SCR_W - ott_ui::consts::MARGIN_X;
 /// width the disc row occupies, the floor for anything replacing it
 pub fn ctrl_row_w() -> f32 {
     disc_row().width()
@@ -88,7 +88,7 @@ fn disc_row() -> HStack<'static> {
 
 /// The disc row's one layout — its gap and its anchor on [`CTRL_RIGHT`] — over either item set.
 fn disc_stack(items: &[Item]) -> HStack<'_> {
-    HStack::new(items, plx_ui::widgets::CONTROL_GAP, Align::Trailing(CTRL_RIGHT))
+    HStack::new(items, ott_ui::widgets::CONTROL_GAP, Align::Trailing(CTRL_RIGHT))
 }
 
 /// The shared control-row slot for anything that STANDS IN for the disc pair: right-aligned to the
@@ -97,7 +97,7 @@ fn disc_stack(items: &[Item]) -> HStack<'_> {
 ///
 /// The measured width is memoised per label, avoiding repeated capability calls and string
 /// preparation for fixed labels in addition to the native font-metric cache.
-pub fn ctrl_slot(row: &mut HudMotion, label: &str, measure: &dyn plx_machine::machine::Measure) -> Rect {
+pub fn ctrl_slot(row: &mut HudMotion, label: &str, measure: &dyn ott_machine::machine::Measure) -> Rect {
     let memo = &mut row.widths;
     let w = match memo.iter().find(|(l, _)| l == label) {
         Some((_, w)) => *w,
@@ -115,11 +115,11 @@ pub fn ctrl_slot(row: &mut HudMotion, label: &str, measure: &dyn plx_machine::ma
 
 /// [`ctrl_slot`]'s width without writing the memo — the cached width when the draw has measured
 /// `label`, else the same measurement it would cache.
-pub fn ctrl_slot_w(row: &HudMotion, label: &str, measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub fn ctrl_slot_w(row: &HudMotion, label: &str, measure: &dyn ott_machine::machine::Measure) -> f32 {
     row.widths.iter().find(|(l, _)| l == label).map_or_else(|| ctrl_slot_measure(label, measure), |(_, w)| *w)
 }
 
-pub(super) fn ctrl_slot_measure(label: &str, measure: &dyn plx_machine::machine::Measure) -> f32 {
+pub(super) fn ctrl_slot_measure(label: &str, measure: &dyn ott_machine::machine::Measure) -> f32 {
     stand_in_w(measure.width_str(label, theme::size::BODY, true), ctrl_row_w())
 }
 
@@ -138,7 +138,7 @@ pub fn stand_in_w(advance: f32, floor: f32) -> f32 {
 /// neither width nor gaps, so Subtitles, Audio and More never move when the pair appears.
 const fn disc_items(pair: bool) -> [Item; BTN_N as usize] {
     [if pair { Item::new(BTN_S) } else { Item::absent() },
-     if pair { Item::new(BTN_S).after(2.0 * plx_ui::widgets::CONTROL_GAP) } else { Item::absent() },
+     if pair { Item::new(BTN_S).after(2.0 * ott_ui::widgets::CONTROL_GAP) } else { Item::absent() },
      Item::new(BTN_S), Item::new(BTN_S), Item::new(BTN_S)]
 }
 
@@ -158,7 +158,7 @@ impl ControlSlot {
     ///
     /// Read-only over `row`'s label-width memo ([`ctrl_slot_w`]): `place` is `&self`, and a width
     /// the draw has not cached yet is measured the same way the draw measures it.
-    pub fn item_rect(self, row: &HudMotion, idx: c_int, measure: &dyn plx_machine::machine::Measure) -> Option<Rect> {
+    pub fn item_rect(self, row: &HudMotion, idx: c_int, measure: &dyn ott_machine::machine::Measure) -> Option<Rect> {
         if idx < 0 || idx >= self.items() {
             return None;
         }
@@ -201,11 +201,11 @@ pub(super) fn readout_frame() -> Rect {
 /// disappeared 4.5 s in with the HUD linger, leaving exactly the silent black screen the read-out
 /// exists to prevent. A read-out is not transport chrome.
 pub fn draw_readout(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     busy: Busy,
     now: u32,
     failure_focus: usize,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     let Busy::Readout(kind, caption) = busy else {
         return;
@@ -234,11 +234,11 @@ pub fn draw_readout(
 /// bottom margin band's upper edge, clear of the row by construction, and
 /// `the_diagnostics_footer_sits_below_the_row_inside_the_safe_bottom_band` fails if a taller row or
 /// note ever meets it.
-pub(super) const FOOTER_TOP: f32 = SCR_H - plx_ui::consts::MARGIN_Y - theme::space::XL;
+pub(super) const FOOTER_TOP: f32 = SCR_H - ott_ui::consts::MARGIN_Y - theme::space::XL;
 
 impl FailureReadout {
     fn overlay(&self, labels: &[&'static std::ffi::CStr], focus: Option<usize>) -> StatusOverlay<'_> {
-        StatusOverlay::new(Rect::FULL, plx_platform::i18n::msg::widgets_status_failed_c(), StatusKind::Failed)
+        StatusOverlay::new(Rect::FULL, ott_platform::i18n::msg::widgets_status_failed_c(), StatusKind::Failed)
             .page(self.glyph)
             .reason(&self.reason)
             .row(labels)
@@ -254,35 +254,35 @@ impl FailureReadout {
         // A transient playback error is information, never a relocated failure
         // page. Navigation belongs to the ordinary remote/catalogue controls.
         StatusOverlay::new(Rect::new(SCR_W - 1_248.0, 32.0, 1_200.0, 96.0),
-            plx_platform::i18n::msg::widgets_status_failed_c(), StatusKind::Failed)
+            ott_platform::i18n::msg::widgets_status_failed_c(), StatusKind::Failed)
     }
 
-    pub fn compact_frames(&self, _measure: &dyn plx_machine::machine::Measure) -> [Option<Rect>; plx_ui::widgets::STATUS_ROW_MAX] {
-        [None; plx_ui::widgets::STATUS_ROW_MAX]
+    pub fn compact_frames(&self, _measure: &dyn ott_machine::machine::Measure) -> [Option<Rect>; ott_ui::widgets::STATUS_ROW_MAX] {
+        [None; ott_ui::widgets::STATUS_ROW_MAX]
     }
 
-    fn draw_compact(&self, p: Painter, _focus: usize, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_compact(&self, p: Painter, _focus: usize, measure: &dyn ott_machine::machine::Measure) {
         let panel = Rect::new(SCR_W - 1_248.0, 40.0, 1_200.0, 112.0);
         p.rrect(panel, 18.0, 0.0, theme::scrim_black(0.82));
         self.compact_overlay().draw_measured(&hud_env(), p, measure);
     }
 
     /// Each control's rect, by row index — the geometry the draw uses.
-    pub fn frames(&self, measure: &dyn plx_machine::machine::Measure) -> [Option<Rect>; plx_ui::widgets::STATUS_ROW_MAX] {
+    pub fn frames(&self, measure: &dyn ott_machine::machine::Measure) -> [Option<Rect>; ott_ui::widgets::STATUS_ROW_MAX] {
         let labels = self.labels();
         self.overlay(&labels, None).row_frames_measured(measure)
     }
 
-    pub(super) fn draw(&self, p: Painter, focus: usize, measure: &dyn plx_machine::machine::Measure) {
+    pub(super) fn draw(&self, p: Painter, focus: usize, measure: &dyn ott_machine::machine::Measure) {
         let labels = self.labels();
         self.overlay(&labels, Some(focus.min(labels.len().saturating_sub(1))))
             .draw_measured(&hud_env(), p, measure);
-        plx_ui::text_view::TextView::new(self.footer.to_str().unwrap_or(""), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
-            .h(plx_ui::label::HAlign::Center)
+        ott_ui::text_view::TextView::new(self.footer.to_str().unwrap_or(""), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY))
+            .h(ott_ui::label::HAlign::Center)
             .max_lines(1)
             // the full safe width, not the reason's: the failure code is the line's LAST field
             // and the one support needs, so it must not be the part an ellipsis eats
-            .draw(p, Rect::new(plx_ui::consts::MARGIN_X, FOOTER_TOP, SCR_W - 2.0 * plx_ui::consts::MARGIN_X, 0.0));
+            .draw(p, Rect::new(ott_ui::consts::MARGIN_X, FOOTER_TOP, SCR_W - 2.0 * ott_ui::consts::MARGIN_X, 0.0));
     }
 }
 
@@ -307,7 +307,7 @@ pub(super) fn ctrl_row_hit_rect() -> Rect {
 }
 
 /// One bottom tab's rect, matching the left-to-right layout [`draw_hud`] lays the pills out with.
-pub fn tab_hit_rect(idx: i32, has_chapters: bool, measure: &dyn plx_machine::machine::Measure) -> Option<Rect> {
+pub fn tab_hit_rect(idx: i32, has_chapters: bool, measure: &dyn ott_machine::machine::Measure) -> Option<Rect> {
     let tabs = tab_labels(has_chapters);
     let items = tab_items(tabs, measure);
     let (px, pw) = tab_row(&items).span(usize::try_from(idx).ok()?)?;
@@ -318,8 +318,8 @@ pub fn tab_hit_rect(idx: i32, has_chapters: bool, measure: &dyn plx_machine::mac
 /// tab the row does not carry.
 fn tab_labels(has_chapters: bool) -> [Option<&'static str>; HUD_TABS] {
     [
-        Some(plx_platform::i18n::msg::widgets_player_info()),
-        has_chapters.then(plx_platform::i18n::msg::widgets_player_chapters),
+        Some(ott_platform::i18n::msg::widgets_player_info()),
+        has_chapters.then(ott_platform::i18n::msg::widgets_player_chapters),
     ]
 }
 
@@ -331,7 +331,7 @@ pub(super) fn tab_y() -> f32 {
 /// One item per label, as wide as its pill ([`TabPill::width_measured`]); a tab the row does not
 /// carry is ABSENT. Both the draw and [`tab_hit_rect`] build the row from these, so a pill is drawn
 /// where it is hit.
-fn tab_items(tabs: [Option<&str>; HUD_TABS], measure: &dyn plx_machine::machine::Measure) -> [Item; HUD_TABS] {
+fn tab_items(tabs: [Option<&str>; HUD_TABS], measure: &dyn ott_machine::machine::Measure) -> [Item; HUD_TABS] {
     tabs.map(|l| match l {
         Some(l) => Item::new(TabPill::width_measured(l, theme::size::BODY, measure)),
         None => Item::absent(),
@@ -344,10 +344,10 @@ fn tab_row(items: &[Item; HUD_TABS]) -> HStack<'_> {
 }
 
 fn draw_failed_readout(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     p: Painter,
     focus: usize,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     FailureReadout::now(ps).draw_compact(p, focus, measure);
 }
@@ -416,7 +416,7 @@ fn draw_clock(
     col: [f32; 4],
     lo: f32,
     hi: f32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> (f32, f32) {
     let template: String = text
         .chars()
@@ -474,7 +474,7 @@ pub fn draw_title(p: Painter, kicker: Kicker, title: *const std::os::raw::c_char
         Kicker::Context(text) => (text, theme::TEXT_SECONDARY, 0),
     };
     p.text(text, SB_X, SCR_H - 312.0, theme::size::CAPTION, ink, 0, bold);
-    p.text(title, SB_X, SCR_H - 278.0, HUD_TITLE_SZ, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
+    p.text(title, SB_X, SCR_H - 278.0, HUD_TITLE_SZ, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
 }
 
 /// The player's title is always contained before the control row. While playing it is
@@ -486,13 +486,13 @@ pub(super) fn draw_player_title(
     right: f32,
     measure: &dyn Measure,
     paused: bool,
-    clock: &plx_ui::marquee::Clock,
+    clock: &ott_ui::marquee::Clock,
 ) {
     let width = (right - SB_X).max(0.0);
-    let _clip = plx_ui::screen::ClipScope::open_in(p, Rect::new(SB_X, 0.0, width, SCR_H));
+    let _clip = ott_ui::screen::ClipScope::open_in(p, Rect::new(SB_X, 0.0, width, SCR_H));
     let (text, ink, bold) = match kicker {
-        Kicker::Episode(text) => (text, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY), true),
-        Kicker::Context(text) => (text, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), false),
+        Kicker::Episode(text) => (text, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY), true),
+        Kicker::Context(text) => (text, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), false),
     };
     if !text.is_null() {
         let label = unsafe { std::ffi::CStr::from_ptr(text) }.to_string_lossy();
@@ -512,26 +512,26 @@ pub(super) fn draw_player_title(
         let kicker = if text.is_null() { "" } else { unsafe { std::ffi::CStr::from_ptr(text) }.to_str().unwrap_or("") };
         let key = format!("{kicker}\u{1}{label}");
         let elapsed = clock.read(&key) as f32;
-        let offset = plx_ui::marquee::TITLE.reveal_once(elapsed, full_width, width);
+        let offset = ott_ui::marquee::TITLE.reveal_once(elapsed, full_width, width);
         if offset < full_width - width {
-            if elapsed < plx_ui::marquee::TITLE.hold_ms {
-                plx_machine::idle::wake();
+            if elapsed < ott_ui::marquee::TITLE.hold_ms {
+                ott_machine::idle::wake();
             } else {
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }
         }
         if offset > 0.0 {
             // an Arabic or Hebrew title's end is on its left: it moves right instead
-            let rtl = plx_gfx::text::is_rtl_paragraph(&label);
-            let x = plx_ui::marquee::TITLE.reveal_once_at(elapsed, full_width, width, rtl);
-            p.text(title, SB_X + x, SCR_H - 278.0, HUD_TITLE_SZ, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
+            let rtl = ott_gfx::text::is_rtl_paragraph(&label);
+            let x = ott_ui::marquee::TITLE.reveal_once_at(elapsed, full_width, width, rtl);
+            p.text(title, SB_X + x, SCR_H - 278.0, HUD_TITLE_SZ, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
             return;
         }
     } else {
         clock.release();
     }
     let fitted = measure.fit_line(&label, width, HUD_TITLE_SZ, true);
-    p.text(fitted.as_ptr(), SB_X, SCR_H - 278.0, HUD_TITLE_SZ, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
+    p.text(fitted.as_ptr(), SB_X, SCR_H - 278.0, HUD_TITLE_SZ, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY), 0, 1);
 }
 
 /// Reserve the same geometry used by focus placement, plus focus pop and a reading gap.
@@ -541,7 +541,7 @@ pub(crate) fn title_right(slot: ControlSlot, row: &HudMotion, measure: &dyn Meas
     let mut left = CTRL_RIGHT;
     for i in 0..slot.items() {
         if let Some(rect) = slot.item_rect(row, i, measure) {
-            left = left.min(rect.scaled(row.scale(i).max(plx_ui::widgets::CTRL_FOCUS_SCALE)).x);
+            left = left.min(rect.scaled(row.scale(i).max(ott_ui::widgets::CTRL_FOCUS_SCALE)).x);
         }
     }
     if matches!(slot, ControlSlot::UpNext(_)) {
@@ -626,12 +626,12 @@ impl Playbar {
 
 /// The playbar: scrubber, playhead knob, elapsed/remaining clocks and the state read-out. The
 /// player HUD and the detail page's full-trailer transport both draw it, so the two cannot drift.
-pub fn draw_playbar(p: Painter, bar: Playbar, measure: &dyn plx_machine::machine::Measure) {
+pub fn draw_playbar(p: Painter, bar: Playbar, measure: &dyn ott_machine::machine::Measure) {
     draw_playbar_at(p, bar, measure, Rect::new(SB_X, SB_Y, sb_w(), SB_H), None);
 }
 
 pub(super) fn draw_playbar_track(p: Painter, bar: Playbar, rail: Rect) {
-    let white = plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY);
+    let white = ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY);
     let track = theme::RAIL_TRACK;
     let (sx, sw, sy, sh) = (rail.x, rail.w, rail.y, rail.h);
     let dispos = bar.pos_ns;
@@ -691,8 +691,8 @@ pub(super) fn draw_playbar_track(p: Painter, bar: Playbar, rail: Rect) {
 fn draw_playbar_at(p: Painter, bar: Playbar, measure: &dyn Measure, rail: Rect, clocks: Option<Rect>) {
     draw_playbar_track(p, bar, rail);
     let e = hud_env();
-    let white = plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY);
-    let dim = plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY);
+    let white = ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY);
+    let dim = ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY);
     let (sx, sw, sy) = (rail.x, rail.w, rail.y);
     let dispos = bar.pos_ns;
     let dur = bar.dur_ns;
@@ -716,7 +716,7 @@ fn draw_playbar_at(p: Painter, bar: Playbar, measure: &dyn Measure, rail: Rect, 
     let elapsed = fmt_time(dispos, false);
     let (mut el_l, mut el_r) = (f32::INFINITY, f32::NEG_INFINITY);
     for (sz, face_a) in crate::scrub_preview::clock_faces(theme::size::CAPTION, bar.clock_grow).into_iter().flatten() {
-        let ety = plx_ui::typography::baseline_y(sz, 1, theme::size::CAPTION, 1, ty);
+        let ety = ott_ui::typography::baseline_y(sz, 1, theme::size::CAPTION, 1, ty);
         let (l, r) = draw_clock(p.alpha(face_a), &elapsed, hx, ety, sz, white, sx, sx + sw, measure);
         el_l = el_l.min(l);
         el_r = el_r.max(r);
@@ -772,18 +772,18 @@ fn draw_playbar_at(p: Painter, bar: Playbar, measure: &dyn Measure, rail: Rect, 
         // here — they are the asset's, and this screen was the second place to copy them out.
         const GAP: f32 = 14.0;
         let glyph = match mark {
-            TransportMark::Pause => Some(plx_ui::icons::Icon::Pause),
-            TransportMark::Play => Some(plx_ui::icons::Icon::Play),
-            TransportMark::Rewind => Some(plx_ui::icons::Icon::Rewind),
-            TransportMark::FastForward => Some(plx_ui::icons::Icon::FastForward),
+            TransportMark::Pause => Some(ott_ui::icons::Icon::Pause),
+            TransportMark::Play => Some(ott_ui::icons::Icon::Play),
+            TransportMark::Rewind => Some(ott_ui::icons::Icon::Rewind),
+            TransportMark::FastForward => Some(ott_ui::icons::Icon::FastForward),
             TransportMark::Working | TransportMark::None => None,
         };
-        let ink = glyph.map_or((0.0, 1.0), plx_ui::icons::ink_x);
-        let icy = ty + plx_ui::typography::text_height(theme::size::CAPTION, 1) * 0.5; // vertical center of the clock line
+        let ink = glyph.map_or((0.0, 1.0), ott_ui::icons::ink_x);
+        let icy = ty + ott_ui::typography::text_height(theme::size::CAPTION, 1) * 0.5; // vertical center of the clock line
                                                                                 // scaled so every member of the family lands the SAME height of ink in this one box
         let bs = glyph.map_or(isz, |g| {
-            isz * plx_ui::icons::band(plx_ui::icons::Icon::Pause)
-                / plx_ui::icons::band(g)
+            isz * ott_ui::icons::band(ott_ui::icons::Icon::Pause)
+                / ott_ui::icons::band(g)
         });
         // **Rewind sits to the LEFT of the clock; everything else to the right.** The mark points
         // the way the playhead is travelling, so `<<` after the time would point back at the number
@@ -801,7 +801,7 @@ fn draw_playbar_at(p: Painter, bar: Playbar, measure: &dyn Measure, rail: Rect, 
         };
         match glyph {
             Some(id) => {
-                plx_ui::icons::draw(p, id, Rect::new(bx, icy - bs * 0.5, bs, bs), white)
+                ott_ui::icons::draw(p, id, Rect::new(bx, icy - bs * 0.5, bs, bs), white)
             }
             // placeholder-exempt: the transport's inline busy mark on a button (R_INLINE), reported by the playback pipeline, not a content stand-in
             None => Spinner::new(bx + isz * 0.5, icy, Spinner::R_INLINE)
@@ -830,8 +830,8 @@ impl RailDomain {
         }
     }
 }
-pub fn rail_domain(_mode: plx_machine::machine::UiMode, model: &HudModel,
-    playing: Option<&plx_data::metadata::NowPlaying>) -> RailDomain {
+pub fn rail_domain(_mode: ott_machine::machine::UiMode, model: &HudModel,
+    playing: Option<&ott_data::metadata::NowPlaying>) -> RailDomain {
     if model.duration_ns <= 0
         && model.scrub_ns < 0 && model.seek_display_ns < 0 {
         if let Some(playing) = playing.filter(|playing| playing.ott.as_ref().is_some_and(|info| info.live.is_some())) {
@@ -859,13 +859,13 @@ const CLASSIC_FOOTER_PAD: f32 = 30.0;
 const CLASSIC_RAIL_H: f32 = 12.0;
 
 fn classic_row_heights(measure: &dyn Measure, contextual_controls: bool) -> [f32; 4] {
-    let line_h = plx_ui::text_view::TextView::new("", theme::size::OTT_FOOTER, theme::CLASSIC_TEXT)
+    let line_h = ott_ui::text_view::TextView::new("", theme::size::OTT_FOOTER, theme::CLASSIC_TEXT)
         .with_measure(measure).line_h();
-    [if contextual_controls { line_h.max(BTN_S * plx_ui::widgets::CTRL_FOCUS_SCALE) } else { line_h },
+    [if contextual_controls { line_h.max(BTN_S * ott_ui::widgets::CTRL_FOCUS_SCALE) } else { line_h },
         CLASSIC_RAIL_H, line_h, line_h]
 }
 
-fn classic_panel_height(_playing: Option<&plx_data::metadata::NowPlaying>, measure: &dyn Measure,
+fn classic_panel_height(_playing: Option<&ott_data::metadata::NowPlaying>, measure: &dyn Measure,
     contextual_controls: bool) -> f32 {
     let heights = classic_row_heights(measure, contextual_controls);
     // Channel heading, 6/4px rail margins at 1.5×, then adjacent programme rows.
@@ -888,12 +888,12 @@ pub(super) fn classic_clock_width(measure: &dyn Measure) -> f32 {
 
 /// The expanded Classic description ends at this same measured footer edge.
 /// It has no transport stand-ins while the description owns input.
-pub fn classic_footer_top(playing: Option<&plx_data::metadata::NowPlaying>, measure: &dyn Measure) -> f32 {
+pub fn classic_footer_top(playing: Option<&ott_data::metadata::NowPlaying>, measure: &dyn Measure) -> f32 {
     SCR_H - classic_panel_height(playing, measure, false)
 }
 
 pub(crate) fn ott_classic_layout(slot: ControlSlot, motion: &HudMotion, _tabs: usize,
-    playing: Option<&plx_data::metadata::NowPlaying>, measure: &dyn Measure) -> OttClassicLayout {
+    playing: Option<&ott_data::metadata::NowPlaying>, measure: &dyn Measure) -> OttClassicLayout {
     // Same Classic channel/rail/current/next structure for every OTT source.
     // Only actual contextual Skip/Up Next offers reserve an action row; ordinary
     // transport actions belong to Menu, never invisible discs or tab stops.
@@ -925,7 +925,7 @@ pub(crate) fn ott_classic_layout(slot: ControlSlot, motion: &HudMotion, _tabs: u
         else { [None; BTN_N as usize] };
     geometry.row_anchor = RowAnchor { right, top: row_top, h: if contextual { BTN_S } else { 0.0 } };
     let control_left = geometry.items.iter().flatten()
-        .map(|rect| rect.scaled(plx_ui::widgets::CTRL_FOCUS_SCALE).x)
+        .map(|rect| rect.scaled(ott_ui::widgets::CTRL_FOCUS_SCALE).x)
         .fold(right, f32::min);
     geometry.row = Rect::new(control_left, frames[0].y, right - control_left,
         if contextual { frames[0].h } else { 0.0 });
@@ -969,7 +969,7 @@ pub(crate) fn ott_classic_layout(slot: ControlSlot, motion: &HudMotion, _tabs: u
 /// transport draws its inline spinner only when it is [`Busy::Transport`], and the centred read-out
 /// is [`draw_readout`]'s, drawn by the caller AFTER this.
 pub fn draw_hud(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     model: &HudModel,
     row: &mut HudMotion,
     up: &crate::up_next::Countdown,
@@ -980,17 +980,17 @@ pub fn draw_hud(
     tab: i32,
     now: u32,
     transport: bool,
-    measure: &dyn plx_machine::machine::Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
+    measure: &dyn ott_machine::machine::Measure,
+    meta: ott_data::metadata::MetadataView<'_>,
 ) {
     draw_hud_in_mode(ps, model, row, up, slot, busy, focus, btn, tab, now,
-        transport, measure, meta, plx_machine::machine::UiMode::Modern);
+        transport, measure, meta, ott_machine::machine::UiMode::Modern);
 }
 
 /// The same player and controls, with the active presentation sharing its
 /// measured geometry between painting, focus, pointer stops and captions.
 pub fn draw_hud_in_mode(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     model: &HudModel,
     row: &mut HudMotion,
     up: &crate::up_next::Countdown,
@@ -1001,9 +1001,9 @@ pub fn draw_hud_in_mode(
     tab: i32,
     now: u32,
     transport: bool,
-    measure: &dyn plx_machine::machine::Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
-    mode: plx_machine::machine::UiMode,
+    measure: &dyn ott_machine::machine::Measure,
+    meta: ott_data::metadata::MetadataView<'_>,
+    mode: ott_machine::machine::UiMode,
 ) {
     draw_hud_for_display(ps, model, row, up, slot, busy, focus, btn, tab, now,
         transport, measure, meta, mode, None);
@@ -1012,7 +1012,7 @@ pub fn draw_hud_in_mode(
 /// Paint-only channel selection preview. The original metadata still supplies
 /// controls; this optional caption never grants playback or seek authority.
 pub fn draw_hud_for_display(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     model: &HudModel,
     row: &mut HudMotion,
     up: &crate::up_next::Countdown,
@@ -1023,10 +1023,10 @@ pub fn draw_hud_for_display(
     tab: i32,
     now: u32,
     transport: bool,
-    measure: &dyn plx_machine::machine::Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
-    mode: plx_machine::machine::UiMode,
-    display: Option<&plx_data::metadata::NowPlaying>,
+    measure: &dyn ott_machine::machine::Measure,
+    meta: ott_data::metadata::MetadataView<'_>,
+    mode: ott_machine::machine::UiMode,
+    display: Option<&ott_data::metadata::NowPlaying>,
 ) {
     let playing = display.or_else(|| meta.now_playing());
     // A FAILURE owns the frame, and it outranks every branch below — including the Up Next card,
@@ -1049,7 +1049,7 @@ pub fn draw_hud_for_display(
         row.reset_title();
         return;
     }
-    if mode == plx_machine::machine::UiMode::Modern {
+    if mode == ott_machine::machine::UiMode::Modern {
         draw_modern(ps, model, row, up, slot, busy, focus, btn, tab, now, transport, measure, meta, playing);
         return;
     }
@@ -1060,7 +1060,7 @@ pub fn draw_hud_for_display(
     row.ott_clock_labels.refresh_media_rate(model.measured_media_bps);
     let layout = ott_classic_layout(visible_slot, row, 0, playing, measure);
     let p = Painter::root();
-    let color = theme::with_a(plx_ui::palette::color(plx_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND), model.osd_opacity.background_alpha(0.78));
+    let color = theme::with_a(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND), model.osd_opacity.background_alpha(0.78));
     p.rect(layout.panel, 0.0, color, color, 0.0);
     let chrome = row.chrome_visible(now);
     let pc = p.alpha(row.preview.motion.chrome_alpha(now));
@@ -1072,8 +1072,8 @@ pub fn draw_hud_for_display(
             super::ott_footer::draw_classic(pc, playing, playing.ott.as_ref(), &mut row.ott_clock_labels,
                 &layout, measure, model.wall_now_s, decoder, busy, bar.mark);
         } else {
-            draw_route_title(pc, plx_media::route::title_cptr(ps),
-                plx_media::route::ctxline_cptr(ps), &layout);
+            draw_route_title(pc, ott_media::route::title_cptr(ps),
+                ott_media::route::ctxline_cptr(ps), &layout);
         }
         let controls = pc.translate(layout.transport_offset.0, layout.transport_offset.1);
         match visible_slot {
@@ -1096,14 +1096,14 @@ pub fn draw_hud_for_display(
 /// clipped into the compact cells; this fallback manufactures no guide data.
 fn draw_route_title(painter: Painter, title: *const std::os::raw::c_char,
     context: *const std::os::raw::c_char, layout: &OttClassicLayout) {
-    use plx_ui::label::{HAlign, Label};
+    use ott_ui::label::{HAlign, Label};
     {
-        let _clip = plx_ui::screen::ClipScope::open_in(painter, layout.heading);
-        Label::new(title, theme::size::OTT_FOOTER, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::CLASSIC_TEXT))
+        let _clip = ott_ui::screen::ClipScope::open_in(painter, layout.heading);
+        Label::new(title, theme::size::OTT_FOOTER, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::CLASSIC_TEXT))
             .h(HAlign::Start).draw(painter, layout.heading);
     }
-    let _clip = plx_ui::screen::ClipScope::open_in(painter, layout.programme_rows[0]);
-    Label::new(context, theme::size::OTT_FOOTER, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
+    let _clip = ott_ui::screen::ClipScope::open_in(painter, layout.programme_rows[0]);
+    Label::new(context, theme::size::OTT_FOOTER, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY))
         .h(HAlign::Start).draw(painter, layout.programme_rows[0]);
 }
 
@@ -1111,11 +1111,11 @@ fn draw_route_title(painter: Painter, title: *const std::os::raw::c_char,
 /// unlabelled Modern branch is replaced here; Classic and stand-in actions keep
 /// their existing performers and hit identities.
 fn draw_modern(
-    ps: &plx_media::route::PlaybackSession, model: &HudModel, row: &mut HudMotion,
+    ps: &ott_media::route::PlaybackSession, model: &HudModel, row: &mut HudMotion,
     up: &crate::up_next::Countdown, slot: ControlSlot, busy: Busy, focus: GroupId,
     btn: i32, tab: i32, now: u32, transport: bool, measure: &dyn Measure,
-    meta: plx_data::metadata::MetadataView<'_>,
-    playing: Option<&plx_data::metadata::NowPlaying>,
+    meta: ott_data::metadata::MetadataView<'_>,
+    playing: Option<&ott_data::metadata::NowPlaying>,
 ) {
     let p = Painter::root();
     row.ott_clock_labels.refresh_raster(model.video_raster);
@@ -1148,7 +1148,7 @@ fn draw_modern(
         if !failure_row_drawn(busy) && super::modern::shows_timeline(model, playing) {
             bar.clock_grow = row.preview.motion.clock_grow(now);
             bar.pos_ns = row.spring.apply(bar.pos_ns, now);
-            let domain = rail_domain(plx_machine::machine::UiMode::Modern, model, playing);
+            let domain = rail_domain(ott_machine::machine::UiMode::Modern, model, playing);
             domain.apply(&mut bar);
             if matches!(domain, RailDomain::GuideReadOnly { .. }) {
                 draw_playbar_track(p, bar, layout.geometry.playbar);
@@ -1171,7 +1171,7 @@ pub(super) fn draw_tabs(
     has_chapters: bool,
     chrome: bool,
     state: impl Fn(i32) -> (bool, bool),
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) {
     let tabs = tab_labels(has_chapters);
     // tabs match the transport control buttons' height (BTN_S), centred vertically between the
@@ -1202,27 +1202,27 @@ fn bar_x(pos_ns: i64, dur_ns: i64) -> f32 {
 /// **The scrub preview** ([`crate::scrub_preview`]): while a live scrub preview is up, the still
 /// at the knob's position, floated above the knob; after it, the same still fading out. Draws
 /// nothing for a part with no BIF index, and nothing until the first still lands.
-fn draw_scrub_preview(p: Painter, ps: &plx_media::route::PlaybackSession, model: &HudModel, row: &mut HudMotion, bar: Playbar) {
+fn draw_scrub_preview(p: Painter, ps: &ott_media::route::PlaybackSession, model: &HudModel, row: &mut HudMotion, bar: Playbar) {
     draw_scrub_preview_at(p, ps, model, row, bar, Rect::new(SB_X, SB_Y, sb_w(), SB_H));
 }
 
-fn draw_scrub_preview_at(p: Painter, ps: &plx_media::route::PlaybackSession, model: &HudModel,
+fn draw_scrub_preview_at(p: Painter, ps: &ott_media::route::PlaybackSession, model: &HudModel,
     row: &mut HudMotion, bar: Playbar, rail: Rect) {
     use crate::scrub_preview::{card_rect, card_size, draw, scaled_about, still_ms, still_path, Look, REQ_H, REQ_W};
-    let part = plx_media::route::cur_part_id(ps);
-    let sid = plx_media::route::item_sid(plx_media::route::cur_sid(ps)).raw();
+    let part = ott_media::route::cur_part_id(ps);
+    let sid = ott_media::route::item_sid(ott_media::route::cur_sid(ps)).raw();
     let show = if model.scrub_ns < 0 {
         row.preview.motion.exit(bar.now)
     } else if bar.dur_ns <= 0 {
         None
     } else {
-        let generation = plx_media::route::sess(ps);
+        let generation = ott_media::route::sess(ps);
         let target = still_ms(bar.pos_ns);
         let look = |ms: i64| {
             let path = still_path(part, ms);
-            if plx_ui::tex::resolve_on(sid, &path, REQ_W, REQ_H, false) != 0 {
+            if ott_ui::tex::resolve_on(sid, &path, REQ_W, REQ_H, false) != 0 {
                 Look::Ready
-            } else if plx_ui::tex::failed_on(sid, &path, REQ_W, REQ_H, false) {
+            } else if ott_ui::tex::failed_on(sid, &path, REQ_W, REQ_H, false) {
                 Look::Failed
             } else {
                 Look::Waiting
@@ -1234,14 +1234,14 @@ fn draw_scrub_preview_at(p: Painter, ps: &plx_media::route::PlaybackSession, mod
             rail.x + (rail.w as f64 * (bar.pos_ns as f64 / bar.dur_ns.max(1) as f64).clamp(0.0, 1.0)) as f32, bar.now)
     };
     let Some(sh) = show else { return };
-    let (tex, tw, th) = plx_ui::tex::resolve_wh_on(sid, &still_path(part, sh.ms), REQ_W, REQ_H, false);
+    let (tex, tw, th) = ott_ui::tex::resolve_wh_on(sid, &still_path(part, sh.ms), REQ_W, REQ_H, false);
     if tex == 0 || tw <= 0.0 || th <= 0.0 {
         return;
     }
     // In-place crossfade only between two resident stills of the same aspect; otherwise the swap is
     // immediate (the card's width would have to jump mid-fade).
     let prev = sh.prev.and_then(|(old, t)| {
-        let (otex, ow, oh) = plx_ui::tex::resolve_wh_on(sid, &still_path(part, old), REQ_W, REQ_H, false);
+        let (otex, ow, oh) = ott_ui::tex::resolve_wh_on(sid, &still_path(part, old), REQ_W, REQ_H, false);
         (otex != 0 && oh > 0.0 && ((ow / oh) - (tw / th)).abs() < 0.01).then_some((otex, t))
     });
     let (w, _) = card_size(tw, th);
@@ -1278,10 +1278,10 @@ pub fn frame_geometry() -> HudGeometry {
 /// it is called where the screen already measures for the same frame: `Focusable::place` and
 /// the pointer stops.
 pub fn geometry_in_mode(slot: ControlSlot, motion: &HudMotion, tabs: usize, measure: &dyn Measure,
-    mode: plx_machine::machine::UiMode, focused: Option<i32>,
-    playing: Option<&plx_data::metadata::NowPlaying>, wall_now_s: Option<i64>) -> HudGeometry {
+    mode: ott_machine::machine::UiMode, focused: Option<i32>,
+    playing: Option<&ott_data::metadata::NowPlaying>, wall_now_s: Option<i64>) -> HudGeometry {
     let geometry = geometry(slot, motion, tabs, measure);
-    if mode == plx_machine::machine::UiMode::Modern {
+    if mode == ott_machine::machine::UiMode::Modern {
         return super::modern::compose(geometry, slot, motion, focused,
             super::modern::focused_label(slot, focused), playing, wall_now_s, measure).geometry;
     }
@@ -1304,7 +1304,7 @@ pub fn geometry(slot: ControlSlot, motion: &HudMotion, tabs: usize, measure: &dy
 #[cfg(test)]
 mod ott_classic_geometry_tests {
     use super::*;
-    use plx_machine::machine::{FontScale, TypographyMeasure, UiMode};
+    use ott_machine::machine::{FontScale, TypographyMeasure, UiMode};
     fn same(a: Rect, b: Rect) -> bool {
         (a.x-b.x).abs()<0.01 && (a.y-b.y).abs()<0.01 && (a.w-b.w).abs()<0.01 && (a.h-b.h).abs()<0.01
     }
@@ -1312,7 +1312,7 @@ mod ott_classic_geometry_tests {
     fn classic_geometry_reserves_programmes_and_modern_keeps_transport_coordinates() {
         let slot = ControlSlot::Discs(Controls::NONE); let motion = HudMotion::new();
         for scale in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             let old = geometry(slot, &motion, 2, &measure);
             let modern = geometry_in_mode(slot, &motion, 2, &measure, UiMode::Modern, None, None, None);
@@ -1342,7 +1342,7 @@ mod ott_classic_geometry_tests {
     fn classic_footer_uses_reference_padding_picon_and_rail_margins_at_every_text_scale() {
         let motion = HudMotion::new();
         for percent in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(percent).unwrap());
             let layout = ott_classic_layout(ControlSlot::Discs(Controls::NONE), &motion, 0, None, &measure);
             let rail = layout.geometry.playbar;
@@ -1362,40 +1362,40 @@ mod ott_classic_geometry_tests {
 
     #[test]
     fn compact_classic_has_no_old_full_height_scrim_while_transport_is_visible() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut motion = HudMotion::new();
         let slot = ControlSlot::Discs(Controls::NONE);
-        let layout = ott_classic_layout(slot, &motion, 1, None, &plx_ui::fixture::FixtureMeasure);
-        let paint = plx_ui::draw_census::capture(|| plx_ui::record_walk(|| draw_hud_in_mode(
-            plx_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
+        let layout = ott_classic_layout(slot, &motion, 1, None, &ott_ui::fixture::FixtureMeasure);
+        let paint = ott_ui::draw_census::capture(|| ott_ui::record_walk(|| draw_hud_in_mode(
+            ott_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
             &crate::up_next::Countdown::default(), slot, Busy::None, GROUP_ROW, BTN_MORE, 0, 1_000,
-            true, &plx_ui::fixture::FixtureMeasure, store.view(), UiMode::Classic)));
+            true, &ott_ui::fixture::FixtureMeasure, store.view(), UiMode::Classic)));
         assert!(paint.iter().any(|(_, r)| same(*r, layout.panel)));
         assert!(!paint.iter().any(|(_, r)| same(*r, Rect::new(0.0, SCR_H-SCRIM_H, SCR_W, SCRIM_H))));
     }
 
     #[test]
     fn compact_classic_keeps_same_footer_under_expanded_info_without_old_scrim() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut motion = HudMotion::new();
-        let paint = plx_ui::draw_census::capture(|| plx_ui::record_walk(|| draw_hud_in_mode(
-            plx_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
+        let paint = ott_ui::draw_census::capture(|| ott_ui::record_walk(|| draw_hud_in_mode(
+            ott_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
             &crate::up_next::Countdown::default(), ControlSlot::Discs(Controls::NONE), Busy::None,
-            GROUP_TABS, BTN_MORE, 0, 1_000, false, &plx_ui::fixture::FixtureMeasure,
+            GROUP_TABS, BTN_MORE, 0, 1_000, false, &ott_ui::fixture::FixtureMeasure,
             store.view(), UiMode::Classic)));
         assert!(!paint.iter().any(|(_, r)| same(*r, Rect::new(0.0, SCR_H-SCRIM_H, SCR_W, SCRIM_H))));
-        let top = classic_footer_top(None, &plx_ui::fixture::FixtureMeasure);
+        let top = classic_footer_top(None, &ott_ui::fixture::FixtureMeasure);
         assert!(paint.iter().any(|(_, r)| same(*r, Rect::new(0.0, top, SCR_W, SCR_H - top))));
     }
 
     #[test]
     fn compact_route_fallback_keeps_real_title_and_context() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let layout = ott_classic_layout(ControlSlot::Discs(Controls::NONE),
-            &HudMotion::new(), 1, None, &plx_ui::fixture::FixtureMeasure);
-        let runs = plx_ui::draw_census::capture_runs(|| draw_route_title(Painter::recording(),
+            &HudMotion::new(), 1, None, &ott_ui::fixture::FixtureMeasure);
+        let runs = ott_ui::draw_census::capture_runs(|| draw_route_title(Painter::recording(),
             c"Accepted route title".as_ptr(), c"Accepted route context".as_ptr(), &layout));
         assert!(runs.iter().any(|run| run.text == "Accepted route title"));
         assert!(runs.iter().any(|run| run.text == "Accepted route context"));
@@ -1403,16 +1403,16 @@ mod ott_classic_geometry_tests {
 
     #[test]
     fn shared_playbar_rewind_mark_at_zero_stays_inside_its_clock_lane() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let model = HudModel { duration_ns: 120_000_000_000, ..HudModel::default() };
         let rail = frame_geometry().playbar;
         let clocks = Rect::new(SCR_W - 460.0, rail.y + 32.0, 380.0, 60.0);
         let mut bar = Playbar::live(&model, Busy::None, GROUP_ROW, Some(0), 1_000);
         bar.mark = TransportMark::Rewind;
         bar.knob = Knob::Tick;
-        let icons = plx_ui::draw_census::capture_icons(|| draw_playbar_at(Painter::recording(),
-            bar, &plx_ui::fixture::FixtureMeasure, rail, Some(clocks)));
-        let (_, mark) = icons.iter().find(|(icon, _)| *icon == plx_ui::icons::Icon::Rewind)
+        let icons = ott_ui::draw_census::capture_icons(|| draw_playbar_at(Painter::recording(),
+            bar, &ott_ui::fixture::FixtureMeasure, rail, Some(clocks)));
+        let (_, mark) = icons.iter().find(|(icon, _)| *icon == ott_ui::icons::Icon::Rewind)
             .expect("the actual rewind mark must remain visible");
         assert!(mark.x >= clocks.x);
         assert!(mark.x + mark.w <= clocks.x + clocks.w);
@@ -1420,11 +1420,11 @@ mod ott_classic_geometry_tests {
 
     #[test]
     fn compact_standins_keep_item_identities_and_clear_their_full_artwork() {
-        use plx_data::metadata::{Marker, MarkerKind};
+        use ott_data::metadata::{Marker, MarkerKind};
         let marker = Marker { kind: MarkerKind::Credits, start_ms: 1_000, end_ms: 2_000, final_seg: true };
         let slots = [ControlSlot::Skip(crate::skip_pill::prompt_for(marker)), ControlSlot::UpNext(marker)];
         for scale in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             for slot in slots {
                 let motion = HudMotion::new();
@@ -1453,19 +1453,19 @@ mod ott_classic_geometry_tests {
 
     #[test]
     fn both_huds_paint_rail_and_only_their_advertised_controls_at_reported_geometry() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let slot = ControlSlot::Discs(Controls::NONE);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let up = crate::up_next::Countdown::default();
         let model = HudModel { playpos_ns: 20_000_000_000, duration_ns: 100_000_000_000, ..HudModel::default() };
         for scale in [20, 100, 200] {
-            let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+            let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
             measure.set_font_scale(FontScale::from_percent(scale).unwrap());
             for mode in [UiMode::Classic, UiMode::Modern] {
                 let mut motion = HudMotion::new();
                 let expected = geometry_in_mode(slot, &motion, 1, &measure, mode, None, None, None);
-                let paint = plx_ui::draw_census::capture(|| plx_ui::record_walk(|| draw_hud_in_mode(
-                    plx_media::route::idle_session_for_test(), &model, &mut motion, &up, slot, Busy::None,
+                let paint = ott_ui::draw_census::capture(|| ott_ui::record_walk(|| draw_hud_in_mode(
+                    ott_media::route::idle_session_for_test(), &model, &mut motion, &up, slot, Busy::None,
                     GROUP_SCRUB, BTN_SUBTITLES, 0, 1_000, true, &measure, store.view(), mode)));
                 assert!(paint.iter().any(|(_, rect)| same(*rect, expected.playbar)), "rail not painted at reported geometry {mode:?}/{scale}");
                 for (i, rect) in expected.items.iter().enumerate() {
@@ -1489,7 +1489,7 @@ mod ott_classic_geometry_tests {
     fn classic_regular_footer_has_no_invisible_native_controls_or_tabs() {
         let motion = HudMotion::new();
         let slot = ControlSlot::Discs(Controls { previous: true, next: true, restart: false });
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let classic = geometry_in_mode(slot, &motion, 2, &measure, UiMode::Classic, None, None, None);
         assert!(classic.items.iter().all(Option::is_none));
         assert!(classic.tabs.iter().all(Option::is_none));
@@ -1502,15 +1502,15 @@ mod ott_classic_geometry_tests {
 
     #[test]
     fn classic_paint_omits_native_discs_while_modern_keeps_them() {
-        let _guard = plx_base::testlock::serial();
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let _guard = ott_base::testlock::serial();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let controls = Controls::NONE;
         for mode in [UiMode::Classic, UiMode::Modern] {
             let mut motion = HudMotion::new();
-            let icons = plx_ui::draw_census::capture_icons(|| plx_ui::record_walk(|| draw_hud_in_mode(
-                plx_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
+            let icons = ott_ui::draw_census::capture_icons(|| ott_ui::record_walk(|| draw_hud_in_mode(
+                ott_media::route::idle_session_for_test(), &HudModel::default(), &mut motion,
                 &crate::up_next::Countdown::default(), ControlSlot::Discs(controls), Busy::None,
-                GROUP_SCRUB, BTN_MORE, 0, 1_000, true, &plx_ui::fixture::FixtureMeasure, store.view(), mode)));
+                GROUP_SCRUB, BTN_MORE, 0, 1_000, true, &ott_ui::fixture::FixtureMeasure, store.view(), mode)));
             for index in [BTN_SUBTITLES, BTN_AUDIO, BTN_MORE] {
                 assert_eq!(icons.iter().any(|(icon, _)| *icon == controls.icon(index)),
                     mode == UiMode::Modern, "{mode:?} control {index}: {icons:?}");
@@ -1525,20 +1525,20 @@ mod compact_failure_tests {
     use super::*;
     #[test]
     fn failure_notice_is_compact_and_has_no_fullscreen_ground_or_private_detail() {
-        use plx_media::player::{FailureAction, FailureKind};
-        let mut error = plx_media::player::error_now(plx_media::route::idle_session_for_test());
+        use ott_media::player::{FailureAction, FailureKind};
+        let mut error = ott_media::player::error_now(ott_media::route::idle_session_for_test());
         error.kind = FailureKind::MediaSource;
         error.detail = "https://private.invalid/?token=never-render".into();
         let notice = FailureReadout::of(&error,
             vec![FailureAction::TryAgain, FailureAction::Back], "private diagnostic footer".into());
-        let frames = notice.compact_frames(&plx_ui::fixture::FixtureMeasure);
+        let frames = notice.compact_frames(&ott_ui::fixture::FixtureMeasure);
         assert!(frames.iter().all(Option::is_none), "transient notices have no buttons or focus targets");
         for rect in frames.iter().flatten() {
             assert!(rect.y < SCR_H * 0.25 && rect.y + rect.h < SCR_H * 0.3);
             assert!(rect.x >= 0.0 && rect.x + rect.w <= SCR_W);
         }
-        let log = plx_ui::draw_census::capture(||
-            notice.draw_compact(Painter::recording(), 0, &plx_ui::fixture::FixtureMeasure));
+        let log = ott_ui::draw_census::capture(||
+            notice.draw_compact(Painter::recording(), 0, &ott_ui::fixture::FixtureMeasure));
         assert!(!log.iter().any(|(_,rect)| rect.w >= SCR_W && rect.h >= SCR_H),
             "a failure notice must never cover the video plane");
     }

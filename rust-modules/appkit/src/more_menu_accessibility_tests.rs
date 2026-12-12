@@ -14,8 +14,8 @@ fn offered(action: PlaybackMenuAction) -> PlaybackMenuCapabilities {
 
 #[test]
 fn accessibility_rows_are_independent_keyed_offers_and_retire_without_retargeting() {
-    let _lock = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _lock = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut menu = MoreMenuState::new(&ps);
     let alternatives = [PlaybackMenuAction::Chapters, PlaybackMenuAction::FromBeginning, PlaybackMenuAction::GoToDetail,
         PlaybackMenuAction::Description, PlaybackMenuAction::Favorites];
@@ -28,7 +28,7 @@ fn accessibility_rows_are_independent_keyed_offers_and_retire_without_retargetin
         }
         assert!(menu.focus_key(action.key()));
         assert_eq!(menu.on_ok(&ps), MoreOk::Action(Action::Playback(action)));
-        let mut canon = plx_machine::machine::Canon::new();
+        let mut canon = ott_machine::machine::Canon::new();
         menu.canon(&mut canon);
         assert!(fingerprints.insert(canon.finish()));
         assert!(menu.set_playback_capabilities(&ps, PlaybackMenuCapabilities::default()));
@@ -41,22 +41,22 @@ fn accessibility_rows_are_independent_keyed_offers_and_retire_without_retargetin
 
 #[test]
 fn accessibility_rows_fit_the_shared_form_in_every_shipped_language() {
-    let _lock = plx_base::testlock::serial();
-    use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _lock = ott_base::testlock::serial();
+    use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut out = Vec::new();
     for language in SHIPPED {
         let _language = language_on_this_thread_for_test(language);
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.table.compact = true;
         let rows = [PlaybackMenuAction::Chapters, PlaybackMenuAction::FromBeginning,
             PlaybackMenuAction::GoToDetail, PlaybackMenuAction::Description,
             PlaybackMenuAction::Favorites].map(Action::Playback);
-        form.set_or_open(root_form_for(&ps, &rows, true, plx_media::route::Quality::Original,
-            plx_media::player::RATE_NORMAL, &[], Default::default(), None), None);
-        out.extend(form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-        out.extend(form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+        form.set_or_open(root_form_for(&ps, &rows, true, ott_media::route::Quality::Original,
+            ott_media::player::RATE_NORMAL, &[], Default::default(), None), None);
+        out.extend(form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+        out.extend(form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
         out.extend(form.table.app_fit_failures_hugged(language.tag()));
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }

@@ -8,7 +8,7 @@ use super::test_support::*;
 
 #[test]
 fn addressed_discovery_retry_rejects_retired_tables_and_other_sources() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     seed_sources_for_owner_test(&mut browse.state, 2, false);
     browse.state.source_mut(0).unwrap().retry_cd = 9;
@@ -25,7 +25,7 @@ fn addressed_discovery_retry_rejects_retired_tables_and_other_sources() {
 }
 #[test]
 fn a_settled_query_change_with_unknown_total_is_still_page_work() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, browse, _, _) = registered_resident_page_source();
     let mut state = browse.state;
     let adapter = BrowseAdapter::default();
@@ -45,40 +45,40 @@ fn a_settled_query_change_with_unknown_total_is_still_page_work() {
 }
 #[test]
 fn an_equal_size_profile_roster_replaces_the_inactive_source_instead_of_appending() {
-    let _g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let mut browse = TestBrowse::default();
-    let a = plx_plex::plex::register_for_test("browse-a", "127.0.0.1", 1, "a", "cid");
-    let b = plx_plex::plex::register_for_test("browse-b", "127.0.0.1", 2, "b", "cid");
+    let a = ott_plex::plex::register_for_test("browse-a", "127.0.0.1", 1, "a", "cid");
+    let b = ott_plex::plex::register_for_test("browse-b", "127.0.0.1", 2, "b", "cid");
     browse.sync_roster();
     assert_eq!(browse.state.sources().iter().map(|s| s.sid).collect::<Vec<_>>(), [a, b]);
 
-    plx_plex::plex::revoke_for_profile_switch();
-    let c = plx_plex::plex::register_for_test("browse-c", "127.0.0.1", 3, "c", "cid");
+    ott_plex::plex::revoke_for_profile_switch();
+    let c = ott_plex::plex::register_for_test("browse-c", "127.0.0.1", 3, "c", "cid");
     assert_eq!(
-        plx_plex::plex::server_count(),
+        ott_plex::plex::server_count(),
         2,
         "the replacement deliberately preserves count"
     );
     browse.sync_roster();
     assert_eq!(browse.state.sources().iter().map(|s| s.sid).collect::<Vec<_>>(), [a, c]);
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 #[test]
 fn filling_a_source_name_refreshes_the_retained_directory() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _cleanup = RegisteredCleanup;
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut browse = TestBrowse::default();
-    let sid = plx_plex::plex::register_for_test("browse-name-fill", "127.0.0.1", 1, "t", "cid");
-    plx_plex::plex::describe_server(sid, "", "", plx_plex::plex::GrantEvidence::ours());
+    let sid = ott_plex::plex::register_for_test("browse-name-fill", "127.0.0.1", 1, "t", "cid");
+    ott_plex::plex::describe_server(sid, "", "", ott_plex::plex::GrantEvidence::ours());
     browse.sync_roster();
     let mut directory = view::DirectorySnapshot::default();
     directory.capture_from(&mut browse.state);
     let old = directory.clone();
     let generation = browse.state.source_list_gen();
-    plx_plex::plex::describe_server_name(sid, "Learned");
+    ott_plex::plex::describe_server_name(sid, "Learned");
     browse.sync_roster();
     assert_ne!(browse.state.source_list_gen(), generation);
     directory.capture_from(&mut browse.state);
@@ -106,13 +106,13 @@ fn filling_a_source_name_refreshes_the_retained_directory() {
 /// one field here that a rename would churn under an open panel.
 #[test]
 fn a_source_follows_a_corrected_credit_but_not_a_renamed_machine() {
-    let _g = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
+    let _g = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
     let mut browse = TestBrowse::default();
-    let sid = plx_plex::plex::register_for_test("browse-credit", "127.0.0.1", 1, "t", "cid");
+    let sid = ott_plex::plex::register_for_test("browse-credit", "127.0.0.1", 1, "t", "cid");
 
     // what a build without the rule left in the registry at boot
-    plx_plex::plex::describe_server(sid, "Mac mini", "admin", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(sid, "Mac mini", "admin", ott_plex::plex::GrantEvidence::outside());
     browse.sync_roster();
     assert_eq!(
         browse.state.sources().first().map(|s| (s.handle.as_str(), s.owned)),
@@ -120,7 +120,7 @@ fn a_source_follows_a_corrected_credit_but_not_a_renamed_machine() {
     );
 
     // the roster refresh lands, re-graded: nobody is credited for the household's own server
-    plx_plex::plex::describe_server(sid, "Mac mini", "", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(sid, "Mac mini", "", ott_plex::plex::GrantEvidence::outside());
     browse.sync_roster();
     assert_eq!(
         browse.state.sources().first().map(|s| s.handle.as_str()),
@@ -129,27 +129,27 @@ fn a_source_follows_a_corrected_credit_but_not_a_renamed_machine() {
     );
 
     // …and a rename still does not travel
-    plx_plex::plex::describe_server(sid, "nas-loft", "", plx_plex::plex::GrantEvidence::outside());
+    ott_plex::plex::describe_server(sid, "nas-loft", "", ott_plex::plex::GrantEvidence::outside());
     browse.sync_roster();
     assert_eq!(browse.state.sources().first().map(|s| s.name.as_str()), Some("Mac mini"));
 
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 #[test]
 fn a_discovery_landing_from_before_a_same_slot_repoint_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
         sid
     );
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
 
     queue_success_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
     assert_eq!(browse.state.sources()[0].name, "original");
     assert!(
@@ -159,7 +159,7 @@ fn a_discovery_landing_from_before_a_same_slot_repoint_is_inert() {
 }
 #[test]
 fn endpoint_outcomes_follow_only_current_failed_discovery_through_both_pumps() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_source();
     // the runner refuses every discovery the steps below ask for (no worker starts)
     queue_discovery_for_owner_test(
@@ -168,7 +168,7 @@ fn endpoint_outcomes_follow_only_current_failed_discovery_through_both_pumps() {
     browse.refuse_discovery_jobs();
     assert_eq!(requests.endpoints.iter().map(|r| r.sid).collect::<Vec<_>>(), [sid]);
     assert!(
-        !plx_plex::plex::write_held_for_test(),
+        !ott_plex::plex::write_held_for_test(),
         "intent returned after lifecycle lock release"
     );
     queue_discovery_for_owner_test(
@@ -188,12 +188,12 @@ fn endpoint_outcomes_follow_only_current_failed_discovery_through_both_pumps() {
 }
 #[test]
 fn a_same_slot_repoint_rearms_section_discovery_without_erasing_known_rows() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_page_source();
     assert!(browse.state.sources()[0].sections_done);
     assert_eq!(browse.section_count(), 1);
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
         sid
     );
 
@@ -211,53 +211,53 @@ fn a_same_slot_repoint_rearms_section_discovery_without_erasing_known_rows() {
 }
 #[test]
 fn a_discovery_landing_from_before_an_in_place_retoken_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
         sid
     );
     assert!(
-        std::ptr::eq(old, plx_plex::plex::client_for(sid).unwrap()),
+        std::ptr::eq(old, ott_plex::plex::client_for(sid).unwrap()),
         "retoken stays in place"
     );
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
 
     queue_success_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
     assert_eq!(browse.state.sources()[0].name, "original");
     assert!(browse.state.sections().is_empty());
 }
 #[test]
 fn a_discovery_landing_from_before_a_profile_reset_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_source();
     let old_gen = old.token_gen();
-    plx_plex::plex::revoke_for_profile_switch();
+    ott_plex::plex::revoke_for_profile_switch();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
         sid
     );
-    plx_plex::plex::finish_profile_switch(&[sid]);
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unreachable);
+    ott_plex::plex::finish_profile_switch(&[sid]);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unreachable);
 
     queue_success_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unreachable)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unreachable)
     );
     assert_eq!(browse.state.sources()[0].name, "original");
     assert!(browse.state.sections().is_empty());
 }
 #[test]
 fn page_failure_and_recovery_republish_directory_reachability() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_resident_page_source();
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Reachable);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Reachable);
     // A fully discovered, current lifecycle: neither directory discovery nor the next-page
     // scheduler has work. Only the injected page results below can change the source.
     browse.sync_roster();
@@ -312,19 +312,19 @@ fn page_failure_and_recovery_republish_directory_reachability() {
 }
 #[test]
 fn a_page_landing_from_before_a_same_slot_repoint_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_resident_page_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
         sid
     );
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
 
     queue_page_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
     assert_eq!(browse.state.sources()[0].state, SourceState::Unauthorized);
     assert_eq!(
@@ -336,20 +336,20 @@ fn a_page_landing_from_before_a_same_slot_repoint_is_inert() {
 }
 #[test]
 fn a_page_landing_from_before_an_in_place_retoken_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_resident_page_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
         sid
     );
-    assert!(std::ptr::eq(old, plx_plex::plex::client_for(sid).unwrap()));
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    assert!(std::ptr::eq(old, ott_plex::plex::client_for(sid).unwrap()));
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
 
     queue_page_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
     assert_eq!(browse.state.sources()[0].state, SourceState::Unauthorized);
     assert_eq!(browse.state.states()[0].total, 1);
@@ -357,21 +357,21 @@ fn a_page_landing_from_before_an_in_place_retoken_is_inert() {
 }
 #[test]
 fn a_page_landing_from_before_a_profile_reset_is_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_resident_page_source();
     let old_gen = old.token_gen();
-    plx_plex::plex::revoke_for_profile_switch();
+    ott_plex::plex::revoke_for_profile_switch();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
         sid
     );
-    plx_plex::plex::finish_profile_switch(&[sid]);
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unreachable);
+    ott_plex::plex::finish_profile_switch(&[sid]);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unreachable);
 
     queue_page_from(&mut browse, old, old_gen);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unreachable)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unreachable)
     );
     assert_eq!(browse.state.sources()[0].state, SourceState::Unreachable);
     assert_eq!(browse.state.states()[0].total, 1);
@@ -379,7 +379,7 @@ fn a_page_landing_from_before_a_profile_reset_is_inert() {
 }
 #[test]
 fn a_repoint_requested_after_validation_waits_for_the_local_page_commit() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_resident_page_source();
     let token_gen = client.token_gen();
     let (start_tx, start_rx) = std::sync::mpsc::channel();
@@ -390,14 +390,14 @@ fn a_repoint_requested_after_validation_waits_for_the_local_page_commit() {
         // This worker races the registry's own `WRITE` mutex against the main thread's
         // `commit_reachability_if_current` closure below — that IS the property under test —
         // so it is not a bystander of some other module's test; it still writes the same
-        // crate-global registry `plx_base::testlock::serial()` protects, and it joins back into
+        // crate-global registry `ott_base::testlock::serial()` protects, and it joins back into
         // the outer test (below) strictly before that guard drops. See
-        // `plx_base::testlock::adopt_current_thread`'s doc for the exact contract.
-        plx_base::testlock::adopt_current_thread();
+        // `ott_base::testlock::adopt_current_thread`'s doc for the exact contract.
+        ott_base::testlock::adopt_current_thread();
         start_rx.recv().unwrap();
         attempt_tx.send(()).unwrap();
         assert_eq!(
-            plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+            ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
             sid
         );
         assert!(
@@ -406,7 +406,7 @@ fn a_repoint_requested_after_validation_waits_for_the_local_page_commit() {
         );
     });
 
-    let applied = plx_plex::plex::commit_reachability_if_current(
+    let applied = ott_plex::plex::commit_reachability_if_current(
         sid,
         client,
         token_gen,
@@ -414,7 +414,7 @@ fn a_repoint_requested_after_validation_waits_for_the_local_page_commit() {
         None,
         |outcome| {
             assert!(
-                plx_plex::plex::write_held_for_test(),
+                ott_plex::plex::write_held_for_test(),
                 "local page mutation must execute under WRITE"
             );
             start_tx.send(()).unwrap();
@@ -428,15 +428,15 @@ fn a_repoint_requested_after_validation_waits_for_the_local_page_commit() {
     assert_eq!(applied, Some(true));
     repoint.join().unwrap();
     assert_eq!(browse.state.states()[0].total, 2);
-    assert!(!std::ptr::eq(client, plx_plex::plex::client_for(sid).unwrap()));
+    assert!(!std::ptr::eq(client, ott_plex::plex::client_for(sid).unwrap()));
 }
 #[test]
 fn directory_landings_from_before_a_same_slot_repoint_are_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_directory_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
         sid
     );
     queue_directories_from(&mut browse, old, old_gen);
@@ -444,11 +444,11 @@ fn directory_landings_from_before_a_same_slot_repoint_are_inert() {
 }
 #[test]
 fn directory_landings_from_before_an_in_place_retoken_are_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_directory_source();
     let old_gen = old.token_gen();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
         sid
     );
     queue_directories_from(&mut browse, old, old_gen);
@@ -456,21 +456,21 @@ fn directory_landings_from_before_an_in_place_retoken_are_inert() {
 }
 #[test]
 fn directory_landings_from_before_a_profile_reset_are_inert() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_directory_source();
     let old_gen = old.token_gen();
-    plx_plex::plex::revoke_for_profile_switch();
+    ott_plex::plex::revoke_for_profile_switch();
     assert_eq!(
-        plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
+        ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "profile", "cid"),
         sid
     );
-    plx_plex::plex::finish_profile_switch(&[sid]);
+    ott_plex::plex::finish_profile_switch(&[sid]);
     queue_directories_from(&mut browse, old, old_gen);
     assert_new_directories_survive(&browse);
 }
 #[test]
 fn directory_landings_for_the_current_lifecycle_commit_both_menus() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _, client) = registered_directory_source();
     queue_directories_from(&mut browse, client, client.token_gen());
     let state = browse.state.states().first().unwrap();
@@ -481,12 +481,12 @@ fn directory_landings_for_the_current_lifecycle_commit_both_menus() {
 }
 #[test]
 fn blocking_section_discovery_discards_a_same_slot_repoint_during_the_request() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_source();
     let count = ensure_sections_with(&mut browse.state, |client| {
         assert!(std::ptr::eq(client, old));
         assert_eq!(
-            plx_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
+            ott_plex::plex::register_for_test("browse-life", "10.0.0.2", 32400, "new", "cid"),
             sid
         );
         Some(vec![(1, "Stale Movies".into(), SecKind::Movie)])
@@ -498,21 +498,21 @@ fn blocking_section_discovery_discards_a_same_slot_repoint_during_the_request() 
         "the old origin's section table must not land"
     );
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
+        ott_plex::plex::server_probe_result(sid),
         None,
         "the replacement lifecycle stays unprobed"
     );
 }
 #[test]
 fn blocking_section_discovery_discards_an_in_place_retoken_during_the_request() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, old) = registered_source();
-    plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+    ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
     let old_gen = old.token_gen();
     let count = ensure_sections_with(&mut browse.state, |client| {
         assert!(std::ptr::eq(client, old));
         assert_eq!(
-            plx_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
+            ott_plex::plex::register_for_test("browse-life", "10.0.0.1", 32400, "new", "cid"),
             sid
         );
         Some(vec![(1, "Stale Movies".into(), SecKind::Movie)])
@@ -522,23 +522,23 @@ fn blocking_section_discovery_discards_an_in_place_retoken_during_the_request() 
     assert_eq!(count, 0);
     assert!(browse.state.sections().is_empty());
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
 }
 #[test]
 fn blocking_section_failure_preserves_an_auth_401_published_during_the_request() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, _) = registered_source();
     let count = ensure_sections_with(&mut browse.state, |_| {
-        plx_plex::plex::publish_probe_result(sid, plx_plex::plex::probe::Outcome::Unauthorized);
+        ott_plex::plex::publish_probe_result(sid, ott_plex::plex::probe::Outcome::Unauthorized);
         None
     });
 
     assert_eq!(count, 0);
     assert_eq!(
-        plx_plex::plex::server_probe_result(sid),
-        Some(plx_plex::plex::probe::Outcome::Unauthorized)
+        ott_plex::plex::server_probe_result(sid),
+        Some(ott_plex::plex::probe::Outcome::Unauthorized)
     );
     assert_eq!(
         browse.state.sources()[0].state,
@@ -554,7 +554,7 @@ fn blocking_section_failure_preserves_an_auth_401_published_during_the_request()
 /// early forever and the Library is a spinner until the app is killed.
 #[test]
 fn reset_clears_the_single_flight_flags_with_the_mailboxes() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     browse.adapter.page.claim(0);
     browse.adapter.genres.claim(0);
@@ -582,7 +582,7 @@ fn reset_clears_the_retry_backoff() {
     // Takes the crate lock for the same reason the fetch-machine tests below do — see the note
     // there. `reset()` is the most destructive call in this module, and a test that makes it
     // without the lock is not testing concurrently, it is CORRUPTING whoever is.
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut browse = TestBrowse::default();
     browse.state.retry_cd = 120;
     browse.reset();
@@ -603,12 +603,12 @@ fn reset_clears_the_retry_backoff() {
 fn the_source_table_tells_a_household_server_from_a_share_though_both_read_unowned() {
     const ADMIN_ID: i64 = 111_111;
     const FRIEND_ID: i64 = 987_654;
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _cleanup = RegisteredCleanup;
     let _session = TempPins::new("browse-household");
-    plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+    ott_plex::plex::session::save(&ott_plex::plex::session::Session {
         client_id: "cid-test".into(),
-        home_users: vec![plx_plex::plex::session::HomeUserRef {
+        home_users: vec![ott_plex::plex::session::HomeUserRef {
             id: ADMIN_ID,
             uuid: "u-admin".into(),
             admin: true,
@@ -616,15 +616,15 @@ fn the_source_table_tells_a_household_server_from_a_share_though_both_read_unown
         }],
         ..Default::default()
     });
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let mut browse = TestBrowse::default();
-    let house = plx_plex::plex::register_for_test("browse-house", "127.0.0.1", 1, "t", "cid");
-    let share = plx_plex::plex::register_for_test("browse-share", "127.0.0.1", 2, "t", "cid");
+    let house = ott_plex::plex::register_for_test("browse-house", "127.0.0.1", 1, "t", "cid");
+    let share = ott_plex::plex::register_for_test("browse-share", "127.0.0.1", 2, "t", "cid");
     // what a managed profile's own `/api/v2/resources` says about each
-    plx_plex::plex::describe_server(house, "Mac mini", "", plx_plex::plex::GrantEvidence {
+    ott_plex::plex::describe_server(house, "Mac mini", "", ott_plex::plex::GrantEvidence {
         owned: false, home: true, owner_id: ADMIN_ID,
     });
-    plx_plex::plex::describe_server(share, "nas-home", "friend", plx_plex::plex::GrantEvidence {
+    ott_plex::plex::describe_server(share, "nas-home", "friend", ott_plex::plex::GrantEvidence {
         owned: false, home: false, owner_id: FRIEND_ID,
     });
 
@@ -649,7 +649,7 @@ fn the_source_table_tells_a_household_server_from_a_share_though_both_read_unown
 /// from the step's own launcher to the store's settle of the runner's refusal.
 #[test]
 fn a_refused_discovery_backs_off_for_the_full_countdown_and_the_source_is_asked_again() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     let mut other = a_source("nas-home", "friend", true);
     other.sections_done = true;

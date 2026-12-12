@@ -16,7 +16,7 @@ use super::test_support::*;
 /// before and after, which is why they live inside the failing test rather than beside it.
 #[test]
 fn a_season_landing_only_installs_while_it_is_still_the_one_being_awaited() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
 
     // A FAILED /children GET. It must not be mistaken for a season with no episodes.
     install_show("show-1", 0, &["s1e1", "s1e2"]);
@@ -170,7 +170,7 @@ fn a_season_landing_only_installs_while_it_is_still_the_one_being_awaited() {
 /// show would have been listing our show's episodes, silently.
 #[test]
 fn a_season_landing_for_another_servers_show_with_the_same_key_is_refused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
 
     // our server's show 42, one season switch in flight
     install_show_on(SRV_A, "42", 0, &["ours-e1"]);
@@ -227,13 +227,13 @@ fn a_season_landing_for_another_servers_show_with_the_same_key_is_refused() {
 #[test]
 fn menu_play_season_load_inside_a_frame_needs_no_blocking_exception() {
     use std::io::{Read, Write};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // The season fetch is one `http::request_with` GET, i.e. `net`'s easy API and nothing of the
     // media plane, so what this needs from the machine is `net`'s own "libcurl is bound and may be
     // used from several threads" -- not `curlio::available()`, which adds the multi table only the
     // media transport reads (and `curlio` is not the data layer's to name).
     assert!(
-        plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready()
+        ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready()
     );
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -258,12 +258,12 @@ fn menu_play_season_load_inside_a_frame_needs_no_blocking_exception() {
             body.len(),
         );
     });
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("season-live", "127.0.0.1", port, "token", "season-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("season-live", "127.0.0.1", port, "token", "season-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     install_show_on(sid, "show-1", 0, &["stale"]);
 
-    let frame = plx_base::task::FrameScope::enter();
+    let frame = ott_base::task::FrameScope::enter();
     load_season(test_state(), test_adapter(), 1);
     start_season_jobs();
     assert_eq!(listed_eps(), ["stale"], "the frame fetched nothing: the list is still the old season's");
@@ -275,7 +275,7 @@ fn menu_play_season_load_inside_a_frame_needs_no_blocking_exception() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     server.join().unwrap();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert_eq!(listed_eps(), ["ep-menu"], "the season lands through the async mailbox");
     assert_eq!(selected_tab(), 1);
     assert!(!season_loading(test_adapter()));
@@ -288,8 +288,8 @@ fn menu_play_season_load_inside_a_frame_needs_no_blocking_exception() {
 fn a_season_read_replays_only_the_edits_published_after_its_own_request() {
     use std::io::{Read, Write};
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
+    let _serial = ott_base::testlock::serial();
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let port = listener.local_addr().unwrap().port() as i32;
@@ -308,9 +308,9 @@ fn a_season_read_replays_only_the_edits_published_after_its_own_request() {
         let body = r#"{"MediaContainer":{"size":2,"Metadata":[{"ratingKey":"ea","type":"episode","title":"A"},{"ratingKey":"eb","type":"episode","title":"B"}]}}"#;
         let _ = write!(conn, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
     });
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("season-ledger", "127.0.0.1", port, "token", "season-ledger-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("season-ledger", "127.0.0.1", port, "token", "season-ledger-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     install_show_on(sid, "show-1", 0, &["stale"]);
     let ledger = test_state().ledger.clone();
 
@@ -326,6 +326,6 @@ fn a_season_read_replays_only_the_edits_published_after_its_own_request() {
     server.join().unwrap();
     let marks: Vec<(String, bool)> = current(test_state()).unwrap().episodes.iter_loaded()
         .map(|(_, e)| (e.rk.clone(), e.watched)).collect();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert_eq!(marks, [("ea".to_string(), false), ("eb".to_string(), true)]);
 }

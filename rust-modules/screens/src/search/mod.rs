@@ -16,20 +16,20 @@ pub(crate) mod cards_harness; // Tier 2 card conformance (cards_conformance_test
 pub use memory::Memory;
 
 use std::borrow::Cow;
-use plx_data::search::{Item, Kind};
+use ott_data::search::{Item, Kind};
 use crate::registry::{AppFx, HomeTab, PageMemory, SearchLike, SearchReq};
-use plx_data::stores::{StoreCmd, StoreId};
-use plx_data::stores::search::SearchCmd;
-use plx_ui::cards::{CardEvent, PageEdge, SectionFrame, SectionSpec, Shelf, Stack, StackEvent, StackMemory, StackPage};
+use ott_data::stores::{StoreCmd, StoreId};
+use ott_data::stores::search::SearchCmd;
+use ott_ui::cards::{CardEvent, PageEdge, SectionFrame, SectionSpec, Shelf, Stack, StackEvent, StackMemory, StackPage};
 use cards::RowCards;
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
     Handled, InputKind, InputOwner, InstanceId, Key, LogicalState, Machine, MachineId, TextEdit};
-use plx_machine::present::Provenance;
-use plx_ui::screen::{At, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, GroupKind, GroupSpec,
+use ott_machine::present::Provenance;
+use ott_ui::screen::{At, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, GroupKind, GroupSpec,
     Link, Placed, RenderStrategy, Screen, ScreenEvent, Seat, AxisMask};
-use plx_ui::{Rect, Spring};
+use ott_ui::{Rect, Spring};
 use draft::Draft;
 
 const FIELD: u32 = 1;
@@ -37,7 +37,7 @@ const CLEAR: u32 = 2;
 const FIELD_GROUP: GroupId = GroupId(0x5345_4100);
 const RECENTS_GROUP: GroupId = GroupId(0x5345_4101);
 const CLEAR_GROUP: GroupId = GroupId(0x5345_4102);
-const STRIP: GroupId = plx_ui::containers::tabs::STRIP;
+const STRIP: GroupId = ott_ui::containers::tabs::STRIP;
 /// The alpha at or under which the owner annotation is invisible: the renderer draws no run
 /// below it, and the instance swaps the word it holds only there — so a handle never changes
 /// under the eye (legacy `the_owner_annotation_swaps_its_words_only_while_it_is_invisible`).
@@ -54,8 +54,8 @@ pub const SHAPE: &str = concat!("SearchScreen{entry:u32,instance:u32,draft:{text
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Identity {
     Recent(String),
-    Media(Kind, plx_plex::plex::ServerId, String),
-    Tag(Kind, plx_plex::plex::ServerId, String),
+    Media(Kind, ott_plex::plex::ServerId, String),
+    Tag(Kind, ott_plex::plex::ServerId, String),
     Slot(Kind, u32, usize),
 }
 #[derive(Clone, Debug)]
@@ -89,10 +89,10 @@ pub struct SearchScreen {
     recents: Vec<u32>,
     query_gen: u32,
     recent_clear_pending: bool,
-    publication: Option<plx_data::search::view::SearchSnapshot>,
+    publication: Option<ott_data::search::view::SearchSnapshot>,
     content_dirty: bool,
-    fade: plx_ui::xfade::Xfade,
-    ground: plx_ui::widgets::PageGround,
+    fade: ott_ui::xfade::Xfade,
+    ground: ott_ui::widgets::PageGround,
     owner_row: Option<usize>,
     owner: String,
     owner_alpha: Spring,
@@ -117,12 +117,12 @@ impl SearchScreen {
             blink_us: 0, hot: Spring::at(1.0), stack: new_stack(entry), rows_gen: 0,
             keys: Vec::new(), next_elem: 10, rows: Vec::new(), recents: Vec::new(), query_gen: 0,
             recent_clear_pending: false, publication: None, content_dirty: true,
-            fade: plx_ui::xfade::Xfade::new(), ground: plx_ui::widgets::PageGround::new(),
+            fade: ott_ui::xfade::Xfade::new(), ground: ott_ui::widgets::PageGround::new(),
             owner_row: None, owner: String::new(), owner_alpha: Spring::at(0.0), restored: None, render: Default::default(),
             notices: 0, page_sent: [None; 5] }
     }
     fn key(&self, elem: u32) -> FocusKey<u32> { FocusKey { entry: self.entry, elem } }
-    fn real_query(&self) -> bool { plx_data::search::terms(self.draft.query()).is_some() }
+    fn real_query(&self) -> bool { ott_data::search::terms(self.draft.query()).is_some() }
     fn field_hot<H: SearchLike>(&self, cx: &Cx<'_, H>) -> bool {
         self.editing || cx.focus.current == Some(self.key(FIELD))
     }
@@ -262,8 +262,8 @@ impl SearchScreen {
     }
 
     fn activate<H: SearchLike>(&mut self, elem: u32, held: bool, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Handled {
-        use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
-        if elem >= plx_ui::dispatch::STRIP_BASE {
+        use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
+        if elem >= ott_ui::dispatch::STRIP_BASE {
             let request = match elem {
                 TAB_KEY_HOME => SearchReq::Tab(HomeTab::Home),
                 TAB_KEY_MOVIES => SearchReq::Tab(HomeTab::Movies),
@@ -386,7 +386,7 @@ impl<H: SearchLike> Machine<H> for SearchScreen {
                         // always has; the pointer's edge glide (a fraction every frame, in rows a
                         // second) moves the page's poster rows, the unit every other page glides
                         // by. By a table row it crawled at a seventh of their speed.
-                        let unit = if dy.fract() == 0.0 { plx_ui::table::ROW_H } else { plx_ui::consts::ROW_PITCH };
+                        let unit = if dy.fract() == 0.0 { ott_ui::table::ROW_H } else { ott_ui::consts::ROW_PITCH };
                         self.stack.scroll_to((self.stack.target() - dy * unit).clamp(0.0, max));
                         fx.invalidate(Provenance::Input);
                     }
@@ -395,8 +395,8 @@ impl<H: SearchLike> Machine<H> for SearchScreen {
                     if self.editing {
                         let edit = match (*key, *sym) {
                             (Key::Left, _) => Some(TextEdit::Left), (Key::Right, _) => Some(TextEdit::Right),
-                            (_, plx_ui::consts::SDLK_BACKSPACE) => Some(TextEdit::Backspace),
-                            (_, plx_ui::consts::SDLK_CLEAR) => Some(TextEdit::Clear), _ => None,
+                            (_, ott_ui::consts::SDLK_BACKSPACE) => Some(TextEdit::Backspace),
+                            (_, ott_ui::consts::SDLK_CLEAR) => Some(TextEdit::Clear), _ => None,
                         };
                         if let Some(edit) = edit { self.edit(&edit, fx); return Handled::Yes; }
                         if *key == Key::Back { self.keyboard(false, false, fx); return Handled::Yes; }
@@ -411,7 +411,7 @@ impl<H: SearchLike> Machine<H> for SearchScreen {
                     }
                     if *key == Key::Up && cx.focus.current == Some(self.key(FIELD)) {
                         self.keyboard(false, true, fx);
-                        self.reseat(FocusTarget::Elem(self.key(plx_ui::widgets::TAB_KEY_SEARCH)), fx);
+                        self.reseat(FocusTarget::Elem(self.key(ott_ui::widgets::TAB_KEY_SEARCH)), fx);
                         return Handled::Yes;
                     }
                     if *key == Key::Back {
@@ -500,7 +500,7 @@ impl SearchScreen {
         let Some(row) = self.rows.iter().position(|model| model.elems.contains(&key.elem)) else { return };
         let painter = f.painter.alpha(f.page_alpha * self.fade.alpha());
         // The lifted opener is painted after the strip, unlike the ordinary page flow.
-        let floor = plx_ui::widgets::TOP_BAR_BOTTOM;
+        let floor = ott_ui::widgets::TOP_BAR_BOTTOM;
         let _clip = f.clip(painter, Rect::new(0.0, floor, SCR_W, SCR_H - floor));
         let cx = f.cx;
         let view = H::search(cx);
@@ -575,24 +575,24 @@ impl SearchScreen {
         Some((self.stack.shelf_frame(self, cx, k)?, self.stack.shelf(k)?))
     }
     /// Result row `row`'s cards over `view`; `None` when the view has no such shelf.
-    fn row_cards<'a>(&'a self, view: plx_data::search::view::SearchView<'a>, row: usize) -> Option<RowCards<'a>> {
+    fn row_cards<'a>(&'a self, view: ott_data::search::view::SearchView<'a>, row: usize) -> Option<RowCards<'a>> {
         let model = self.rows.get(row)?;
         let shelf = view.shelves().get(row)?;
         Some(RowCards { kind: model.kind, elems: &model.elems, items: &shelf.items,
             sources: view.scope().sources(), window: shelf.window, epoch: shelf.epoch })
     }
-    fn tick<H: SearchLike>(&mut self, tick: plx_machine::machine::Tick, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
-        fx.push(Fx::App(AppFx::StoreWork(plx_data::stores::StoreWork::BrowseDiscovery)));
-        fx.push(Fx::App(AppFx::StoreWork(plx_data::stores::StoreWork::Search { dt_us: tick.dt_us })));
+    fn tick<H: SearchLike>(&mut self, tick: ott_machine::machine::Tick, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
+        fx.push(Fx::App(AppFx::StoreWork(ott_data::stores::StoreWork::BrowseDiscovery)));
+        fx.push(Fx::App(AppFx::StoreWork(ott_data::stores::StoreWork::Search { dt_us: tick.dt_us })));
         if self.step_blink(tick.dt_us) { fx.invalidate(Provenance::Input); }
-        self.fade.tick(tick.dt(), !self.draft.pending() && H::search(cx).state() != plx_data::search::State::Searching);
+        self.fade.tick(tick.dt(), !self.draft.pending() && H::search(cx).state() != ott_data::search::State::Searching);
         let colours = cx.focus.current.and_then(|key| self.rows.iter().enumerate().find_map(|(row, model)|
             model.elems.iter().position(|elem| *elem == key.elem).and_then(|col|
                 H::search(cx).shelves().get(row)?.items.get(col)).and_then(|item| match item {
                     Item::Media(media) if media.has_blur => Some(media.blur),
                     Item::Collection(hit) if hit.item.has_blur => Some(hit.item.blur), _ => None,
                 })));
-        self.ground.key(colours, plx_ui::widgets::PageGround::CARD_W, tick.dt());
+        self.ground.key(colours, ott_ui::widgets::PageGround::CARD_W, tick.dt());
         let target = cx.focus.current.and_then(|key| self.rows.iter().enumerate().find_map(|(row, model)|
             model.elems.iter().position(|elem| *elem == key.elem).map(|col| (row, col))));
         let view = H::search(cx);
@@ -605,15 +605,15 @@ impl SearchScreen {
         // integrator, so each one keeps the present gate awake exactly while it is visibly
         // travelling and goes quiet the frame it arrives (`machine/src/motion.rs`'s rest test —
         // magnitude-relative, capped under a quarter pixel, velocity judged as this frame's
-        // travel). `Spring::step` reports to `plx_machine::idle` and says nothing to the dispatcher's
+        // travel). `Spring::step` reports to `ott_machine::idle` and says nothing to the dispatcher's
         // own gate, which is the one an owned page is graded on.
         let hot = if self.field_hot(cx) { 1.0 } else { 0.0 };
         let owner = if settled && !self.owner.is_empty() { 1.0 } else { 0.0 };
         {
             let mut present = fx.present();
-            let k_scale = plx_ui::consts::K_SCALE;
-            plx_machine::motion::spring(&mut self.hot.pos, &mut self.hot.vel, hot, k_scale, tick, &mut present);
-            plx_machine::motion::spring(&mut self.owner_alpha.pos, &mut self.owner_alpha.vel, owner,
+            let k_scale = ott_ui::consts::K_SCALE;
+            ott_machine::motion::spring(&mut self.hot.pos, &mut self.hot.vel, hot, k_scale, tick, &mut present);
+            ott_machine::motion::spring(&mut self.owner_alpha.pos, &mut self.owner_alpha.vel, owner,
                 k_scale, tick, &mut present);
         }
         if !settled && self.owner_alpha.pos < OWNER_FLOOR {
@@ -640,7 +640,7 @@ fn group(id: GroupId, kind: GroupKind, len: usize, extent: Rect, elem: ElemKind,
 /// moves (a wheel or a raised keyboard sets it in between), and the page paints through
 /// `render.rs` (the cards fade in with the results).
 fn new_stack(entry: EntryId) -> Stack<Sec> {
-    let floor = plx_ui::widgets::TOP_BAR_BOTTOM;
+    let floor = ott_ui::widgets::TOP_BAR_BOTTOM;
     Stack::new(entry).hold_hint().reveal_on_move(true).clipped(Rect::new(0.0, floor, SCR_W, SCR_H - floor))
 }
 
@@ -659,19 +659,19 @@ impl<H: SearchLike> StackPage<H> for SearchScreen {
         h
     }
     fn sections(&self, _cx: &Cx<'_, H>, out: &mut Vec<SectionSpec<Sec>>) {
-        out.push(SectionSpec::new(Sec::Head, plx_ui::cards::Kind::Custom { height: layout::CONTENT_TOP, focusable: true }, FIELD_GROUP));
+        out.push(SectionSpec::new(Sec::Head, ott_ui::cards::Kind::Custom { height: layout::CONTENT_TOP, focusable: true }, FIELD_GROUP));
         if !self.recents.is_empty() {
             let shown = self.recents.len().min(layout::RECENT_CAP) as f32;
-            out.push(SectionSpec::new(Sec::Recents, plx_ui::cards::Kind::Custom {
-                height: plx_ui::table::HDR_H + shown * plx_ui::table::ROW_H, focusable: true }, RECENTS_GROUP));
-            out.push(SectionSpec::new(Sec::Clear, plx_ui::cards::Kind::Custom { height: 0.0, focusable: true }, CLEAR_GROUP));
+            out.push(SectionSpec::new(Sec::Recents, ott_ui::cards::Kind::Custom {
+                height: ott_ui::table::HDR_H + shown * ott_ui::table::ROW_H, focusable: true }, RECENTS_GROUP));
+            out.push(SectionSpec::new(Sec::Clear, ott_ui::cards::Kind::Custom { height: 0.0, focusable: true }, CLEAR_GROUP));
         }
         for row in &self.rows {
             let elem = if matches!(row.kind, Kind::Movie | Kind::Show | Kind::Episode) { ElemKind::Card } else { ElemKind::Bare };
             // Search owns the vertical model: explicit links between rows and a seat projected from
             // where the move came from, not the shelf's remembered card.
             out.push(SectionSpec::new(Sec::Row(row.kind, self.rows_gen),
-                plx_ui::cards::Kind::Shelf { style: layout::style(row.kind), heading: layout::HEAD_TO_ROW }, row.group)
+                ott_ui::cards::Kind::Shelf { style: layout::style(row.kind), heading: layout::HEAD_TO_ROW }, row.group)
                 .seated(Seat::Projected)
                 .edges([EdgeRule::Geometric, EdgeRule::Geometric, EdgeRule::Stop, EdgeRule::Stop])
                 .of_kind(elem));
@@ -680,7 +680,7 @@ impl<H: SearchLike> StackPage<H> for SearchScreen {
     fn fallback(&self, _cx: &Cx<'_, H>, out: &mut Vec<Sec>) { out.push(Sec::Head); }
     /// The poster rows follow the Under posters setting; the Episode still row and the Person
     /// headshot row are not posters and keep the legacy band.
-    fn caption_policy(&self, k: Sec) -> Option<plx_ui::caption_policy::CaptionPolicy> {
+    fn caption_policy(&self, k: Sec) -> Option<ott_ui::caption_policy::CaptionPolicy> {
         matches!(k, Sec::Row(kind, _) if layout::is_poster(kind)).then(crate::registry::captions::policy)
     }
     fn cards<'a>(&'a self, cx: &'a Cx<'_, H>, k: Sec) -> Option<RowCards<'a>> {
@@ -747,7 +747,7 @@ impl<H: SearchLike> StackPage<H> for SearchScreen {
     /// Recents and the Clear control are part of the head's block: the page rests at its top.
     fn reveal_with(&self, k: Sec) -> Option<Sec> { matches!(k, Sec::Recents | Sec::Clear).then_some(Sec::Head) }
     fn reveal_margin(&self, _k: Sec) -> f32 { layout::CONTENT_TOP }
-    fn shelf_foot(&self, _cx: &Cx<'_, H>, _k: Sec) -> f32 { plx_ui::consts::UNDER_LABEL_AIR }
+    fn shelf_foot(&self, _cx: &Cx<'_, H>, _k: Sec) -> f32 { ott_ui::consts::UNDER_LABEL_AIR }
     fn wide_extent(&self, _k: Sec) -> bool { false }
     /// A shown element that went away is replaced by the one now at its slot (the last of a
     /// shrunken group), else the field.
@@ -759,26 +759,26 @@ impl<H: SearchLike> StackPage<H> for SearchScreen {
             None => &[],
         };
         let slot = old.map_or(0, |old| old.slot);
-        Some(plx_ui::cards::clamp_slot(slot, elems.len()).map_or(FIELD, |slot| elems[slot]))
+        Some(ott_ui::cards::clamp_slot(slot, elems.len()).map_or(FIELD, |slot| elems[slot]))
     }
 }
 
-plx_ui::focusable_via_view!(SearchScreen, H: [SearchLike], view);
+ott_ui::focusable_via_view!(SearchScreen, H: [SearchLike], view);
 
 impl SearchScreen {
     /// The page's `Focusable` (see `focusable_via_view!` above): the stack's view over the page.
-    fn view<H: SearchLike>(&self) -> impl plx_ui::screen::Focusable<H> + '_ {
+    fn view<H: SearchLike>(&self) -> impl ott_ui::screen::Focusable<H> + '_ {
         self.stack.view(self)
     }
 }
 
 impl<H: SearchLike> Screen<H> for SearchScreen {
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let item = self.selected_item(focus, cx)?;
-        let placed = focus.zip(at).and_then(|(key, at)| plx_ui::screen::Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        let placed = focus.zip(at).and_then(|(key, at)| ott_ui::screen::Focusable::<H>::place(self, &key.elem, cx, at));
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         SearchScreen::redraw_focused::<H>(self, f, focus)
     }
     fn glides(&self) -> bool { true }

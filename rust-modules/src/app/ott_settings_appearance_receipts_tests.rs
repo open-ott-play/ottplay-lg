@@ -1,6 +1,6 @@
 use super::super::super::subtitle_settings::Edit;
 use super::*;
-use plx_media::player::text_style::{TextAppearance, TextColor};
+use ott_media::player::text_style::{TextAppearance, TextColor};
 
 #[test]
 fn all_aliases_fingerprint_the_whole_appearance_and_shared_ui_revision() {

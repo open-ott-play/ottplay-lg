@@ -55,7 +55,7 @@ it. The ledgers freeze the sites that were found; they are not the definition.
 - Reads one the rule does not name. The rule matches a closed list of names, so a registry read it
   does not spell passes CI with no ledger line and is IO all the same. Two are left out on purpose,
   and the principle above still covers them: `i18n::current` (a display read) and the
-  `plx_media::route::*()` settings getters (the architecture board kept settings getters out of
+  `ott_media::route::*()` settings getters (the architecture board kept settings getters out of
   this gate). When you add a registry reader, add its name to the rule in the same change.
 
 ## The moves
@@ -91,11 +91,11 @@ roster reads that remain are listed in `docs/sans-io.md`). The Bridge builds the
 (`Bridge::watchlist_input`) and the step receives it:
 
 ```rust
-pub(crate) fn watchlist_input() -> plx_data::watchlist::WatchlistInput {
+pub(crate) fn watchlist_input() -> ott_data::watchlist::WatchlistInput {
     let profile = Self::seated_profile();
-    let credential = profile.user.as_ref().and_then(plx_plex::plex::session::plex_tv_credential);
-    let client_id = plx_plex::plex::session::peek().client_id.clone();
-    plx_data::watchlist::WatchlistInput::new(profile, credential, &client_id)
+    let credential = profile.user.as_ref().and_then(ott_plex::plex::session::plex_tv_credential);
+    let client_id = ott_plex::plex::session::peek().client_id.clone();
+    ott_data::watchlist::WatchlistInput::new(profile, credential, &client_id)
 }
 ```
 
@@ -175,7 +175,7 @@ the commands that need one, with a debug assertion and a log line, and returns w
 ```rust
 if matches!(cmd, BrowseCmd::ApplyPins(_) | BrowseCmd::Discovery(_)) {
     debug_assert!(false, "a pin or discovery command reached a step handed no session");
-    plx_base::eventlog::log(
+    ott_base::eventlog::log(
         "browse: a pin or discovery command reached a step handed no session — dropped");
     return false;
 }

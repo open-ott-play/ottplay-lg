@@ -11,8 +11,8 @@
 //! worse than the boxes it replaces, and is why the chain carried no such face until this module.
 //!
 //! **The engine is the one the subtitles already use.** `libass-plx` (`ci/build-libass.py`) links a
-//! pinned FreeType, HarfBuzz and FriBidi statically and exports only its `plx_ass_*` facade; ABI 4
-//! adds `plx_ass_text_*` (`src/ass_text.c`). This module binds that surface:
+//! pinned FreeType, HarfBuzz and FriBidi statically and exports only its `ott_ass_*` facade; ABI 4
+//! adds `ott_ass_text_*` (`src/ass_text.c`). This module binds that surface:
 //!
 //! * [`bidi`]: FriBidi's resolved levels (after rule L1), the visual order (rule L2) and the
 //!   mirrored brackets of one line. `text.rs` groups the line into runs from these.
@@ -46,25 +46,25 @@ struct NativeRun {
 
 /// The facade ABI this file is written against (`PLX_ASS_ABI_VERSION`); any other is not used.
 const NATIVE_ABI: u32 = 4;
-/// `plx_ass_text_bidi`'s own bound, mirrored so an over-long line is refused here without a call.
+/// `ott_ass_text_bidi`'s own bound, mirrored so an over-long line is refused here without a call.
 const BIDI_MAX_CHARS: usize = 16_384;
 
-plx_base::dynlib! {
+ott_base::dynlib! {
     native_text: ["libass-plx-host.so.0", "libass-plx.so.0", "libass-plx.0.dylib"] {
-        fn plx_ass_abi_version() -> u32;
-        fn plx_ass_text_open(path: *const c_char, px: c_int) -> *mut c_void;
-        fn plx_ass_text_close(text: *mut c_void);
-        fn plx_ass_text_measure(text: *mut c_void, utf8: *const c_char, len: usize, rtl: c_int,
+        fn ott_ass_abi_version() -> u32;
+        fn ott_ass_text_open(path: *const c_char, px: c_int) -> *mut c_void;
+        fn ott_ass_text_close(text: *mut c_void);
+        fn ott_ass_text_measure(text: *mut c_void, utf8: *const c_char, len: usize, rtl: c_int,
                                 out: *mut NativeRun) -> c_int;
-        fn plx_ass_text_render(text: *mut c_void, utf8: *const c_char, len: usize, rtl: c_int,
+        fn ott_ass_text_render(text: *mut c_void, utf8: *const c_char, len: usize, rtl: c_int,
                                out: *mut NativeRun) -> c_int;
-        fn plx_ass_text_bidi(chars: *const u32, n: c_int, levels: *mut u8, visual: *mut i32,
+        fn ott_ass_text_bidi(chars: *const u32, n: c_int, levels: *mut u8, visual: *mut i32,
                              mirrored: *mut u32) -> c_int;
     }
 }
 
 /// Where the bundled library and faces live: beside the binary on the television and in the
-/// simulators, `pkg/` for the host unit tests (the same split `plx_media`'s ASS renderer makes).
+/// simulators, `pkg/` for the host unit tests (the same split `ott_media`'s ASS renderer makes).
 pub(crate) fn asset_dir() -> std::path::PathBuf {
     #[cfg(any(test, feature = "test-support"))]
     {
@@ -72,7 +72,7 @@ pub(crate) fn asset_dir() -> std::path::PathBuf {
     }
     #[cfg(not(any(test, feature = "test-support")))]
     {
-        plx_base::paths::app_dir().to_path_buf()
+        ott_base::paths::app_dir().to_path_buf()
     }
 }
 
@@ -81,8 +81,8 @@ pub(crate) fn available() -> bool {
     static LOADED: OnceLock<bool> = OnceLock::new();
     *LOADED.get_or_init(|| {
         let ok = native_text::load(Some(&asset_dir())).ok()
-            && unsafe { plx_ass_abi_version() } == NATIVE_ABI;
-        plx_base::eventlog::log(&format!("rtl: shaping library {}", if ok { "loaded" } else { "unavailable" }));
+            && unsafe { ott_ass_abi_version() } == NATIVE_ABI;
+        ott_base::eventlog::log(&format!("rtl: shaping library {}", if ok { "loaded" } else { "unavailable" }));
         ok
     })
 }
@@ -122,7 +122,7 @@ pub(crate) fn bidi(s: &str) -> Option<Bidi> {
     let n = chars.len();
     let (mut levels, mut visual, mut mirrored) = (vec![0u8; n], vec![0i32; n], vec![0u32; n]);
     let r = unsafe {
-        plx_ass_text_bidi(chars.as_ptr(), n as c_int, levels.as_mut_ptr(), visual.as_mut_ptr(),
+        ott_ass_text_bidi(chars.as_ptr(), n as c_int, levels.as_mut_ptr(), visual.as_mut_ptr(),
                           mirrored.as_mut_ptr())
     };
     if r < 0 {
@@ -163,13 +163,13 @@ impl Face {
             return None;
         }
         let c = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
-        let p = unsafe { plx_ass_text_open(c.as_ptr(), px) };
+        let p = unsafe { ott_ass_text_open(c.as_ptr(), px) };
         (!p.is_null()).then_some(Face(p))
     }
 
     fn call(&self, s: &str, rtl: bool, render: bool) -> Option<Shaped> {
         let mut out = NativeRun { width: 0, ascent: 0, height: 0, alpha: std::ptr::null() };
-        let f = if render { plx_ass_text_render } else { plx_ass_text_measure };
+        let f = if render { ott_ass_text_render } else { ott_ass_text_measure };
         let r = unsafe { f(self.0, s.as_ptr().cast(), s.len(), rtl as c_int, &mut out) };
         if r != 0 || out.width < 0 || out.height < 0 {
             return None;
@@ -213,14 +213,14 @@ impl Face {
 
 impl Drop for Face {
     fn drop(&mut self) {
-        unsafe { plx_ass_text_close(self.0) };
+        unsafe { ott_ass_text_close(self.0) };
     }
 }
 
 #[cfg(test)]
 mod native_tests {
     //! Against the HOST build of the bundle (`make libass-host` stages `pkg/libass-plx-host.so.0`)
-    //! and the shipped faces in `pkg/`. Ignored by default like `plx_media`'s native ASS tests;
+    //! and the shipped faces in `pkg/`. Ignored by default like `ott_media`'s native ASS tests;
     //! `make check-ass` runs them with `--include-ignored`.
     use super::*;
 
@@ -432,7 +432,7 @@ mod native_tests {
         assert_eq!(empty.w, 0);
         let n = 0;
         let r = unsafe {
-            plx_ass_text_bidi([0x0628u32].as_ptr(), n, [0u8].as_mut_ptr(), [0i32].as_mut_ptr(),
+            ott_ass_text_bidi([0x0628u32].as_ptr(), n, [0u8].as_mut_ptr(), [0i32].as_mut_ptr(),
                               [0u32].as_mut_ptr())
         };
         assert_eq!(r, -1);

@@ -1,7 +1,7 @@
 //! Physical step input while a resolver is held: newest selection, not a queue.
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
+use ott_machine::machine::UiMode;
+use ott_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
 
 fn rocker(app: &mut App, code: u32) {
     native_edge(app, 0, code, Edge::Down);
@@ -67,7 +67,7 @@ fn browse_other_category_then_return(finite: bool) -> App {
 
 #[test]
 fn accepted_organization_growth_refreshes_only_the_admitted_category_without_a_raw_catalog_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = category_queue_before_admission(UiMode::Classic, false);
     let mut runtime = app.ott.take().unwrap();
@@ -126,7 +126,7 @@ fn accepted_organization_growth_refreshes_only_the_admitted_category_without_a_r
 
 #[test]
 fn browsed_category_cannot_replace_the_admitted_fullscreen_channel_queue() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for (code, expected) in [(480, "b"), (481, "c")] {
         let mut app = browse_other_category_then_return(false);
@@ -140,7 +140,7 @@ fn browsed_category_cannot_replace_the_admitted_fullscreen_channel_queue() {
 
 #[test]
 fn admitted_queue_survives_progressive_append_and_rapid_steps_keep_the_latest_destination() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = browse_other_category_then_return(false);
     let runtime = app.ott.as_mut().unwrap();
@@ -162,7 +162,7 @@ fn admitted_queue_survives_progressive_append_and_rapid_steps_keep_the_latest_de
 
 #[test]
 fn admitted_queue_rejects_replaced_removed_or_revoked_source_without_browse_fallback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mutation in ["profile", "generation", "removed", "media", "uncertain", "kiosk"] {
         let mut app = browse_other_category_then_return(false);
@@ -192,9 +192,9 @@ fn admitted_queue_rejects_replaced_removed_or_revoked_source_without_browse_fall
 
 #[test]
 fn admitted_partial_two_row_queue_discovers_third_channel_before_wrapping() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
     let runtime = app.ott.as_mut().unwrap();
     let third = runtime.catalog.entries.pop().unwrap();
     assert_eq!(runtime.catalog.entries.len(), 2);
@@ -210,7 +210,7 @@ fn admitted_partial_two_row_queue_discovers_third_channel_before_wrapping() {
 
 #[test]
 fn explicit_accepted_category_focuses_current_channel_without_stealing_later_browse_focus() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = admitted_category_queue();
     super::player_remote::open_fullscreen_catalog(&mut app);
@@ -241,7 +241,7 @@ fn explicit_accepted_category_focuses_current_channel_without_stealing_later_bro
 
 #[test]
 fn finite_eof_uses_the_admitted_category_after_browsing_elsewhere_and_denies_revoked_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for revoked in [false, true] {
         let mut app = browse_other_category_then_return(true);
@@ -267,7 +267,7 @@ fn finite_eof_uses_the_admitted_category_after_browsing_elsewhere_and_denies_rev
 
 #[test]
 fn partial_playback_queue_does_not_borrow_browsed_favorites_completion_or_outlive_stop() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = admitted_category_queue();
     let runtime = app.ott.as_mut().unwrap();
@@ -285,7 +285,7 @@ fn partial_playback_queue_does_not_borrow_browsed_favorites_completion_or_outliv
 
 #[test]
 fn deliberate_new_profile_catalogue_keeps_its_own_progressive_first_play_domain() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = admitted_category_queue();
     let runtime = app.ott.as_mut().unwrap();
@@ -315,7 +315,7 @@ fn deliberate_new_profile_catalogue_keeps_its_own_progressive_first_play_domain(
 
 #[test]
 fn late_explicit_category_ack_keeps_the_newest_pending_channel_focus() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = admitted_category_queue();
     rocker(&mut app, 480);
@@ -332,7 +332,7 @@ fn late_explicit_category_ack_keeps_the_newest_pending_channel_focus() {
 
 #[test]
 fn finite_error_continuation_keeps_exact_queue_and_denied_scope_cannot_later_fall_back_to_browse() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for revoked in [false, true] {
         let mut app = browse_other_category_then_return(true);
@@ -370,7 +370,7 @@ fn finite_error_continuation_keeps_exact_queue_and_denied_scope_cannot_later_fal
 
 #[test]
 fn resolver_failure_and_discovery_keep_the_original_queue_even_before_first_admission() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for initial in [false, true] {
         for revoked in [false, true] {
@@ -453,9 +453,9 @@ fn resolver_failure_and_discovery_keep_the_original_queue_even_before_first_admi
 
 #[test]
 fn rapid_pending_rocker_advances_latest_target_cancels_old_and_ignores_late_result() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         browse_focus::record(app.ott.as_mut().unwrap(), "c");
         let installed = route::playback_identity(&app.player.session);
@@ -483,10 +483,10 @@ fn rapid_pending_rocker_advances_latest_target_cancels_old_and_ignores_late_resu
 
 #[test]
 fn same_frame_rocker_burst_coalesces_and_reverse_cancels_pending_outgoing_return() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for reverse in [false, true] {
-        let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+        let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
         browse_focus::record(app.ott.as_mut().unwrap(), "c");
         let installed = route::playback_identity(&app.player.session);
         let before = app.ott.as_ref().unwrap().play_generation;
@@ -513,9 +513,9 @@ fn same_frame_rocker_burst_coalesces_and_reverse_cancels_pending_outgoing_return
 
 #[test]
 fn pending_step_offer_rejects_transport_menus_and_stale_source_or_later_frame_lineage() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
     rocker(&mut app, 480);
     crate::app::ott_runtime::publish_remote_player_offer(&mut app);
     let source = app.bridge.ott_player_offer().unwrap().source.clone();
@@ -537,7 +537,7 @@ fn pending_step_offer_rejects_transport_menus_and_stale_source_or_later_frame_li
 }
 
 fn initial_ott_pending() -> App {
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
     player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
     route::cancel_play(&mut app.player.session);
     app.player.session = route::PlaybackSession::IDLE;
@@ -566,7 +566,7 @@ fn initial_ott_pending() -> App {
 
 #[test]
 fn initial_ott_loading_cover_handles_physical_rocker_but_not_hidden_list_and_back_cancels() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = initial_ott_pending();
     let old = app.ott.as_ref().unwrap().play_cancel.clone();
@@ -587,9 +587,9 @@ fn initial_ott_loading_cover_handles_physical_rocker_but_not_hidden_list_and_bac
 
 #[test]
 fn three_same_frame_channel_presses_leave_only_the_latest_destination() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = live_m3u_remote_app(plx_machine::machine::UiMode::Classic, false);
+    let mut app = live_m3u_remote_app(ott_machine::machine::UiMode::Classic, false);
     let runtime = app.ott.as_mut().unwrap();
     let mut last = runtime.catalog.entries[0].clone();
     last.id = "d".into(); last.title = "Fourth".into();
@@ -606,16 +606,16 @@ fn three_same_frame_channel_presses_leave_only_the_latest_destination() {
 
 #[test]
 fn replay_namespace_cannot_spend_initial_pending_step_offer() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = initial_ott_pending();
     let before = app.ott.as_ref().unwrap().play_generation;
     let tick = next_tick(&mut app);
     run::publish_playback_frame(&mut app, false);
-    bridge::frame(&mut app.pages, &mut app.bridge, tick, vec![plx_machine::machine::InputEvent {
-        kind: plx_machine::machine::InputKind::Key { key: plx_machine::machine::Key::Other,
+    bridge::frame(&mut app.pages, &mut app.bridge, tick, vec![ott_machine::machine::InputEvent {
+        kind: ott_machine::machine::InputKind::Key { key: ott_machine::machine::Key::Other,
             sym: 0, wcode: 480, edge: Edge::Down, at_edge: false },
-        at: tick, source: plx_machine::machine::Source::Replay,
+        at: tick, source: ott_machine::machine::Source::Replay,
     }]);
     let fr = run::Frame { ctrl: player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms, dt: 0.016, underlay_moving: false, player: false,
@@ -627,9 +627,9 @@ fn replay_namespace_cannot_spend_initial_pending_step_offer() {
 
 #[test]
 fn thirty_two_pending_channel_steps_keep_filtered_browse_focus_on_latest_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         let runtime = app.ott.as_mut().unwrap();
         let mut first = runtime.catalog.entries[0].clone();
@@ -668,9 +668,9 @@ fn thirty_two_pending_channel_steps_keep_filtered_browse_focus_on_latest_intent(
 
 #[test]
 fn refused_channel_step_keeps_existing_browse_focus() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         let mut runtime = app.ott.take().unwrap();
         browse_focus::record(&mut runtime, "b");
@@ -684,9 +684,9 @@ fn refused_channel_step_keeps_existing_browse_focus() {
 
 #[test]
 fn favorite_channel_step_records_favorite_identity_without_changing_source_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         let runtime = app.ott.as_mut().unwrap();
         let profile = runtime.effective_profile().unwrap().clone();
@@ -720,9 +720,9 @@ fn favorite_channel_step_records_favorite_identity_without_changing_source_selec
 
 #[test]
 fn failed_channel_resolver_retains_admitted_browse_destination() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    for mode in [plx_machine::machine::UiMode::Classic, plx_machine::machine::UiMode::Modern] {
+    for mode in [ott_machine::machine::UiMode::Classic, ott_machine::machine::UiMode::Modern] {
         let mut app = live_m3u_remote_app(mode, false);
         browse_focus::record(app.ott.as_mut().unwrap(), "c");
         rocker(&mut app, 480);

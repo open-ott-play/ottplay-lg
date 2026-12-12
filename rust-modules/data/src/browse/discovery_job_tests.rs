@@ -8,12 +8,12 @@ use super::*;
 use crate::browse::test_support::*;
 use crate::browse::{discovery_answer_waiting_for_test, discovery_owed, SecKind};
 use crate::stores::StoreJob;
-use plx_machine::job::Port;
-use plx_plex::plex::ClientKeys;
+use ott_machine::job::Port;
+use ott_plex::plex::ClientKeys;
 
 /// The one discovery job the steps have left, taken off the outbox.
 #[track_caller]
-fn the_discovery_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowseDiscoveryReq>, BrowseDiscoveryPort) {
+fn the_discovery_job(browse: &mut TestBrowse) -> (ott_machine::job::Job<BrowseDiscoveryReq>, BrowseDiscoveryPort) {
     let mut jobs = browse.take_discovery_jobs();
     assert_eq!(jobs.len(), 1, "exactly one discovery job is on the outbox");
     assert!(browse.jobs.is_empty(), "nothing else is on the outbox: {:?}", browse.jobs);
@@ -24,7 +24,7 @@ fn the_discovery_job(browse: &mut TestBrowse) -> (plx_machine::job::Job<BrowseDi
 /// claim raised, which is what reading `client_for(sid)` and finding none did.
 #[test]
 fn a_step_whose_keys_hold_no_client_for_the_server_asks_for_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.maybe_discover_owned(&browse.adapter, &ClientKeys::default(), &mut browse.jobs);
     assert!(browse.jobs.is_empty(), "no job: {:?}", browse.jobs);
@@ -35,12 +35,12 @@ fn a_step_whose_keys_hold_no_client_for_the_server_asks_for_nothing() {
 /// A step with a key leaves exactly one job, raises the claim for it, and starts nothing.
 #[test]
 fn a_step_leaves_one_job_and_raises_the_claim() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
     let (job, _port) = the_discovery_job(&mut browse);
-    assert_eq!(job.req.server(), (sid, plx_plex::plex::ClientKey::of(client)));
+    assert_eq!(job.req.server(), (sid, ott_plex::plex::ClientKey::of(client)));
     assert!(discovery_owed(&browse.adapter), "the claim is raised by the step");
     // a second step before the drain emits no duplicate
     browse.maybe_discover();
@@ -51,7 +51,7 @@ fn a_step_leaves_one_job_and_raises_the_claim() {
 /// in the same order, the values the step's own inputs say, and no field more.
 #[test]
 fn the_admission_is_the_recorded_literal() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.state.source_mut(0).unwrap().name = String::new();
@@ -82,7 +82,7 @@ fn the_admission_is_the_recorded_literal() {
 /// epoch check, so a take that finds the answer there still owes the release.
 #[test]
 fn an_answer_waits_in_the_mailbox_and_the_apply_lowers_the_claim() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -104,7 +104,7 @@ fn an_answer_waits_in_the_mailbox_and_the_apply_lowers_the_claim() {
 /// recorded as a result.
 #[test]
 fn a_refusal_lowers_the_claim_and_never_reaches_the_mailbox() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -121,7 +121,7 @@ fn a_refusal_lowers_the_claim_and_never_reaches_the_mailbox() {
 /// down) and does nothing: it cannot lower the claim of the request that is current.
 #[test]
 fn a_late_refusal_of_a_superseded_request_leaves_the_current_claim_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -141,7 +141,7 @@ fn a_late_refusal_of_a_superseded_request_leaves_the_current_claim_alone() {
 /// moves, and a refusal across a `Reset` backs nothing off (the flight and the refusal are gone).
 #[test]
 fn a_refusal_across_a_reset_backs_nothing_off() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -161,7 +161,7 @@ fn a_refusal_across_a_reset_backs_nothing_off() {
 /// source: the source index it names belongs to a table that is gone.
 #[test]
 fn a_settled_refusal_of_an_older_epoch_backs_nothing_off() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -179,7 +179,7 @@ fn a_settled_refusal_of_an_older_epoch_backs_nothing_off() {
 /// were. The claim is lowered by the landing's apply.
 #[test]
 fn a_panicking_sections_read_lands_as_a_failed_section_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();
@@ -198,7 +198,7 @@ fn a_panicking_sections_read_lands_as_a_failed_section_list() {
 /// the probe stays armed), never as a failed section list.
 #[test]
 fn a_panicking_counts_read_lands_as_an_empty_count_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_source();
     browse.append_sections(0, vec![(1, "Movies".into(), SecKind::Movie)]);
     let source = browse.state.source_mut(0).unwrap();
@@ -220,7 +220,7 @@ fn a_panicking_counts_read_lands_as_an_empty_count_list() {
 /// The outbox holds only the discovery kind from this step.
 #[test]
 fn the_job_is_a_browse_store_job_admitted_home() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_source();
     browse.state.source_mut(0).unwrap().counts_done = true;
     browse.maybe_discover();

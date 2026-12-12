@@ -171,7 +171,7 @@ pub(super) fn refresh(id: ServerId) {
     if !claimed {
         return;
     }
-    let spawned = plx_base::task::spawn_small("serverinfo", move || {
+    let spawned = ott_base::task::spawn_small("serverinfo", move || {
         fetch_once(id, c);
         set_inflight(id, false);
     });
@@ -213,7 +213,7 @@ fn fetch_once(id: ServerId, c: &Client) {
     }
     let i = id.raw();
     let Some(mc) = c.server_root() else {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "pms: server {i} info unavailable (GET / failed) — subscription stays unknown"
         ));
         return;
@@ -225,9 +225,9 @@ fn fetch_once(id: ServerId, c: &Client) {
     // to EVERY server, deliberately: it is a "what does a free server look like" switch, not a
     // per-server override. Checked here, once per fetch, rather than in `subscription()` — that
     // accessor is on per-frame paths and `devtrig::flag` is a filesystem stat.
-    if plx_base::devtrig::flag("nopass") {
+    if ott_base::devtrig::flag("nopass") {
         #[cfg(feature = "devtriggers")]
-        plx_base::eventlog::log("pms: /tmp/plxnative-nopass — reporting subscription as No");
+        ott_base::eventlog::log("pms: /tmp/plxnative-nopass — reporting subscription as No");
         sub = Subscription::No;
     }
     store(id, sub, &mc.version);
@@ -236,7 +236,7 @@ fn fetch_once(id: ServerId, c: &Client) {
     // `machineIdentifier` that really identifies one is a permanent household fingerprint
     // (`servers::register` keeps it out of the log for the same reason), and the address is the
     // owner's. The token never appears: the URL is built and consumed inside `get_json`.
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "pms: server {i} version={} plexPass={}",
         if mc.version.is_empty() {
             "unknown"
@@ -259,7 +259,7 @@ fn fetch_once(id: ServerId, c: &Client) {
 /// **This is an async LANDING, so it owes the present gate a poke.** It runs on a worker, seconds
 /// after boot or after a share is registered, and it changes what a SETTLED screen says: the stats
 /// panel's Server row, the detail hero's "hardware conversion needs \[PLEX PASS\]" note, and the
-/// failure read-out's capsule all read it. Without the [`plx_machine::idle::invalidate`] call the new
+/// failure read-out's capsule all read it. Without the [`ott_machine::idle::invalidate`] call the new
 /// fact arrives invisibly and the screen keeps stating the old one until the next keypress — bounded
 /// only by the 2 s keepalive, which is insurance and not pacing (that module's rule: *a new async
 /// landing that repaints must add a call there*). Unconditional rather than change-guarded: a
@@ -278,7 +278,7 @@ fn store(id: ServerId, sub: Subscription, version: &str) {
         e.sub = sub;
         e.version = version.to_owned();
     });
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Test-only: publish one server's answer without a round trip.
@@ -286,7 +286,7 @@ fn store(id: ServerId, sub: Subscription, version: &str) {
 /// [`store`] is this module's private seam, and the suites that need it are the ones grading its
 /// READERS — `player::playing_subscription` and `screens::detail::hero::item_subscription`, both of which
 /// answer "whose server is this item on" and neither of which can reach a real PMS. Callers must
-/// hold `plx_base::testlock::serial()`: the per-server table is a crate global, and it deliberately
+/// hold `ott_base::testlock::serial()`: the per-server table is a crate global, and it deliberately
 /// outlive `servers::reset_for_test` (they are keyed on the SLOT, not on the client), so a test
 /// must seed every slot it reads rather than assume a boot state.
 #[cfg(any(test, feature = "test-support"))]
@@ -375,7 +375,7 @@ mod tests {
     #[test]
     fn a_sign_out_removes_the_revoked_servers_rows_and_a_late_answer_does_not_return_them() {
         use super::super::servers;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         servers::reset_for_test();
         // past the old sixteen-slot table, so the rows are keyed on a slot the array never held
         let ids: Vec<ServerId> = (0..18)
@@ -398,13 +398,13 @@ mod tests {
     #[test]
     fn one_servers_plex_pass_is_never_read_as_the_others() {
         use super::super::servers;
-        struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+        struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
         impl Drop for Fresh {
             fn drop(&mut self) {
                 servers::reset_for_test();
             }
         }
-        let _g = Fresh(plx_base::testlock::serial());
+        let _g = Fresh(ott_base::testlock::serial());
         servers::reset_for_test();
         let reg =
             |m: &str, host: &str| servers::register_with_client_id(m, host, 32400, "tok", "cid");
@@ -480,13 +480,13 @@ mod tests {
     #[test]
     fn a_server_past_the_old_sixteen_slot_table_keeps_its_own_facts() {
         use super::super::servers;
-        struct Fresh(#[allow(dead_code)] plx_base::testlock::Serial);
+        struct Fresh(#[allow(dead_code)] ott_base::testlock::Serial);
         impl Drop for Fresh {
             fn drop(&mut self) {
                 servers::reset_for_test();
             }
         }
-        let _g = Fresh(plx_base::testlock::serial());
+        let _g = Fresh(ott_base::testlock::serial());
         servers::reset_for_test();
         let ids: Vec<ServerId> = (0..41)
             .map(|n| {
@@ -507,26 +507,26 @@ mod tests {
     /// worker seconds after boot — later still for a share registered while the user is reading a
     /// page — by which time the screen that reads it has settled and stopped presenting: the stats
     /// panel's Server row, the detail hero's "hardware conversion needs [PLEX PASS]" note, and the
-    /// failure read-out's capsule. Without the `plx_machine::idle::invalidate` inside [`store`] the new fact
+    /// failure read-out's capsule. Without the `ott_machine::idle::invalidate` inside [`store`] the new fact
     /// reaches the panel only on the next keypress (bounded by the 2 s keepalive, which is
-    /// insurance and not pacing) — the "arrives invisibly" failure `plx_machine::idle::invalidate`'s
+    /// insurance and not pacing) — the "arrives invisibly" failure `ott_machine::idle::invalidate`'s
     /// call-site list exists to prevent.
     ///
-    /// Takes `testlock::serial()`: the gate's flag is a crate global that `plx_machine::idle`'s own
+    /// Takes `testlock::serial()`: the gate's flag is a crate global that `ott_machine::idle`'s own
     /// "a settled screen does not repaint" assertions read, so an unlocked test here would fail
     /// ANOTHER module's tests intermittently — `ui::xfade`'s test module states the same rule, and
     /// this borrows its isolation helper.
     #[test]
     fn a_landed_server_fact_asks_the_frame_gate_to_repaint() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // `frame_begin` forgets last frame's motion, `note_present` retires the 2 s keepalive, and
         // `should_present` TAKES-AND-CLEARS — so each call answers for exactly the frames since the
         // previous one, and nothing but the store below can be what answered.
         let asked = || {
-            plx_machine::idle::set_enabled(true); // a test that disabled the gate leaves it off
-            plx_machine::idle::frame_begin(1.0 / 60.0);
-            plx_machine::idle::note_present(0);
-            plx_machine::idle::should_present(0)
+            ott_machine::idle::set_enabled(true); // a test that disabled the gate leaves it off
+            ott_machine::idle::frame_begin(1.0 / 60.0);
+            ott_machine::idle::note_present(0);
+            ott_machine::idle::should_present(0)
         };
         asked(); // drain whatever the previous test left on the shared flag
         assert!(

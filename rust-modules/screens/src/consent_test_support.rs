@@ -3,18 +3,18 @@
 use super::*;
 
 pub use crate::registry::BAND;
-pub use plx_ui::fixture::FixtureMeasure;
-pub use plx_machine::machine::{
+pub use ott_ui::fixture::FixtureMeasure;
+pub use ott_machine::machine::{
     Edge, FocusRead, InputOwner, InstanceId, PressId, PressRead, PresentHandle, Source, Stamped, Tick,
 };
-pub use plx_machine::present::Present;
+pub use ott_machine::present::Present;
 
 /// A bare `Cx<InnerHost>` for constructing or stepping a page with no SDL, no GL and no
 /// television. Consent does not inspect the retained Browse directory, so the explicit empty
 /// fixture is sufficient; the nested host still carries the same view type as production.
 pub fn test_cx(m: &FixtureMeasure) -> Cx<'_, InnerHost> {
     Cx {
-        views: plx_data::stores::browse::DirectoryView::empty_for_test().into(),
+        views: ott_data::stores::browse::DirectoryView::empty_for_test().into(),
         tick: Tick::default(),
         measure: m,
         press: PressRead::default(),

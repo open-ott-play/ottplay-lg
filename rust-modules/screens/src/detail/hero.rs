@@ -24,14 +24,14 @@
 use std::ffi::{CStr, CString};
 use std::os::raw::c_int;
 
-use plx_data::metadata::{Detail, Episode, Extra};
-use plx_ui::hstack::{Flow, Item, Span};
-use plx_ui::label::HAlign;
-use plx_machine::machine::{GroupId, Measure};
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets::PosterMark;
-use plx_ui::{theme, Painter, Rect};
+use ott_data::metadata::{Detail, Episode, Extra};
+use ott_ui::hstack::{Flow, Item, Span};
+use ott_ui::label::HAlign;
+use ott_machine::machine::{GroupId, Measure};
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets::PosterMark;
+use ott_ui::{theme, Painter, Rect};
 
 /// The hero owns the local ids below the season block; its controls are the `ELEM_*` ids at its
 /// bottom.
@@ -58,10 +58,10 @@ pub const HERO_GROUP: GroupId = GroupId(0);
 // The row's shared geometry (PW, CGAP, CD, FACTS_R, the pill-width formula, the row accumulation,
 // the disc-unfurl budget and the meta line) lives in `appkit::hero_layout`, so the catalog page lays
 // out with the same numbers.
-pub use plx_appkit::hero_layout::{HeroWidths, CD, DISCS, MAX_CTLS};
-use plx_appkit::hero_layout::{FACTS_R, PW};
+pub use ott_appkit::hero_layout::{HeroWidths, CD, DISCS, MAX_CTLS};
+use ott_appkit::hero_layout::{FACTS_R, PW};
 #[cfg(test)]
-use plx_appkit::hero_layout::CGAP;
+use ott_appkit::hero_layout::CGAP;
 const PEOPLE_MAX_LINES: usize = 2;
 /// Names on the hero's Starring line: a summary. The whole cast is the Cast row further down the
 /// page, one headshot per credit with nothing cut (`cards::Cards` counts `Detail::credits_len`).
@@ -71,21 +71,21 @@ const FACTS_SEP_PAD: f32 = theme::space::SM;
 
 /// The Alt pill's trailing mark: drawn by `Button::trailing_icon` and counted by [`alt_pill_w`], so
 /// the pill is sized to the very glyph it carries.
-pub const ALT_ICON: plx_ui::icons::Icon = plx_ui::icons::Icon::ChevronDown;
+pub const ALT_ICON: ott_ui::icons::Icon = ott_ui::icons::Icon::ChevronDown;
 
-pub fn alt_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_also_available_c() }
+pub fn alt_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_also_available_c() }
 
-fn mark_watched_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_mark_watched_c() }
-fn mark_unwatched_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_mark_unwatched_c() }
-fn mark_show_watched_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_mark_show_watched_c() }
-fn mark_show_unwatched_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_mark_show_unwatched_c() }
-fn play_from_start_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_play_start_c() }
-fn trailer_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_trailer_c() }
-fn play_version_label() -> &'static CStr { plx_platform::i18n::msg::browse_detail_play_version_c() }
+fn mark_watched_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_mark_watched_c() }
+fn mark_unwatched_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_mark_unwatched_c() }
+fn mark_show_watched_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_mark_show_watched_c() }
+fn mark_show_unwatched_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_mark_show_unwatched_c() }
+fn play_from_start_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_play_start_c() }
+fn trailer_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_trailer_c() }
+fn play_version_label() -> &'static CStr { ott_platform::i18n::msg::browse_detail_play_version_c() }
 
 /// The Play Version disc's mark: a frame with two more stacked behind it, several copies of one
 /// title. It is the item menu's "Go to Show" glyph, which the hero never wears.
-pub const VERSION_ICON: plx_ui::icons::Icon = plx_ui::icons::Icon::Show;
+pub const VERSION_ICON: ott_ui::icons::Icon = ott_ui::icons::Icon::Show;
 
 /// A control in the hero action row, named rather than numbered — ported verbatim from
 /// `ui/detail.rs::HeroCtl`.
@@ -286,10 +286,10 @@ pub fn hero_episode(d: &Detail) -> Option<&Episode> {
 pub fn hero_resume_ns(d: &Detail) -> i64 {
     if d.is_show {
         hero_episode(d)
-            .map(|e| plx_data::metadata::resume_ns(e.resume_ms, e.dur_ms))
+            .map(|e| ott_data::metadata::resume_ns(e.resume_ms, e.dur_ms))
             .unwrap_or(0)
     } else {
-        plx_data::metadata::resume_ns(d.resume_ms, d.dur_ms)
+        ott_data::metadata::resume_ns(d.resume_ms, d.dur_ms)
     }
 }
 
@@ -346,13 +346,13 @@ pub fn disc_verb(ctl: HeroCtl, name_show: bool) -> Option<(usize, &'static CStr)
 
 // ---- the bookmark disc (docs/watchlist-plan.md §1.8) ---------------------------------------------
 
-use plx_data::catalog::Membership;
+use ott_data::catalog::Membership;
 
-pub use plx_appkit::watchlist_disc::{face_icon, Face};
+pub use ott_appkit::watchlist_disc::{face_icon, Face};
 
 /// The 12 hex bytes of a PMS item's `plex://movie|show/<hex>` guid, `None` for any other shape.
 pub fn guid_hex(guid: &str) -> Option<[u8; 12]> {
-    plx_data::watchlist::decode_hex(guid.rsplit('/').next()?)
+    ott_data::watchlist::decode_hex(guid.rsplit('/').next()?)
 }
 
 /// What a press on the disc asks for: Add when the title is not (known to be) on the list, Remove
@@ -381,11 +381,11 @@ pub fn trailer_play(d: &Detail) -> Option<(&Extra, &str)> {
 
 /// The Play pill's label — the word the press will actually perform.
 pub fn hero_pill_label(has_restart: bool) -> &'static CStr {
-    plx_appkit::hero_layout::play_label(has_restart)
+    ott_appkit::hero_layout::play_label(has_restart)
 }
 
 pub fn hero_pill_w(measure: &dyn Measure, has_restart: bool) -> f32 {
-    plx_appkit::hero_layout::pill_w(
+    ott_appkit::hero_layout::pill_w(
         measure,
         hero_pill_label(has_restart),
         theme::size::BODY,
@@ -396,7 +396,7 @@ pub fn hero_pill_w(measure: &dyn Measure, has_restart: bool) -> f32 {
 }
 
 pub fn alt_pill_w(measure: &dyn Measure) -> f32 {
-    plx_appkit::hero_layout::pill_w(measure, alt_label(), theme::size::BODY, false, Some(ALT_ICON))
+    ott_appkit::hero_layout::pill_w(measure, alt_label(), theme::size::BODY, false, Some(ALT_ICON))
 }
 
 /// The accumulation itself, PURE: the drawn frame of control `i` in `set`, given both pills'
@@ -416,7 +416,7 @@ pub fn hero_btn_rect_at(set: HeroSet, i: usize, y: f32, cw: HeroWidths) -> Rect 
             HeroCtl::Version => cw.disc[3],
         };
     }
-    plx_appkit::hero_layout::row_rect(&widths[..n], i, y)
+    ott_appkit::hero_layout::row_rect(&widths[..n], i, y)
 }
 
 /// Every disc's drawn width right now, given the row's set, both pills' widths, each disc's
@@ -457,7 +457,7 @@ pub(super) fn disc_caps_at(
     label_w: [f32; DISCS],
 ) -> [f32; DISCS] {
     let (_, n) = hero_ctls(set);
-    plx_appkit::hero_layout::disc_caps_with(unfurl, label_w, |disc| {
+    ott_appkit::hero_layout::disc_caps_with(unfurl, label_w, |disc| {
         let last = hero_btn_rect_at(set, n.saturating_sub(1), 0.0, HeroWidths { pill, alt, disc });
         last.x + last.w
     })
@@ -465,7 +465,7 @@ pub(super) fn disc_caps_at(
 
 /// The live widths, combining [`hero_pill_w`]/[`alt_pill_w`]/[`disc_caps`] — the one function
 /// `DetailScreen`'s `Focusable` queries and `draw` both call, so they can never drift (mirrors
-/// `ui/detail.rs::hero_widths`, over `Measure` instead of `plx_gfx::text` directly).
+/// `ui/detail.rs::hero_widths`, over `Measure` instead of `ott_gfx::text` directly).
 pub fn hero_widths(
     measure: &dyn Measure,
     set: HeroSet,
@@ -488,10 +488,10 @@ pub fn hero_credit(d: &Detail) -> Option<(&'static str, Vec<&str>)> {
             .filter(|credit| credit.role.contains("Writer"))
             .map(|credit| credit.tag.as_str())
             .collect();
-        return (!names.is_empty()).then_some((plx_platform::i18n::msg::browse_detail_created_by(), names));
+        return (!names.is_empty()).then_some((ott_platform::i18n::msg::browse_detail_created_by(), names));
     }
     let names: Vec<&str> = d.directors.iter().map(String::as_str).collect();
-    (!names.is_empty()).then_some((plx_platform::i18n::msg::browse_detail_directed_by(), names))
+    (!names.is_empty()).then_some((ott_platform::i18n::msg::browse_detail_directed_by(), names))
 }
 
 pub fn has_people(d: &Detail) -> bool {
@@ -499,8 +499,8 @@ pub fn has_people(d: &Detail) -> bool {
 }
 
 pub fn draw_people(p: Painter, d: &Detail, button_y: f32, measure: &dyn Measure) {
-    use plx_ui::detail_layout::PEOPLE_W;
-    let x = plx_ui::consts::SCR_W - plx_ui::consts::MARGIN_X - PEOPLE_W;
+    use ott_ui::detail_layout::PEOPLE_W;
+    let x = ott_ui::consts::SCR_W - ott_ui::consts::MARGIN_X - PEOPLE_W;
     let cast_names: Vec<&str> = d
         .cast
         .iter()
@@ -513,7 +513,7 @@ pub fn draw_people(p: Painter, d: &Detail, button_y: f32, measure: &dyn Measure)
     let cast_text = people_text(&cast_names);
     let credit_text = credit.as_ref().map(|(_, names)| people_text(names));
     let cast = (!cast_names.is_empty()).then(|| {
-        people_view(&cast_text, plx_platform::i18n::msg::browse_detail_starring(), measure)
+        people_view(&cast_text, ott_platform::i18n::msg::browse_detail_starring(), measure)
     });
     let credit_view = credit.as_ref().zip(credit_text.as_deref()).map(|((label, _), text)| people_view(text, label, measure));
     let heights = [
@@ -539,16 +539,16 @@ fn people_text(names: &[&str]) -> String {
 }
 
 fn people_view<'a>(names: &'a str, label: &'a str, measure: &'a dyn Measure) -> TextView<'a> {
-    use plx_ui::detail_layout::{PEOPLE_INK, PEOPLE_LEAD};
+    use ott_ui::detail_layout::{PEOPLE_INK, PEOPLE_LEAD};
     TextView::new(names, theme::size::CAPTION, PEOPLE_INK).with_measure(measure)
         .leading(PEOPLE_LEAD)
         .max_lines(PEOPLE_MAX_LINES)
         .h(HAlign::Right)
-        .lead_quiet(label, plx_ui::palette::color(plx_ui::palette::Role::Muted, PEOPLE_LABEL_INK))
+        .lead_quiet(label, ott_ui::palette::color(ott_ui::palette::Role::Muted, PEOPLE_LABEL_INK))
 }
 
 fn hero_facts(d: &Detail) -> (String, Option<String>) {
-    plx_appkit::hero_layout::meta_facts(d, hero_episode(d))
+    ott_appkit::hero_layout::meta_facts(d, hero_episode(d))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -559,12 +559,12 @@ enum PlayNote {
 }
 
 fn play_note(
-    preview: plx_media::route::Preview,
+    preview: ott_media::route::Preview,
     hdr: bool,
-    subscription: plx_plex::plex::serverinfo::Subscription,
+    subscription: ott_plex::plex::serverinfo::Subscription,
 ) -> PlayNote {
-    let converts = preview == plx_media::route::Preview::Converts;
-    let no_pass = subscription == plx_plex::plex::serverinfo::Subscription::No;
+    let converts = preview == ott_media::route::Preview::Converts;
+    let no_pass = subscription == ott_plex::plex::serverinfo::Subscription::No;
     if converts && no_pass && hdr {
         PlayNote::Warn
     } else if converts && no_pass {
@@ -574,12 +574,12 @@ fn play_note(
     }
 }
 
-fn item_subscription(d: &Detail) -> plx_plex::plex::serverinfo::Subscription {
-    plx_plex::plex::serverinfo::subscription_of(d.sid)
+fn item_subscription(d: &Detail) -> ott_plex::plex::serverinfo::Subscription {
+    ott_plex::plex::serverinfo::subscription_of(d.sid)
 }
 
 const FACTS_GLYPH_D: f32 = theme::size::CAPTION as f32;
-fn converts_on_server_c() -> &'static CStr { plx_platform::i18n::msg::browse_detail_converts_c() }
+fn converts_on_server_c() -> &'static CStr { ott_platform::i18n::msg::browse_detail_converts_c() }
 
 #[derive(Clone, Copy)]
 enum Bit {
@@ -595,7 +595,7 @@ enum Bit {
 const FACTS_BITS: usize = 8;
 
 fn play_mode_bits(d: &Detail, after: bool) -> ([Bit; FACTS_BITS], usize) {
-    match plx_media::route::playback_preview(d) {
+    match ott_media::route::playback_preview(d) {
         Some(preview) => play_mode_bits_for(preview, d.hdr, item_subscription(d), after),
         None => ([Bit::Air(0.0); FACTS_BITS], 0),
     }
@@ -604,9 +604,9 @@ fn play_mode_bits(d: &Detail, after: bool) -> ([Bit; FACTS_BITS], usize) {
 /// [`play_mode_bits`] once the item's route has been read: the line's play-mode clause, behind a
 /// separator of its own when something already stands in front of it (`after`).
 fn play_mode_bits_for(
-    preview: plx_media::route::Preview,
+    preview: ott_media::route::Preview,
     hdr: bool,
-    subscription: plx_plex::plex::serverinfo::Subscription,
+    subscription: ott_plex::plex::serverinfo::Subscription,
     after: bool,
 ) -> ([Bit; FACTS_BITS], usize) {
     let mut bits = [Bit::Air(0.0); FACTS_BITS];
@@ -621,22 +621,22 @@ fn play_mode_bits_for(
     match play_note(preview, hdr, subscription) {
         PlayNote::Quiet => push(Bit::Word(
             match preview {
-                plx_media::route::Preview::DirectPlay => plx_platform::i18n::msg::browse_detail_direct_play_c(),
-                plx_media::route::Preview::Remux => plx_platform::i18n::msg::browse_detail_direct_stream_c(),
-                plx_media::route::Preview::OriginalAudioConverted => {
-                    plx_platform::i18n::msg::browse_detail_original_audio_converted_c()
+                ott_media::route::Preview::DirectPlay => ott_platform::i18n::msg::browse_detail_direct_play_c(),
+                ott_media::route::Preview::Remux => ott_platform::i18n::msg::browse_detail_direct_stream_c(),
+                ott_media::route::Preview::OriginalAudioConverted => {
+                    ott_platform::i18n::msg::browse_detail_original_audio_converted_c()
                 }
-                plx_media::route::Preview::Converts => converts_on_server_c(),
+                ott_media::route::Preview::Converts => converts_on_server_c(),
             },
-            plx_ui::detail_layout::FACTS_INK,
+            ott_ui::detail_layout::FACTS_INK,
             0,
         )),
         PlayNote::Soft => {
-            push(Bit::Word(converts_on_server_c(), plx_ui::detail_layout::FACTS_INK, 0));
+            push(Bit::Word(converts_on_server_c(), ott_ui::detail_layout::FACTS_INK, 0));
             push(Bit::Sep);
             push(Bit::Word(
-                plx_platform::i18n::msg::browse_detail_hardware_needs_c(),
-                plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+                ott_platform::i18n::msg::browse_detail_hardware_needs_c(),
+                ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
                 0,
             ));
             push(Bit::Air(theme::space::SM));
@@ -645,9 +645,9 @@ fn play_mode_bits_for(
         PlayNote::Warn => {
             push(Bit::Glyph);
             push(Bit::Air(theme::space::SM));
-            push(Bit::Word(c"HDR \u{2192} SDR", plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), 1));
+            push(Bit::Word(c"HDR \u{2192} SDR", ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), 1));
             push(Bit::Sep);
-            push(Bit::Word(plx_platform::i18n::msg::browse_detail_tonemap_needs_c(), plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY), 0));
+            push(Bit::Word(ott_platform::i18n::msg::browse_detail_tonemap_needs_c(), ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY), 0));
             push(Bit::Air(theme::space::SM));
             push(Bit::Capsule);
         }
@@ -663,7 +663,7 @@ fn play_mode_bits_for(
 fn bits_flow(
     bits: &[Bit],
     x: f32,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
     mut each: impl FnMut(Bit, Span),
 ) -> f32 {
     let mut flow = Flow::new(x, FACTS_SEP_PAD);
@@ -675,7 +675,7 @@ fn bits_flow(
             Bit::Word(text, _, bold) => measure.width(text, theme::size::CAPTION, bold != 0),
             Bit::Sep => measure.width(c"\u{b7}", theme::size::CAPTION, false),
             Bit::Glyph => FACTS_GLYPH_D,
-            Bit::Capsule => plx_ui::widgets::pass_capsule_w(measure),
+            Bit::Capsule => ott_ui::widgets::pass_capsule_w(measure),
             Bit::Air(_) => continue,
         };
         let item = match bits.get(i + 1) {
@@ -689,7 +689,7 @@ fn bits_flow(
     flow.end() - x
 }
 
-fn play_mode_w(d: &Detail, after: bool, measure: &dyn plx_machine::machine::Measure) -> f32 {
+fn play_mode_w(d: &Detail, after: bool, measure: &dyn ott_machine::machine::Measure) -> f32 {
     let (bits, n) = play_mode_bits(d, after);
     bits_flow(&bits[..n], 0.0, measure, |_, _| {})
 }
@@ -700,31 +700,31 @@ fn draw_play_mode(
     x: f32,
     y: f32,
     after: bool,
-    measure: &dyn plx_machine::machine::Measure,
+    measure: &dyn ott_machine::machine::Measure,
 ) -> f32 {
     let (bits, n) = play_mode_bits(d, after);
     paint_bits(p, &bits[..n], x, y, measure)
 }
 
 /// Paint the play-mode clause's `bits` from `x` on the line whose text top is `y`; the width drawn.
-fn paint_bits(p: Painter, bits: &[Bit], x: f32, y: f32, measure: &dyn plx_machine::machine::Measure) -> f32 {
-    let (top, baseline) = plx_ui::typography::text_cap_band(theme::size::CAPTION, 0);
+fn paint_bits(p: Painter, bits: &[Bit], x: f32, y: f32, measure: &dyn ott_machine::machine::Measure) -> f32 {
+    let (top, baseline) = ott_ui::typography::text_cap_band(theme::size::CAPTION, 0);
     let cy = y + (top + baseline) * 0.5;
     bits_flow(bits, x, measure, |bit, span| match bit {
         Bit::Word(text, color, bold) => {
             p.text(text.as_ptr(), span.x, y, theme::size::CAPTION, color, 0, bold);
         }
         Bit::Sep => {
-            p.text(c"\u{b7}".as_ptr(), span.x, y, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SEPARATOR), 0, 0);
+            p.text(c"\u{b7}".as_ptr(), span.x, y, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SEPARATOR), 0, 0);
         }
-        Bit::Glyph => plx_ui::icons::draw(
+        Bit::Glyph => ott_ui::icons::draw(
             p,
-            plx_ui::icons::Icon::Alert,
+            ott_ui::icons::Icon::Alert,
             Rect::new(span.x, cy - FACTS_GLYPH_D * 0.5, FACTS_GLYPH_D, FACTS_GLYPH_D),
-            plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
         ),
         Bit::Capsule => {
-            plx_ui::widgets::pass_capsule(p, span.x, cy, false, measure);
+            ott_ui::widgets::pass_capsule(p, span.x, cy, false, measure);
         }
         Bit::Air(_) => {}
     })
@@ -769,7 +769,7 @@ fn facts_flow(
     // play-mode clause carries its own leading dot (`mode` is told whether something precedes it),
     // so the credit's flow starts at the clause's end with a zero-width item standing for it.
     let dot = |run: &mut dyn FnMut(&str, f32, c_int, [f32; 4]) -> f32, x: f32| {
-        Item::new(run("\u{b7}", x, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SEPARATOR)))
+        Item::new(run("\u{b7}", x, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SEPARATOR)))
     };
     let mut flow = Flow::new(0.0, FACTS_SEP_PAD);
     let mut any = false;
@@ -777,7 +777,7 @@ fn facts_flow(
         if any {
             flow.place(|x| dot(&mut run, x));
         }
-        flow.place(|x| Item::new(run(part, x, theme::size::CAPTION, plx_ui::detail_layout::FACTS_INK)));
+        flow.place(|x| Item::new(run(part, x, theme::size::CAPTION, ott_ui::detail_layout::FACTS_INK)));
         any = true;
     }
     // the clause abuts the run before it: it stands its own dot `FACTS_SEP_PAD` out
@@ -789,15 +789,15 @@ fn facts_flow(
             flow.push(Item::new(0.0)); // the run in front (the last run or the clause)
             flow.place(|x| dot(&mut run, x));
         }
-        flow.place(|x| Item::new(run(credit, x, theme::size::CAPTION, plx_ui::detail_layout::FACTS_INK)));
+        flow.place(|x| Item::new(run(credit, x, theme::size::CAPTION, ott_ui::detail_layout::FACTS_INK)));
     }
     flow.end()
 }
 
-pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn plx_machine::machine::Measure) {
+pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn ott_machine::machine::Measure) {
     let (date, extent) = hero_facts(d);
     let extent = extent.as_deref().unwrap_or("");
-    let credit = plx_ui::fmt::shared_by(&d.source()).unwrap_or_default();
+    let credit = ott_ui::fmt::shared_by(&d.source()).unwrap_or_default();
     let width = |fit: FactsFit| {
         facts_flow(
             &[date.as_str(), if fit.extent { extent } else { "" }],
@@ -808,13 +808,13 @@ pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn plx_machine::mac
     };
     let fit = facts_fit(
         !credit.is_empty(),
-        FACTS_R - plx_ui::consts::MARGIN_X,
+        FACTS_R - ott_ui::consts::MARGIN_X,
         width,
     );
     let elided;
     let date = if fit.elide {
-        let budget = (FACTS_R - plx_ui::consts::MARGIN_X - play_mode_w(d, true, measure)).max(0.0);
-        elided = plx_gfx::text::elide_by(&date, budget, false, |t| {
+        let budget = (FACTS_R - ott_ui::consts::MARGIN_X - play_mode_w(d, true, measure)).max(0.0);
+        elided = ott_gfx::text::elide_by(&date, budget, false, |t| {
             measure.width_str(t, theme::size::CAPTION, false)
         });
         elided.as_str()
@@ -830,7 +830,7 @@ pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn plx_machine::mac
                 .map(|text| {
                     p.text(
                         text.as_ptr(),
-                        plx_ui::consts::MARGIN_X + dx,
+                        ott_ui::consts::MARGIN_X + dx,
                         y,
                         size,
                         color,
@@ -840,7 +840,7 @@ pub fn draw_facts(p: Painter, d: &Detail, y: f32, measure: &dyn plx_machine::mac
                 })
                 .unwrap_or(0.0)
         },
-        |dx, after| draw_play_mode(p, d, plx_ui::consts::MARGIN_X + dx, y, after, measure),
+        |dx, after| draw_play_mode(p, d, ott_ui::consts::MARGIN_X + dx, y, after, measure),
     );
 }
 
@@ -853,11 +853,11 @@ mod tests {
     // `screens::detail::tests`'s `TEST_METADATA`) gives them a real, per-owner `MetadataStore`
     // without threading one through every helper here.
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
 
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
@@ -1091,7 +1091,7 @@ mod tests {
                         assert!(n >= 2, "{s:?}: Play and a watch face are always present, so row_rect never sees an empty slice");
                         for i in 0..=n + 1 {
                             // The old body, verbatim.
-                            let mut x = plx_ui::consts::MARGIN_X;
+                            let mut x = ott_ui::consts::MARGIN_X;
                             let mut w = cw.pill;
                             for (k, c) in v[..n].iter().enumerate() {
                                 w = match c {
@@ -1126,8 +1126,8 @@ mod tests {
         let play = hero_btn_rect_at(s, 0, 0.0, cw);
         let mark = hero_btn_rect_at(s, 1, 0.0, cw);
         let trailer = hero_btn_rect_at(s, 2, 0.0, cw);
-        assert_eq!((play.x, play.w), (plx_ui::consts::MARGIN_X, 211.0));
-        assert_eq!((mark.x, mark.w), (plx_ui::consts::MARGIN_X + 211.0 + CGAP, CD), "the bookmark disc is a plain circle");
+        assert_eq!((play.x, play.w), (ott_ui::consts::MARGIN_X, 211.0));
+        assert_eq!((mark.x, mark.w), (ott_ui::consts::MARGIN_X + 211.0 + CGAP, CD), "the bookmark disc is a plain circle");
         assert_eq!((trailer.x, trailer.w), (mark.x + CD + CGAP, 61.0));
     }
 
@@ -1163,14 +1163,14 @@ mod tests {
     fn the_two_spellings_of_the_conversion_notice_are_the_same_bytes() {
         assert_eq!(
             converts_on_server_c().to_str().unwrap(),
-            plx_ui::fmt::converts_on_server()
+            ott_ui::fmt::converts_on_server()
         );
     }
 
     #[test]
     fn how_it_plays_resolves_the_full_docs_truth_table() {
-        use plx_plex::plex::serverinfo::Subscription::{No, Unknown, Yes};
-        use plx_media::route::Preview::{Converts, DirectPlay, OriginalAudioConverted, Remux};
+        use ott_plex::plex::serverinfo::Subscription::{No, Unknown, Yes};
+        use ott_media::route::Preview::{Converts, DirectPlay, OriginalAudioConverted, Remux};
         for preview in [DirectPlay, Remux, OriginalAudioConverted, Converts] {
             for hdr in [false, true] {
                 for subscription in [Unknown, No, Yes] {
@@ -1187,18 +1187,18 @@ mod tests {
 
     #[test]
     fn the_pass_note_judges_the_items_own_server_not_the_browsed_one() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let own = plx_plex::plex::register_for_test("own", "127.0.0.1", 1, "t", "c1");
-        let shared = plx_plex::plex::register_for_test("shared", "127.0.0.2", 2, "t", "c2");
-        plx_plex::plex::serverinfo::store_for_test(
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let own = ott_plex::plex::register_for_test("own", "127.0.0.1", 1, "t", "c1");
+        let shared = ott_plex::plex::register_for_test("shared", "127.0.0.2", 2, "t", "c2");
+        ott_plex::plex::serverinfo::store_for_test(
             own,
-            plx_plex::plex::serverinfo::Subscription::Yes,
+            ott_plex::plex::serverinfo::Subscription::Yes,
             "1",
         );
-        plx_plex::plex::serverinfo::store_for_test(
+        ott_plex::plex::serverinfo::store_for_test(
             shared,
-            plx_plex::plex::serverinfo::Subscription::No,
+            ott_plex::plex::serverinfo::Subscription::No,
             "1",
         );
         let borrowed = Detail {
@@ -1211,13 +1211,13 @@ mod tests {
         };
         assert_eq!(
             item_subscription(&borrowed),
-            plx_plex::plex::serverinfo::Subscription::No
+            ott_plex::plex::serverinfo::Subscription::No
         );
         assert_eq!(
             item_subscription(&ours),
-            plx_plex::plex::serverinfo::Subscription::Yes
+            ott_plex::plex::serverinfo::Subscription::Yes
         );
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]
@@ -1249,12 +1249,12 @@ mod tests {
     /// clause there is no dot.
     #[test]
     fn a_painted_facts_line_pads_the_play_mode_dot_like_every_other_dot() {
-        use plx_media::route::Preview;
-        use plx_plex::plex::serverinfo::Subscription;
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::widgets::LegacyMeasure;
+        use ott_media::route::Preview;
+        use ott_plex::plex::serverinfo::Subscription;
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::widgets::LegacyMeasure;
         let paint = |parts: &[&str]| {
-            let mut runs = plx_ui::draw_census::capture_runs(|| {
+            let mut runs = ott_ui::draw_census::capture_runs(|| {
                 let p = Painter::recording();
                 facts_flow(
                     parts,
@@ -1348,8 +1348,8 @@ mod tests {
 
     #[test]
     fn the_crew_credit_names_the_right_job_for_the_kind_of_item() {
-        fn credit(name: &str, role: &str) -> plx_data::metadata::Cast {
-            plx_data::metadata::Cast {
+        fn credit(name: &str, role: &str) -> ott_data::metadata::Cast {
+            ott_data::metadata::Cast {
                 tag: name.into(),
                 role: role.into(),
                 thumb: String::new(),
@@ -1444,7 +1444,7 @@ mod tests {
     fn a_shows_hero_is_about_the_servers_on_deck_episode_or_the_series() {
         let mut d = Detail {
             is_show: true,
-            seasons: vec![plx_data::metadata::Season {
+            seasons: vec![ott_data::metadata::Season {
                 rk: "s1".into(),
                 index: 1,
                 title: "Season 1".into(),
@@ -1479,9 +1479,9 @@ mod tests {
 
     #[test]
     fn the_optimistic_flip_settles_a_leaf_at_once_and_a_container_a_round_trip_late() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
             sid,
             rk: "movie".into(),
             resume_ms: 1_800_000,
@@ -1489,9 +1489,9 @@ mod tests {
             ..Default::default()
         }));
         assert!(test_store().run(
-            plx_data::stores::metadata::MetadataCmd::ApplyView {
-                at: plx_data::viewstate::ViewAt::leaf(sid, "movie"),
-                edit: plx_data::viewstate::ViewEdit::Watched(true),
+            ott_data::stores::metadata::MetadataCmd::ApplyView {
+                at: ott_data::viewstate::ViewAt::leaf(sid, "movie"),
+                edit: ott_data::viewstate::ViewEdit::Watched(true),
             }
         ));
         let movie = test_store().view().current().unwrap();
@@ -1501,11 +1501,11 @@ mod tests {
             "a leaf's restart disc disappears immediately"
         );
 
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
             sid,
             rk: "show".into(),
             is_show: true,
-            seasons: vec![plx_data::metadata::Season {
+            seasons: vec![ott_data::metadata::Season {
                 rk: "s1".into(),
                 index: 1,
                 title: "Season 1".into(),
@@ -1520,9 +1520,9 @@ mod tests {
             ..Default::default()
         }));
         assert!(test_store().run(
-            plx_data::stores::metadata::MetadataCmd::ApplyView {
-                at: plx_data::viewstate::ViewAt::leaf(sid, "show"),
-                edit: plx_data::viewstate::ViewEdit::Watched(true),
+            ott_data::stores::metadata::MetadataCmd::ApplyView {
+                at: ott_data::viewstate::ViewAt::leaf(sid, "show"),
+                edit: ott_data::viewstate::ViewEdit::Watched(true),
             }
         ));
         assert_eq!(
@@ -1530,7 +1530,7 @@ mod tests {
             PosterMark::InProgress,
             "container progress remains server evidence until the re-read lands"
         );
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(Detail {
             sid,
             rk: "show".into(),
             is_show: true,
@@ -1541,7 +1541,7 @@ mod tests {
             hero_mark(test_store().view().current().unwrap()),
             PosterMark::Watched
         );
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
@@ -1649,8 +1649,8 @@ mod tests {
     /// column or the row stays circles. Never across.
     #[test]
     fn four_discs_never_cross_the_people_column_in_any_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let wide = HeroSet {
             watchlist: true,
             version: true,
@@ -1681,7 +1681,7 @@ mod tests {
 
     #[test]
     fn the_real_verbs_all_fit_the_widest_row() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let wide = HeroSet {
             watchlist: true,
             version: false,
@@ -1926,49 +1926,49 @@ mod tests {
 
     #[test]
     fn the_trailer_unfurl_spring_reports_while_opening_and_is_quiet_at_rest() {
-        let _g = plx_base::testlock::serial();
-        plx_machine::idle::reset_for_test();
-        let mut springs = [plx_ui::Spring::at(0.0); 3];
+        let _g = ott_base::testlock::serial();
+        ott_machine::idle::reset_for_test();
+        let mut springs = [ott_ui::Spring::at(0.0); 3];
         for spring in springs.iter_mut() {
-            spring.step(0.0, plx_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
+            spring.step(0.0, ott_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
             assert!(
                 spring.pos.abs() < 0.01 && spring.vel.abs() < 0.01,
                 "a trailer=false set must not keep springs moving"
             );
         }
 
-        plx_machine::idle::note_present(10_000);
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        plx_machine::idle::note_spring(0.0, 0.0, 0.0);
+        ott_machine::idle::note_present(10_000);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::note_spring(0.0, 0.0, 0.0);
         assert!(
-            !plx_machine::idle::should_present(10_016),
+            !ott_machine::idle::should_present(10_016),
             "a trailer=false set must not keep the present gate awake"
         );
 
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        springs[1].step(1.0, plx_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        springs[1].step(1.0, ott_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
         assert!(
-            plx_machine::idle::should_present(10_032),
+            ott_machine::idle::should_present(10_032),
             "opening the trailer disc reports motion"
         );
         assert!(springs[1].pos > 0.01 || springs[1].vel.abs() > 0.01);
 
         for _ in 0..240 {
-            plx_machine::idle::frame_begin(1.0 / 60.0);
-            springs[1].step(1.0, plx_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
+            ott_machine::idle::frame_begin(1.0 / 60.0);
+            springs[1].step(1.0, ott_ui::widgets::K_DISC_UNFURL, 1.0 / 60.0);
         }
         assert!(
             (springs[1].pos - 1.0).abs() < 0.01 && springs[1].vel.abs() < 0.01,
             "the third unfurl spring settles"
         );
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        plx_machine::idle::note_spring(1.0, 1.0, 0.0);
-        let _ = plx_machine::idle::should_present(19_000);
-        plx_machine::idle::note_present(20_000);
-        plx_machine::idle::frame_begin(1.0 / 60.0);
-        plx_machine::idle::note_spring(1.0, 1.0, 0.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::note_spring(1.0, 1.0, 0.0);
+        let _ = ott_machine::idle::should_present(19_000);
+        ott_machine::idle::note_present(20_000);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::note_spring(1.0, 1.0, 0.0);
         assert!(
-            !plx_machine::idle::should_present(20_016),
+            !ott_machine::idle::should_present(20_016),
             "the third unfurl spring is quiet at rest"
         );
     }
@@ -1977,13 +1977,13 @@ mod tests {
     /// bottom whether or not a credit line exists above it, and the credit stands wholly above it.
     #[test]
     fn the_people_lines_stack_up_from_the_button_row() {
-        let _g = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
-        let credit = |tag: &str| plx_data::metadata::Cast { tag: tag.into(), role: String::new(), thumb: String::new(), id: 0, tag_key: String::new() };
+        let _g = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
+        let credit = |tag: &str| ott_data::metadata::Cast { tag: tag.into(), role: String::new(), thumb: String::new(), id: 0, tag_key: String::new() };
         let cast_only = Detail { cast: vec![credit("An Actor")], ..Default::default() };
         let both = Detail { directors: vec!["A Director".into()], ..cast_only.clone() };
         let ys = |d: &Detail| {
-            let runs = plx_ui::draw_census::capture_runs(|| draw_people(Painter::recording(), d, 100.0, &measure));
+            let runs = ott_ui::draw_census::capture_runs(|| draw_people(Painter::recording(), d, 100.0, &measure));
             runs.iter().map(|r| r.at.y).collect::<Vec<_>>()
         };
         let alone = ys(&cast_only);

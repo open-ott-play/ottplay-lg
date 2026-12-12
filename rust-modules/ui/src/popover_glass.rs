@@ -37,7 +37,7 @@
 //! and stays. The board's `saturate(1.6)` has no counterpart in the composite and is not drawn.
 use crate::frame::backdrop::Dim;
 use crate::{theme, Painter, Rect};
-use plx_gfx::gfx::{GlassFace, GlassRim};
+use ott_gfx::gfx::{GlassFace, GlassRim};
 
 /// The face gradient's top stop: [`theme::MENU_GLASS_TOP`], the board's `rgba(58,58,64,.78)`.
 pub const FACE_TOP: [f32; 4] = theme::MENU_GLASS_TOP;
@@ -212,11 +212,11 @@ pub(crate) mod tests {
     /// A field latched on a stand-in texture, as `ModalUnderlay` holds one once its read lands.
     /// Drop it with [`unlatch`].
     pub(crate) fn latched(tex: u32) -> crate::underlay::UnderlayField {
-        plx_gfx::gfx::tex_ledger::specified(tex, 60, 32);
+        ott_gfx::gfx::tex_ledger::specified(tex, 60, 32);
         crate::underlay::UnderlayField::latched_for_test(tex)
     }
     pub(crate) fn unlatch(tex: u32) {
-        plx_gfx::gfx::tex_ledger::deleted(tex);
+        ott_gfx::gfx::tex_ledger::deleted(tex);
     }
 
     /// The glass the board's panel should declare at `r` over `field`, built straight from the
@@ -239,7 +239,7 @@ pub(crate) mod tests {
     /// `draw` hands `FACE` as is (the finding: a ~.8-opaque face over rows still near 0).
     #[test]
     fn draw_declares_the_face_at_the_panels_opacity() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let tex = 9_741;
         let field = latched(tex);
         let r = Rect::new(100.0, 100.0, 300.0, 200.0);
@@ -261,7 +261,7 @@ pub(crate) mod tests {
     /// picture holds that surface). The caller then draws the field ground it always did.
     #[test]
     fn without_frozen_ground_the_glass_draws_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let r = Rect::new(100.0, 100.0, 300.0, 200.0);
         let p = Painter::root();
         assert!(declared_glass(|| assert!(!draw(p, r, 24.0, None))).is_empty());
@@ -285,7 +285,7 @@ pub(crate) mod tests {
     /// stands on the lower one, which neither picture holds, and keeps the fallback.
     #[test]
     fn a_lower_menu_counts_only_the_dims_below_its_own_surface() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let r = Rect::new(100.0, 100.0, 300.0, 200.0);
         let p = Painter::root();
         let tex = 9_744;
@@ -349,7 +349,7 @@ pub(crate) mod tests {
     #[test]
     fn a_menu_glass_requests_no_backdrop_entry_while_opening_open_or_closing() {
         use crate::popover::Popover;
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let tex = 9_743;
         let field = latched(tex);
         let sources = std::rc::Rc::new(std::cell::RefCell::new(crate::frame::backdrop::Sources::default()));
@@ -397,7 +397,7 @@ pub(crate) mod tests {
     #[test]
     fn the_chip_lift_stands_on_frozen_ground_and_asks_for_nothing() {
         use crate::frame::backdrop::{commit, discover, layer, Sources, Z};
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let tex = 9_745;
         let field = latched(tex);
         let sources = std::rc::Rc::new(std::cell::RefCell::new(Sources::default()));
@@ -444,7 +444,7 @@ pub(crate) mod tests {
     /// capsule. The bar's chip is on screen already; the lift owes the frame nothing until it has a ground.
     #[test]
     fn a_chip_lift_with_no_latched_ground_draws_nothing() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let profile = crate::widgets::ProfileChipRead { src: 0, thumb: "", initial: c"G", name: c"Guest", name_w: 60.0 };
         let face = crate::widgets::chip_face(FACE, 1.0);
         let unlatched = crate::underlay::UnderlayField::new();
@@ -460,7 +460,7 @@ pub(crate) mod tests {
     /// glass takes no picture of its own.
     #[test]
     fn the_rims_sharp_source_is_the_host_snapshot() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let tex = 9_744;
         let field = latched(tex);
         let r = Rect::new(100.0, 100.0, 300.0, 200.0);

@@ -21,9 +21,9 @@
 //!   Sheet or PlayerPanel dismisses it; an Alert ignores the miss; an Opaque surface swallows it.
 //! - `host_policy()` folds bottom-to-top into the `(HostUpdate, HostRender)` pair the frame reads.
 
-use plx_machine::machine::{EntryId, Host, InputOwner, Leave, PresentHandle, Tick};
-use plx_machine::motion;
-use plx_machine::machine::GroupId;
+use ott_machine::machine::{EntryId, Host, InputOwner, Leave, PresentHandle, Tick};
+use ott_machine::motion;
+use ott_machine::machine::GroupId;
 use super::super::screen::{Enter, FocusTarget, ReturnState, ScreenEvent, UnderlaySource};
 use super::stack::{Entry, Instance};
 use super::{Life, Minter};
@@ -156,8 +156,8 @@ impl PopoverMotion {
         !self.holding && (self.appear - self.target).abs() < 0.002 && self.vel.abs() < 0.02
     }
     pub fn tick(&mut self, t: Tick, present: &mut PresentHandle<'_>) {
-        let text_pending = plx_gfx::text::surface_text_pending() && self.held_ms < SURFACE_TEXT_HOLD_MAX_MS;
-        self.tick_gated(t, present, plx_gfx::gfx::snapshot_pending() || text_pending);
+        let text_pending = ott_gfx::text::surface_text_pending() && self.held_ms < SURFACE_TEXT_HOLD_MAX_MS;
+        self.tick_gated(t, present, ott_gfx::gfx::snapshot_pending() || text_pending);
     }
     /// [`tick`](Self::tick) with the host snapshot's GPU state passed in: a HELD surface stays
     /// held while the snapshot its hold frame rendered is still in flight, because those frames
@@ -169,7 +169,7 @@ impl PopoverMotion {
             self.held_ms += t.dt() * 1000.0;
             self.held_ticks += 1;
             // Still moving: the next frame must present and take the first real step.
-            present.note(plx_machine::present::PresentEvent::Motion);
+            present.note(ott_machine::present::PresentEvent::Motion);
             return;
         }
         motion::spring(&mut self.appear, &mut self.vel, self.target, APPEAR_K, t, present);
@@ -180,7 +180,7 @@ impl PopoverMotion {
             // The generic spring's visual epsilon can stop requesting presents before this
             // exact endpoint. The surface must paint the snap, including its last closing frame.
             if changed {
-                present.note(plx_machine::present::PresentEvent::Motion);
+                present.note(ott_machine::present::PresentEvent::Motion);
             }
         }
     }
@@ -381,9 +381,9 @@ pub trait DimSink {
     fn captured(&self) -> bool;
     /// `gfx::field_kick`: queue the reduction of the page as it stands NOW — before any dim is on
     /// it — or `None` when it has no honest answer this frame.
-    fn kick(&mut self) -> Option<plx_gfx::gfx::FieldTicket>;
+    fn kick(&mut self) -> Option<ott_gfx::gfx::FieldTicket>;
     /// `gfx::field_collect`: the reduction `kick` queued, once the GPU has had a frame for it.
-    fn collect(&mut self, t: plx_gfx::gfx::FieldTicket) -> plx_gfx::gfx::FieldRead;
+    fn collect(&mut self, t: ott_gfx::gfx::FieldTicket) -> ott_gfx::gfx::FieldRead;
     /// A read is (or is no longer) in flight: keep the loop turning for it, and keep the host's
     /// ground stage — whose quad bakes the dim in — from being taken before it lands.
     fn in_flight(&mut self, pending: bool);
@@ -396,39 +396,39 @@ pub struct GlDims;
 
 impl DimSink for GlDims {
     fn video_plane(&self) -> bool {
-        plx_gfx::gfx::video_plane_frame()
+        ott_gfx::gfx::video_plane_frame()
     }
     fn page_epoch(&self) -> u32 {
         crate::popover::host::page_epoch()
     }
     fn captured(&self) -> bool {
-        plx_gfx::gfx::snapshot_captured_this_frame()
+        ott_gfx::gfx::snapshot_captured_this_frame()
     }
-    fn kick(&mut self) -> Option<plx_gfx::gfx::FieldTicket> {
+    fn kick(&mut self) -> Option<ott_gfx::gfx::FieldTicket> {
         // A host test links GL but never creates a context — `underlay::upload`'s reason. A test
         // that wants a sample drives the seam with its own `DimSink`.
         #[cfg(not(any(test, feature = "test-support")))]
         {
             // Reduce the host snapshot itself when it is the undimmed page — it was taken at this
             // same instant, so the chain's own full-screen copy would duplicate it.
-            plx_gfx::gfx::field_kick(crate::popover::host::page_tex())
+            ott_gfx::gfx::field_kick(crate::popover::host::page_tex())
         }
         #[cfg(any(test, feature = "test-support"))]
         {
             None
         }
     }
-    fn collect(&mut self, t: plx_gfx::gfx::FieldTicket) -> plx_gfx::gfx::FieldRead {
+    fn collect(&mut self, t: ott_gfx::gfx::FieldTicket) -> ott_gfx::gfx::FieldRead {
         // No context-free guard needed: with no chain built (a host test never builds one) this
         // answers `Lost` before touching GL.
-        plx_gfx::gfx::field_collect(t)
+        ott_gfx::gfx::field_collect(t)
     }
     fn in_flight(&mut self, pending: bool) {
         crate::popover::host::defer_ground(pending);
         if pending {
             // A frame for the read to land in, without claiming the page changed — which would
             // re-capture the host and restart the read it is waiting on.
-            plx_machine::idle::wake();
+            ott_machine::idle::wake();
         }
     }
     fn dim(&mut self, field: &crate::underlay::UnderlayField, alpha: f32) {
@@ -468,7 +468,7 @@ pub struct ModalUnderlay {
     field: crate::underlay::UnderlayField,
     held: Latched,
     /// A page read queued and not yet landed: the epoch it reads, and its ticket.
-    pending: Option<(u32, plx_gfx::gfx::FieldTicket)>,
+    pending: Option<(u32, ott_gfx::gfx::FieldTicket)>,
 }
 
 impl ModalUnderlay {
@@ -515,15 +515,15 @@ impl ModalUnderlay {
     pub fn sync(&mut self, source: Option<UnderlaySource>, sink: &mut dyn DimSink) {
         if let Some((epoch, ticket)) = self.pending {
             match sink.collect(ticket) {
-                plx_gfx::gfx::FieldRead::Ready(raw) => {
+                ott_gfx::gfx::FieldRead::Ready(raw) => {
                     self.field
                         .latch_sampled(&raw, crate::underlay::Grade::Dim);
                     self.held = Latched::Page(epoch);
                     self.pending = None;
                 }
-                plx_gfx::gfx::FieldRead::Pending => {}
+                ott_gfx::gfx::FieldRead::Pending => {}
                 // The targets were reused (another reader ran the chain): ask again below.
-                plx_gfx::gfx::FieldRead::Lost => self.pending = None,
+                ott_gfx::gfx::FieldRead::Lost => self.pending = None,
             }
         }
         let epoch = sink.page_epoch();
@@ -698,8 +698,8 @@ impl<H: Host> ModalStack<H> {
     /// One frame: EVERY surface's motion steps — Closing ones unconditionally, whatever the host
     /// fold says — and an Opening surface whose spring settled becomes Open.
     ///
-    /// **Each surface's step runs in its OWN [`MotionScope`](plx_machine::idle::MotionScope)** (§4.4),
-    /// the `plx_machine::idle` half of the `Present::set_scope(Surface)` the dispatcher already sets around
+    /// **Each surface's step runs in its OWN [`MotionScope`](ott_machine::idle::MotionScope)** (§4.4),
+    /// the `ott_machine::idle` half of the `Present::set_scope(Surface)` the dispatcher already sets around
     /// it: a panel's appear spring is the PANEL's motion, never the host page's. The scope merges
     /// back, so it changes who the motion is attributed to and never whether it counts.
     pub fn tick(&mut self, t: Tick, present: &mut PresentHandle<'_>) {
@@ -707,7 +707,7 @@ impl<H: Host> ModalStack<H> {
             if s.phase == Phase::Hidden {
                 continue;
             }
-            let _scope = plx_machine::idle::MotionScope::open();
+            let _scope = ott_machine::idle::MotionScope::open();
             s.motion.tick(t, present);
             if s.phase == Phase::Opening && s.motion.settled() {
                 s.phase = Phase::Open;
@@ -739,7 +739,7 @@ impl<H: Host> ModalStack<H> {
     }
 
     /// Drop retired entries whose `Unmount` was delivered.
-    pub fn drop_unmounted(&mut self, unmounted: &[plx_machine::machine::InstanceId]) {
+    pub fn drop_unmounted(&mut self, unmounted: &[ott_machine::machine::InstanceId]) {
         self.retired
             .retain(|e| !e.inst.as_ref().map_or(true, |i| unmounted.contains(&i.id)));
         for surface in &mut self.surfaces {
@@ -807,7 +807,7 @@ impl<H: Host> ModalStack<H> {
         if self.surfaces.is_empty() {
             return;
         }
-        if plx_gfx::gfx::blur_source_pass() {
+        if ott_gfx::gfx::blur_source_pass() {
             // Declaration/source traversals consume the published field. Only the visible
             // traversal may advance its capture/readback lifecycle or the held-ground ledger.
             let dims = self.scrims(nav_page_alpha);
@@ -846,11 +846,11 @@ impl<H: Host> ModalStack<H> {
         // was the backlog the frame after that paid: 20–24 ms (television, 2026-09-19). A held
         // surface on a frame that captured nothing still queues nothing.
         if !dims.is_empty() || source != Some(UnderlaySource::Page) || sink.captured() {
-            plx_base::diag::spans::span("ulatch", || self.underlay.sync(source, sink));
+            ott_base::diag::spans::span("ulatch", || self.underlay.sync(source, sink));
         }
         for (id, a) in dims {
             let index = self.surfaces.iter().position(|s| s.entry.id == id).unwrap_or(0);
-            plx_base::diag::spans::span("udim", || {
+            ott_base::diag::spans::span("udim", || {
                 crate::popover_glass::dim_owner(index, || sink.dim(self.underlay.field(), a));
             });
         }
@@ -903,7 +903,7 @@ impl<H: Host> ModalStack<H> {
         Some((s.entry.id, on_miss(s.style)))
     }
 
-    pub fn instance_mut(&mut self, id: plx_machine::machine::InstanceId) -> Option<&mut Instance<H>> {
+    pub fn instance_mut(&mut self, id: ott_machine::machine::InstanceId) -> Option<&mut Instance<H>> {
         self.surfaces
             .iter_mut()
             .map(|s| &mut s.entry)
@@ -919,7 +919,7 @@ impl<H: Host> ModalStack<H> {
 mod hide_tests {
     use super::*;
     use crate::fixture::{tick, FixtureArg, FixtureHost};
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
 
     /// A surface presented and then stepped until its appear spring has settled: `Open`, with the
     /// motion at 1. Everything below starts here, because a JUST-presented surface is at 0 and
@@ -1030,9 +1030,9 @@ mod hide_tests {
     /// queue that never drains cannot hold a panel shut past [`SURFACE_TEXT_HOLD_MAX_MS`].
     #[test]
     fn a_held_surface_waits_for_its_text_but_not_forever() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let held_for = |pending_frames: u32| {
-            plx_gfx::text::reset_prewarm_for_test();
+            ott_gfx::text::reset_prewarm_for_test();
             let mut m = PopoverMotion::at(0.0);
             m.to(1.0);
             m.hold_one_frame();
@@ -1040,15 +1040,15 @@ mod hide_tests {
             let mut frames = 0u32;
             while m.appear == 0.0 && frames < 100 {
                 if frames < pending_frames {
-                    plx_gfx::text::queue_prewarm(c"surface text".as_ptr(), 24, 0);
+                    ott_gfx::text::queue_prewarm(c"surface text".as_ptr(), 24, 0);
                 } else {
-                    plx_gfx::text::reset_prewarm_for_test();
+                    ott_gfx::text::reset_prewarm_for_test();
                 }
                 let mut ph = PresentHandle::of(&mut present);
                 m.tick(tick(16 * (frames + 1)), &mut ph);
                 frames += 1;
             }
-            plx_gfx::text::reset_prewarm_for_test();
+            ott_gfx::text::reset_prewarm_for_test();
             frames
         };
         assert_eq!(held_for(0), 2, "a warm open: the one held frame, then the ramp");
@@ -1064,9 +1064,9 @@ mod hide_tests {
     /// two frames late) must open the surface on the recorded frame whatever its own queue holds.
     #[test]
     fn a_held_surface_waits_on_the_latched_text_readiness() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let held_for = |latched: &dyn Fn(u32) -> bool, queued: bool| {
-            plx_gfx::text::reset_prewarm_for_test();
+            ott_gfx::text::reset_prewarm_for_test();
             let mut m = PopoverMotion::at(0.0);
             m.to(1.0);
             m.hold_one_frame();
@@ -1074,14 +1074,14 @@ mod hide_tests {
             let mut frames = 0u32;
             while m.appear == 0.0 && frames < 100 {
                 if queued {
-                    plx_gfx::text::queue_prewarm(c"surface text".as_ptr(), 24, 0);
+                    ott_gfx::text::queue_prewarm(c"surface text".as_ptr(), 24, 0);
                 }
-                plx_gfx::text::latch_surface_text_pending(latched(frames));
+                ott_gfx::text::latch_surface_text_pending(latched(frames));
                 let mut ph = PresentHandle::of(&mut present);
                 m.tick(tick(16 * (frames + 1)), &mut ph);
                 frames += 1;
             }
-            plx_gfx::text::reset_prewarm_for_test();
+            ott_gfx::text::reset_prewarm_for_test();
             frames
         };
         assert_eq!(held_for(&|_| false, true), 2, "a live queue the latch calls ready does not hold");

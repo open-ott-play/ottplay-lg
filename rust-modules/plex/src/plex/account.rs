@@ -5,7 +5,7 @@
 //! of the `plex` layer (`hubs.rs`/`library.rs`): typed methods returning serde DTOs, with all the
 //! transport, identity headers, and token injection centralised on [`AccountClient`].
 //!
-//! Transport is [`plx_net::net`] (libcurl HTTPS) — the TLS analog of `stream::http_get`, since plex.tv
+//! Transport is [`ott_net::net`] (libcurl HTTPS) — the TLS analog of `stream::http_get`, since plex.tv
 //! needs DNS + TLS that the plain-HTTP PMS socket can't do. Every call is **blocking**, so callers
 //! run it on a background thread (the login-poll / discovery / switch threads), never the SDL loop.
 //!
@@ -43,15 +43,15 @@ const PLEX_TV: &str = "https://plex.tv";
 /// plex.tv also moves Discover ([`discover`]): the mock answers both.
 pub fn plex_tv() -> &'static str {
     static BASE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    BASE.get_or_init(|| match plx_base::devtrig::read("plextv") {
+    BASE.get_or_init(|| match ott_base::devtrig::read("plextv") {
         Some(v) if loopback_http(&v) => {
             #[cfg(feature = "devtriggers")]
-            plx_base::eventlog::log("account: plex.tv replaced by a loopback stand-in (/tmp/plxnative-plextv)");
+            ott_base::eventlog::log("account: plex.tv replaced by a loopback stand-in (/tmp/plxnative-plextv)");
             v.trim_end_matches('/').to_string()
         }
         Some(_) => {
             #[cfg(feature = "devtriggers")]
-            plx_base::eventlog::log("BADTRIGGER plextv: only http://127.0.0.1:<port> or http://localhost:<port> is accepted");
+            ott_base::eventlog::log("BADTRIGGER plextv: only http://127.0.0.1:<port> or http://localhost:<port> is accepted");
             PLEX_TV.to_string()
         }
         None => PLEX_TV.to_string(),
@@ -119,9 +119,9 @@ fn resolve_discover(discover: Option<&str>, plextv: Option<&str>, token_boot: bo
 /// [`resolve_discover`] over the live triggers (`None` at compile time without `devtriggers`).
 fn read_discover() -> DiscoverBase {
     resolve_discover(
-        plx_base::devtrig::read("discover").as_deref(),
-        plx_base::devtrig::read("plextv").as_deref(),
-        plx_base::devtrig::read("token").is_some_and(|t| !t.is_empty()),
+        ott_base::devtrig::read("discover").as_deref(),
+        ott_base::devtrig::read("plextv").as_deref(),
+        ott_base::devtrig::read("token").is_some_and(|t| !t.is_empty()),
     )
 }
 
@@ -135,12 +135,12 @@ fn discover_resolved() -> DiscoverBase {
         let resolved = read_discover();
         #[cfg(feature = "devtriggers")]
         {
-            if plx_base::devtrig::read("discover").is_some_and(|v| !loopback_http(&v)) {
-                plx_base::eventlog::log("BADTRIGGER discover: only http://127.0.0.1:<port> or http://localhost:<port> is accepted");
+            if ott_base::devtrig::read("discover").is_some_and(|v| !loopback_http(&v)) {
+                ott_base::eventlog::log("BADTRIGGER discover: only http://127.0.0.1:<port> or http://localhost:<port> is accepted");
             }
             match resolved.source {
-                DiscoverSource::Trigger => plx_base::eventlog::log("discover: replaced by a loopback stand-in (/tmp/plxnative-discover)"),
-                DiscoverSource::FollowsPlexTv => plx_base::eventlog::log("discover: follows the plex.tv loopback stand-in (/tmp/plxnative-plextv)"),
+                DiscoverSource::Trigger => ott_base::eventlog::log("discover: replaced by a loopback stand-in (/tmp/plxnative-discover)"),
+                DiscoverSource::FollowsPlexTv => ott_base::eventlog::log("discover: follows the plex.tv loopback stand-in (/tmp/plxnative-plextv)"),
                 DiscoverSource::Real => {}
             }
         }
@@ -220,7 +220,7 @@ pub(super) fn discover_read_allowed(url: &str) -> bool {
         first
     };
     if first {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "discover: GET {shape} refused (dev-token boot and no Discover stand-in armed)"));
     }
     false
@@ -231,7 +231,7 @@ pub(super) fn discover_read_allowed(url: &str) -> bool {
 pub fn announce_discover() {
     let resolved = discover_resolved();
     #[cfg(feature = "devtriggers")]
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "discover: base={} reads={}",
         if resolved.source == DiscoverSource::Real { "real" } else { "stand-in" },
         if permit_read(true, resolved.token_boot, resolved.source != DiscoverSource::Real) { "open" } else { "refused" }));
@@ -469,23 +469,23 @@ impl AccountClient {
         decode_evidence("GET", url, self.get_raw(url))
     }
 
-    fn get_evidence_with<T: DeserializeOwned>(&self, url: &str, timeouts: plx_net::net::Timeouts)
+    fn get_evidence_with<T: DeserializeOwned>(&self, url: &str, timeouts: ott_net::net::Timeouts)
         -> Result<T, CallEvidence> {
-        let response = plx_net::net::request_evidence(url, &self.headers(), "GET", None,
+        let response = ott_net::net::request_evidence(url, &self.headers(), "GET", None,
             timeouts, false, None, None);
         note_response_contact(url, &response);
         decode_evidence("GET", url, response)
     }
 
-    fn get_raw(&self, url: &str) -> Result<plx_net::net::Resp, plx_net::net::RequestFailure> {
+    fn get_raw(&self, url: &str) -> Result<ott_net::net::Resp, ott_net::net::RequestFailure> {
         // The test seam on the REQUEST PATH ([`probe_gets`]): the URL every `get` hands the
         // transport is recorded, and no socket is opened.
         #[cfg(test)]
         if GET_PROBE.with(|p| p.borrow_mut().as_mut().map(|seen| seen.push(url.to_owned())).is_some()) {
-            return plx_net::net::test_response_failure(7, 0, 0, false);
+            return ott_net::net::test_response_failure(7, 0, 0, false);
         }
-        let resp = plx_net::net::request_evidence(url, &self.headers(), "GET", None,
-            plx_net::net::API, false, None, None);
+        let resp = ott_net::net::request_evidence(url, &self.headers(), "GET", None,
+            ott_net::net::API, false, None, None);
         note_response_contact(url, &resp);
         resp
     }
@@ -511,14 +511,14 @@ impl AccountClient {
     }
 
     fn fetch_audio_preferences(&self, expected: &super::session::UserRef,
-        timeouts: plx_net::net::Timeouts) -> AudioPreferencesOutcome
+        timeouts: ott_net::net::Timeouts) -> AudioPreferencesOutcome
     {
         let url = format!("{}/api/v2/user", plex_tv());
-        let response = plx_net::net::request_evidence(&url, &self.headers(), "GET", None,
+        let response = ott_net::net::request_evidence(&url, &self.headers(), "GET", None,
             timeouts, false, None, None);
         note_response_contact(&url, &response);
         match response {
-            Err(failure) if failure.cause == plx_net::net::RequestError::TimedOut =>
+            Err(failure) if failure.cause == ott_net::net::RequestError::TimedOut =>
                 AudioPreferencesOutcome::TimedOut,
             Err(_) => AudioPreferencesOutcome::Failed,
             Ok(response) => decode::<AccountUser>("GET", &url, response)
@@ -528,9 +528,9 @@ impl AccountClient {
     }
 
     /// Complete responses or safe incomplete-response evidence. No body ceiling is enabled here.
-    fn post_raw(&self, url: &str) -> Result<plx_net::net::Resp, plx_net::net::RequestFailure> {
-        let resp = plx_net::net::request_evidence(url, &self.headers(), "POST", Some(b""),
-            plx_net::net::API, false, None, None);
+    fn post_raw(&self, url: &str) -> Result<ott_net::net::Resp, ott_net::net::RequestFailure> {
+        let resp = ott_net::net::request_evidence(url, &self.headers(), "POST", Some(b""),
+            ott_net::net::API, false, None, None);
         note_response_contact(url, &resp);
         resp
     }
@@ -550,9 +550,9 @@ impl AccountClient {
         decode_evidence("POST", &url, self.post_raw(&url))
     }
 
-    pub fn create_pin_with(&self, timeouts: plx_net::net::Timeouts) -> Result<Pin, CallEvidence> {
+    pub fn create_pin_with(&self, timeouts: ott_net::net::Timeouts) -> Result<Pin, CallEvidence> {
         let url = format!("{}/api/v2/pins?strong=false", plex_tv());
-        let response = plx_net::net::request_evidence(&url, &self.headers(), "POST", Some(b""),
+        let response = ott_net::net::request_evidence(&url, &self.headers(), "POST", Some(b""),
             timeouts, false, None, None);
         note_response_contact(&url, &response);
         decode_evidence("POST", &url, response)
@@ -567,8 +567,8 @@ impl AccountClient {
     pub fn poll_pin(&self, id: i64) -> PinPoll {
         let url = format!("{}/api/v2/pins/{id}", plex_tv());
         // Polling did not update the reachability memo; preserve that policy.
-        let response = plx_net::net::request_evidence(&url, &self.headers(), "GET", None,
-            plx_net::net::API, false, None, None);
+        let response = ott_net::net::request_evidence(&url, &self.headers(), "GET", None,
+            ott_net::net::API, false, None, None);
         poll_response(&url, response)
             .expect("uncapped account request cannot report a local body limit")
     }
@@ -589,7 +589,7 @@ impl AccountClient {
         ))
     }
 
-    pub fn resources_with(&self, timeouts: plx_net::net::Timeouts)
+    pub fn resources_with(&self, timeouts: ott_net::net::Timeouts)
         -> Result<Vec<Resource>, CallEvidence> {
         self.get_evidence_with(&format!(
             "{}/api/v2/resources?includeHttps=1&includeRelay=1&includeIPv6=1", plex_tv()
@@ -603,7 +603,7 @@ impl AccountClient {
     /// about WHICH user answered, it only reads what the account token's owner is called.
     ///
     /// The name is personal data: this method logs no body and the caller keeps it in UI state only.
-    pub fn display_name_with(&self, timeouts: plx_net::net::Timeouts) -> Option<String> {
+    pub fn display_name_with(&self, timeouts: ott_net::net::Timeouts) -> Option<String> {
         let dto: AccountDisplayName = self
             .get_evidence_with(&format!("{}/api/v2/user", plex_tv()), timeouts).ok()?;
         dto.chosen()
@@ -623,7 +623,7 @@ impl AccountClient {
         Ok(hu.users)
     }
 
-    pub fn home_users_with(&self, timeouts: plx_net::net::Timeouts)
+    pub fn home_users_with(&self, timeouts: ott_net::net::Timeouts)
         -> Result<Vec<HomeUser>, CallEvidence> {
         let hu: HomeUsers = self.get_evidence_with(
             &format!("{}/api/v2/home/users", plex_tv()), timeouts)?;
@@ -652,14 +652,14 @@ impl AccountClient {
     }
 }
 
-fn response_status(response: &Result<plx_net::net::Resp, plx_net::net::RequestFailure>) -> Option<u16> {
+fn response_status(response: &Result<ott_net::net::Resp, ott_net::net::RequestFailure>) -> Option<u16> {
     match response { Ok(resp) => Some(resp.status), Err(failure) => failure.status }
 }
 
 /// A size policy failure has no authority to say the service is offline. Keep it fallible for
 /// future limited callers; today's public methods pass max_body=None and cannot reach this Err.
-fn complete_response(response: Result<plx_net::net::Resp, plx_net::net::RequestFailure>)
-    -> Result<Option<plx_net::net::Resp>, plx_net::net::RequestFailure> {
+fn complete_response(response: Result<ott_net::net::Resp, ott_net::net::RequestFailure>)
+    -> Result<Option<ott_net::net::Resp>, ott_net::net::RequestFailure> {
     match response {
         Ok(resp) => Ok(Some(resp)),
         Err(failure) if failure.body_limit.is_some() => Err(failure),
@@ -667,8 +667,8 @@ fn complete_response(response: Result<plx_net::net::Resp, plx_net::net::RequestF
     }
 }
 
-fn poll_response(url: &str, response: Result<plx_net::net::Resp, plx_net::net::RequestFailure>)
-    -> Result<PinPoll, plx_net::net::RequestFailure> {
+fn poll_response(url: &str, response: Result<ott_net::net::Resp, ott_net::net::RequestFailure>)
+    -> Result<PinPoll, ott_net::net::RequestFailure> {
         if let Some(status) = response_status(&response).filter(|status| pin_is_gone(*status)) {
             log_status_failure("GET", url, status);
             return Ok(PinPoll::Gone);
@@ -699,8 +699,8 @@ fn poll_response(url: &str, response: Result<plx_net::net::Resp, plx_net::net::R
         })
 }
 
-fn switch_response(url: &str, response: Result<plx_net::net::Resp, plx_net::net::RequestFailure>)
-    -> Result<SwitchOutcome, plx_net::net::RequestFailure> {
+fn switch_response(url: &str, response: Result<ott_net::net::Resp, ott_net::net::RequestFailure>)
+    -> Result<SwitchOutcome, ott_net::net::RequestFailure> {
         if let Some(status @ 400..=499) = response_status(&response) {
             log_status_failure("POST", url, status);
             return Ok(SwitchOutcome::Refused(status));
@@ -716,7 +716,7 @@ fn switch_response(url: &str, response: Result<plx_net::net::Resp, plx_net::net:
         })
 }
 
-pub(super) fn note_response_contact(url: &str, response: &Result<plx_net::net::Resp, plx_net::net::RequestFailure>) {
+pub(super) fn note_response_contact(url: &str, response: &Result<ott_net::net::Resp, ott_net::net::RequestFailure>) {
     match response {
         Ok(_) => note_contact(url, true),
         Err(failure) if failure.status.is_some() => note_contact(url, true),
@@ -739,7 +739,7 @@ pub enum SwitchOutcome {
 #[cfg(test)]
 mod evidence_tests {
     use super::*;
-    use plx_net::net::{RequestError, RequestFailure, Resp};
+    use ott_net::net::{RequestError, RequestFailure, Resp};
 
     const SWITCH: &str = "https://plex.tv/api/v2/home/users/synthetic/switch";
 
@@ -784,14 +784,14 @@ mod evidence_tests {
     }
 
     fn http2_reset_policy(status: u16) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for rc in [16, 55, 92] {
-            assert_refusal_evidence(status, plx_net::net::test_response_failure(rc, 0, status.into(), false));
+            assert_refusal_evidence(status, ott_net::net::test_response_failure(rc, 0, status.into(), false));
         }
     }
 
     fn assert_refusal_evidence(status: u16, response: Result<Resp, RequestFailure>) {
-        plx_base::testlock::assert_held("auth response policy test");
+        ott_base::testlock::assert_held("auth response policy test");
         let failure = response.as_ref().err().copied().expect("incomplete HTTP response");
         set_unreachable_for_test(true);
         note_response_contact(SWITCH, &response);
@@ -820,23 +820,23 @@ mod evidence_tests {
     /// lives in `net`, which cannot name this layer).
     #[test]
     fn http2_wire_reset_failure_keeps_the_account_verdict() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for status in [401, 403, 404, 410] {
-            plx_net::net::with_h2_reset_failure(status, |failure| assert_refusal_evidence(status, Err(failure)));
+            ott_net::net::with_h2_reset_failure(status, |failure| assert_refusal_evidence(status, Err(failure)));
         }
     }
 
     #[test]
     fn incomplete_refusal_survives_real_transport_and_preserves_contact() {
-        let _serial = plx_base::testlock::serial();
-        assert!(plx_net::net::global_init());
+        let _serial = ott_base::testlock::serial();
+        assert!(ott_net::net::global_init());
         for status in [401, 403, 404, 410] {
           for limit in [None, Some(4)] {
             let reply = format!("HTTP/1.1 {status} Refused\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nshort");
-            plx_net::net::with_test_response(reply.into_bytes(), false, |url| {
+            ott_net::net::with_test_response(reply.into_bytes(), false, |url| {
                 let client = AccountClient::new("synthetic-client", None);
                 let response = if let Some(limit) = limit {
-                    plx_net::net::request_evidence(url, &client.headers(), "POST", Some(b""), plx_net::net::API, false, Some(limit), None)
+                    ott_net::net::request_evidence(url, &client.headers(), "POST", Some(b""), ott_net::net::API, false, Some(limit), None)
                 } else { client.post_raw(url) };
                 assert_eq!(response_status(&response), Some(status));
                 set_unreachable_for_test(true);
@@ -853,7 +853,7 @@ mod evidence_tests {
 
     #[test]
     fn limits_remain_non_offline_and_refusal_or_gone_takes_precedence() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for status in [401, 403] {
             assert!(matches!(switch_response(SWITCH, failure(Some(status), Some(32))), Ok(SwitchOutcome::Refused(s)) if s == status));
         }
@@ -883,7 +883,7 @@ mod evidence_tests {
 
     #[test]
     fn complete_response_policy_and_provider_decoding_are_unchanged() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let malformed = Ok(Resp { status: 200, body: b"not json".to_vec(), peer_pin: None, etag: None });
         note_response_contact(SWITCH, &malformed);
         assert!(plex_tv_recently_reachable());
@@ -891,11 +891,11 @@ mod evidence_tests {
         assert!(matches!(switch_response(SWITCH, Ok(Resp { status: 200, body: br#"{"authToken":"synthetic-token"}"#.to_vec(), peer_pin: None, etag: None })), Ok(SwitchOutcome::Switched(_))));
         assert!(matches!(poll_response(SWITCH, Ok(Resp { status: 200, body: br#"{"authToken":null}"#.to_vec(), peer_pin: None, etag: None })), Ok(PinPoll::Pending)));
         assert!(matches!(poll_response(SWITCH, Ok(Resp { status: 200, body: br#"{"authToken":"synthetic-token"}"#.to_vec(), peer_pin: None, etag: None })), Ok(PinPoll::Authorized(_))));
-        assert!(plx_net::net::global_init());
+        assert!(ott_net::net::global_init());
         for body in [br#"[{"provides":"server","connections":null}]"#.as_slice(), br#"{"users":[]}"#.as_slice()] {
             let mut reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
             reply.extend_from_slice(body);
-            plx_net::net::with_test_response(reply, false, |url| {
+            ott_net::net::with_test_response(reply, false, |url| {
                 let client = AccountClient::new("synthetic-client", None);
                 if body[0] == b'[' { assert_eq!(client.get::<Vec<Resource>>(url).unwrap().len(), 1); }
                 else { assert!(client.get::<HomeUsers>(url).unwrap().users.is_empty()); }
@@ -907,14 +907,14 @@ mod evidence_tests {
 
     #[test]
     fn an_overflowing_valid_prefix_is_never_a_token_or_grant_response() {
-        let _serial = plx_base::testlock::serial();
-        assert!(plx_net::net::global_init());
+        let _serial = ott_base::testlock::serial();
+        assert!(ott_net::net::global_init());
         for prefix in [br#"{"authToken":"synthetic-secret"}"#.as_slice(), br#"[{"accessToken":"synthetic-secret"}]"#.as_slice()] {
             let mut body = prefix.to_vec(); body.extend([b' '; 128]);
             let mut reply = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
             reply.extend(body);
-            plx_net::net::with_test_response(reply, false, |url| {
-                let response = plx_net::net::request_evidence(url, &[], "GET", None, plx_net::net::API, false, Some(prefix.len()), None);
+            ott_net::net::with_test_response(reply, false, |url| {
+                let response = ott_net::net::request_evidence(url, &[], "GET", None, ott_net::net::API, false, Some(prefix.len()), None);
                 let failure = switch_response(SWITCH, response).err().expect("prefix cannot authorize");
                 assert_eq!(failure.status, Some(200));
                 assert_eq!(failure.body_limit, Some(prefix.len()));
@@ -980,7 +980,7 @@ pub fn plex_tv_recently_unreachable() -> bool {
     g.is_some_and(|t| t.elapsed() < UNREACHABLE_MEMO)
 }
 
-/// Seed the memo. Callers hold `plx_base::testlock::serial()`: this is a process global.
+/// Seed the memo. Callers hold `ott_base::testlock::serial()`: this is a process global.
 #[cfg(any(test, feature = "test-support"))]
 pub fn set_unreachable_for_test(unreachable: bool) {
     let mut g = LAST_UNREACHABLE.lock().unwrap_or_else(|e| e.into_inner());
@@ -1014,7 +1014,7 @@ mod reachability_tests {
     /// Process globals — serialized on the crate-wide lock.
     #[test]
     fn the_memos_say_unreachable_beats_reachable_and_nothing_is_known_at_boot() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         *LAST_UNREACHABLE.lock().unwrap() = None;
         *LAST_REACHABLE.lock().unwrap() = None;
         assert!(!plex_tv_recently_reachable(), "nothing proven yet");
@@ -1058,7 +1058,7 @@ pub enum PinPoll {
 /// response that was refused or would not decode, `Err` for `net`'s own failure. Closed evidence
 /// only — the onboarding report reduces it to a link class plus one number
 /// (`telemetry::incident::classify`); no body, URL or header is kept.
-pub type CallEvidence = Result<u16, plx_net::net::RequestFailure>;
+pub type CallEvidence = Result<u16, ott_net::net::RequestFailure>;
 
 /// Is this a status by which plex.tv refused the IDENTITY a request carried (the token
 /// `headers()` attached), as opposed to failing to serve it? One definition, read by the log line
@@ -1109,7 +1109,7 @@ pub fn describe_evidence(evidence: &CallEvidence) -> String {
         Ok(status) => format!("HTTP {status}"),
         Err(failure) => match (failure.status, failure.curl_rc) {
             (Some(status), _) => format!("HTTP {status}, transfer incomplete"),
-            (None, _) if failure.cause == plx_net::net::RequestError::TimedOut => "no answer (timed out)".into(),
+            (None, _) if failure.cause == ott_net::net::RequestError::TimedOut => "no answer (timed out)".into(),
             (None, Some(rc)) => format!("no answer (curl rc={rc})"),
             (None, None) => "no answer".into(),
         },
@@ -1118,7 +1118,7 @@ pub fn describe_evidence(evidence: &CallEvidence) -> String {
 
 /// [`decode`], keeping the evidence of a call that yields nothing.
 fn decode_evidence<T: DeserializeOwned>(verb: &str, url: &str,
-    response: Result<plx_net::net::Resp, plx_net::net::RequestFailure>) -> Result<T, CallEvidence> {
+    response: Result<ott_net::net::Resp, ott_net::net::RequestFailure>) -> Result<T, CallEvidence> {
     match response {
         Err(failure) => Err(Err(failure)),
         Ok(resp) => {
@@ -1161,7 +1161,7 @@ fn pin_is_gone(status: u16) -> bool {
 /// QR uses `net::https_get_public` and grades `r.ok()` itself. Switch refusal and poll Gone
 /// classify received status before decoding, including incomplete responses. Every typed body
 /// decoded here (including `discover.rs`) belongs to a complete transfer; failures carry no prefix.
-fn decode<T: DeserializeOwned>(verb: &str, url: &str, resp: plx_net::net::Resp) -> Option<T> {
+fn decode<T: DeserializeOwned>(verb: &str, url: &str, resp: ott_net::net::Resp) -> Option<T> {
     if !resp.ok() {
         log_status_failure(verb, url, resp.status);
         return None;
@@ -1175,7 +1175,7 @@ fn decode<T: DeserializeOwned>(verb: &str, url: &str, resp: plx_net::net::Resp) 
         // all, `Eof` a truncated one — and the byte count separates "empty" from "a page of
         // something else". The test below pins the reason, so this is not simplified back to `{e}`.
         Err(e) => {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "account: {verb} {} -> HTTP {} but the body did not parse: {:?} at line {} col {} ({} bytes)",
                 endpoint_shape(url),
                 resp.status,
@@ -1203,7 +1203,7 @@ fn log_status_failure(verb: &str, url: &str, status: u16) {
     // Tagged for the CLIENT (`account:`) and not for the host, because the host is already in
     // the shape and the two services share this door — `discover.provider.plex.tv` lines would
     // otherwise read as coming from plex.tv proper.
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "account: {verb} {} -> HTTP {}{hint}",
         endpoint_shape(url),
         status
@@ -1259,9 +1259,9 @@ fn id_shaped(seg: &str) -> bool {
         || (seg.len() >= 8 && seg.bytes().all(|b| b.is_ascii_hexdigit() || b == b'-'))
 }
 
-fn play_timeouts(remaining: Duration) -> plx_net::net::Timeouts {
+fn play_timeouts(remaining: Duration) -> ott_net::net::Timeouts {
     let millis = remaining.as_millis().max(1).min(i32::MAX as u128) as _;
-    plx_net::net::Timeouts { total_ms: millis, ..plx_net::net::API }
+    ott_net::net::Timeouts { total_ms: millis, ..ott_net::net::API }
 }
 
 fn audio_preferences_cached_at<F, N, C>(cache: &AudioPreferencesCache,
@@ -1328,9 +1328,9 @@ pub fn warm_audio_preferences(client_id: String, credential: String,
     let key = AudioPreferencesKey::new(&user, generation);
     let current = key.clone();
     warm_audio_preferences_with(&AUDIO_PREFERENCES_CACHE, key,
-        |job| plx_base::task::spawn_small("account-audio", job),
+        |job| ott_base::task::spawn_small("account-audio", job),
         move || AccountClient::new(&client_id, Some(&credential))
-            .fetch_audio_preferences(&user, plx_net::net::API),
+            .fetch_audio_preferences(&user, ott_net::net::API),
         move || current.is_current());
 }
 
@@ -1373,10 +1373,10 @@ fn de_soft_profile<'de, D: serde::Deserializer<'de>>(d: D)
 }
 
 /// How long the failure read-out may wait for [`AccountClient::display_name_with`]: 5 s whole
-/// request and connect, a short deadline of its own because [`plx_net::net::API`]'s 25 s would hold
+/// request and connect, a short deadline of its own because [`ott_net::net::API`]'s 25 s would hold
 /// the "no server yet" screen back for a caption nicety (no shorter preset exists in `net`).
-pub const DISPLAY_NAME_TIMEOUTS: plx_net::net::Timeouts =
-    plx_net::net::Timeouts { connect_s: 5, total_s: 5, ..plx_net::net::API };
+pub const DISPLAY_NAME_TIMEOUTS: ott_net::net::Timeouts =
+    ott_net::net::Timeouts { connect_s: 5, total_s: 5, ..ott_net::net::API };
 
 /// `/api/v2/user`, read only for the names a person would call the account. A JSON `null` (which
 /// plex.tv sends for `username` and `email` on a managed user) and any non-string are `None`.

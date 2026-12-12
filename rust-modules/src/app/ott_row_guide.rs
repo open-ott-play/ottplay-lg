@@ -1,7 +1,7 @@
 //! Compact current-programme facts for one complete ordinary M3U catalogue.
 //! Metadata admission owns publication; row lookup performs no work or catalogue scan.
 use super::*;
-use plx_data::ott::guide::{rows::{CoverageReport, CoverageState, CurrentProgramme, Outcome, Selector, Snapshot}, ChannelMetadata, Query};
+use ott_data::ott::guide::{rows::{CoverageReport, CoverageState, CurrentProgramme, Outcome, Selector, Snapshot}, ChannelMetadata, Query};
 use std::collections::HashMap;
 
 pub(crate) struct Request {
@@ -51,9 +51,9 @@ fn live_entry(entry: &CatalogEntry) -> bool {
 
 fn report_valid(report: &CoverageReport, request: &Request) -> bool {
     report.requested == request.selectors.len()
-        && report.requested <= plx_data::ott::MAX_CATALOG_ENTRIES
+        && report.requested <= ott_data::ott::MAX_CATALOG_ENTRIES
         && report.matched <= report.requested && report.current <= report.matched
-        && report.configured_sources <= plx_data::ott::MAX_CATALOG_ENTRIES
+        && report.configured_sources <= ott_data::ott::MAX_CATALOG_ENTRIES
         && report.attempted_sources <= 16 && report.attempted_sources <= report.configured_sources
         && report.loaded_sources <= report.attempted_sources && report.reasons.len() <= 10
         && match report.state {
@@ -112,8 +112,8 @@ impl Runtime {
             && self.transient.accepted.is_none()
             && self.effective_profile().is_some_and(|profile| profile.enabled
                 && profile.kind == ProviderKind::M3u
-                && plx_data::ott::m3u_source_kind(&profile.source)
-                    == Ok(plx_data::ott::M3uSourceKind::Playlist))
+                && ott_data::ott::m3u_source_kind(&profile.source)
+                    == Ok(ott_data::ott::M3uSourceKind::Playlist))
     }
 
     pub(super) fn request_row_guide(

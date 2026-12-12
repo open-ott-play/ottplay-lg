@@ -22,20 +22,20 @@ fn local_fixture(relative: &str) -> (local_integration::TempDir, Box<App>, Bound
         info.audio_bit_depth = 16;
         route::request_external_source(
             &mut app.player.session, &info,
-            plx_media::ff::ExternalSource::Local(
+            ott_media::ff::ExternalSource::Local(
                 std::path::Path::new(root.canonical_path.as_deref().unwrap()).join(relative),
             ),
-            "Current file", "Movies", plx_platform::devcaps::assumed_shared(),
+            "Current file", "Movies", ott_platform::devcaps::assumed_shared(),
         ).unwrap();
     }
     let runtime = app.ott.as_mut().unwrap();
     let mut profile = runtime.playing.as_ref().unwrap().profile.clone();
     profile.id = "local1".into();
     profile.name = "local1".into();
-    let files = [relative, "next.mp4"].map(|path| plx_data::ott::LocalFile {
+    let files = [relative, "next.mp4"].map(|path| ott_data::ott::LocalFile {
         relative_path: path.into(), size: 1, duration_ms: Some(60_000),
     });
-    let catalog = plx_data::ott::catalog_from_local_files(&files, &profile).unwrap();
+    let catalog = ott_data::ott::catalog_from_local_files(&files, &profile).unwrap();
     let entry = catalog.entries.iter().find(|entry|
         matches!(&entry.media, MediaLocator::Local { relative_path } if relative_path == relative)
     ).unwrap().clone();
@@ -84,7 +84,7 @@ fn assert_label_without_source_changes(app: &mut App, expected: &str) {
 
 #[test]
 fn local_root_programme_uses_held_folder_with_explicit_or_profile_binding() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (_directory, mut app, root) = local_fixture("first.mp4");
     let runtime = app.ott.as_ref().unwrap();
@@ -105,7 +105,7 @@ fn local_root_programme_uses_held_folder_with_explicit_or_profile_binding() {
 
 #[test]
 fn local_root_programme_preserves_nested_and_nonlocal_collection_labels() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (_directory, mut app, _) = local_fixture("Series/first.mp4");
     assert_eq!(app.ott.as_ref().unwrap().playing.as_ref().unwrap().entry.category, "Series");
@@ -117,7 +117,7 @@ fn local_root_programme_preserves_nested_and_nonlocal_collection_labels() {
 
 #[test]
 fn local_root_programme_keeps_single_file_grant_fallback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (_directory, mut app, root) = local_fixture("first.mp4");
     let path = std::path::Path::new(root.canonical_path.as_deref().unwrap()).join("first.mp4");
@@ -128,7 +128,7 @@ fn local_root_programme_keeps_single_file_grant_fallback() {
         canonical_path: Some(path.to_str().unwrap().into()),
     };
     let source = LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(), file.clone(), &mut || true,
+        &ott_base::task::OffFrame::for_test(), file.clone(), &mut || true,
     ).unwrap();
     assert!(source.is_live());
     assert!(source.root_handle().is_none());
@@ -145,7 +145,7 @@ fn local_root_programme_keeps_single_file_grant_fallback() {
 
 #[test]
 fn local_root_programme_uses_playing_owner_and_never_repairs_stale_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (directory, mut app, root) = local_fixture("first.mp4");
     let other = BoundSource {
@@ -180,7 +180,7 @@ fn local_root_programme_uses_playing_owner_and_never_repairs_stale_selection() {
 
 #[test]
 fn local_root_programme_keeps_fallback_when_source_or_root_label_is_untrusted() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for case in ["missing", "withdrawn", "empty_name", "control_name", "invalid_relative"] {
         let (_directory, mut app, mut root) = local_fixture("first.mp4");

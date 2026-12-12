@@ -14,12 +14,12 @@ use super::shared::{HlsPlayCompletion, HlsPrimeKind, Stage};
 use super::SeekMode;
 use super::{log, sink, threads, ACB_OK, PTYPE, SHARED, TX};
 use crate::aq::{AuNode, AuQueue};
-use plx_net::stream::HttpStream;
-use plx_base::task::MainThread;
-use plx_platform::devcaps::AudioStack;
-use plx_platform::tv::sink::UnloadTicket;
-use plx_telemetry::telemetry::classes::DemuxExitClass;
-use plx_telemetry::telemetry::window::Stage as WindowStage;
+use ott_net::stream::HttpStream;
+use ott_base::task::MainThread;
+use ott_platform::devcaps::AudioStack;
+use ott_platform::tv::sink::UnloadTicket;
+use ott_telemetry::telemetry::classes::DemuxExitClass;
+use ott_telemetry::telemetry::window::Stage as WindowStage;
 use std::os::raw::{c_char, c_int, c_long, c_void};
 use std::sync::atomic::{AtomicI64, Ordering};
 
@@ -408,7 +408,7 @@ pub fn reap_abandoned_load(pa: &mut super::adapter::PlayerAdapter) -> bool {
     }
     let parked = pa.take_abandoned_load().expect("checked above");
     // The thread has already returned, so this join cannot block.
-    plx_base::task::join("media", parked.load_th);
+    ott_base::task::join("media", parked.load_th);
     log(&format!(
         "native lifecycle: abandoned Load epoch={} returned {}ms after teardown; releasing it",
         parked.epoch,
@@ -481,7 +481,7 @@ fn release_off_frame(mt: &MainThread, epoch: u32, sp: &mut TeardownSpans) -> Opt
     } else {
         #[cfg(all(test, feature = "hostsim"))]
         let worker = super::ffi_host::UnloadWorker::enter();
-        plx_base::task::spawn("sf-unload", move || {
+        ott_base::task::spawn("sf-unload", move || {
             #[cfg(all(test, feature = "hostsim"))]
             let _worker = worker;
             unsafe { super::raw_sink().unload(&ticket) }
@@ -534,7 +534,7 @@ fn drive_release(
     let mut fx = Vec::new();
     let joined = pa.take_finished_release().map(|mut p| {
         if let Some(th) = p.unload_th.take() {
-            plx_base::task::join("sf-unload", th);
+            ott_base::task::join("sf-unload", th);
         }
         pa.release_step(&V::UnloadReturned { epoch: p.epoch }, &mut fx);
         p
@@ -828,8 +828,8 @@ fn destroy_native_window(mt: &MainThread, sp: &mut TeardownSpans) {
 /// `window::record` and a no-op while the crash backend is not running; carries no data beyond the
 /// label, so a crash in the next step shows which step had already returned.
 fn window_step(stage: WindowStage) {
-    plx_telemetry::telemetry::window::record_in_cycle(
-        plx_telemetry::telemetry::window::Observation::step(stage, None),
+    ott_telemetry::telemetry::window::record_in_cycle(
+        ott_telemetry::telemetry::window::Observation::step(stage, None),
     );
 }
 
@@ -864,7 +864,7 @@ pub fn acb_init(mt: &MainThread) {
 
 /// The webOS 4.x half of [`acb_init`].
 fn acb_init_acb(mt: &MainThread) {
-    if let Some(s) = plx_base::devtrig::read("ptype") {
+    if let Some(s) = ott_base::devtrig::read("ptype") {
         if let Ok(p) = s.parse::<c_int>() {
             PTYPE.store(p, Ordering::Relaxed);
         }
@@ -884,7 +884,7 @@ fn acb_init_acb(mt: &MainThread) {
     // shipped app. `paths::app_id` reads the install directory instead, which is the id webOS
     // registered by definition. The environment is still logged, one line at boot, as the
     // independent witness for whether SAM sets it at all on this firmware.
-    let app_c = std::ffi::CString::new(plx_base::paths::app_id()).ok();
+    let app_c = std::ffi::CString::new(ott_base::paths::app_id()).ok();
     let app_ptr = app_c.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
     let acb = unsafe { sink().plane_create(mt, app_ptr, pt) };
     ACB_OK.store(acb != 0, Ordering::Relaxed);
@@ -991,7 +991,7 @@ impl LoadVideo {
 /// True when the Load must be refused: an AV1 or VP9 stream on a set whose table lists no such
 /// decoder. Only reachable when a server ignores the profile we sent, so the refusal is a refusal
 /// to declare a codec the set may not have, never a fallback to H.264 for another bitstream.
-pub(crate) fn load_video_refused(lv: LoadVideo, caps: &plx_platform::devcaps::Caps) -> bool {
+pub(crate) fn load_video_refused(lv: LoadVideo, caps: &ott_platform::devcaps::Caps) -> bool {
     match lv {
         LoadVideo::Av1 => !caps.av1,
         LoadVideo::Vp9 => !caps.vp9,
@@ -1034,7 +1034,7 @@ fn sink_envelope(
     video: LoadVideo,
     max_raster: (u16, u16),
     stream_fps: f64,
-    caps: &plx_platform::devcaps::Caps,
+    caps: &ott_platform::devcaps::Caps,
     measured: bool,
 ) -> SinkEnvelope {
     let fits_fhd = |w: u32, h: u32| w > 0 && h > 0 && w <= 1920 && h <= 1088;
@@ -1078,7 +1078,7 @@ fn sink_envelope(
 
 /// The device's measured decoder row (`(w, h, fps)`, 0 = no bound) for the codec a Load declares:
 /// what [`sink_envelope`] clamps to and [`speed_fps_ceiling`] reads.
-fn decoder_row(video: LoadVideo, caps: &plx_platform::devcaps::Caps) -> (u32, u32, u32) {
+fn decoder_row(video: LoadVideo, caps: &ott_platform::devcaps::Caps) -> (u32, u32, u32) {
     match video {
         LoadVideo::H264 => caps.h264_row,
         LoadVideo::H265 => caps.hevc_row,
@@ -1098,7 +1098,7 @@ fn decoder_row(video: LoadVideo, caps: &plx_platform::devcaps::Caps) -> (u32, u3
 /// route.
 pub(crate) fn speed_fps_ceiling(
     video: Option<LoadVideo>,
-    caps: &plx_platform::devcaps::Caps,
+    caps: &ott_platform::devcaps::Caps,
     measured: bool,
 ) -> f64 {
     let row_fps = match video {
@@ -1116,8 +1116,8 @@ pub(crate) fn speed_fps_ceiling(
 pub(crate) fn speed_fps_ceiling_now(ps: &crate::route::PlaybackSession) -> f64 {
     speed_fps_ceiling(
         LoadVideo::of_stream(&crate::route::stream_vcodec(ps)),
-        &plx_platform::devcaps::caps(),
-        plx_platform::devcaps::measured() && !crate::route::forced_direct_play(ps),
+        &ott_platform::devcaps::caps(),
+        ott_platform::devcaps::measured() && !crate::route::forced_direct_play(ps),
     )
 }
 
@@ -1172,7 +1172,7 @@ fn fps_class(fps: f64) -> u32 {
 }
 
 fn sink_envelope_now(ps: &crate::route::PlaybackSession, video: LoadVideo) -> SinkEnvelope {
-    if let Some(spec) = plx_base::devtrig::read("sinkmax") {
+    if let Some(spec) = ott_base::devtrig::read("sinkmax") {
         if let Some(env) = parse_sinkmax(&spec) {
             #[cfg(feature = "devtriggers")]
             log(&format!(
@@ -1187,8 +1187,8 @@ fn sink_envelope_now(ps: &crate::route::PlaybackSession, video: LoadVideo) -> Si
         video,
         crate::route::sink_max_raster(ps),
         fed_fps(crate::route::stream_fps(ps), super::applied_rate_permille()),
-        &plx_platform::devcaps::caps(),
-        plx_platform::devcaps::measured() && !crate::route::forced_direct_play(ps),
+        &ott_platform::devcaps::caps(),
+        ott_platform::devcaps::measured() && !crate::route::forced_direct_play(ps),
     )
 }
 
@@ -1218,7 +1218,7 @@ fn inspected_audio_absent(ps: &crate::route::PlaybackSession) -> bool {
 /// Unsupported formats must never be mislabeled as AC3: that can stall the audio master clock.
 fn audio_payload_codec(codec: &str) -> Option<(&'static str, u8)> {
     // PMS names DTS `dca`; the shared canonicaliser maps every spelling onto the pipeline's.
-    match plx_platform::devcaps::audio_codec_id(codec).as_ref() {
+    match ott_platform::devcaps::audio_codec_id(codec).as_ref() {
         "ac3" => Some(("AC3", 1)),
         "eac3" => Some(("AC3 PLUS", 2)),
         "aac" => Some(("AAC", 3)),
@@ -1227,7 +1227,7 @@ fn audio_payload_codec(codec: &str) -> Option<(&'static str, u8)> {
         "opus" => Some(("OPUS", 6)),
         // decoded in the app (`ff::PcmDecoder`) and fed as PCM: libpf has no FLAC or ALAC input,
         // and LPCM arrives in containers it does not take. `PCM_AUDIO_CODECS` is the set.
-        c if plx_platform::devcaps::PCM_AUDIO_CODECS.split(',').any(|p| p == c) => Some(("PCM", 5)),
+        c if ott_platform::devcaps::PCM_AUDIO_CODECS.split(',').any(|p| p == c) => Some(("PCM", 5)),
         _ => None,
     }
 }
@@ -1286,7 +1286,7 @@ fn with_opus_info(p: &str, channels: i64) -> Option<String> {
             anchor,
             &format!(
                 r#"{anchor},"opusInfo":{{"channels":{channels},"sampleRate":48,"streamHeader":"{}"}}"#,
-                plx_base::b64::encode(&head)
+                ott_base::b64::encode(&head)
             ),
         )
     })
@@ -1403,7 +1403,7 @@ fn build_av_payload_at(
     // misses regardless), and the pipeline timestamps by NEAREST-rounding on the 1001/24000 lattice
     // rather than passing ours through. This rational is the one input we hand it that could be
     // what it builds that lattice FROM, so it is the one remaining lever on our side.
-    if plx_base::devtrig::flag("nofps") {
+    if ott_base::devtrig::flag("nofps") {
         #[cfg(feature = "devtriggers")]
         log("esInfo: videoFps WITHHELD by /tmp/plxnative-nofps");
     } else if let Some((num, den)) = fed_fps_rational(crate::route::stream_fps(ps), rate) {
@@ -1479,7 +1479,7 @@ fn with_immersive(p: &str, audio: &str, atmos: bool) -> String {
 ///
 /// PURE, so the splice is host-testable; the decision arrives from route state and is the SAME
 /// frozen value `route::build_stream` gated direct play on
-/// ([`plx_data::metadata::Dovi::presentation`]).
+/// ([`ott_data::metadata::Dovi::presentation`]).
 ///
 /// **Why this one node is the fix, from the television's own binaries** (decompiled 2026-08-21,
 /// webOS 4.10.2 `libpf`): `CustomPipeline::parseOptionStringSpi` builds the literal key
@@ -1498,7 +1498,7 @@ fn with_immersive(p: &str, audio: &str, atmos: bool) -> String {
 ///   codec guard below is therefore a consistency check, not a translation. It also admits
 ///   `"AV1"` (Profile 10) with the codec string unchanged likewise; that the AV1 branch reaches
 ///   the same tail is measured on a webOS 6 set, not decompiled
-///   ([`plx_data::metadata::Dovi::presentation`]).
+///   ([`ott_data::metadata::Dovi::presentation`]).
 /// - **`profileId` must be a JSON integer** (`getInt`). Quoting it would leave the `-1` sentinel.
 /// - **the library's injected platform metadata is not a safety gate.** libplayerAPIs injects
 ///   `platformSupportDolbyVision` / `supportDolbyTVATMOS` at the root, but libpf enables DV from
@@ -1509,11 +1509,11 @@ fn with_immersive(p: &str, audio: &str, atmos: bool) -> String {
 /// The anchor is `"provider":"plxnative"` — the last key of `contents` and, by the test below,
 /// present exactly once in `PAYLOAD_AV`. A `replace` that finds nothing is a silent no-node, which
 /// is why the miss is logged rather than assumed away.
-fn with_dolby_hdr_info(p: &str, video: &str, dv: plx_data::metadata::DvPresentation) -> String {
+fn with_dolby_hdr_info(p: &str, video: &str, dv: ott_data::metadata::DvPresentation) -> String {
     let Some(n) = dv.declared() else {
         return p.to_string();
     };
-    if plx_data::metadata::dv_node_suppressed() {
+    if ott_data::metadata::dv_node_suppressed() {
         #[cfg(feature = "devtriggers")]
         log(&format!(
             "dv: DolbyHdrInfo P{} SUPPRESSED by /tmp/plxnative-dvnonode (direct play kept)",
@@ -1554,7 +1554,7 @@ fn with_dolby_hdr_info(p: &str, video: &str, dv: plx_data::metadata::DvPresentat
 ///
 /// One expression, called from both places, so the two cannot disagree.
 fn app_id_key() -> String {
-    format!(r#""appId":"{}""#, plx_base::paths::app_id())
+    format!(r#""appId":"{}""#, ott_base::paths::app_id())
 }
 
 /// Substitute the `@APPID@` placeholder with the id of the install this process actually is.
@@ -1565,7 +1565,7 @@ fn app_id_key() -> String {
 /// silent — the pipeline reports no error for either — which is why this is graded in the host
 /// suite rather than left to be noticed on a television.
 fn with_app_id(p: &str) -> String {
-    p.replace("@APPID@", plx_base::paths::app_id())
+    p.replace("@APPID@", ott_base::paths::app_id())
 }
 
 /// Create the exported window and splice its id into the Load payload — the webOS 5+ binding, in
@@ -1681,7 +1681,7 @@ pub fn start_bufferfeed(ps: &mut crate::route::PlaybackSession, pa: &mut super::
 /// creation as proof that the television accepted the payload.
 pub fn start_bufferfeed_tracked(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::PlayerAdapter) -> BufferfeedStartOutcome {
     crate::route::retire_terminal_plex_track_request(ps);
-    if plx_platform::tv::sandbox::blocks_native_video() {
+    if ott_platform::tv::sandbox::blocks_native_video() {
         ps.jail_load_blocked = true;
         log("start_bufferfeed: refusing native video; affected chassis cannot read /dev/rtkmem");
         if let Some(ticket) = crate::route::begin_route_start() {
@@ -1737,7 +1737,7 @@ pub fn start_bufferfeed_tracked(ps: &mut crate::route::PlaybackSession, pa: &mut
 }
 
 /// Builds the "stream: <origin> path=<path>" diagnostic line for the freshly opened
-/// transcode/direct-stream URL. `plx_base::eventlog::log()` runs every line through
+/// transcode/direct-stream URL. `ott_base::eventlog::log()` runs every line through
 /// `eventlog::scrub::scrub_local()`, which already redacts `X-Plex-Token=` (and other
 /// credential query params) by value only, stopping at the next `&` — so the token,
 /// which `Client::with_token` always appends last, never reaches the log. Truncating
@@ -1897,7 +1897,7 @@ fn start_bufferfeed_inner(
         }
     }
     if url.is_empty() {
-        if let Some(t) = plx_base::devtrig::read("url") {
+        if let Some(t) = ott_base::devtrig::read("url") {
             if !t.is_empty() {
                 url = t;
                 crate::route::set_url(ps, &url);
@@ -1907,7 +1907,7 @@ fn start_bufferfeed_inner(
     let mut sample: Option<Box<SampleBuf>> = None;
     let mut is_h265 = false;
     if url.is_empty() {
-        if let Some(data) = plx_base::devtrig::read_sample("sample.h264") {
+        if let Some(data) = ott_base::devtrig::read_sample("sample.h264") {
             let au = bf_split(&data, 0x09);
             log(&format!(
                 "bf_split h264: {} AUs in {} bytes",
@@ -1923,7 +1923,7 @@ fn start_bufferfeed_inner(
                 next: 0,
                 loops: 0,
             }));
-        } else if let Some(data) = plx_base::devtrig::read_sample("sample.h265") {
+        } else if let Some(data) = ott_base::devtrig::read_sample("sample.h265") {
             // Phase 0 probe: feed a local HEVC Annex-B sample to test native HEVC decode.
             let au = bf_split(&data, 0x46);
             log(&format!(
@@ -1994,7 +1994,7 @@ fn start_bufferfeed_inner(
             SHARED.fail_demux(DemuxExitClass::LoadRefused);
             return Err(crate::route::RouteStartResult::StartFailed);
         };
-        if load_video_refused(lv, &plx_platform::devcaps::caps()) {
+        if load_video_refused(lv, &ott_platform::devcaps::caps()) {
             log(&format!(
                 "start_bufferfeed: {} stream but the device table lists no such decoder; refusing the Load",
                 lv.payload_name()
@@ -2041,9 +2041,9 @@ fn start_bufferfeed_inner(
             };
             // Dev trigger `pcmavoffset=<ms>` (debug builds, read per Load): how the lead is measured
             // on an output the default was not filmed on.
-            let lead_override = plx_base::devtrig::read("pcmavoffset");
+            let lead_override = ott_base::devtrig::read("pcmavoffset");
             let Some(audio) = load_audio(
-                &codec, session_rate, pcm.as_ref(), lead_override.as_deref(), plx_platform::devcaps::audio_stack(),
+                &codec, session_rate, pcm.as_ref(), lead_override.as_deref(), ott_platform::devcaps::audio_stack(),
             ) else {
                 log(&format!("start_bufferfeed: unsupported audio codec {codec:?}; refusing incorrect Load declaration"));
                 SHARED.fail_demux(DemuxExitClass::LoadRefused);
@@ -2168,7 +2168,7 @@ fn start_bufferfeed_inner(
     };
 
     // fd = -1 (CLOSED) so a teardown before/without http_open doesn't close(0)
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut aqv_box: Option<Box<AuQueue>> = None;
     let mut aqa_box: Option<Box<AuQueue>> = None;
     let mut stream_th = None;
@@ -2187,17 +2187,17 @@ fn start_bufferfeed_inner(
             log("stream: native local companion");
             None
         } else {
-        let su = plx_plex::plex::StreamUrl::parse(&url); // the typed layer's URL splitter
+        let su = ott_plex::plex::StreamUrl::parse(&url); // the typed layer's URL splitter
                                                       // **The whole ORIGIN goes down, not a `(host, port)` pair, because the SCHEME chooses the
-                                                      // transport**: `ff::demux` reads http through `plx_net::stream`'s cleartext socket and https
+                                                      // transport**: `ff::demux` reads http through `ott_net::stream`'s cleartext socket and https
                                                       // through `crate::curlio`. This used to REFUSE an https origin outright — cleartext to a
                                                       // TLS port is a hang or a garbage response with nothing in the log — and that refusal is
                                                       // what a remote QA reviewer, with no PMS on their LAN, would have hit on every Play.
                                                       // Rebuilding the origin from an address would put the refusal back in a subtler form: the
                                                       // certificate is issued for the `plex.direct` NAME, so a TLS connection to the dotted quad
                                                       // behind it fails validation however well the packets flow (`net/origin.rs`).
-        if !plx_plex::http::credential_transport_allowed(&su.origin, &su.path, &[]) {
-            plx_base::eventlog::log("stream: refused insecure credential transport");
+        if !ott_plex::http::credential_transport_allowed(&su.origin, &su.path, &[]) {
+            ott_base::eventlog::log("stream: refused insecure credential transport");
             return Err(crate::route::RouteStartResult::StartFailed);
         }
         let path = su.path;
@@ -2262,7 +2262,7 @@ fn start_bufferfeed_inner(
                 })
             } else { None };
             let observed_playback = crate::route::playback_identity(ps);
-            stream_th = plx_base::task::spawn_off_frame_keeping("demux", move |off| {
+            stream_th = ott_base::task::spawn_off_frame_keeping("demux", move |off| {
                 if track_guard.as_ref().is_some_and(|guard| !guard.allows(off)) {
                     SHARED.demux_failed.store(true, Ordering::Release);
                     return;
@@ -2296,7 +2296,7 @@ fn start_bufferfeed_inner(
 
     // the media thread constructs + loads + runs the loop (owns the GMainContext)
     let payload_ptr = threads::SendPtr(payload_c.as_ptr() as *mut c_char);
-    let load_th = plx_base::task::spawn_off_frame_keeping("media", move |worker| {
+    let load_th = ott_base::task::spawn_off_frame_keeping("media", move |worker| {
         threads::load_thread_before(worker, track_guard, payload_ptr, native_epoch, Some(route_attempt), audio_lead)
     });
     if load_th.is_none() {
@@ -2309,15 +2309,15 @@ fn start_bufferfeed_inner(
         }
         let p = SHARED.hs_ptr.swap(std::ptr::null_mut(), Ordering::AcqRel);
         if !p.is_null() {
-            plx_net::stream::http_shutdown(p);
+            ott_net::stream::http_shutdown(p);
         }
         super::subside::stop("start-failed"); // before the demux join, like teardown
         crate::curlio::abort_active(); // the https demuxer's equivalent — see teardown
         if let Some(t) = stream_th.take() {
-            plx_base::task::join("demux", t);
+            ott_base::task::join("demux", t);
         }
         if !p.is_null() {
-            plx_net::stream::http_close(p); // sole owner now: the reader is joined
+            ott_net::stream::http_close(p); // sole owner now: the reader is joined
         }
         return Err(crate::route::RouteStartResult::StartFailed);
     }
@@ -2338,7 +2338,7 @@ fn start_bufferfeed_inner(
         if let Some(lease) = crate::route::begin_timeline_reporting(ps) {
             // best-effort: refused, the only loss is that the resume point stops being posted
             let st = report_stop.clone();
-            plx_base::task::spawn("timeline", move || threads::timeline_thread(lease, st))
+            ott_base::task::spawn("timeline", move || threads::timeline_thread(lease, st))
         } else {
             None
         }
@@ -2397,7 +2397,7 @@ fn start_bufferfeed_inner(
     // about the TV, so it is re-selected here for every session. Placed HERE rather than at the
     // top of this function on purpose: the `engine_is_live` no-op return above must NOT re-select,
     // or a stray PLAY landing mid-session would cancel a downgrade that is still needed.
-    let major = plx_platform::tv::device::info().major;
+    let major = ott_platform::tv::device::info().major;
     let layout_known = inplace_layout_known(major, sink().feed_abi_is_cow());
     let old_abi_seek = old_abi_seek_tested(major);
     let mode = session_seek_mode(layout_known, old_abi_seek, sink().window_mode(), dev_seek_mode());
@@ -2692,10 +2692,10 @@ fn reload_at_prepared(
 /// `true` means admitted, including a deferred native start, never presented.
 pub fn retry_retained_direct(
     ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::PlayerAdapter,
-    item: &plx_data::metadata::PlayingItem, position_ns: i64,
-    direct_play: Option<plx_plex::plex::session::DirectPlayMode>,
+    item: &ott_data::metadata::PlayingItem, position_ns: i64,
+    direct_play: Option<ott_plex::plex::session::DirectPlayMode>,
 ) -> bool {
-    let Ok(sample) = plx_base::task::time::ClockSample::capture_main(pa.mt()) else { return false; };
+    let Ok(sample) = ott_base::task::time::ClockSample::capture_main(pa.mt()) else { return false; };
     let deadline = sample.deadline_at_unix_ms(sample.unix_ms().saturating_add(60_000));
     let Ok(retry) = crate::route::prepare_retained_direct_retry(ps, item, direct_play, deadline, pa.mt()) else {
         return false;
@@ -2712,7 +2712,7 @@ pub fn retry_retained_direct(
 pub fn restart_current(
     ps: &mut crate::route::PlaybackSession,
     pa: &mut super::adapter::PlayerAdapter,
-    meta: &mut plx_data::stores::metadata::MetadataStore,
+    meta: &mut ott_data::stores::metadata::MetadataStore,
 ) -> bool {
     let position = super::intended_pos_ns(ps)
         .max(crate::route::unpresented_resume_ns(ps))
@@ -2817,11 +2817,11 @@ mod external_restart_tests {
 
     #[test]
     fn real_stop_for_restart_preserves_viewer_pause() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
         let mut pa = super::super::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         TX.reset();
         super::super::claim_hold::clear();
@@ -2834,7 +2834,7 @@ mod external_restart_tests {
 
     #[test]
     fn live_external_resume_does_not_replay_a_stale_absolute_seek() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
         let info = crate::ff::inspect::MediaInfo {
@@ -2843,11 +2843,11 @@ mod external_restart_tests {
             hls_playback: None, video_codec: "h264".into(), audio_codec: "aac".into(),
             width: 1280, height: 720, fps: 25.0, duration_ns: 0,
             audio_channels: 2, audio_sample_rate: 48000, audio_bit_depth: 16,
-            dovi: plx_data::metadata::Dovi::NONE,
+            dovi: ott_data::metadata::Dovi::NONE,
         };
         crate::route::request_external_source(
             &mut ps, &info, crate::ff::ExternalSource::Hls("https://example.invalid:443/live.m3u8".into()),
-            "Live", "", plx_platform::devcaps::assumed_shared(),
+            "Live", "", ott_platform::devcaps::assumed_shared(),
         ).unwrap();
         SHARED.seek_to_ns.store(12_000_000_000, Ordering::Release);
         assert!(matches!(resume_prelude(&mut ps, 12_000_000_000), ResumePrelude::Settled(ResumeOutcome::Prepared)));
@@ -2861,13 +2861,13 @@ mod external_restart_tests {
 
     #[test]
     fn unknown_source_restart_does_not_clear_current_state() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
         let mut pa = super::super::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
-        let mut meta = plx_data::stores::metadata::MetadataStore::default();
+        let mut meta = ott_data::stores::metadata::MetadataStore::default();
         TX.reset();
         super::super::transport::set_paused(true);
         assert!(!restart_current(&mut ps, &mut pa, &mut meta));
@@ -3096,7 +3096,7 @@ fn teardown(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::Pla
             // shutdown, not close: the demux thread is still inside recv here and is joined
             // below. Closing now would free the fd number for another thread to claim while
             // this one is still reading it. The real close happens after the join.
-            plx_net::stream::http_shutdown(p);
+            ott_net::stream::http_shutdown(p);
         }
         // …and the same interrupt for the OTHER transport. An https demux is parked in
         // `curl_multi_wait`, where no `shutdown(2)` of ours can reach it — this writes a byte to
@@ -3110,7 +3110,7 @@ fn teardown(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::Pla
     // Through `task::join` so a stall leaves a number behind: this is the main thread, and every
     // teardown freeze the engine has had was one of these three.
     if let Some(t) = eng.stream_th.take() {
-        plx_base::task::join("demux", t);
+        ott_base::task::join("demux", t);
     }
     sp.mark("join_demux");
     // A Load the D.1.4 budget already gave up on, still inside `sf_load`: do NOT join it here.
@@ -3122,7 +3122,7 @@ fn teardown(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::Pla
     let abandoned_load = match eng.load_th.take() {
         Some(t) if !t.is_finished() && SHARED.load_timed_out.load(Ordering::Acquire) => Some(t),
         Some(t) => {
-            plx_base::task::join("media", t);
+            ott_base::task::join("media", t);
             None
         }
         None => None,
@@ -3133,7 +3133,7 @@ fn teardown(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter::Pla
     if stream {
         let p = SHARED.hs_ptr.load(Ordering::Acquire);
         if !p.is_null() {
-            plx_net::stream::http_close(p);
+            ott_net::stream::http_close(p);
         }
     }
     // Final position report (state=stopped, so the server commits the resume point) + the
@@ -3577,7 +3577,7 @@ fn pts_nudge_ns() -> i64 {
     }
     // Latched at the first feed rather than read per AU: this is the hottest path in the app and
     // the trigger surface is a filesystem open. Same shape as every other `devtrig::` read here.
-    let v = plx_base::devtrig::read("ptsnudge")
+    let v = ott_base::devtrig::read("ptsnudge")
         .and_then(|s| s.trim().parse::<i64>().ok())
         .unwrap_or(DEFAULT);
     NUDGE.store(v, Ordering::Relaxed);
@@ -3596,7 +3596,7 @@ fn pts_nudge_ns() -> i64 {
 /// applies its DSP lip-sync stage to the hardware decoder and not to a mixer channel. That stage holds
 /// the decoder path back by an offset that a PCM Load never is; this lead gives it the same.
 ///
-/// **Where it applies** ([`plx_platform::devcaps::audio_stack`], fingerprinted by the sink plugin; the
+/// **Where it applies** ([`ott_platform::devcaps::audio_stack`], fingerprinted by the sink plugin; the
 /// table is [`pcm_output_lead`]). Everything below is firmware read by hand and by decompile passes
 /// (OTA IDs and releases named), never pasted; ONLY the dev set was filmed.
 ///
@@ -3811,7 +3811,7 @@ pub(super) fn resolve_pcm_lead_on_load_thread(plan: PcmLead) -> Option<i64> {
     if !matches!(plan, PcmLead::FromOutput(_)) {
         return None;
     }
-    let resolved = plan.resolve(plx_platform::tv::sound::output);
+    let resolved = plan.resolve(ott_platform::tv::sound::output);
     if let Some(line) = resolved.log_line() {
         log(&line);
     }
@@ -3855,7 +3855,7 @@ struct LoadAudio {
 /// decodes itself at 1x (`app_pcm`, the shape [`crate::route::stream_pcm`] declared: DTS under the
 /// lossy gate, FLAC and the like), whatever its codec, and that name is what the lead plan is made
 /// from, so every Load that declares `"audio":"PCM"` is planned a lead. `lead_override_ms` is
-/// the dev trigger's text and `stack` the set's audio stack ([`plx_platform::devcaps::audio_stack`]).
+/// the dev trigger's text and `stack` the set's audio stack ([`ott_platform::devcaps::audio_stack`]).
 fn load_audio(
     codec: &str, session_rate: i32, app_pcm: Option<&crate::route::PcmFormat>, lead_override_ms: Option<&str>,
     stack: AudioStack,
@@ -4085,8 +4085,8 @@ pub fn try_prime(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::
     // against Play. True EOF may also leave less than a prime window (or no target picture).
     // This never changes native LG or HLS recovery/resume priming.
     let exact_seek_ready = prime_kind == HlsPrimeKind::Fresh && match sink().seek_preroll() {
-        plx_platform::tv::sink::SeekPreroll::Ready => true,
-        plx_platform::tv::sink::SeekPreroll::Waiting | plx_platform::tv::sink::SeekPreroll::Exhausted => eng.eos_pushed,
+        ott_platform::tv::sink::SeekPreroll::Ready => true,
+        ott_platform::tv::sink::SeekPreroll::Waiting | ott_platform::tv::sink::SeekPreroll::Exhausted => eng.eos_pushed,
         _ => false,
     };
     let finite_tail_ready = finite_tail_fully_fed(eng, audio_expected);
@@ -4395,7 +4395,7 @@ fn feed_stream(mt: &MainThread, eng: &mut Engine, volume: &mut super::volume::Vo
             false
         };
         let sink_pts = super::to_sink_ns(fp);
-        let r = plx_base::diag::spans::span("sfv", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
+        let r = ott_base::diag::spans::span("sfv", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
         if presentation_probe {
             if (r as u8) == b'O' {
                 if !SHARED.commit_native_presentation_probe(eng.native_epoch, |num| {
@@ -4539,7 +4539,7 @@ fn feed_audio_lane(mt: &MainThread, eng: &mut Engine) {
             break;
         }
         let sink_pts = audio_sink_pts(fp, eng.pcm_sink_lead_ns);
-        let r = plx_base::diag::spans::span("sfa", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
+        let r = ott_base::diag::spans::span("sfa", || unsafe { sink().feed(mt, data, len as u32, sink_pts, es) });
         // Accepted only — see the video lane's note.
         if (r as u8) == b'O' && fp > eng.max_fed_audio_pts {
             eng.max_fed_audio_pts = fp;
@@ -4695,7 +4695,7 @@ pub(super) fn select_seek_mode(
 /// `/tmp/plxnative-seekmode`: `native`, `segment` or `reload`. `None` without the `devtriggers`
 /// feature (`devtrig::read` folds away), so a release build cannot be steered.
 fn dev_seek_mode() -> Option<SeekMode> {
-    match plx_base::devtrig::read("seekmode")?.trim() {
+    match ott_base::devtrig::read("seekmode")?.trim() {
         "native" => Some(SeekMode::NativeSeek),
         "segment" => Some(SeekMode::Segment),
         "reload" => Some(SeekMode::Reload),
@@ -4829,7 +4829,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn host_seam_destroys_only_with_evidence_and_latches_quarantine() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -4839,7 +4839,7 @@ mod native_lifecycle_host_seam_tests {
         let first = SHARED.begin_native_session().expect("first native epoch");
         assert_eq!(unsafe { crate::player::sink().load(c"{}".as_ptr(), first) }, 1);
         assert!(unsafe { crate::player::sink().callback_intercepts(&mt) } > 0);
-        unsafe { crate::player::sink().unload(&plx_platform::tv::sink::UnloadTicket::issue(&mt)) };
+        unsafe { crate::player::sink().unload(&ott_platform::tv::sink::UnloadTicket::issue(&mt)) };
         assert!(SHARED.native_unload_completed(first));
         assert_eq!(unsafe { crate::player::sink().callback_gate_retire(&mt) }, 1);
         assert!(SHARED.retire_native_session(first));
@@ -4852,7 +4852,7 @@ mod native_lifecycle_host_seam_tests {
             .expect("unproven native epoch");
         assert_eq!(unsafe { crate::player::sink().load(c"{}".as_ptr(), unproven) }, 1);
         crate::player::ffi_host::force_callback_intercepts_for_test(0);
-        unsafe { crate::player::sink().unload(&plx_platform::tv::sink::UnloadTicket::issue(&mt)) };
+        unsafe { crate::player::sink().unload(&ott_platform::tv::sink::UnloadTicket::issue(&mt)) };
         assert_eq!(unsafe { crate::player::sink().callback_gate_retire(&mt) }, 0);
         assert!(SHARED.retire_native_session(unproven));
         unsafe { crate::player::sink().quarantine(&mt) };
@@ -4870,19 +4870,19 @@ mod native_lifecycle_host_seam_tests {
     /// S12a: the window breadcrumbs `release_native_object` leaves, as a host can see them. The
     /// capture sits behind the consent check, so the test grants the crash-report answer first and
     /// puts the previous one back.
-    struct Consented(Option<plx_telemetry::telemetry::consent::Consent>);
+    struct Consented(Option<ott_telemetry::telemetry::consent::Consent>);
 
     impl Consented {
         fn grant() -> Self {
-            use plx_telemetry::telemetry::consent::{self, Consent};
+            use ott_telemetry::telemetry::consent::{self, Consent};
             let previous = consent::current();
             let mut granted = Consent::default();
             granted.errors = true;
             granted.asked_version = consent::POLICY_VERSION;
             consent::install(granted);
             // Another test's lifecycle edges may have left a cycle open on this process-wide flag.
-            plx_telemetry::telemetry::window::close_cycle_for_test();
-            plx_telemetry::telemetry::window::take_recorded_for_test();
+            ott_telemetry::telemetry::window::close_cycle_for_test();
+            ott_telemetry::telemetry::window::take_recorded_for_test();
             Self(previous)
         }
 
@@ -4891,17 +4891,17 @@ mod native_lifecycle_host_seam_tests {
         /// drained, so a test sees only the steps it runs.
         fn grant_in_cycle() -> Self {
             let granted = Self::grant();
-            plx_telemetry::telemetry::window::lifecycle(0x103, true);
-            plx_telemetry::telemetry::window::take_recorded_for_test();
+            ott_telemetry::telemetry::window::lifecycle(0x103, true);
+            ott_telemetry::telemetry::window::take_recorded_for_test();
             granted
         }
     }
 
     impl Drop for Consented {
         fn drop(&mut self) {
-            plx_telemetry::telemetry::consent::install(self.0.take().unwrap_or_default());
-            plx_telemetry::telemetry::window::close_cycle_for_test();
-            plx_telemetry::telemetry::window::take_recorded_for_test();
+            ott_telemetry::telemetry::consent::install(self.0.take().unwrap_or_default());
+            ott_telemetry::telemetry::window::close_cycle_for_test();
+            ott_telemetry::telemetry::window::take_recorded_for_test();
         }
     }
 
@@ -4914,7 +4914,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn a_proven_release_leaves_unload_destroyed_and_window_destroy_in_order() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -4924,7 +4924,7 @@ mod native_lifecycle_host_seam_tests {
         let epoch = loaded_epoch(&mt);
         release_native_object(&mt, epoch);
         assert_eq!(
-            plx_telemetry::telemetry::window::take_recorded_for_test(),
+            ott_telemetry::telemetry::window::take_recorded_for_test(),
             ["native_unload", "native_destroyed", "exported_window_destroy"],
         );
         drop(consent);
@@ -4932,7 +4932,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn an_unproven_release_records_quarantine_not_destroyed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -4944,7 +4944,7 @@ mod native_lifecycle_host_seam_tests {
         crate::player::ffi_host::force_callback_intercepts_for_test(0);
         release_native_object(&mt, epoch);
         assert_eq!(
-            plx_telemetry::telemetry::window::take_recorded_for_test(),
+            ott_telemetry::telemetry::window::take_recorded_for_test(),
             ["native_unload", "native_quarantined", "exported_window_destroy"],
         );
         drop(consent);
@@ -4952,7 +4952,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn a_seam_rejected_destroy_is_recorded_as_quarantine() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -4964,7 +4964,7 @@ mod native_lifecycle_host_seam_tests {
         // and the crumb must say so rather than "destroyed".
         crate::player::ffi_host::force_destroy_refusal_for_test(true);
         release_native_object(&mt, epoch);
-        let recorded = plx_telemetry::telemetry::window::take_recorded_for_test();
+        let recorded = ott_telemetry::telemetry::window::take_recorded_for_test();
         assert!(recorded.contains(&"native_quarantined"), "{recorded:?}");
         assert!(!recorded.contains(&"native_destroyed"), "{recorded:?}");
         drop(consent);
@@ -4972,7 +4972,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn the_acb_plane_unload_is_a_step_only_when_acb_is_the_plane() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -4983,7 +4983,7 @@ mod native_lifecycle_host_seam_tests {
         ACB_OK.store(true, Ordering::Relaxed);
         release_native_object(&mt, epoch);
         ACB_OK.store(false, Ordering::Relaxed);
-        let recorded = plx_telemetry::telemetry::window::take_recorded_for_test();
+        let recorded = ott_telemetry::telemetry::window::take_recorded_for_test();
         let at = |label| recorded.iter().position(|l| *l == label);
         assert!(
             at("native_unload") < at("acb_plane_unload") && at("acb_plane_unload") < at("native_destroyed"),
@@ -4994,7 +4994,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn without_a_dispatchable_object_or_an_exported_window_nothing_is_recorded() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(false);
         SHARED.reset_session();
@@ -5004,7 +5004,7 @@ mod native_lifecycle_host_seam_tests {
         let epoch = SHARED.begin_native_session().expect("native epoch");
         release_native_object(&mt, epoch);
         assert!(
-            plx_telemetry::telemetry::window::take_recorded_for_test().is_empty(),
+            ott_telemetry::telemetry::window::take_recorded_for_test().is_empty(),
             "the seam's destroy_window is a no-op outside VP_EXPORTED, so it is not a step",
         );
         drop(consent);
@@ -5012,7 +5012,7 @@ mod native_lifecycle_host_seam_tests {
 
     #[test]
     fn creating_the_exported_window_is_a_step_only_in_that_mode() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         SHARED.reset_session();
         let _fresh_process = FreshProcess;
@@ -5020,11 +5020,11 @@ mod native_lifecycle_host_seam_tests {
         let mt = unsafe { MainThread::assume() };
         crate::player::ffi_host::force_clocksink_for_test(false);
         let _ = with_window_id(&mt, "{}");
-        assert!(plx_telemetry::telemetry::window::take_recorded_for_test().is_empty());
+        assert!(ott_telemetry::telemetry::window::take_recorded_for_test().is_empty());
         crate::player::ffi_host::force_clocksink_for_test(true);
         let _ = with_window_id(&mt, "{}");
         assert_eq!(
-            plx_telemetry::telemetry::window::take_recorded_for_test(),
+            ott_telemetry::telemetry::window::take_recorded_for_test(),
             ["exported_window_create"],
         );
         drop(consent);
@@ -5046,8 +5046,8 @@ mod native_lifecycle_host_seam_tests {
     /// before, between and after, and checks the cycle's own steps are all the ring ever holds.
     #[test]
     fn trailer_starts_and_reloads_add_no_window_crumbs_and_a_whole_cycle_fits_the_ring() {
-        use plx_telemetry::telemetry::window::{self, Observation, Stage};
-        let _serial = plx_base::testlock::serial();
+        use ott_telemetry::telemetry::window::{self, Observation, Stage};
+        let _serial = ott_base::testlock::serial();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         SHARED.reset_session();
@@ -5108,7 +5108,7 @@ mod native_lifecycle_host_seam_tests {
 #[cfg(test)]
 mod payload_tests {
     use super::{build_av_payload, with_dolby_hdr_info, with_immersive, SinkEnvelope, PAYLOAD_AV, PAYLOAD_H265, PAYLOAD_V};
-    use plx_data::metadata::Dovi;
+    use ott_data::metadata::Dovi;
 
     fn p5() -> Dovi {
         Dovi {
@@ -5140,7 +5140,7 @@ mod payload_tests {
             23.976,
             p8(),
             false,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ));
         let payload = build_av_payload(
             &ps,
@@ -5158,7 +5158,7 @@ mod payload_tests {
             23.976,
             p8(),
             false,
-            plx_platform::devcaps::dv::DvCapability::Unsupported,
+            ott_platform::devcaps::dv::DvCapability::Unsupported,
         ));
         let payload = build_av_payload(
             &ps,
@@ -5189,7 +5189,7 @@ mod payload_tests {
             23.976,
             p10,
             false,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ));
         assert_eq!(crate::route::stream_dovi(&ps).profile, 10);
         let payload = build_av_payload(
@@ -5211,7 +5211,7 @@ mod payload_tests {
             23.976,
             p10,
             false,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ));
         assert!(crate::route::stream_dv_presentation(&ps).declared().is_none());
         let payload = build_av_payload(
@@ -5233,17 +5233,17 @@ mod payload_tests {
             23.976,
             p8(),
             false,
-            plx_platform::devcaps::dv::DvCapability::Unknown,
+            ott_platform::devcaps::dv::DvCapability::Unknown,
         ));
         let fresh = p8().presentation(
             true,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
             true,
         );
         assert!(fresh.declared().is_some(), "a subsequent decision sees Supported");
         assert_eq!(
             crate::route::stream_dv_presentation(&ps),
-            plx_data::metadata::DvPresentation::NotDv,
+            ott_data::metadata::DvPresentation::NotDv,
         );
         let payload = build_av_payload(
             &ps,
@@ -5329,7 +5329,7 @@ mod payload_tests {
             ("PAYLOAD_AV", PAYLOAD_AV),
             ("PAYLOAD_H265", PAYLOAD_H265),
         ] {
-            let composed = p.replace("@APPID@", plx_base::paths::STABLE_APP_ID);
+            let composed = p.replace("@APPID@", ott_base::paths::STABLE_APP_ID);
             assert!(
                 composed.contains(want),
                 "{name} no longer composes the shipped key"
@@ -5343,7 +5343,7 @@ mod payload_tests {
         // And the anchor the splice looks for is the composed key, not a restatement of it.
         assert_eq!(
             super::app_id_key(),
-            format!(r#""appId":"{}""#, plx_base::paths::app_id())
+            format!(r#""appId":"{}""#, ott_base::paths::app_id())
         );
         assert!(super::with_app_id(PAYLOAD_V).contains(&super::app_id_key()));
         assert!(!super::with_app_id(PAYLOAD_V).contains("@APPID@"));
@@ -5369,7 +5369,7 @@ mod payload_tests {
         // what `build_av_payload` hands it: the AV template with the codec already set to H265,
         // which is what a native HEVC direct play — the only kind that can be Dolby Vision — sends
         let base = PAYLOAD_AV.replace(r#""video":"H264""#, r#""video":"H265""#);
-        let out = with_dolby_hdr_info(&base, "H265", p5().presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true));
+        let out = with_dolby_hdr_info(&base, "H265", p5().presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true));
         assert!(
             out.contains(r#""provider":"plxnative","DolbyHdrInfo":{"trackType":"single","encryptionType":"clear","profileId":5}}"#),
             "{out}"
@@ -5407,9 +5407,9 @@ mod payload_tests {
             ..Dovi::NONE
         };
         for dv in [
-            Dovi::NONE.presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true),
-            unconvertible_p7.presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true),
-            p5().presentation(false, plx_platform::devcaps::dv::DvCapability::Supported, true),
+            Dovi::NONE.presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true),
+            unconvertible_p7.presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true),
+            p5().presentation(false, ott_platform::devcaps::dv::DvCapability::Supported, true),
         ] {
             assert_eq!(with_dolby_hdr_info(PAYLOAD_AV, "H265", dv), PAYLOAD_AV);
         }
@@ -5429,7 +5429,7 @@ mod payload_tests {
         let out = with_dolby_hdr_info(
             PAYLOAD_AV,
             "H265",
-            p7.presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true),
+            p7.presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true),
         );
         const NODE: &str =
             r#","DolbyHdrInfo":{"trackType":"single","encryptionType":"clear","profileId":8}"#;
@@ -5489,7 +5489,7 @@ mod payload_tests {
     fn dolby_vision_and_atmos_are_siblings_inside_contents() {
         let base = PAYLOAD_AV.replace(r#""video":"H264""#, r#""video":"H265""#);
         let out = with_immersive(
-            &with_dolby_hdr_info(&base, "H265", p5().presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true)),
+            &with_dolby_hdr_info(&base, "H265", p5().presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true)),
             "AC3 PLUS",
             true,
         );
@@ -5514,7 +5514,7 @@ mod payload_tests {
     #[test]
     fn a_declaration_never_rides_a_non_hevc_payload() {
         assert_eq!(
-            with_dolby_hdr_info(PAYLOAD_AV, "H264", p5().presentation(true, plx_platform::devcaps::dv::DvCapability::Supported, true)),
+            with_dolby_hdr_info(PAYLOAD_AV, "H264", p5().presentation(true, ott_platform::devcaps::dv::DvCapability::Supported, true)),
             PAYLOAD_AV
         );
     }
@@ -5559,7 +5559,7 @@ mod stream_open_log_line_tests {
         );
     }
 
-    /// The un-truncated path still passes through `plx_base::eventlog::log`'s `scrub_local` pass, which is
+    /// The un-truncated path still passes through `ott_base::eventlog::log`'s `scrub_local` pass, which is
     /// the ONLY place a token may be redacted — so leaving the full path in is safe precisely
     /// because `Client::with_token` always appends `X-Plex-Token=` last and `scrub_local` already
     /// redacts it by value. This is the end-to-end check that removing the truncation did not
@@ -5568,7 +5568,7 @@ mod stream_open_log_line_tests {
     fn full_path_still_has_its_token_redacted_by_the_existing_scrub_pass() {
         let path = format!("{}&X-Plex-Token=aBcD1234xyzQ", burn_path());
         let line = stream_open_log_line("plex.direct:32400", &path);
-        let scrubbed = plx_base::eventlog::scrub::scrub_local(&line);
+        let scrubbed = ott_base::eventlog::scrub::scrub_local(&line);
         assert!(
             !scrubbed.contains("aBcD1234xyzQ"),
             "token leaked into the event log: {scrubbed}"
@@ -5661,13 +5661,13 @@ mod prime_livelock_tests {
     /// calls would have restored the bug with this test still green. What actually enforces it is
     /// that [`feed_stream`] and [`feed_audio_lane`] are private — the revert no longer compiles.
     /// The test pins the BEHAVIOUR; the visibility pins the dispatch.
-    fn tick(mt: &plx_base::task::MainThread, eng: &mut Engine) {
+    fn tick(mt: &ott_base::task::MainThread, eng: &mut Engine) {
         feed_both_lanes(mt, eng, &mut super::super::volume::VolumeState::new());
     }
 
     #[test]
     fn a_segment_that_lands_whole_still_starts_the_picture() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Arm the host clock sink so `sf_feed` accepts AUs. See `ffi_host::FORCE_ENABLED` for why
         // this is an explicit override and not the `plxnative-clocksink` trigger file. RESTORED on
         // the way out, panic or not: it is a process-global, and leaving it armed would silently
@@ -5681,7 +5681,7 @@ mod prime_livelock_tests {
         crate::player::ffi_host::force_clocksink_for_test(true);
         let _disarm = DisarmSink;
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
@@ -5748,7 +5748,7 @@ mod prime_livelock_tests {
     /// Ticks a freshly reloaded engine takes to start the clock on one whole segment.
     fn ticks_to_prime(step_us: u64) -> (u32, Engine) {
         let _slow = SlowFeed::arm(step_us);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
         let mut eng = engine_after_reload();
@@ -5767,7 +5767,7 @@ mod prime_livelock_tests {
     /// exempt, so the prime takes the same ticks as a greedy feed, and still on BOTH lanes.
     #[test]
     fn a_slow_feed_does_not_stretch_the_prime() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (greedy, _) = ticks_to_prime(0);
         let (slow, eng) = ticks_to_prime(4_000);
         assert!(!eng.prime_play, "the prime never completed in {slow} ticks");
@@ -5790,9 +5790,9 @@ mod prime_livelock_tests {
     /// and the clock starts on both lanes, then the leftover backlog drains a slice a tick.
     #[test]
     fn a_post_prime_backlog_is_fed_a_slice_per_lane_per_tick() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _slow = SlowFeed::arm(1_000);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
@@ -5838,9 +5838,9 @@ mod prime_livelock_tests {
     /// lead. Below [`FEED_LOW_WATER_NS`] the lane is topped up in one tick; above it, the slice.
     #[test]
     fn a_playing_lane_below_low_water_is_fed_past_its_slice() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _slow = SlowFeed::arm(4_000);
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         const PRES: i64 = 10_000_000_000;
         SHARED.pres_fed.store(PRES, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
@@ -5875,7 +5875,7 @@ mod prime_livelock_tests {
     /// The demuxer's runway is a measured duration, so it must raise the decoder-only prime floor.
     #[test]
     fn an_hls_clock_waits_for_the_observed_acquisition_runway() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
         }
@@ -5893,7 +5893,7 @@ mod prime_livelock_tests {
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         push_one_segment(&mut eng);
         tick(&mt, &mut eng);
@@ -5916,7 +5916,7 @@ mod prime_livelock_tests {
 
     #[test]
     fn automatic_rebuffer_cannot_resume_without_fresh_media() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             rebuffering: bool,
@@ -5942,7 +5942,7 @@ mod prime_livelock_tests {
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         push_one_segment(&mut eng);
         tick(&mt, &mut eng);
@@ -5976,7 +5976,7 @@ mod prime_livelock_tests {
     /// release an initial or internal prime; a running clock is never stopped by this marker.
     #[test]
     fn an_inflight_hls_trial_cannot_release_the_prime_hold() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             trial_reserve: i64,
@@ -6001,7 +6001,7 @@ mod prime_livelock_tests {
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         push_one_segment(&mut eng);
         tick(&mt, &mut eng);
@@ -6035,7 +6035,7 @@ mod prime_livelock_tests {
     /// rather than releasing from the mixed snapshot.
     #[test]
     fn a_downshift_candidate_cannot_release_an_old_recovery_epoch_mid_commit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             trial_reserve: i64,
@@ -6113,7 +6113,7 @@ mod prime_livelock_tests {
         SHARED.begin_hls_recovery();
         SHARED.observe_hls_recovery(500_000, std::time::Duration::from_secs(2));
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         push_one_segment(&mut eng);
         tick(&mt, &mut eng);
@@ -6154,7 +6154,7 @@ mod prime_livelock_tests {
     /// buffer plus a full application queue can never release the hold.
     #[test]
     fn internal_rebuffer_certificate_counts_the_whole_playable_pipeline() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             rebuffering: bool,
@@ -6205,7 +6205,7 @@ mod prime_livelock_tests {
             paused: TX.paused.swap(false, Ordering::Relaxed),
         };
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         eng.max_fed_video_pts = PRIME_NS;
         eng.max_fed_audio_pts = PRIME_AUDIO_NS;
@@ -6226,7 +6226,7 @@ mod prime_livelock_tests {
     /// tails because a paused native source buffer is finite and cannot accept the whole runway.
     #[test]
     fn pause_to_fill_resume_primes_both_lanes_before_native_play() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             video_tail: i64,
@@ -6288,7 +6288,7 @@ mod prime_livelock_tests {
             Some(super::super::shared::HlsUserResume::Prime)
         );
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         eng.prime_play = false;
         arm_live_clock_prime(&mut eng);
@@ -6324,7 +6324,7 @@ mod prime_livelock_tests {
     /// clock is still stopped and leave no path that retries the command.
     #[test]
     fn a_refused_play_keeps_the_internal_rebuffer_hold_armed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore {
             runway: i64,
             rebuffering: bool,
@@ -6352,7 +6352,7 @@ mod prime_livelock_tests {
         SHARED.pres_fed.store(PRES_NONE, Ordering::Relaxed);
         SHARED.seek_to_ns.store(-1, Ordering::Relaxed);
 
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         let mut eng = engine_after_reload();
         SHARED.begin_hls_recovery();
         SHARED.observe_hls_recovery(500_000, std::time::Duration::from_secs(2));
@@ -6377,9 +6377,9 @@ mod lifecycle_clock_tests {
     #[test]
     fn stop_without_an_engine_cannot_poison_the_next_initial_hold() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         assert!(
             !pa.is_live(),
@@ -6419,9 +6419,9 @@ mod replay_after_stop_tests {
     #[test]
     fn a_completed_stop_grants_the_next_start_a_route_owner() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         crate::route::reset_player_control_for_test(&ps);
         assert!(
@@ -6478,7 +6478,7 @@ pub fn engine_after_reload_for_test() -> Engine {
         prime_play: true,
         aq_video: Some(crate::aq::aq_new(AQ_VIDEO_BYTES)),
         aq_audio: Some(crate::aq::aq_new(AQ_AUDIO_BYTES)),
-        hs: plx_net::stream::http_stream_boxed(),
+        hs: ott_net::stream::http_stream_boxed(),
         pending_video: None,
         pending_audio: None,
         payload: std::ffi::CString::new("").unwrap(),
@@ -6574,7 +6574,7 @@ mod off_frame_release_tests {
     #[test]
     fn video_evidence_keeps_raw_reports_separate_from_position_callbacks() {
         use super::super::report::{video_evidence_now, NativeSinkReport, NativeVideoEvidence};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
@@ -6585,7 +6585,7 @@ mod off_frame_release_tests {
             position_callbacks: 0, sink_report: None,
         }));
         super::super::sf_on_event(epoch, 0, 0, std::ptr::null());
-        let major = plx_platform::tv::device::info().major;
+        let major = ott_platform::tv::device::info().major;
         let ty = super::super::displayed_counter_type(major);
         super::super::sf_on_event(epoch, ty - 1, 900, std::ptr::null());
         assert_eq!(video_evidence_now(&ps, &mut pa), Some(NativeVideoEvidence {
@@ -6620,7 +6620,7 @@ mod off_frame_release_tests {
     #[test]
     fn video_evidence_rejects_replaced_attempt_and_pre_engine_refusal() {
         use super::super::report::video_evidence_now;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
@@ -6648,13 +6648,13 @@ mod off_frame_release_tests {
     #[test]
     fn video_evidence_resets_and_rejects_retired_callback_epochs() {
         use super::super::report::video_evidence_now;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         TX.reset();
         let epoch = diagnostic_engine(&mut ps, &mut pa);
-        let ty = super::super::displayed_counter_type(plx_platform::tv::device::info().major);
+        let ty = super::super::displayed_counter_type(ott_platform::tv::device::info().major);
         super::super::sf_on_event(epoch, ty, 71, std::ptr::null());
         assert!(video_evidence_now(&ps, &mut pa).unwrap().sink_report.is_some());
         assert!(SHARED.retire_native_session(epoch));
@@ -6681,7 +6681,7 @@ mod off_frame_release_tests {
     #[test]
     fn failure_details_keep_zero_frame_first_cause_but_reject_a_new_load_owner() {
         use super::super::report::{failure_details_now, DemuxExitClass, FailureDetails, IoFailureDetails};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
@@ -6721,7 +6721,7 @@ mod off_frame_release_tests {
     #[test]
     fn failure_details_reject_retired_native_epoch_and_pre_engine_refusal() {
         use super::super::report::{failure_details_now, DemuxExitClass, IoFailureDetails};
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::IDLE;
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
@@ -6756,7 +6756,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_stop_returns_before_the_unload_and_the_next_start_is_deferred_until_its_tail_ran() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let epoch = playing_engine(&mut pa);
@@ -6822,7 +6822,7 @@ mod off_frame_release_tests {
     #[test]
     fn the_frame_poll_finishes_a_returned_unload_and_exit_waits_for_a_running_one() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
 
@@ -6856,7 +6856,7 @@ mod off_frame_release_tests {
     #[test]
     fn the_releases_own_unloadcompleted_does_not_count_into_the_next_sessions_diagnostics() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         playing_engine(&mut pa);
@@ -6877,7 +6877,7 @@ mod off_frame_release_tests {
     fn taking_the_token_or_splitting_never_waits_for_a_running_unload() {
         for use_split in [false, true] {
             let mut ps = crate::route::PlaybackSession::IDLE;
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let mut pa = arm(&ps);
             let _cleanup = Cleanup;
             playing_engine(&mut pa);
@@ -6922,7 +6922,7 @@ mod off_frame_release_tests {
             }
         }
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _reset = Reset;
@@ -6954,7 +6954,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_start_over_an_unload_that_never_returns_does_not_block_and_fails_typed_at_the_deadline() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _release = ReleaseUnloadOnDrop;
@@ -7042,7 +7042,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_stop_over_a_deferred_start_cancels_it() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         playing_engine(&mut pa);
@@ -7068,7 +7068,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_stop_after_a_landing_replaced_the_session_still_cancels_the_queued_start() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         playing_engine(&mut pa);
@@ -7094,7 +7094,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_foreground_start_over_a_held_unload_parks_without_blocking_then_lands() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _release = ReleaseUnloadOnDrop;
@@ -7134,7 +7134,7 @@ mod off_frame_release_tests {
         use crate::player::preview::{phase_for_test, set_phase_for_test, reset_for_test, Phase};
         for refuse in [false, true] {
             let mut ps = crate::route::PlaybackSession::IDLE;
-            let _serial = plx_base::testlock::serial();
+            let _serial = ott_base::testlock::serial();
             let mut pa = arm(&ps);
             let _cleanup = Cleanup;
             let _release = ReleaseUnloadOnDrop;
@@ -7170,7 +7170,7 @@ mod off_frame_release_tests {
     #[test]
     fn a_foreground_start_over_an_overdue_unload_fails_typed() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _release = ReleaseUnloadOnDrop;
@@ -7190,7 +7190,7 @@ mod off_frame_release_tests {
     #[test]
     fn exit_with_an_unload_that_never_returns_is_bounded_and_reports_a_worker_in_firmware() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _release = ReleaseUnloadOnDrop;
@@ -7228,7 +7228,7 @@ mod off_frame_release_tests {
     #[test]
     fn the_lifecycle_reset_waits_out_a_released_unload_worker() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let _release = ReleaseUnloadOnDrop;
@@ -7251,7 +7251,7 @@ mod off_frame_release_tests {
     #[test]
     fn an_unloadcompleted_from_the_wrong_epoch_during_the_release_is_not_evidence() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut pa = arm(&ps);
         let _cleanup = Cleanup;
         let epoch = playing_engine(&mut pa);
@@ -7341,7 +7341,7 @@ mod load_in_flight_tests {
     #[test]
     fn nothing_reaches_the_seam_while_load_is_still_in_flight() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7349,7 +7349,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         pa.install(engine_loading(epoch));
@@ -7455,7 +7455,7 @@ mod load_in_flight_tests {
     #[test]
     fn losing_the_active_phase_while_still_deferred_fires_the_budget_instead_of_hanging() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7463,7 +7463,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         pa.install(engine_loading(epoch));
@@ -7528,7 +7528,7 @@ mod load_in_flight_tests {
     #[test]
     fn native_load_budget_expiry_fires_load_failed() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7536,7 +7536,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         pa.install(engine_loading(epoch));
@@ -7596,7 +7596,7 @@ mod load_in_flight_tests {
     #[test]
     fn native_load_returned_loadcompleted_never_arrives_fires_load_failed() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7605,7 +7605,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         pa.install(engine_loading(epoch));
@@ -7675,7 +7675,7 @@ mod load_in_flight_tests {
     #[test]
     fn the_gate_is_epoch_scoped() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7683,7 +7683,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         pa.install(engine_loading(epoch));
@@ -7740,13 +7740,13 @@ mod load_in_flight_tests {
 
     #[test]
     fn native_source_correction_ctor_wait_has_an_issued_budget() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&crate::route::PlaybackSession::IDLE);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         let _cleanup = Cleanup;
-        let mut pa = super::super::adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
+        let mut pa = super::super::adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
         let mut ps = crate::route::PlaybackSession::IDLE;
         let epoch = SHARED.begin_native_session().unwrap();
         pa.install(engine_loading(epoch));
@@ -7759,12 +7759,12 @@ mod load_in_flight_tests {
     }
     #[test]
     fn native_source_correction_stale_load_refusal_cannot_fail_new_epoch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         let _cleanup = Cleanup;
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         unsafe { crate::player::sink().quarantine(&mt); }
         let old = SHARED.begin_native_session().unwrap();
         assert!(SHARED.retire_native_session(old));
@@ -7778,14 +7778,14 @@ mod load_in_flight_tests {
 
     #[test]
     fn native_ready_demux_failure_keeps_precedence_over_the_load_wait() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&crate::route::PlaybackSession::IDLE);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         crate::player::ffi_host::force_object_ready_for_test(true);
         let _cleanup = Cleanup;
-        let mut pa = super::super::adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
+        let mut pa = super::super::adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
         let mut ps = crate::route::PlaybackSession::IDLE;
         let epoch = SHARED.begin_native_session().unwrap();
         pa.install(engine_loading(epoch));
@@ -7807,7 +7807,7 @@ mod load_in_flight_tests {
     fn teardown_after_a_load_timeout_does_not_block_on_the_hung_load() {
         const WATCHDOG: std::time::Duration = std::time::Duration::from_secs(3);
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7815,7 +7815,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
 
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         let mut eng = engine_loading(epoch);
@@ -7965,7 +7965,7 @@ mod load_in_flight_tests {
     #[test]
     fn exit_after_a_load_timeout_never_quits_the_display_under_a_hung_load() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -7973,7 +7973,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
         let _release = ReleaseLoadOnDrop;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         install_engine_with_timed_out_load(&mut ps, &mut pa);
         stop_bufferfeed(&mut ps, &mut pa);
@@ -7995,7 +7995,7 @@ mod load_in_flight_tests {
     #[test]
     fn a_recovery_reload_refused_for_an_abandoned_load_still_reports_the_timeout() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -8003,7 +8003,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
         let _release = ReleaseLoadOnDrop;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         crate::route::set_url(&mut ps, "http://127.0.0.1:1/hls/start.m3u8");
         install_engine_with_timed_out_load(&mut ps, &mut pa);
@@ -8031,7 +8031,7 @@ mod load_in_flight_tests {
     #[test]
     fn a_fresh_start_refused_for_an_abandoned_load_shows_an_error_with_try_again() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -8039,7 +8039,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
         let _release = ReleaseLoadOnDrop;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         install_engine_with_timed_out_load(&mut ps, &mut pa);
         stop_bufferfeed(&mut ps, &mut pa);
@@ -8091,7 +8091,7 @@ mod load_in_flight_tests {
     #[test]
     fn a_reload_that_starts_after_a_refused_fresh_start_does_not_keep_the_refusals_error() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
@@ -8099,7 +8099,7 @@ mod load_in_flight_tests {
         let _cleanup = Cleanup;
         let _release = ReleaseLoadOnDrop;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         install_engine_with_timed_out_load(&mut ps, &mut pa);
         stop_bufferfeed(&mut ps, &mut pa);
@@ -8210,7 +8210,7 @@ mod pcm_info_tests {
     #[test]
     fn the_sample_rate_is_declared_in_kilohertz() {
         let want = ["8", "12", "16", "22.05", "24", "32", "44.1", "48"];
-        for (hz, khz) in plx_platform::devcaps::PCM_SAMPLE_RATES.into_iter().zip(want) {
+        for (hz, khz) in ott_platform::devcaps::PCM_SAMPLE_RATES.into_iter().zip(want) {
             assert_eq!(pcm_rate_khz(hz), khz);
             let p = with_pcm_info(BASE, "PCM", Some(PcmFormat { sample_rate: hz, bits: 16, channels: 2, source_rate: hz }));
             let v: serde_json::Value = serde_json::from_str(&p).unwrap();
@@ -8243,7 +8243,7 @@ mod pcm_info_tests {
         assert!(off.contains(r#""audio":"DTS""#) && !off.contains("pcmInfo"), "{off}");
 
         crate::route::begin_attempt_for_test(
-            &mut ps, std::sync::Arc::new(plx_platform::devcaps::Caps::assumed().with_app_lossy()),
+            &mut ps, std::sync::Arc::new(ott_platform::devcaps::Caps::assumed().with_app_lossy()),
         );
         let shape = crate::route::stream_pcm(&ps).and_then(Result::ok);
         assert_eq!(shape, Some(crate::route::PcmFormat::STEREO_48K));
@@ -8266,9 +8266,9 @@ mod pcm_info_tests {
     /// (`forced_resolve_refuses_a_surround_dts_track_instead_of_mixing_it_down`).
     #[test]
     fn a_forced_dts_with_no_row_is_declared_as_stereo_48k_pcm() {
-        let caps = std::sync::Arc::new(plx_platform::devcaps::Caps {
-            app_lossy: plx_platform::devcaps::AppLossy::Measured,
-            ..plx_platform::devcaps::Caps::assumed()
+        let caps = std::sync::Arc::new(ott_platform::devcaps::Caps {
+            app_lossy: ott_platform::devcaps::AppLossy::Measured,
+            ..ott_platform::devcaps::Caps::assumed()
         });
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::begin_attempt_for_test(&mut ps, caps);
@@ -8302,7 +8302,7 @@ mod pcm_info_tests {
             assert_eq!(audio_declaration(codec, off.as_ref()).map(|d| d.0).filter(|n| *n == "PCM"), None, "{codec}");
         }
         crate::route::begin_attempt_for_test(
-            &mut ps, std::sync::Arc::new(plx_platform::devcaps::Caps::assumed().with_app_lossy()),
+            &mut ps, std::sync::Arc::new(ott_platform::devcaps::Caps::assumed().with_app_lossy()),
         );
         for codec in ["mp3", "vorbis"] {
             crate::route::set_stream_codecs(&mut ps, "h264", codec);
@@ -8325,7 +8325,7 @@ mod pcm_info_tests {
         crate::route::set_stream_codecs(&mut ps, "h264", "truehd");
         assert_eq!(crate::route::stream_pcm(&ps).and_then(Result::ok), None, "not in force");
         crate::route::begin_attempt_for_test(
-            &mut ps, std::sync::Arc::new(plx_platform::devcaps::Caps::assumed().with_app_lossy()),
+            &mut ps, std::sync::Arc::new(ott_platform::devcaps::Caps::assumed().with_app_lossy()),
         );
         crate::route::set_stream_codecs(&mut ps, "h264", "truehd");
         let shape = crate::route::stream_pcm(&ps).and_then(Result::ok);
@@ -8349,7 +8349,7 @@ mod pcm_info_tests {
     fn an_app_decoded_lossy_track_loads_as_pcm_at_a_speed() {
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::begin_attempt_for_test(
-            &mut ps, std::sync::Arc::new(plx_platform::devcaps::Caps::assumed().with_app_lossy()),
+            &mut ps, std::sync::Arc::new(ott_platform::devcaps::Caps::assumed().with_app_lossy()),
         );
         for codec in ["mp3", "vorbis", "truehd"] {
             crate::route::set_stream_codecs(&mut ps, "h264", codec);
@@ -8391,8 +8391,8 @@ mod pcm_info_tests {
 mod sink_envelope_tests {
     use super::*;
 
-    fn caps(h264: (u32, u32, u32), hevc: (u32, u32, u32)) -> plx_platform::devcaps::Caps {
-        let mut c = plx_platform::devcaps::Caps::assumed();
+    fn caps(h264: (u32, u32, u32), hevc: (u32, u32, u32)) -> ott_platform::devcaps::Caps {
+        let mut c = ott_platform::devcaps::Caps::assumed();
         c.h264_row = h264;
         c.hevc_row = hevc;
         c
@@ -8432,7 +8432,7 @@ mod sink_envelope_tests {
         let contents = &v["args"][0]["option"]["externalStreamingInfo"]["contents"];
         assert_eq!(contents["codec"]["audio"], "OPUS");
         assert_eq!(contents["opusInfo"]["channels"], 6);
-        assert_eq!(contents["opusInfo"]["streamHeader"], plx_base::b64::encode(&opus_head(6).unwrap()));
+        assert_eq!(contents["opusInfo"]["streamHeader"], ott_base::b64::encode(&opus_head(6).unwrap()));
         assert_eq!(with_opus_info(&p, 0), None);
     }
 
@@ -8442,11 +8442,11 @@ mod sink_envelope_tests {
     /// declare, or for a row with no rate, the flat [`SPEED_MAX_FPS`] ceiling stands.
     #[test]
     fn the_speed_offer_stops_at_the_measured_rows_frame_rate() {
-        let row30 = plx_platform::devcaps::Caps {
+        let row30 = ott_platform::devcaps::Caps {
             h264_row: (3840, 2160, 30),
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         };
-        let offered = |fps: f64, video: Option<LoadVideo>, caps: &plx_platform::devcaps::Caps, measured: bool| {
+        let offered = |fps: f64, video: Option<LoadVideo>, caps: &ott_platform::devcaps::Caps, measured: bool| {
             crate::player::speeds_within(fps, speed_fps_ceiling(video, caps, measured))
         };
         assert_eq!(
@@ -8470,15 +8470,15 @@ mod sink_envelope_tests {
             (
                 "a row with no rate",
                 Some(LoadVideo::H264),
-                &plx_platform::devcaps::Caps { h264_row: (3840, 2160, 0), ..plx_platform::devcaps::Caps::assumed() },
+                &ott_platform::devcaps::Caps { h264_row: (3840, 2160, 0), ..ott_platform::devcaps::Caps::assumed() },
                 true,
             ),
         ] {
             assert_eq!(speed_fps_ceiling(video, caps, measured), crate::player::SPEED_MAX_FPS, "{what}");
         }
-        let row120 = plx_platform::devcaps::Caps {
+        let row120 = ott_platform::devcaps::Caps {
             h264_row: (3840, 2160, 120),
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         };
         assert_eq!(
             speed_fps_ceiling(Some(LoadVideo::H264), &row120, true),
@@ -8551,7 +8551,7 @@ mod sink_envelope_tests {
         assert_eq!(sink_envelope(LoadVideo::H265, (0, 0), 0.0, &c, true), ENVELOPE_FHD60);
         // the same rows, not measured: never a clamp
         assert_eq!(sink_envelope(LoadVideo::H265, (3840, 2160), 0.0, &c, false), ENVELOPE_UHD60);
-        assert_eq!(sink_envelope(LoadVideo::H265, (0, 0), 0.0, &plx_platform::devcaps::Caps::assumed(), true), ENVELOPE_UHD60);
+        assert_eq!(sink_envelope(LoadVideo::H265, (0, 0), 0.0, &ott_platform::devcaps::Caps::assumed(), true), ENVELOPE_UHD60);
         // a table stating a lower frame rate clamps it; a higher one never raises it
         let slow = caps((3840, 2160, 30), (3840, 2160, 120));
         assert_eq!(sink_envelope(LoadVideo::H264, (3840, 2160), 0.0, &slow, true).fps, 30);
@@ -8632,9 +8632,9 @@ mod sink_envelope_tests {
             "h264",
             "flac",
             0.0,
-            plx_data::metadata::Dovi::NONE,
+            ott_data::metadata::Dovi::NONE,
             false,
-            plx_platform::devcaps::dv::DvCapability::Supported,
+            ott_platform::devcaps::dv::DvCapability::Supported,
         ));
         crate::route::set_carried_audio_for_test(
             &mut ps,
@@ -8792,21 +8792,21 @@ mod sink_envelope_tests {
 
     #[test]
     fn load_video_refused_only_for_av1_and_vp9_without_their_rows() {
-        let assumed = plx_platform::devcaps::Caps::assumed();
+        let assumed = ott_platform::devcaps::Caps::assumed();
         assert!(load_video_refused(LoadVideo::Av1, &assumed));
         assert!(load_video_refused(LoadVideo::Vp9, &assumed));
         assert!(!load_video_refused(LoadVideo::H264, &assumed));
         assert!(!load_video_refused(LoadVideo::H265, &assumed));
-        let with_row = plx_platform::devcaps::Caps {
+        let with_row = ott_platform::devcaps::Caps {
             av1: true,
             vp9: true,
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         };
         for video in [LoadVideo::H264, LoadVideo::H265, LoadVideo::Av1, LoadVideo::Vp9] {
             assert!(!load_video_refused(video, &with_row), "{video:?}");
         }
         // one row never admits the other codec
-        let av1_only = plx_platform::devcaps::Caps { av1: true, ..plx_platform::devcaps::Caps::assumed() };
+        let av1_only = ott_platform::devcaps::Caps { av1: true, ..ott_platform::devcaps::Caps::assumed() };
         assert!(load_video_refused(LoadVideo::Vp9, &av1_only));
     }
 
@@ -8850,12 +8850,12 @@ mod load_refusal_tests {
     #[test]
     fn an_asynchronous_load_refusal_is_a_verdict_not_a_black_screen() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         let _cleanup = Cleanup;
         let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe {
-            plx_base::task::MainThread::assume()
+            ott_base::task::MainThread::assume()
         });
         let epoch = SHARED.begin_native_session().expect("native session");
         let mut eng = super::prime_livelock_tests::engine_after_reload();
@@ -8966,7 +8966,7 @@ mod late_audio_start_tests {
     }
 
     fn run_ticks(eng: &mut Engine) {
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         for _ in 0..8 {
             feed_both_lanes(&mt, eng, &mut super::super::volume::VolumeState::new());
         }
@@ -8981,7 +8981,7 @@ mod late_audio_start_tests {
 
     #[test]
     fn a_track_whose_audio_starts_late_reaches_the_sink() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         let mut eng = started_with_late_audio(AUDIO_DELAY_NS);
         run_ticks(&mut eng);
@@ -9006,7 +9006,7 @@ mod late_audio_start_tests {
 
     #[test]
     fn audio_far_ahead_that_does_not_open_the_timeline_is_still_dropped_as_stale() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         // The demuxer has not marked these AUs: stale pre-seek audio looks exactly like this.
         let mut eng = started_with_late_audio(i64::MIN);
@@ -9074,7 +9074,7 @@ mod native_seek_tests {
     }
 
     fn tick(eng: &mut Engine) {
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         feed_both_lanes(&mt, eng, &mut super::super::volume::VolumeState::new());
     }
 
@@ -9086,7 +9086,7 @@ mod native_seek_tests {
 
     #[test]
     fn a_webos5_session_seeks_natively_and_never_reloads() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(None);
         let sink_mode = sink().window_mode();
         assert_eq!(sink_mode, crate::player::VP_EXPORTED, "PRECONDITION: the armed host sink is the webOS 5+ one");
@@ -9118,7 +9118,7 @@ mod native_seek_tests {
     /// fresh session, as a webOS 5+ one does (`pump`'s refused-Seek test); a fresh play clears it.
     #[test]
     fn a_refused_seek_on_webos3_keeps_the_playback_on_reload() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let webos3 = || session_seek_mode(inplace_layout_known(3, true), old_abi_seek_tested(3), crate::player::VP_ACB, None);
         crate::player::set_native_seek_refused(true);
         assert_eq!(webos3(), SeekMode::Reload, "the downgrade survives reload_at");
@@ -9143,7 +9143,7 @@ mod native_seek_tests {
 
     #[test]
     fn the_landed_keyframe_is_the_native_seek_and_nothing_flushes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(None);
         crate::player::set_seek_mode(SeekMode::NativeSeek);
         let mut eng = engine_seeking();
@@ -9159,7 +9159,7 @@ mod native_seek_tests {
 
     #[test]
     fn host_exact_seek_uses_display_target_for_prime_but_preserves_reference_keyframe() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(None);
         let _output = crate::player::sim_video::exact_seek_for_test();
         crate::player::set_seek_mode(SeekMode::NativeSeek);
@@ -9186,7 +9186,7 @@ mod native_seek_tests {
 
     #[test]
     fn native_keyframe_fraction_is_preserved_without_exact_host_decoder() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(None);
         crate::player::set_seek_mode(SeekMode::NativeSeek);
         let mut eng = super::prime_livelock_tests::engine_after_reload();
@@ -9203,7 +9203,7 @@ mod native_seek_tests {
 
     #[test]
     fn a_pre_zero_keyframe_seeks_to_zero_not_negative() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(None);
         crate::player::set_seek_mode(SeekMode::NativeSeek);
         let mut eng = super::prime_livelock_tests::engine_after_reload();
@@ -9219,7 +9219,7 @@ mod native_seek_tests {
 
     #[test]
     fn a_refused_seek_reloads_this_one_and_every_later_one() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm(Some(0));
         crate::player::set_seek_mode(SeekMode::NativeSeek);
         let mut eng = engine_seeking();
@@ -9255,7 +9255,7 @@ mod pcm_sink_lead_pure_tests {
 
     #[test]
     fn no_lead_is_the_pipeline_timeline_and_a_lead_is_real_time_after_the_speed_division() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore;
         SHARED.applied_rate_permille.store(crate::player::RATE_NORMAL, Ordering::Relaxed);
         assert_eq!(audio_sink_pts(7_000_000_000, 0), crate::player::to_sink_ns(7_000_000_000));
@@ -9274,7 +9274,7 @@ mod pcm_sink_lead_pure_tests {
 
     #[test]
     fn a_sink_pts_never_goes_below_zero_or_overflows() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore;
         SHARED.applied_rate_permille.store(crate::player::RATE_NORMAL, Ordering::Relaxed);
         assert_eq!(audio_sink_pts(0, 0), 0);
@@ -9585,7 +9585,7 @@ mod pcm_sink_lead_pure_tests {
 #[cfg(all(test, feature = "hostsim"))]
 mod pcm_stack_wiring_tests {
     use super::*;
-    use plx_platform::devcaps::{audio_stack_on_this_thread_for_test, AudioStack};
+    use ott_platform::devcaps::{audio_stack_on_this_thread_for_test, AudioStack};
 
     struct Cleanup;
     impl Drop for Cleanup {
@@ -9605,14 +9605,14 @@ mod pcm_stack_wiring_tests {
     /// start has that long to reach it).
     fn lead_of_a_flac_start_on(stack: AudioStack, unload_ms: u64, linger_ms: u64) -> (bool, i64) {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::route::reset_player_control_for_test(&ps);
         crate::player::ffi_host::reset_native_lifecycle_for_test();
         crate::player::ffi_host::force_clocksink_for_test(true);
         let _cleanup = Cleanup;
         let _stack = audio_stack_on_this_thread_for_test(stack);
-        let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
+        let mut pa = crate::player::adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
         crate::route::set_url(&mut ps, "http://127.0.0.1:1/track.flac");
         crate::route::set_stream_acodec(&mut ps, "flac");
         crate::route::set_carried_audio_for_test(
@@ -9737,7 +9737,7 @@ mod pcm_sink_lead_tests {
     }
 
     fn tick(eng: &mut Engine) {
-        let mt = unsafe { plx_base::task::MainThread::assume() };
+        let mt = unsafe { ott_base::task::MainThread::assume() };
         feed_both_lanes(&mt, eng, &mut super::super::volume::VolumeState::new());
     }
 
@@ -9779,7 +9779,7 @@ mod pcm_sink_lead_tests {
 
     #[test]
     fn a_pcm_load_plays_its_first_audio_a_lead_after_the_picture_on_a_first_load() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         let eng = pcm_first_load(PCM_SINK_LEAD_NS);
         assert_lead(&eng, PCM_SINK_LEAD_NS, "first Load");
@@ -9787,7 +9787,7 @@ mod pcm_sink_lead_tests {
 
     #[test]
     fn a_pcm_load_keeps_the_lead_after_a_reload_rebase() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         let mut eng = engine_at(T_NS, PCM_SINK_LEAD_NS);
         eng.rebase_pending = true;
@@ -9798,7 +9798,7 @@ mod pcm_sink_lead_tests {
 
     #[test]
     fn a_pcm_load_keeps_the_lead_after_an_in_place_segment_seek() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         crate::player::set_seek_mode(SeekMode::Segment);
         let mut eng = engine_at(T_NS, PCM_SINK_LEAD_NS);
@@ -9813,7 +9813,7 @@ mod pcm_sink_lead_tests {
 
     #[test]
     fn a_compressed_load_gets_no_lead_anywhere() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         assert_lead(&pcm_first_load(0), 0, "first Load");
         ffi_host::reset_seek_probe_for_test(None);
@@ -9838,7 +9838,7 @@ mod pcm_sink_lead_tests {
     /// would jump the audio timeline inside one Load.
     #[test]
     fn audio_waits_for_the_output_lead_then_takes_exactly_that() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("native session");
@@ -9860,7 +9860,7 @@ mod pcm_sink_lead_tests {
 
     #[test]
     fn the_load_thread_publishes_the_lead_it_resolved_with_the_loads_return() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         SHARED.reset_session();
         ffi_host::reset_native_lifecycle_for_test();
@@ -9888,7 +9888,7 @@ mod pcm_sink_lead_tests {
     /// top of it is still the output's, not scaled.
     #[test]
     fn the_lead_is_not_scaled_at_a_speed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = arm();
         SHARED.applied_rate_permille.store(1500, Ordering::Relaxed);
         let mut eng = engine_at(T_NS, PCM_SINK_LEAD_NS);
@@ -9916,27 +9916,27 @@ mod temporary_track_restart_tests {
         fn drop(&mut self) {
             crate::route::reset_player_control_for_test(&crate::route::PlaybackSession::IDLE);
             crate::player::reset_audio_track();
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     #[test]
     fn the_next_reload_retires_a_failed_temporary_attempt_before_reserving_its_start() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset;
         let mut ps = crate::route::PlaybackSession::IDLE;
-        let mut item = plx_data::metadata::PlayingItem::with_subs(Vec::new());
-        item.sid = plx_plex::plex::register_for_test("direct-retry-engine", "127.0.0.1", 1, "test-token", "test-client");
+        let mut item = ott_data::metadata::PlayingItem::with_subs(Vec::new());
+        item.sid = ott_plex::plex::register_for_test("direct-retry-engine", "127.0.0.1", 1, "test-token", "test-client");
         item.rk = "bound-leaf".into(); item.part_id = 77;
         item.audio = vec![
-            plx_data::metadata::Stream { id: 202, index: 2, codec: "aac".into(), channels: 2, sampling_rate: 48000, ..Default::default() },
-            plx_data::metadata::Stream { id: 201, index: 1, codec: "aac".into(), channels: 2, sampling_rate: 48000, ..Default::default() },
+            ott_data::metadata::Stream { id: 202, index: 2, codec: "aac".into(), channels: 2, sampling_rate: 48000, ..Default::default() },
+            ott_data::metadata::Stream { id: 201, index: 1, codec: "aac".into(), channels: 2, sampling_rate: 48000, ..Default::default() },
         ];
         crate::route::install_plex_track_fixture_for_test(&mut ps, item.sid, &item.rk, 77, crate::route::CarriedAudio::from_stream(&item.audio[1], 0));
-        assert!(crate::route::qualify_plex_direct_retry_fixture_for_test(&mut ps, plx_plex::plex::client_for(item.sid).unwrap()));
+        assert!(crate::route::qualify_plex_direct_retry_fixture_for_test(&mut ps, ott_plex::plex::client_for(item.sid).unwrap()));
         crate::route::reset_player_control_for_test(&ps);
         let choice = crate::route::PlexTracks::capture(&ps, &item).unwrap().rows()[0].choice.clone().unwrap();
-        let deadline = plx_base::task::time::Deadline::after(&plx_base::task::OffFrame::for_test(), std::time::Duration::from_secs(60));
-        let _request = crate::route::apply_plex_track_request(&mut ps, &choice, deadline, &unsafe { plx_base::task::MainThread::assume() }).unwrap().unwrap();
+        let deadline = ott_base::task::time::Deadline::after(&ott_base::task::OffFrame::for_test(), std::time::Duration::from_secs(60));
+        let _request = crate::route::apply_plex_track_request(&mut ps, &choice, deadline, &unsafe { ott_base::task::MainThread::assume() }).unwrap().unwrap();
         let action = crate::route::claim_route_action().unwrap();
         assert!(crate::route::finish_route_action(&mut ps, &action, crate::route::RouteApplyResult::Prepared));
         assert!(crate::route::abort_route_start(crate::route::begin_route_start().unwrap(), crate::route::RouteStartResult::StartFailed));

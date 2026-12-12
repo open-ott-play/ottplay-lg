@@ -71,7 +71,7 @@ impl ShortBody {
                         let _ = h.write_all(REST);
                     }
                 }
-                let mut s = match plx_base::testnet::accept(&srv) {
+                let mut s = match ott_base::testnet::accept(&srv) {
                     Ok((s, _)) => s,
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                         std::thread::sleep(std::time::Duration::from_millis(2));
@@ -153,7 +153,7 @@ fn with_source<R>(port: u16, f: impl FnOnce(*mut c_void) -> R) -> R {
 
 /// [`with_source`] for a body of `size` bytes (-1: no length, as a transcode).
 fn with_sized_source<R>(port: u16, size: i64, f: impl FnOnce(*mut c_void) -> R) -> R {
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut aq = crate::aq::aq_new(1 << 20);
     let mut state = AvioState {
         hls_ts: None,
@@ -182,7 +182,7 @@ fn with_sized_source<R>(port: u16, size: i64, f: impl FnOnce(*mut c_void) -> R) 
     let op = &mut state as *mut AvioState as *mut c_void;
     assert_eq!(seek_cb(op, 0, SEEK_SET), 0, "the first open");
     let out = f(op);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
     out
 }
@@ -202,7 +202,7 @@ fn read_to_end(op: *mut c_void) -> (Vec<u8>, c_int) {
 
 #[test]
 fn a_body_closed_before_its_length_is_reopened_at_the_byte_reached() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, false, false);
     let got = with_source(srv.port, |op| read_to_end(op).0);
     assert_eq!(got, BODY, "the rest of the body must come from a ranged reopen");
@@ -212,7 +212,7 @@ fn a_body_closed_before_its_length_is_reopened_at_the_byte_reached() {
 
 #[test]
 fn a_body_that_goes_silent_is_reopened_at_the_byte_reached() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, true, false);
     let got = with_source(srv.port, |op| read_to_end(op).0);
     assert_eq!(got, BODY, "a silent connection must give way to a ranged reopen");
@@ -222,7 +222,7 @@ fn a_body_that_goes_silent_is_reopened_at_the_byte_reached() {
 
 #[test]
 fn a_cut_no_reopen_crosses_is_a_transport_failure_not_the_end_of_the_file() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, false, true);
     with_source(srv.port, |op| {
         let (got, end) = read_to_end(op);
@@ -244,7 +244,7 @@ fn a_cut_no_reopen_crosses_is_a_transport_failure_not_the_end_of_the_file() {
 /// not healed: it ends the way it did before bodies were healed at all, for the player to answer.
 #[test]
 fn an_unsized_body_that_is_cut_is_not_reopened() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(UNSIZED_HEAD, false, false);
     let (got, end) = with_sized_source(srv.port, -1, read_to_end);
     assert_eq!(got, b"ABCD");
@@ -254,7 +254,7 @@ fn an_unsized_body_that_is_cut_is_not_reopened() {
 
 #[test]
 fn an_unsized_body_is_not_given_the_silence_deadline() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(UNSIZED_HEAD, true, false);
     let release = srv.release.clone();
     // Well past the silence a sized body would be reopened after.
@@ -287,13 +287,13 @@ fn assert_reopen_refused(reopen: Reopen) {
 
 #[test]
 fn a_reopen_answered_with_the_whole_body_is_refused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert_reopen_refused(Reopen::Full200);
 }
 
 #[test]
 fn a_reopen_answered_from_the_wrong_byte_is_refused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert_reopen_refused(Reopen::WrongStart);
 }
 
@@ -301,7 +301,7 @@ fn a_reopen_answered_from_the_wrong_byte_is_refused() {
 /// rather than ends: no reopen, whatever the transport reports.
 #[test]
 fn an_unsized_body_that_dies_is_not_reopened() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, false, false);
     let (got, end) = with_sized_source(srv.port, -1, read_to_end);
     assert_eq!(got, b"ABCD");
@@ -327,7 +327,7 @@ fn drain_until_failed(op: *mut c_void) {
 /// before any reopen was considered, and the session ended.
 #[test]
 fn a_cut_seen_by_the_drain_is_reopened_at_the_byte_reached() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, false, false);
     let got = with_source(srv.port, |op| {
         drain_until_failed(op);
@@ -342,7 +342,7 @@ fn a_cut_seen_by_the_drain_is_reopened_at_the_byte_reached() {
 /// answers it with the whole body ends the read, once, with nothing from the wrong offset.
 #[test]
 fn a_cut_seen_by_the_drain_whose_reopen_is_refused_fails_without_looping() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start_with(SHORT_HEAD, false, Reopen::Full200);
     with_source(srv.port, |op| {
         drain_until_failed(op);
@@ -362,7 +362,7 @@ fn a_cut_seen_by_the_drain_whose_reopen_is_refused_fails_without_looping() {
 /// An unsized body is not reopened by a drained cut either.
 #[test]
 fn an_unsized_body_whose_cut_the_drain_saw_is_not_reopened() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let srv = ShortBody::start(SHORT_HEAD, false, false);
     with_sized_source(srv.port, -1, |op| {
         drain_until_failed(op);

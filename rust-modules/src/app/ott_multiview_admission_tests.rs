@@ -3,8 +3,8 @@
 //! no FOSS router, TLS, media decoding, socket, firmware or physical-TV claim.
 use super::multiview_service as service;
 use super::*;
-use plx_base::task::{self, time::Deadline, OffFrame};
-use plx_media::{
+use ott_base::task::{self, time::Deadline, OffFrame};
+use ott_media::{
     ff::{inspect::MediaInfo, ExternalSource},
     player, route,
 };
@@ -235,7 +235,7 @@ fn media() -> MediaInfo {
         audio_channels: 2,
         audio_sample_rate: 48_000,
         audio_bit_depth: 16,
-        dovi: plx_data::metadata::Dovi::NONE,
+        dovi: ott_data::metadata::Dovi::NONE,
     }
 }
 struct Rig {
@@ -403,7 +403,7 @@ fn admit_rig(mut rig: Rig) -> Rig {
 }
 #[test]
 fn actual_composite_adapter_mints_native_identity_and_passes_deferred_final_gate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     assert!(foreign_native_start_allowed(&mut rig.app));
     crate::app::run::publish_playback_frame(&mut rig.app, false);
@@ -425,7 +425,7 @@ fn actual_composite_adapter_mints_native_identity_and_passes_deferred_final_gate
 }
 #[test]
 fn actual_deferred_composite_gate_revokes_expired_lease_without_loading() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     let runtime = rig.app.ott.as_mut().unwrap();
     runtime.clock_sample = Some(
@@ -441,7 +441,7 @@ fn actual_deferred_composite_gate_revokes_expired_lease_without_loading() {
 }
 #[test]
 fn actual_deferred_composite_gate_revokes_changed_installation_without_loading() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     let runtime = rig.app.ott.as_mut().unwrap();
     runtime.multiview_connection.tick(
@@ -458,7 +458,7 @@ fn actual_deferred_composite_gate_revokes_changed_installation_without_loading()
 }
 #[test]
 fn actual_deferred_composite_gate_rejects_newer_route_identity_without_loading() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     let old = route::playback_identity(&rig.app.player.session).unwrap();
     // Ordinary replacement retires the old queued Load and native route through
@@ -485,7 +485,7 @@ fn actual_deferred_composite_gate_rejects_newer_route_identity_without_loading()
     let accepted_source = route::external_source(&rig.app.player.session).unwrap();
     assert_eq!(
         accepted_source,
-        ExternalSource::Hls(plx_data::ott::http_url("https://other.invalid/new.m3u8").unwrap())
+        ExternalSource::Hls(ott_data::ott::http_url("https://other.invalid/new.m3u8").unwrap())
     );
     assert_ne!(newer, old);
     let mut runtime = rig.app.ott.take().unwrap();
@@ -536,22 +536,22 @@ fn assert_composite_metadata(app: &App) {
 
 #[test]
 fn actual_composite_admission_retires_previous_plex_metadata_and_fences_late_detail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = setup();
-    let sid = plx_plex::plex::ServerId::UNSET;
-    let mut leaf = plx_data::metadata::PlayingItem::with_subs(vec![]);
+    let sid = ott_plex::plex::ServerId::UNSET;
+    let mut leaf = ott_data::metadata::PlayingItem::with_subs(vec![]);
     leaf.sid = sid;
     leaf.rk = "previous_episode".into();
     leaf.kind = "episode".into();
     rig.app
         .bridge
-        .metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+        .metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
             Some(leaf),
         ));
     rig.app
         .bridge
-        .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
-            Some(plx_data::metadata::NowPlaying {
+        .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
+            Some(ott_data::metadata::NowPlaying {
                 ott: None,
                 is_episode: true,
                 is_real_episode: true,
@@ -572,20 +572,20 @@ fn actual_composite_admission_retires_previous_plex_metadata_and_fences_late_det
         "Previous Plex show"
     );
     let adapter = rig.app.bridge.metadata_mut().adapter_for_test();
-    let generation = plx_data::metadata::begin_detail_for_test(&adapter, sid, "previous_episode");
+    let generation = ott_data::metadata::begin_detail_for_test(&adapter, sid, "previous_episode");
     let mut rig = admit_rig(rig);
     assert_composite_metadata(&rig.app);
     assert!(foreign_native_start_allowed(&mut rig.app));
     {
         let (state, owning_adapter) = rig.app.bridge.metadata_mut().split_for_test();
         assert!(Arc::ptr_eq(owning_adapter, &adapter));
-        assert!(plx_data::metadata::land_detail_for_test(
+        assert!(ott_data::metadata::land_detail_for_test(
             state,
             owning_adapter,
             sid,
             "previous_episode",
             generation,
-            Some(plx_data::metadata::Detail {
+            Some(ott_data::metadata::Detail {
                 sid,
                 rk: "previous_episode".into(),
                 kind: "movie".into(),
@@ -612,7 +612,7 @@ fn actual_composite_admission_retires_previous_plex_metadata_and_fences_late_det
 
 #[test]
 fn actual_output_shutdown_cancels_inspection_and_waits_for_owned_task_retirement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = setup();
     queue_layout(&mut rig);
     assert_eq!(rig.inspected.load(Ordering::Acquire), 0);
@@ -648,7 +648,7 @@ fn tick_real_driver_and_output(rig: &mut Rig) {
 }
 #[test]
 fn admitted_picture_foreign_successor_retires_original_service_without_reoffering() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     playback::replace_player_in_place(
         &mut rig.app.player,
@@ -706,7 +706,7 @@ fn admitted_picture_foreign_successor_retires_original_service_without_reofferin
 }
 #[test]
 fn owned_output_replacement_keeps_picture_until_inspected_successor_is_admitted() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     let old = route::playback_identity(&rig.app.player.session).unwrap();
     rig.server
@@ -782,7 +782,7 @@ fn owned_output_replacement_keeps_picture_until_inspected_successor_is_admitted(
 
 #[test]
 fn replacement_inspection_cannot_retain_picture_after_playback_policy_revocation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut rig = admitted();
     rig.server
         .lock()
@@ -914,11 +914,11 @@ fn assert_stopped_logical_target_retires_composite_service(exit: bool) {
 }
 #[test]
 fn real_route_stop_retires_service_despite_retained_logical_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert_stopped_logical_target_retires_composite_service(false);
 }
 #[test]
 fn real_player_exit_retires_service_despite_retained_logical_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     assert_stopped_logical_target_retires_composite_service(true);
 }

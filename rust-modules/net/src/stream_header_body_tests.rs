@@ -378,7 +378,7 @@ fn short_body_diagnostics_do_not_expose_private_provider_paths() {
 fn non_success_status_diagnostics_omit_private_paths_and_queries() {
     let (port, server) = one_shot_server(
         b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".to_vec());
-    let logged = plx_base::eventlog::with_private_log(|| {
+    let logged = ott_base::eventlog::with_private_log(|| {
         let host = std::ffi::CString::new("127.0.0.1").unwrap();
         let path = std::ffi::CString::new("/private-path-token/video?token=private-query").unwrap();
         let mut hs = http_stream_boxed();
@@ -386,7 +386,7 @@ fn non_success_status_diagnostics_omit_private_paths_and_queries() {
         assert_eq!(result, -1);
         assert_eq!(hs.status, 403);
         http_close(&mut *hs);
-        std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap()
+        std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap()
     });
     server.join().unwrap();
     assert!(logged.contains("status=403"));

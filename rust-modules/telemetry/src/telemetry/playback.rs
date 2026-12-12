@@ -254,7 +254,7 @@ pub fn report_error(kind: FailureClass, context: PlaybackErrorContext, trace: &[
         return;
     }
     let Some(event_id) = crate::diag::random_hex_id() else {
-        plx_base::eventlog::log("telemetry: no /dev/urandom — handled playback error was not queued");
+        ott_base::eventlog::log("telemetry: no /dev/urandom — handled playback error was not queued");
         return;
     };
     let body = event_body(
@@ -367,7 +367,7 @@ pub fn report_refusal_recovered(context: RefusalRecoveredContext) {
         return;
     }
     let Some(event_id) = crate::diag::random_hex_id() else {
-        plx_base::eventlog::log("telemetry: no /dev/urandom — recovered refusal was not queued");
+        ott_base::eventlog::log("telemetry: no /dev/urandom — recovered refusal was not queued");
         return;
     };
     let body = refusal_recovered_body(
@@ -392,7 +392,7 @@ fn queue_handled(event_id: String, body: Vec<u8>, what: &str) {
         // `Some(false)` is a failed write, not a size verdict: no spool path is writable (the app
         // directory is read-only on that install), or the write itself failed. An oversized
         // record logs its own cap line, so this wording must not claim "did not fit".
-        Some(false) => plx_base::eventlog::log(&format!(
+        Some(false) => ott_base::eventlog::log(&format!(
             "telemetry: handled {what} was not written to the durable spool \
              (no writable spool path, or the write failed)"
         )),
@@ -530,7 +530,7 @@ pub fn preview_recovered_domains() -> String {
     use crate::telemetry::classes::{
         AudioCodecClass as A, ChannelBucket as C, RecoveryRung as R, VideoCodecClass as V,
     };
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let domains: [(&str, String); 5] = [
         (msg::core_preview_domain_recovered_rung(), codes(&R::ALL, R::code)),
         (msg::core_preview_domain_recovered_stream(), "none / video / audio".to_owned()),
@@ -578,7 +578,7 @@ pub fn preview_domains() -> String {
     use crate::telemetry::classes::{AudioCodecClass as Z, DecisionCodeClass as N, VideoCodecClass as V};
     use crate::telemetry::classes::{AttemptOrdinal, AttemptOrigin};
     use FailureClass as F;
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     // The labels are the reader's words; the codes after them are the wire values themselves.
     let domains: [(&str, String); 25] = [
         (msg::core_preview_domain_failure_kind(), codes(
@@ -1549,7 +1549,7 @@ mod tests {
     /// legend names each field with its domain, and PRIVACY.md describes them.
     #[test]
     fn the_consent_sample_legend_and_privacy_list_every_attempt_field() {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         let v: Value = serde_json::from_slice(&preview_event()).expect("preview JSON");
         for key in [
             "attempted_delivery",
@@ -1787,7 +1787,7 @@ mod tests {
     #[test]
     fn refusal_recovered_is_sent_only_under_the_error_report_consent() {
         use crate::telemetry::consent::{self, Consent};
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let previous = consent::current();
         let _ = take_recovered_for_test();
 

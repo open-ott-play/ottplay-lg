@@ -4,7 +4,7 @@
 //!
 //! This file DECLARES the row: which names, which controls, which element each focusable item is.
 //! The row is built here, once per sync, as a ui [`HeaderRow`]; its layout, paint, motion and focus
-//! group are the ui's (`plx_ui::page_header`), the same ones the Collections, Recommended and
+//! group are the ui's (`ott_ui::page_header`), the same ones the Collections, Recommended and
 //! Watchlist pages wear. The names are packed against the room the right cluster leaves
 //! (`PageHeader::layout`'s `left_budget`, sized from the cluster's widest case), so the names never
 //! shift when a value changes, the Collections answer (unknown, none, a count of up to three digits)
@@ -12,8 +12,8 @@
 //! controls inside the cluster stand by what they draw, one gap apart. The row's MOTION (`header_capsules`, `header_pop`) lives on the screen, not in the
 //! row: a library switch replaces the whole row, and the pill must travel across it.
 use super::*;
-use plx_ui::hstack::{self, Align, HStack};
-use plx_ui::page_header::{self, HeaderFocus, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
+use ott_ui::hstack::{self, Align, HStack};
+use ott_ui::page_header::{self, HeaderFocus, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, Slot};
 
 /// The width the names `picks` (then, with `more_w`, the "+N" after them) stand in, one
 /// [`page_header::GAP`] apart: the ui's own [`HStack::width`]. `PageHeader::layout` places the names
@@ -67,7 +67,7 @@ impl LibraryScreen {
             Some(GridAction::Sort { key, .. }) => listing.sorts().iter().find(|sort| &sort.key == key),
             _ => listing.sorts().get(listing.sort_index()),
         };
-        sort.map_or(plx_platform::i18n::msg::browse_library_title(), |sort| sort.label()).to_owned()
+        sort.map_or(ott_platform::i18n::msg::browse_library_title(), |sort| sort.label()).to_owned()
     }
 
     /// Is a genre or Unwatched filter in force (a queued edit included)? Only then does the row
@@ -109,17 +109,17 @@ impl LibraryScreen {
         let listing = H::listing(cx);
         let (_, total) = self.unfiltered.as_ref()?;
         if listing.total() < 0 || listing.fetch() != SecFetch::Ready { return None; }
-        let locale = plx_platform::i18n::current();
+        let locale = ott_platform::i18n::current();
         let of_total = listing.library_type().count_label(self.kind, *total);
-        Some(plx_platform::i18n::msg::library_header_filtered_of(&locale.number(listing.total()), &of_total))
+        Some(ott_platform::i18n::msg::library_header_filtered_of(&locale.number(listing.total()), &of_total))
     }
 
     /// The right cluster as it is now, and in its widest case (every value at its longest), which
     /// fixes the cluster's BUDGET so the room the library names may use does not change when a
     /// value does.
     pub(super) fn header_right<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> (Vec<HeaderItem>, Vec<HeaderItem>) {
-        use plx_platform::i18n::msg;
-        let locale = plx_platform::i18n::current();
+        use ott_platform::i18n::msg;
+        let locale = ott_platform::i18n::current();
         let mut right = Vec::new();
         let mut widest = Vec::new();
         if let Some(readout) = self.filtered_readout(cx) {
@@ -169,7 +169,7 @@ impl LibraryScreen {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         let listing = H::listing(cx);
         let directory = H::directory(cx);
-        (std::ptr::from_ref(plx_platform::i18n::current()) as usize).hash(&mut h);
+        (std::ptr::from_ref(ott_platform::i18n::current()) as usize).hash(&mut h);
         self.view_section(cx).hash(&mut h);
         self.collections.hash(&mut h);
         self.listing.hash(&mut h);
@@ -314,7 +314,7 @@ impl LibraryScreen {
         self.libraries.clear();
         // Only the collections' own declared sorts count: until the store has switched the section
         // to the collections listing, `sorts()` is still the films' list.
-        let declared = if self.listed == plx_data::browse::LibraryType::Collections { H::listing(cx).sorts().len() } else { 0 };
+        let declared = if self.listed == ott_data::browse::LibraryType::Collections { H::listing(cx).sorts().len() } else { 0 };
         let library = self.view_section(cx).map(|index| self.library_label(index, cx)).unwrap_or_default();
         let spec = super::collections_page::header_spec(&library, self.kind, declared, &self.sort_value(cx));
         self.collections_sort = super::collections_page::sort_visible(declared);

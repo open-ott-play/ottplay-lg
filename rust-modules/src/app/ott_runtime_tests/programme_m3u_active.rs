@@ -3,7 +3,7 @@ use super::*;
 
 #[test]
 fn classic_active_m3u_edits_with_explicit_load_and_modern_keeps_primary_load() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [0, 1] {
         let mut app = mounted_source(mode, ProviderKind::M3u);
@@ -38,7 +38,7 @@ fn classic_active_m3u_edits_with_explicit_load_and_modern_keeps_primary_load() {
 
 #[test]
 fn classic_active_m3u_ok_opens_save_only_editor_and_cancel_preserves_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted_source(0, ProviderKind::M3u);
     let runtime = app.ott.as_ref().unwrap();

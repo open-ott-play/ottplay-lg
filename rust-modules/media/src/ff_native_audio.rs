@@ -68,7 +68,7 @@ mod tests {
 
     #[test]
     fn what_a_session_feeds_is_remembered_until_the_next_one_starts() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         assert_eq!(fed(), None);
         publish_fed(Kind::Opus, 6);

@@ -2,25 +2,25 @@
 //! application admission, physical remote codes or native decoder continuity.
 use super::*;
 use crate::registry::{AppMsg, MetadataLike, OttPlayerAction as Action, OttPlayerOffer, PageMemory};
-use plx_machine::machine::{Host, InputEvent, InputOwner, Key, MachineId, Source, Tick, UiMode};
-use plx_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{Host, InputEvent, InputOwner, Key, MachineId, Source, Tick, UiMode};
+use ott_ui::fixture::FixtureMeasure;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    session: &'a plx_media::route::PlaybackSession,
-    metadata: plx_data::metadata::MetadataView<'a>,
+    session: &'a ott_media::route::PlaybackSession,
+    metadata: ott_data::metadata::MetadataView<'a>,
     offer: Option<&'a OttPlayerOffer>,
     mode: UiMode,
     prelude: Option<bool>,
 }
 struct RemoteHost;
 impl Host for RemoteHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
     type Views<'a> = Views<'a>;
-    type Init = plx_ui::fixture::FixtureArg;
+    type Init = ott_ui::fixture::FixtureArg;
     type Memory = PageMemory;
     fn ui_mode(views: &Self::Views<'_>) -> UiMode { views.mode }
 }
@@ -28,7 +28,7 @@ impl PlayerLike for RemoteHost {
     fn hud_key_prelude(cx: &Cx<'_, Self>, source: Source) -> Option<bool> {
         if matches!(source, Source::Sdl | Source::RemoteFifo) { cx.views.prelude } else { None }
     }
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.session }
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.session }
     fn ott_player_offer(cx: &Cx<'_, Self>, source: Source) -> Option<OttPlayerOffer> {
         // This fixture represents a native TV host; the application adapter
         // separately proves that physical desktop Sdl events have no offer.
@@ -36,20 +36,20 @@ impl PlayerLike for RemoteHost {
     }
 }
 impl MetadataLike for RemoteHost {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.metadata }
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.metadata }
 }
 const ENTRY: EntryId = EntryId(54);
 const OWNER: InstanceId = InstanceId(17);
 
-fn playback() -> (plx_media::route::PlaybackSession, OttPlayerOffer) {
-    let mut session = plx_media::route::PlaybackSession::default();
-    plx_media::route::reset_player_control_for_test(&session);
-    plx_media::route::install_plex_playback_for_test(&mut session,
-        plx_plex::plex::ServerId::from_raw(0), "remote-fixture");
-    let source = plx_media::route::playback_identity(&session).unwrap();
+fn playback() -> (ott_media::route::PlaybackSession, OttPlayerOffer) {
+    let mut session = ott_media::route::PlaybackSession::default();
+    ott_media::route::reset_player_control_for_test(&session);
+    ott_media::route::install_plex_playback_for_test(&mut session,
+        ott_plex::plex::ServerId::from_raw(0), "remote-fixture");
+    let source = ott_media::route::playback_identity(&session).unwrap();
     (session, OttPlayerOffer { source: source.into(), recovery_only: false, seek_arrows: false, accept: Action::OpenCatalog, guide: true, records: false })
 }
-fn bare(session: &plx_media::route::PlaybackSession) -> PlayerScreen {
+fn bare(session: &ott_media::route::PlaybackSession) -> PlayerScreen {
     let mut page = PlayerScreen::new(ENTRY);
     page.hud.dismissed = true;
     // Same pre-clear capture that note_global_press uses for a bound key.
@@ -59,26 +59,26 @@ fn bare(session: &plx_media::route::PlaybackSession) -> PlayerScreen {
     page
 }
 #[allow(clippy::too_many_arguments)]
-fn send(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
+fn send(page: &mut PlayerScreen, session: &ott_media::route::PlaybackSession,
     offer: Option<&OttPlayerOffer>, mode: UiMode, sym: u32, wcode: u32,
     edge: Edge, at_edge: bool, focused: Option<u32>) -> (Handled, Vec<PlayerReq>)
 {
     send_source(page, session, offer, mode, sym, wcode, edge, at_edge, focused, Source::Sdl)
 }
 #[allow(clippy::too_many_arguments)]
-fn send_source(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
+fn send_source(page: &mut PlayerScreen, session: &ott_media::route::PlaybackSession,
     offer: Option<&OttPlayerOffer>, mode: UiMode, sym: u32, wcode: u32,
     edge: Edge, at_edge: bool, focused: Option<u32>, source: Source) -> (Handled, Vec<PlayerReq>)
 {
     deliver(page, session, offer, mode, sym, wcode, edge, at_edge, focused, source, None)
 }
 #[allow(clippy::too_many_arguments)]
-fn deliver(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
+fn deliver(page: &mut PlayerScreen, session: &ott_media::route::PlaybackSession,
     offer: Option<&OttPlayerOffer>, mode: UiMode, sym: u32, wcode: u32,
     edge: Edge, at_edge: bool, focused: Option<u32>, source: Source,
     prelude: Option<bool>) -> (Handled, Vec<PlayerReq>)
 {
-    let store = plx_data::stores::metadata::MetadataStore::default();
+    let store = ott_data::stores::metadata::MetadataStore::default();
     let mut cx = Cx::<RemoteHost> {
         views: Views { session, metadata: store.view(), offer, mode, prelude },
         tick: Tick { ms: 1_000, dt_us: 0 }, measure: &FixtureMeasure,
@@ -90,7 +90,7 @@ fn deliver(page: &mut PlayerScreen, session: &plx_media::route::PlaybackSession,
         at: cx.tick, source,
     });
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(&event, &cx,
         &mut Effects::new(&mut output, MachineId::Instance(OWNER), &mut present));
     let requests = output.into_iter().filter_map(|item| match item.fx {
@@ -104,7 +104,7 @@ fn ott(requests: &[PlayerReq]) -> Vec<&crate::registry::OttPlayerRequest> {
 
 #[test]
 fn hidden_fullscreen_buttons_emit_one_owned_action_in_both_themes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (sym, raw, expected) in [
@@ -130,17 +130,17 @@ fn hidden_fullscreen_buttons_emit_one_owned_action_in_both_themes() {
 
 #[test]
 fn failed_source_offer_dispatches_channel_steps_and_explicit_catalogue_only() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (_, mut offer) = playback();
     offer.recovery_only = true;
-    let session = plx_media::route::PlaybackSession::default();
-    plx_media::route::reset_player_control_for_test(&session);
-    assert!(!plx_media::route::playback_identity_matches(&session, offer.source.playback().unwrap()));
+    let session = ott_media::route::PlaybackSession::default();
+    ott_media::route::reset_player_control_for_test(&session);
+    assert!(!ott_media::route::playback_identity_matches(&session, offer.source.playback().unwrap()));
     struct Restore(u8);
     impl Drop for Restore {
-        fn drop(&mut self) { plx_media::player::restore_state_for_test(self.0); }
+        fn drop(&mut self) { ott_media::player::restore_state_for_test(self.0); }
     }
-    let _state = Restore(plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Error));
+    let _state = Restore(ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Error));
     assert!(player_hud::transport_hidden(&session));
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (code, action) in [(consts::WCODE_CH_UP_KEY, Action::Next),
@@ -183,13 +183,13 @@ fn failed_source_offer_dispatches_channel_steps_and_explicit_catalogue_only() {
 
 #[test]
 fn channel_numbers_allow_visible_hud_but_numeric_seeks_keep_the_bare_video_gate() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, _) = playback();
     struct Restore(u8);
     impl Drop for Restore {
-        fn drop(&mut self) { plx_media::player::restore_state_for_test(self.0); }
+        fn drop(&mut self) { ott_media::player::restore_state_for_test(self.0); }
     }
-    let _state = Restore(plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing));
+    let _state = Restore(ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing));
     let mut page = PlayerScreen::new(ENTRY);
     page.hud.dismissed = true;
     assert!(page.accepts_channel_number());
@@ -199,7 +199,7 @@ fn channel_numbers_allow_visible_hud_but_numeric_seeks_keep_the_bare_video_gate(
     assert!(page.hud.visible(&session, 1_000, false));
     assert!(page.accepts_channel_number());
     assert!(!page.accepts_numeric_seek(&session, 1_000, false));
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Error);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Error);
     page.hud.dismissed = true;
     assert!(page.accepts_channel_number(), "the runtime must validate retained failed-source authority");
     assert!(!page.accepts_numeric_seek(&session, 1_000, false));
@@ -214,7 +214,7 @@ fn channel_numbers_allow_visible_hud_but_numeric_seeks_keep_the_bare_video_gate(
 
 #[test]
 fn media_arrow_override_and_accept_are_explicit_source_policy() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback();
     for seek in [false, true] {
         offer.seek_arrows = seek;
@@ -237,7 +237,7 @@ fn media_arrow_override_and_accept_are_explicit_source_policy() {
 
 #[test]
 fn all_visible_hud_groups_keep_shared_arrows_and_ok_including_the_scrubber() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for focus in [player_hud::ELEM_SCRUB, player_hud::ELEM_CONTROL_BASE, player_hud::ELEM_TAB_BASE] {
         for sym in [consts::SDLK_UP, consts::SDLK_DOWN, consts::SDLK_LEFT,
@@ -256,7 +256,7 @@ fn all_visible_hud_groups_keep_shared_arrows_and_ok_including_the_scrubber() {
 
 #[test]
 fn absent_or_stale_offer_never_turns_generic_player_input_into_ott_actions() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     let (_, replacement) = playback();
     assert_ne!(offer.source, replacement.source);
@@ -274,7 +274,7 @@ fn absent_or_stale_offer_never_turns_generic_player_input_into_ott_actions() {
 
 #[test]
 fn repeat_uses_existing_edges_and_release_or_redelivery_cannot_duplicate_action() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for (sym, raw) in [(consts::SDLK_UP, 82), (0, 300)] {
         let mut page = bare(&session);
@@ -295,7 +295,7 @@ fn repeat_uses_existing_edges_and_release_or_redelivery_cannot_duplicate_action(
 
 #[test]
 fn covered_player_and_active_seek_preserve_their_existing_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for policy in [HudPolicy::Lifted, HudPolicy::Hidden] {
         let mut page = bare(&session); page.hud_policy = policy;
@@ -312,7 +312,7 @@ fn covered_player_and_active_seek_preserve_their_existing_owner() {
 
 #[test]
 fn finite_guide_gate_and_unproven_buttons_do_not_manufacture_actions() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback(); offer.guide = false;
     for raw in [486, 487, 457, 403, 404, 405, 406, 427, 428, 33, 34] {
         let (_, requests) = send(&mut bare(&session), &session, Some(&offer), UiMode::Classic,
@@ -323,7 +323,7 @@ fn finite_guide_gate_and_unproven_buttons_do_not_manufacture_actions() {
 
 #[test]
 fn relative_media_seek_keeps_the_existing_requested_target_burst() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback(); offer.seek_arrows = true;
     let mut page = bare(&session);
     let second = 1_000_000_000;
@@ -341,7 +341,7 @@ fn relative_media_seek_keeps_the_existing_requested_target_burst() {
 
 #[test]
 fn offer_uses_each_input_provenance_not_the_previous_event() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     let mut page = bare(&session);
     for (source, expected) in [(Source::RemoteFifo, true), (Source::Script, false),
@@ -354,7 +354,7 @@ fn offer_uses_each_input_provenance_not_the_previous_event() {
 
 #[test]
 fn ordered_prelude_samples_each_press_before_it_changes_visibility() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut page = PlayerScreen::new(ENTRY);
@@ -376,7 +376,7 @@ fn ordered_prelude_samples_each_press_before_it_changes_visibility() {
 
 #[test]
 fn ordered_prelude_applies_to_physical_generic_keys_without_an_ott_offer() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, _) = playback();
     let mut page = PlayerScreen::new(ENTRY);
     page.hud.dismissed = true;
@@ -390,7 +390,7 @@ fn ordered_prelude_applies_to_physical_generic_keys_without_an_ott_offer() {
 
 #[test]
 fn releases_repeats_redelivery_and_unbound_colors_do_not_resample() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for (sym, raw, edge, at_edge) in [
         (consts::SDLK_UP, 82, Edge::Repeat, false),
@@ -412,7 +412,7 @@ fn releases_repeats_redelivery_and_unbound_colors_do_not_resample() {
 
 #[test]
 fn script_and_replay_keep_their_existing_ingress_sample() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, _) = playback();
     for source in [Source::Script, Source::Replay] {
         let mut page = PlayerScreen::new(ENTRY);
@@ -427,7 +427,7 @@ fn script_and_replay_keep_their_existing_ingress_sample() {
 
 #[test]
 fn native_blue_opens_categories_over_an_unmoved_reveal() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut page = bare(&session);
@@ -457,7 +457,7 @@ fn native_blue_opens_categories_over_an_unmoved_reveal() {
 
 #[test]
 fn native_blue_preserves_moved_held_and_pointer_scrub_owners() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         // A moved target, an engaged hold, and a pointer drag keep the scrub owner.
@@ -479,15 +479,15 @@ fn native_blue_preserves_moved_held_and_pointer_scrub_owners() {
 
 #[test]
 fn native_blue_does_not_promote_a_transport_tap_seed_to_catalog_navigation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, offer) = playback();
     struct Duration(i64);
     impl Drop for Duration {
         fn drop(&mut self) {
-            plx_media::player::SHARED.duration_ns.store(self.0, std::sync::atomic::Ordering::Relaxed);
+            ott_media::player::SHARED.duration_ns.store(self.0, std::sync::atomic::Ordering::Relaxed);
         }
     }
-    let _duration = Duration(plx_media::player::SHARED.duration_ns.swap(
+    let _duration = Duration(ott_media::player::SHARED.duration_ns.swap(
         100_000_000_000, std::sync::atomic::Ordering::Relaxed));
     for mode in [UiMode::Classic, UiMode::Modern] {
         for key in [consts::Key::Left { alt: true }, consts::Key::Right { alt: true }] {
@@ -495,7 +495,7 @@ fn native_blue_does_not_promote_a_transport_tap_seed_to_catalog_navigation() {
             page.scrub.ns = 30_000_000_000;
             assert!(!page.scrub.reveal);
             let mut output = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             assert!(page.jump_key::<RemoteHost>(&session, key, Edge::Down, 1_000,
                 &mut Effects::new(&mut output, MachineId::Instance(OWNER), &mut present)));
             assert!(output.iter().all(|item| !matches!(&item.fx, Fx::App(AppFx::Player(_)))));
@@ -516,11 +516,11 @@ mod info_cycle;
 
 #[test]
 fn failed_current_source_keeps_catalogue_and_channel_keys_but_never_seeks() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback();
     struct Restore(u8);
-    impl Drop for Restore { fn drop(&mut self) { plx_media::player::restore_state_for_test(self.0); } }
-    let _state = Restore(plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Error));
+    impl Drop for Restore { fn drop(&mut self) { ott_media::player::restore_state_for_test(self.0); } }
+    let _state = Restore(ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Error));
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut page = PlayerScreen::new(ENTRY);
         page.hud.visible_at_press = true;
@@ -542,7 +542,7 @@ fn failed_current_source_keeps_catalogue_and_channel_keys_but_never_seeks() {
 
 #[test]
 fn green_opens_only_an_offered_archive_and_does_not_retarget_replacement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (session, mut offer) = playback();
     for mode in [UiMode::Classic, UiMode::Modern] {
         offer.records = false;

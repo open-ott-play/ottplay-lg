@@ -1,13 +1,13 @@
-//! One result row's cards, for `plx_ui::cards::Shelf`: the row's items read over the page's
+//! One result row's cards, for `ott_ui::cards::Shelf`: the row's items read over the page's
 //! element interning and the roster of sources the results came from.
 use super::*;
 use crate::registry::tile_facts;
-use plx_data::search::scope::ScopeSource;
-use plx_machine::machine::Measure;
-use plx_ui::cards::TileLabel;
-use plx_ui::cards::{CardSource, Tile};
-use plx_ui::widgets::Art;
-use plx_ui::Painter;
+use ott_data::search::scope::ScopeSource;
+use ott_machine::machine::Measure;
+use ott_ui::cards::TileLabel;
+use ott_ui::cards::{CardSource, Tile};
+use ott_ui::widgets::Art;
+use ott_ui::Painter;
 
 /// Row `kind`'s cards. `items[i]` is shown as `elems[i]`; the two are built together by
 /// [`SearchScreen::sync`], and a view that has since moved on shows as fewer cards, never as a
@@ -17,9 +17,9 @@ pub struct RowCards<'a> {
     pub(super) elems: &'a [u32],
     pub(super) items: &'a [Item],
     pub(super) sources: &'a [ScopeSource],
-    /// Where these cards sit in the row's hits ([`plx_data::search::Window`]).
-    pub(super) window: plx_data::search::Window,
-    /// The row's committed slides ([`plx_data::search::Shelf::epoch`]).
+    /// Where these cards sit in the row's hits ([`ott_data::search::Window`]).
+    pub(super) window: ott_data::search::Window,
+    /// The row's committed slides ([`ott_data::search::Shelf::epoch`]).
     pub(super) epoch: u32,
 }
 
@@ -76,7 +76,7 @@ impl<H: SearchLike> CardSource<H> for RowCards<'_> {
     fn more_before(&self) -> bool { self.window.before }
     fn overlay(&self, p: Painter, i: usize, tile: &Tile, measure: &dyn Measure) {
         if let (Kind::Episode, Some(Item::Media(media))) = (self.kind, self.items.get(i)) {
-            plx_ui::widgets::still_overlay(p, &tile_facts::of(media), tile.rect, tile.radius, false, measure);
+            ott_ui::widgets::still_overlay(p, &tile_facts::of(media), tile.rect, tile.radius, false, measure);
         }
     }
 }

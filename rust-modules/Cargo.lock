@@ -877,6 +877,199 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
+name = "ott_appkit"
+version = "0.0.0"
+dependencies = [
+ "ott_appkit",
+ "ott_base",
+ "ott_data",
+ "ott_gfx",
+ "ott_machine",
+ "ott_media",
+ "ott_platform",
+ "ott_plex",
+ "ott_telemetry",
+ "ott_ui",
+]
+
+[[package]]
+name = "ott_base"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "rcgen",
+]
+
+[[package]]
+name = "ott_data"
+version = "0.0.0"
+dependencies = [
+ "ott_base",
+ "ott_data",
+ "ott_machine",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "ott_telemetry",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_gfx"
+version = "0.0.0"
+dependencies = [
+ "image",
+ "libc",
+ "ott_base",
+ "ott_machine",
+]
+
+[[package]]
+name = "ott_machine"
+version = "0.0.0"
+dependencies = [
+ "ott_base",
+]
+
+[[package]]
+name = "ott_media"
+version = "0.0.0"
+dependencies = [
+ "chardetng",
+ "dolby_vision",
+ "encoding_rs",
+ "libc",
+ "ott_base",
+ "ott_data",
+ "ott_gfx",
+ "ott_machine",
+ "ott_media",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "ott_telemetry",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_net"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_base",
+ "rcgen",
+ "rustls",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_platform"
+version = "0.0.0"
+dependencies = [
+ "icu_calendar",
+ "icu_datetime",
+ "icu_decimal",
+ "icu_locale",
+ "icu_plurals",
+ "icu_provider",
+ "libc",
+ "ott_base",
+ "ott_machine",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_plex"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_base",
+ "ott_machine",
+ "ott_net",
+ "ott_platform",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_screens"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_appkit",
+ "ott_base",
+ "ott_data",
+ "ott_gfx",
+ "ott_machine",
+ "ott_media",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "ott_screens",
+ "ott_session",
+ "ott_telemetry",
+ "ott_ui",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_session"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_base",
+ "ott_machine",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "ott_session",
+ "ott_telemetry",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_shared_core"
+version = "0.1.0"
+dependencies = [
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
+name = "ott_telemetry"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_base",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "ott_ui"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "ott_base",
+ "ott_gfx",
+ "ott_machine",
+ "ott_platform",
+ "qrcodegen",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "pem"
 version = "4.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -887,218 +1080,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "plx_appkit"
-version = "0.0.0"
-dependencies = [
- "plx_appkit",
- "plx_base",
- "plx_data",
- "plx_gfx",
- "plx_machine",
- "plx_media",
- "plx_platform",
- "plx_plex",
- "plx_telemetry",
- "plx_ui",
-]
-
-[[package]]
-name = "plx_base"
-version = "0.0.0"
-dependencies = [
- "libc",
- "rcgen",
-]
-
-[[package]]
-name = "plx_data"
-version = "0.0.0"
-dependencies = [
- "plx_base",
- "plx_data",
- "plx_machine",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "plx_telemetry",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_gfx"
-version = "0.0.0"
-dependencies = [
- "image",
- "libc",
- "plx_base",
- "plx_machine",
-]
-
-[[package]]
-name = "plx_machine"
-version = "0.0.0"
-dependencies = [
- "plx_base",
-]
-
-[[package]]
-name = "plx_media"
-version = "0.0.0"
-dependencies = [
- "chardetng",
- "dolby_vision",
- "encoding_rs",
- "libc",
- "plx_base",
- "plx_data",
- "plx_gfx",
- "plx_machine",
- "plx_media",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "plx_telemetry",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_net"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_base",
- "rcgen",
- "rustls",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_platform"
-version = "0.0.0"
-dependencies = [
- "icu_calendar",
- "icu_datetime",
- "icu_decimal",
- "icu_locale",
- "icu_plurals",
- "icu_provider",
- "libc",
- "plx_base",
- "plx_machine",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_plex"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_base",
- "plx_machine",
- "plx_net",
- "plx_platform",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_screens"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_appkit",
- "plx_base",
- "plx_data",
- "plx_gfx",
- "plx_machine",
- "plx_media",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "plx_screens",
- "plx_session",
- "plx_telemetry",
- "plx_ui",
- "serde_json",
-]
-
-[[package]]
-name = "plx_session"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_base",
- "plx_machine",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "plx_session",
- "plx_telemetry",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_shared_core"
-version = "0.1.0"
-dependencies = [
- "rquickjs",
- "serde",
- "serde_json",
- "sha2",
-]
-
-[[package]]
-name = "plx_telemetry"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_base",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "plx_ui"
-version = "0.0.0"
-dependencies = [
- "libc",
- "plx_base",
- "plx_gfx",
- "plx_machine",
- "plx_platform",
- "qrcodegen",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "plxnative-modules"
 version = "0.5.2"
 dependencies = [
  "image",
  "libc",
- "plx_appkit",
- "plx_base",
- "plx_data",
- "plx_gfx",
- "plx_machine",
- "plx_media",
- "plx_net",
- "plx_platform",
- "plx_plex",
- "plx_screens",
- "plx_session",
- "plx_shared_core",
- "plx_telemetry",
- "plx_ui",
+ "ott_appkit",
+ "ott_base",
+ "ott_data",
+ "ott_gfx",
+ "ott_machine",
+ "ott_media",
+ "ott_net",
+ "ott_platform",
+ "ott_plex",
+ "ott_screens",
+ "ott_session",
+ "ott_shared_core",
+ "ott_telemetry",
+ "ott_ui",
  "serde",
  "serde_json",
  "xxhash-rust",

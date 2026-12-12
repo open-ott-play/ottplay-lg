@@ -20,7 +20,7 @@
 //!                                  automatic capture — only the `shot` token fires one)
 //!   PLXNATIVE_SHOT_SETTLE=<ms>     ALSO capture automatically once the screen has been at REST for
 //!                                  <ms>: no motion, no damage, no queued upload, no pending page
-//!                                  capture (`plx_machine::idle`'s own change signal, which ignores the
+//!                                  capture (`ott_machine::idle`'s own change signal, which ignores the
 //!                                  keepalive and the bound video plane). The screenshot pipeline's
 //!                                  trigger: it waits on the app's state, never on a wall clock.
 //!   PLXNATIVE_SHOT_AFTER=<ms>      …and not before <ms> since the first frame (default 0), so a
@@ -77,7 +77,7 @@ fn cfg() -> &'static Cfg {
         // `make sim-run`, rather than only in one that happened to export PLXNATIVE_SHOT.
         path: std::env::var_os("PLXNATIVE_SHOT")
             .map(PathBuf::from)
-            .unwrap_or_else(|| plx_base::paths::in_runtime_dir("shot.png")),
+            .unwrap_or_else(|| ott_base::paths::in_runtime_dir("shot.png")),
         frame: std::env::var("PLXNATIVE_SHOT_FRAME")
             .ok()
             .and_then(|s| s.parse().ok()),
@@ -123,15 +123,15 @@ pub(crate) fn tick(now: u32, busy: bool) {
         return;
     }
     let first = *FIRST_TICK.get_or_init(|| now);
-    let quiet = now.wrapping_sub(plx_machine::idle::last_change_ms());
+    let quiet = now.wrapping_sub(ott_machine::idle::last_change_ms());
     if settled_due(settle, cfg.after, now.wrapping_sub(first), quiet, busy) {
         SETTLE_FIRED.store(true, Ordering::Relaxed);
         SETTLED.store(true, Ordering::Relaxed);
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "shot: settled ({quiet} ms at rest, {} ms after the first frame)",
             now.wrapping_sub(first)
         ));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -143,11 +143,11 @@ pub(crate) fn tick(now: u32, busy: bool) {
 pub(crate) fn request() {
     ON_DEMAND.store(true, Ordering::Relaxed);
     // **Required, not defensive.** The capture happens on the way to a swap, and a settled screen
-    // does not swap: `plx_machine::idle` skips `glViewport`…`SDL_GL_SwapWindow` wholesale once nothing is
+    // does not swap: `ott_machine::idle` skips `glViewport`…`SDL_GL_SwapWindow` wholesale once nothing is
     // moving. So a `shot` token sent to a UI that has come to rest — which is exactly when an
     // agent wants one, after driving and waiting — would set this flag and then wait forever for a
     // frame that never comes. Observed as a token that logged nothing at all.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// `dir/stem-N.ext`, N counting up per on-demand shot within this process.
@@ -178,7 +178,7 @@ pub(crate) fn read_flipped(vx: c_int, vy: c_int, vw: c_int, vh: c_int, ch: usize
     {
         // The readback drains the pipeline: GL work, labelled so for the hang watchdog.
         #[cfg(feature = "threadcheck")]
-        let _readback = plx_base::task::watchdog::readback_scope();
+        let _readback = ott_base::task::watchdog::readback_scope();
         unsafe {
             glReadPixels(
                 vx,
@@ -252,7 +252,7 @@ pub(crate) fn maybe_capture(vx: c_int, vy: c_int, vw: c_int, vh: c_int) -> bool 
     }
     let ends_run = ends_run(cfg.exit, on_demand);
     if vw <= 0 || vh <= 0 {
-        plx_base::eventlog::log("shot: viewport is empty — nothing to capture");
+        ott_base::eventlog::log("shot: viewport is empty — nothing to capture");
         return ends_run;
     }
 
@@ -271,8 +271,8 @@ pub(crate) fn maybe_capture(vx: c_int, vy: c_int, vw: c_int, vh: c_int) -> bool 
         cfg.path.clone()
     };
     match image::save_buffer(&out, &rgb, w as u32, h as u32, color) {
-        Ok(()) => plx_base::eventlog::log(&format!("shot: wrote {}x{} to {}", w, h, out.display())),
-        Err(e) => plx_base::eventlog::log(&format!("shot: could not write {}: {e}", out.display())),
+        Ok(()) => ott_base::eventlog::log(&format!("shot: wrote {}x{} to {}", w, h, out.display())),
+        Err(e) => ott_base::eventlog::log(&format!("shot: could not write {}: {e}", out.display())),
     }
 
     ends_run

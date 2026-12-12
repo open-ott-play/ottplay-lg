@@ -176,7 +176,7 @@ fn early_segment_input_drop_returns_external_context_for_cold_entry_retry() {
     ]);
     let deadline = Instant::now() + Duration::from_secs(3);
     let url = format!("{}/part.ts", server.base);
-    let mut source = crate::curlio::CurlSource::open_hls_private_checked(&url, Some(deadline), &mut plx_base::checkpoint::NoCheckpoint).unwrap();
+    let mut source = crate::curlio::CurlSource::open_hls_private_checked(&url, Some(deadline), &mut ott_base::checkpoint::NoCheckpoint).unwrap();
     drain(&mut source);
     let mut slot = None;
     {
@@ -195,7 +195,7 @@ fn early_segment_input_drop_returns_external_context_for_cold_entry_retry() {
         };
     }
     let mut source = slot.expect("an early exit must return the source-owned HTTP context");
-    source.reopen_until(&format!("{}/next.ts", server.base), Some(deadline), &mut plx_base::checkpoint::NoCheckpoint).unwrap();
+    source.reopen_until(&format!("{}/next.ts", server.base), Some(deadline), &mut ott_base::checkpoint::NoCheckpoint).unwrap();
     assert_eq!(drain(&mut source), b"next-segment");
     assert_eq!(server.heads().len(), 2);
     assert!(server.heads()[1].contains("Cookie: sid=cold-entry-session\r\n"));

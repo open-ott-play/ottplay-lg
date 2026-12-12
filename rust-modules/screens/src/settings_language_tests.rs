@@ -1,11 +1,11 @@
 //! Language selection is install-wide; the App reports durable and live publication separately.
 use super::*;
 use super::test_support::*;
-use plx_platform::i18n::Preference;
-use plx_ui::form::FormId;
+use ott_platform::i18n::Preference;
+use ott_ui::form::FormId;
 use crate::registry::LanguageApplyResult;
-use plx_machine::machine::{Edge, InputEvent, InputKind, Source};
-use plx_machine::present::Present;
+use ott_machine::machine::{Edge, InputEvent, InputKind, Source};
+use ott_machine::present::Present;
 
 fn activate(page: &mut LanguagePage, row: u32) -> Vec<Stamped<InnerHost>> {
     let mut out = Vec::new();
@@ -21,10 +21,10 @@ fn contribute() -> u32 { LangId::Contribute.key().0 }
 
 struct SavedLanguage(Preference);
 impl SavedLanguage {
-    fn new(value: Preference) -> Self { Self(plx_platform::i18n::saved_preference_for_test(value)) }
+    fn new(value: Preference) -> Self { Self(ott_platform::i18n::saved_preference_for_test(value)) }
 }
 impl Drop for SavedLanguage {
-    fn drop(&mut self) { plx_platform::i18n::saved_preference_for_test(self.0); }
+    fn drop(&mut self) { ott_platform::i18n::saved_preference_for_test(self.0); }
 }
 
 fn save_request(effects: Vec<Stamped<InnerHost>>) -> (Preference, std::sync::mpsc::Sender<LanguageApplyResult>) {
@@ -39,9 +39,9 @@ fn save_request(effects: Vec<Stamped<InnerHost>>) -> (Preference, std::sync::mps
 
 #[test]
 fn language_selection_waits_for_live_receipt_and_never_publishes_from_the_screen() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::System);
-    let running = plx_platform::i18n::current().language().tag();
+    let running = ott_platform::i18n::current().language().tag();
     let mut page = LanguagePage::new(EntryId(0));
     let before = page.state.hash();
     let (requested, reply) = save_request(activate(&mut page, lang(Preference::Be)));
@@ -55,13 +55,13 @@ fn language_selection_waits_for_live_receipt_and_never_publishes_from_the_screen
     assert!(page.poll_save());
     assert_eq!(page.state.selected, Preference::Be);
     assert!(!page.state.busy && !page.state.failed);
-    assert_eq!(plx_platform::i18n::current().language().tag(), running);
-    assert_eq!(page.pending(), Preference::Be != plx_platform::i18n::current().preference());
+    assert_eq!(ott_platform::i18n::current().language().tag(), running);
+    assert_eq!(page.pending(), Preference::Be != ott_platform::i18n::current().preference());
 }
 
 #[test]
 fn choosing_system_default_saves_the_preference_instead_of_resolved_language() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::Be);
     let mut page = LanguagePage::new(EntryId(0));
     let (requested, reply) = save_request(activate(&mut page, lang(Preference::System)));
@@ -74,7 +74,7 @@ fn choosing_system_default_saves_the_preference_instead_of_resolved_language() {
 
 #[test]
 fn language_entry_seats_the_engine_on_the_saved_preference() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _session = scratch_session("language-saved-seat");
     for preference in LANGUAGES.iter().copied() {
         let _saved = SavedLanguage::new(preference);
@@ -83,8 +83,8 @@ fn language_entry_seats_the_engine_on_the_saved_preference() {
             entry, InstanceId(0), Family::Settings, SettingsPage::Language
         );
         let effects = step(&mut surface, ScreenEvent::Mount, None);
-        let mut engine = plx_ui::focus::FocusEngine::new();
-        let owner = plx_machine::machine::InputOwner::Entry(entry);
+        let mut engine = ott_ui::focus::FocusEngine::new();
+        let owner = ott_machine::machine::InputOwner::Entry(entry);
         // The modal lifecycle seats its generic group before draining queued mount effects.
         // Merely remembering another row after this does not move the current focus.
         engine.enter(owner, &surface, FocusTarget::ContainerGroup(GroupId(0)), None, &cx(None));
@@ -104,7 +104,7 @@ fn language_entry_seats_the_engine_on_the_saved_preference() {
 
 #[test]
 fn failed_or_disconnected_language_save_keeps_confirmed_selection_and_can_retry() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::En);
     for disconnected in [false, true] {
         let mut page = LanguagePage::new(EntryId(0));
@@ -125,7 +125,7 @@ fn failed_or_disconnected_language_save_keeps_confirmed_selection_and_can_retry(
 
 #[test]
 fn contribution_is_focusable_and_right_opens_the_guide() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _session = scratch_session("language-contribution");
     let mut page = LanguagePage::new(EntryId(0));
     let key = FocusKey { entry: EntryId(0), elem: contribute() };
@@ -139,12 +139,12 @@ fn contribution_is_focusable_and_right_opens_the_guide() {
     page.step(&ScreenEvent::Input(InputEvent { at: Tick::default(), source: Source::Sdl,
         kind: InputKind::Key { key: Key::Right, sym: 0, wcode: 0, edge: Edge::Down, at_edge: true } }), &cx, &mut fx);
     assert!(out.iter().any(|effect| matches!(effect.fx, Fx::Nav(NavOp::Push(SettingsPage::Contribute)))));
-    assert!(plx_ui::qr::QrCode::new(plx_platform::i18n::CONTRIBUTE_URL).is_ok());
+    assert!(ott_ui::qr::QrCode::new(ott_platform::i18n::CONTRIBUTE_URL).is_ok());
 }
 
 #[test]
 fn signed_out_settings_reaches_language_and_back_restores_it_after_contribution() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _session = scratch_session("language-back");
     let mut surface = RouteSurface::new(EntryId(0), InstanceId(0), Family::Settings, SettingsPage::Root);
     step(&mut surface, ScreenEvent::Mount, None);
@@ -182,12 +182,12 @@ fn language_page_row_keys_are_distinct_and_pinned_languages_keep_theirs() {
 #[test]
 fn retired_inner_preference_emits_negative_metadata_without_sending_reply() {
     use super::test_support::{cx, step};
-    use plx_machine::machine::{Effects, Fx, InstanceId, MachineId, NavOp};
-    use plx_machine::present::Present;
+    use ott_machine::machine::{Effects, Fx, InstanceId, MachineId, NavOp};
+    use ott_machine::present::Present;
     use std::sync::mpsc::{channel, TryRecvError};
     use crate::registry::{AppFx, PreferenceCmd};
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = super::test_support::scratch_session("retired-native-preference");
     let mut surface = super::RouteSurface::new(EntryId(9), InstanceId(20),
         super::Family::Settings, super::SettingsPage::Language);
@@ -207,7 +207,7 @@ fn retired_inner_preference_emits_negative_metadata_without_sending_reply() {
     {
         let mut fx = Effects::<super::InnerHost>::new(&mut inner, MachineId::Instance(previous), &mut present);
         fx.push(Fx::App(AppFx::Preferences(PreferenceCmd::Language {
-            language: plx_platform::i18n::Preference::System, reply,
+            language: ott_platform::i18n::Preference::System, reply,
         })));
     }
     let mut forwarded = Vec::new();
@@ -229,7 +229,7 @@ fn retired_inner_preference_emits_negative_metadata_without_sending_reply() {
 
 #[test]
 fn durable_language_without_live_publication_keeps_the_choice_and_requests_restart() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::En);
     let mut page = LanguagePage::new(EntryId(0));
     let (_, reply) = save_request(activate(&mut page, lang(Preference::Es)));
@@ -242,7 +242,7 @@ fn durable_language_without_live_publication_keeps_the_choice_and_requests_resta
 
 #[test]
 fn language_locale_notice_refreshes_rows_without_losing_pending_choice_or_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::En);
     let mut page = LanguagePage::new(EntryId(0));
     let (_, reply) = save_request(activate(&mut page, lang(Preference::Es)));
@@ -260,10 +260,10 @@ fn language_locale_notice_refreshes_rows_without_losing_pending_choice_or_focus(
 
 #[test]
 fn locale_refresh_relabels_language_rows_preserving_the_pending_request_and_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _saved = SavedLanguage::new(Preference::System);
     let mut page = {
-        let _lang = plx_platform::i18n::language_on_this_thread_for_test(Preference::En);
+        let _lang = ott_platform::i18n::language_on_this_thread_for_test(Preference::En);
         LanguagePage::new(EntryId(5))
     };
     let (_, reply) = save_request(activate(&mut page, lang(Preference::De)));
@@ -271,10 +271,10 @@ fn locale_refresh_relabels_language_rows_preserving_the_pending_request_and_sele
     let selection = page.form.selected_key();
     let keys: Vec<_> = (0..page.form.table.n_rows() as usize).map(|i| page.form.key_at(i)).collect();
     let english = page.form.table.sections[0].rows[0].label.clone();
-    let _lang = plx_platform::i18n::language_on_this_thread_for_test(Preference::Es);
+    let _lang = ott_platform::i18n::language_on_this_thread_for_test(Preference::Es);
     page.locale_changed(1);
     assert_ne!(page.form.table.sections[0].rows[0].label, english);
-    assert_eq!(page.form.table.sections[0].rows[0].label, plx_platform::i18n::msg::settings_language_system());
+    assert_eq!(page.form.table.sections[0].rows[0].label, ott_platform::i18n::msg::settings_language_system());
     assert_eq!(page.state.hash(), before);
     assert_eq!(page.form.selected_key(), selection);
     assert_eq!((0..page.form.table.n_rows() as usize).map(|i| page.form.key_at(i)).collect::<Vec<_>>(), keys);
@@ -285,22 +285,22 @@ fn locale_refresh_relabels_language_rows_preserving_the_pending_request_and_sele
 
 #[test]
 fn root_locale_refresh_keeps_accepted_settings_and_child_return_reads_saved_language() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = scratch_session("locale-root-return");
     let _saved = SavedLanguage::new(Preference::System);
     let mut page = {
-        let _lang = plx_platform::i18n::language_on_this_thread_for_test(Preference::En);
+        let _lang = ott_platform::i18n::language_on_this_thread_for_test(Preference::En);
         RootPage::new(EntryId(8), cx(None).views.directory)
     };
     let before = page.state.hash();
     let keys: Vec<_> = (0..page.form.table.n_rows() as usize).map(|i| page.form.key_at(i)).collect();
-    let _lang = plx_platform::i18n::language_on_this_thread_for_test(Preference::Es);
+    let _lang = ott_platform::i18n::language_on_this_thread_for_test(Preference::Es);
     page.locale_changed(1);
     assert_eq!(page.state.hash(), before, "presentation does not rewrite accepted preferences");
     assert_eq!((0..page.form.table.n_rows() as usize).map(|i| page.form.key_at(i)).collect::<Vec<_>>(), keys);
     assert!(page.form.table.sections.iter().flat_map(|s| &s.rows).any(|row|
-        row.label == plx_platform::i18n::msg::settings_language_title()));
-    plx_platform::i18n::saved_preference_for_test(Preference::De);
+        row.label == ott_platform::i18n::msg::settings_language_title()));
+    ott_platform::i18n::saved_preference_for_test(Preference::De);
     let mut out = Vec::new();
     let mut present = Present::new();
     let mut fx = Effects::new(&mut out, MachineId::Instance(InstanceId(8)), &mut present);

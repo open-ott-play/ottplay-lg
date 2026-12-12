@@ -1,9 +1,9 @@
 //! Real OTT card screen through the shared Tier 2 card-conformance driver.
 use super::*;
-use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::screen::By;
+use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::screen::By;
 
 struct TestHost;
 impl Host for TestHost {
@@ -41,9 +41,9 @@ impl Harness {
             focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) }
     }
     fn step(&mut self, ev: ScreenEvent<TestHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = Cx { views: (), tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
                 press: PressRead { scale: self.press, owner: self.focus, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
@@ -81,7 +81,7 @@ impl CardHarness for Harness {
     }
     fn drawn_rect(&self, elem: u32, press: f32) -> Option<Rect> {
         let cx = Cx { press: PressRead { scale: press, owner: self.focus, ..Default::default() }, ..self.cx() };
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         let view = self.screen.grid_view();
         view.stack.view(&view.page).record_stops(&mut frame);
         frame.stops().iter().find(|stop| stop.key.elem == elem).map(|stop| stop.rect)
@@ -90,7 +90,7 @@ impl CardHarness for Harness {
         let view = self.screen.grid_view();
         view.stack.view(&view.page).scale_of(&self.cx(), &elem)
     }
-    fn focus_scale(&self) -> f32 { plx_ui::cards::GRID_STYLE.focus_scale }
+    fn focus_scale(&self) -> f32 { ott_ui::cards::GRID_STYLE.focus_scale }
     fn canon(&self) -> u64 { LogicalState::hash(&self.screen) }
     fn identity(&self, elem: u32) -> String {
         self.screen.media_keys.get(&elem).map(|&i| self.screen.snapshot.rows[i].id.clone()).unwrap_or_default()
@@ -134,7 +134,7 @@ impl CardHarness for Harness {
 #[test]
 fn shared_card_contracts() {
     // run_all owns the serial guard for every mount and case.
-    use plx_ui::cards::conformance::{run_all, Outcome, Mount};
+    use ott_ui::cards::conformance::{run_all, Outcome, Mount};
     for (screen, case, result) in run_all(&[("ott", mount as Mount)]) {
         assert_eq!(result, Outcome::Pass, "{screen}: {case}: {result:?}");
     }

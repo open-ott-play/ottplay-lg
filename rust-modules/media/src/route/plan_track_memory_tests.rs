@@ -6,8 +6,8 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_data::metadata::{PlayingItem, Stream};
-use plx_plex::plex::session::prefs::SubtitleTrackMemo;
+use ott_data::metadata::{PlayingItem, Stream};
+use ott_plex::plex::session::prefs::SubtitleTrackMemo;
 
 /// An embedded text subtitle; `index == id`, so the ordinals read 0, 1, 2 in id order.
 fn text_sub(id: i64, lang: &str, title: &str) -> Stream {
@@ -31,7 +31,7 @@ fn track_memo(lang: &str) -> SubtitleMemo {
     SubtitleMemo::Track(SubtitleTrackMemo { lang: lang.into(), kind: "text".into(), ..Default::default() })
 }
 
-const NO_SHOW_RULES: fn() -> plx_plex::plex::ShowLangPrefs = plx_plex::plex::ShowLangPrefs::default;
+const NO_SHOW_RULES: fn() -> ott_plex::plex::ShowLangPrefs = ott_plex::plex::ShowLangPrefs::default;
 
 /// The ladder with no account rule and no show rule: only memory and PMS's selection speak.
 fn ladder(item: &PlayingItem, audio_lang: &str, memory: Option<&SubtitleMemo>) -> SubDecision {
@@ -287,7 +287,7 @@ fn without_a_record_the_ladder_is_todays() {
     let item = episode(vec![text_sub(1, "eng", ""), server_selected(text_sub(2, "spa", ""))]);
     assert_eq!(ladder(&item, "jpn", None).source, SubPickSource::Server);
     let none_selected = episode(vec![text_sub(1, "eng", "")]);
-    let show = plx_plex::plex::ShowLangPrefs { audio: None, subtitle: Some("eng".into()), subtitle_mode: 2 };
+    let show = ott_plex::plex::ShowLangPrefs { audio: None, subtitle: Some("eng".into()), subtitle_mode: 2 };
     let shown = pick_subtitle(&none_selected, &show, SubtitleLangPrefs::default(), "jpn", None, None);
     assert_eq!((shown.pick, shown.source), (Some((1, 0)), SubPickSource::Show));
     let account = pick_subtitle(&none_selected, &NO_SHOW_RULES(), always_english(), "jpn", None, None);
@@ -332,14 +332,14 @@ fn a_remembered_audio_track_outranks_pms_and_the_language_rules() {
         [AudioIntent::Selection(1), AudioIntent::Selection(2)],
         "the remembered track first, PMS's selected non-default second",
     );
-    assert_eq!(pick_dp_audio_pref(&plx_platform::devcaps::caps(), &tracks, "eac3", prefs), Some((1, "eac3".into(), 2)));
+    assert_eq!(pick_dp_audio_pref(&ott_platform::devcaps::caps(), &tracks, "eac3", prefs), Some((1, "eac3".into(), 2)));
     assert_eq!(
         audio_intents(&tracks, prefs, 3)[0],
         AudioIntent::Selection(2),
         "this playback's own pick is still first",
     );
     let unremembered = AudioLangPrefs::new(Some("fr"), Some("fr"));
-    assert_eq!(pick_dp_audio_pref(&plx_platform::devcaps::caps(), &tracks, "eac3", unremembered), Some((2, "eac3".into(), 3)), "control: PMS's selection plays");
+    assert_eq!(pick_dp_audio_pref(&ott_platform::devcaps::caps(), &tracks, "eac3", unremembered), Some((2, "eac3".into(), 3)), "control: PMS's selection plays");
 }
 
 /// An index that is not in the track list (a stale resolve) is ignored, not trusted.

@@ -33,7 +33,7 @@
 //!   dispatcher does not yet run a phase this early in the frame). `opaque_route` and
 //!   `clear_opaque_region` stopped being no-ops in phase 9 — the rig's hooks are real, but they
 //!   delegate to `app/run.rs::rig_opaque_route`/`rig_clear_opaque_region` rather than naming
-//!   `plx_platform::tv::window::` here, which is what keeps the OS-facing call text in one file (D4;
+//!   `ott_platform::tv::window::` here, which is what keeps the OS-facing call text in one file (D4;
 //!   `ci/check-deps.sh`'s `frame` gate).
 
 use std::ffi::CStr;
@@ -41,24 +41,24 @@ use std::ffi::CStr;
 mod track_feedback;
 pub(crate) use track_feedback::{begin_track_commit, finish_track_commit, track_commit_is_pending, TrackCommitAdmission};
 
-use plx_screens::family::SettingsPage;
-use plx_screens::player::HudPolicy;
-use plx_screens::registry::{AppArg, AppFx, AppMounter, AppMsg, ConsentCmd, ContentArg, ContentReq, HomeCmd, HomeLike, HomeReq, HomeTab, ItemMenuKind, LibraryReq, LoopReq, PageMemory};
-use plx_data::stores::{StoreCmd, StoreId};
-use plx_ui::containers::modal::{HostRender, HostUpdate, Phase, Style};
-use plx_ui::dispatch::{CxParts, Dispatcher, FrameReport, Rig, Split};
+use ott_screens::family::SettingsPage;
+use ott_screens::player::HudPolicy;
+use ott_screens::registry::{AppArg, AppFx, AppMounter, AppMsg, ConsentCmd, ContentArg, ContentReq, HomeCmd, HomeLike, HomeReq, HomeTab, ItemMenuKind, LibraryReq, LoopReq, PageMemory};
+use ott_data::stores::{StoreCmd, StoreId};
+use ott_ui::containers::modal::{HostRender, HostUpdate, Phase, Style};
+use ott_ui::dispatch::{CxParts, Dispatcher, FrameReport, Rig, Split};
 #[cfg(test)]
-use plx_screens::registry::every_surface_arg;
+use ott_screens::registry::every_surface_arg;
 #[cfg(test)]
-use plx_ui::dispatch::NoTap;
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::dispatch::NoTap;
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, Handled, Host,
     InputEvent, InputKind, InputOwner, InstanceId, Key, LogicalState, Machine, MachineId, Measure, NavOp,
     Source, Tick, TimerId,
 };
-use plx_machine::present::Present;
-use plx_ui::screen::{
+use ott_machine::present::Present;
+use ott_ui::screen::{
     At, Enter, FocusSource, FocusTarget, ReturnState, Screen, ScreenEvent,
 };
 
@@ -89,8 +89,8 @@ fn is_first_run_consent(a: &AppArg) -> bool {
 fn refresh_chrome(
     chrome: &mut super::chrome::ChromeSnapshot,
     measure: &dyn Measure,
-    directory: plx_data::stores::browse::DirectoryView<'_>,
-    captured: Option<(&plx_plex::plex::session::CurrentProfile, &plx_plex::plex::session::Session)>,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
+    captured: Option<(&ott_plex::plex::session::CurrentProfile, &ott_plex::plex::session::Session)>,
 ) {
     match captured {
         Some(captured) => chrome.refresh_with_profile(measure, directory, Some(captured)),
@@ -100,57 +100,57 @@ fn refresh_chrome(
 
 #[derive(Clone, Copy)]
 pub(crate) struct AppViews<'a> {
-    pub(crate) ui_mode: plx_machine::machine::UiMode,
-    pub(crate) info_timeout: plx_screens::player::input::InfoTimeout,
-    pub(crate) auth: plx_session::auth::SessionRead<'a>,
-    pub(crate) hubs: plx_data::pms::HubsView<'a>,
-    pub(crate) listing: plx_data::stores::browse::ListingView<'a>,
-    pub(crate) directory: plx_data::stores::browse::DirectoryView<'a>,
-    pub(crate) section_hubs: plx_data::stores::browse::HubsView<'a>,
-    pub(crate) search: plx_data::search::view::SearchView<'a>,
-    pub(crate) person: plx_data::person::PersonView<'a>,
-    pub(crate) collection: plx_data::collection::CollectionView<'a>,
+    pub(crate) ui_mode: ott_machine::machine::UiMode,
+    pub(crate) info_timeout: ott_screens::player::input::InfoTimeout,
+    pub(crate) auth: ott_session::auth::SessionRead<'a>,
+    pub(crate) hubs: ott_data::pms::HubsView<'a>,
+    pub(crate) listing: ott_data::stores::browse::ListingView<'a>,
+    pub(crate) directory: ott_data::stores::browse::DirectoryView<'a>,
+    pub(crate) section_hubs: ott_data::stores::browse::HubsView<'a>,
+    pub(crate) search: ott_data::search::view::SearchView<'a>,
+    pub(crate) person: ott_data::person::PersonView<'a>,
+    pub(crate) collection: ott_data::collection::CollectionView<'a>,
     /// Stage A of the store-ownership migration (`docs/stores-as-machines.md`): the owner's
-    /// borrowed read handle, shaped like [`plx_data::person::PersonView`]. It still reads the
-    /// process-wide `metadata` statics underneath — see `plx_data::metadata::MetadataView`'s doc.
-    pub(crate) metadata: plx_data::metadata::MetadataView<'a>,
-    /// The player's subtitle search (`plx_data::subsearch`).
-    pub(crate) subtitle_search: plx_data::subsearch::SubSearchView<'a>,
+    /// borrowed read handle, shaped like [`ott_data::person::PersonView`]. It still reads the
+    /// process-wide `metadata` statics underneath — see `ott_data::metadata::MetadataView`'s doc.
+    pub(crate) metadata: ott_data::metadata::MetadataView<'a>,
+    /// The player's subtitle search (`ott_data::subsearch`).
+    pub(crate) subtitle_search: ott_data::subsearch::SubSearchView<'a>,
     /// **The playback session, as this frame's publication** (spec §2.3, phase 9). The Player
     /// machine (`App.player`) owns the value; `Split` can only lend what the RIG owns, so the loop
-    /// copies the decisions in once per frame ([`plx_media::route::PlaybackSession::publication`]) and
+    /// copies the decisions in once per frame ([`ott_media::route::PlaybackSession::publication`]) and
     /// a screen reads them here. A screen that wants to CHANGE the playback emits an effect
     /// (`AppFx::Player`, `ContentReq::Play`) — there is no `&mut` on this path by construction.
-    pub(crate) session: &'a plx_media::route::PlaybackSession,
+    pub(crate) session: &'a ott_media::route::PlaybackSession,
     /// The transport clock state sampled with this read-only frame for ordered key handling.
     pub(crate) hud_key_paused: bool,
     /// Read-only, source-bound offer; the runtime revalidates it before navigation.
-    pub(crate) ott_catalog_offer: Option<&'a plx_media::route::PlaybackIdentity>,
-    pub(crate) ott_player_offer: Option<&'a plx_screens::registry::OttPlayerOffer>,
-    pub(crate) multiview_offer: Option<&'a plx_appkit::multiview_chrome::ChromeFrame>,
-    pub(crate) playback_menu_offer: Option<&'a plx_screens::registry::PlayerMenuOffer>,
-    pub(crate) geometry_offer: Option<&'a plx_screens::registry::PlayerGeometryOffer>,
+    pub(crate) ott_catalog_offer: Option<&'a ott_media::route::PlaybackIdentity>,
+    pub(crate) ott_player_offer: Option<&'a ott_screens::registry::OttPlayerOffer>,
+    pub(crate) multiview_offer: Option<&'a ott_appkit::multiview_chrome::ChromeFrame>,
+    pub(crate) playback_menu_offer: Option<&'a ott_screens::registry::PlayerMenuOffer>,
+    pub(crate) geometry_offer: Option<&'a ott_screens::registry::PlayerGeometryOffer>,
     /// **The kind of page beneath the page these views are read for** on the navigation stack,
     /// folded in by the dispatcher per page ([`Host::views_over`]); `None` for a root, and for
     /// every context that is not a page's own. What a page that names where BACK goes reads
     /// ([`super::page_title`]).
-    pub(crate) beneath: Option<plx_machine::machine::ScreenId>,
+    pub(crate) beneath: Option<ott_machine::machine::ScreenId>,
 }
 
 impl Bridge {
-    pub(crate) fn apply_ui_font_scale(&mut self, percent: u16) -> Result<bool, plx_ui::typography::InvalidFontScale> {
-        plx_ui::typography::apply(percent, &mut self.measure)
+    pub(crate) fn apply_ui_font_scale(&mut self, percent: u16) -> Result<bool, ott_ui::typography::InvalidFontScale> {
+        ott_ui::typography::apply(percent, &mut self.measure)
     }
     pub(crate) fn ui_font_scale_percent(&self) -> u16 { self.measure.scale().percent() }
-    pub(crate) fn ui_mode(&self) -> plx_machine::machine::UiMode { self.ui_mode }
-    pub(crate) fn info_timeout(&self) -> plx_screens::player::input::InfoTimeout { self.info_timeout }
-    pub(crate) fn apply_info_timeout(&mut self, timeout: plx_screens::player::input::InfoTimeout) {
+    pub(crate) fn ui_mode(&self) -> ott_machine::machine::UiMode { self.ui_mode }
+    pub(crate) fn info_timeout(&self) -> ott_screens::player::input::InfoTimeout { self.info_timeout }
+    pub(crate) fn apply_info_timeout(&mut self, timeout: ott_screens::player::input::InfoTimeout) {
         self.info_timeout = timeout;
     }
-    pub(crate) fn apply_ui_mode(&mut self, mode: plx_machine::machine::UiMode) {
+    pub(crate) fn apply_ui_mode(&mut self, mode: ott_machine::machine::UiMode) {
         if self.ui_mode != mode {
             self.ui_mode = mode;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
     /// Every store's read handle for one context, taken from this Bridge's frame boundary — the
@@ -161,26 +161,26 @@ impl Bridge {
 
     /// [`Self::views`] reading `session` as the playback publication — what a test rig with no
     /// player of its own passes.
-    pub(crate) fn views_with<'a>(&'a self, session: &'a plx_media::route::PlaybackSession) -> AppViews<'a> {
+    pub(crate) fn views_with<'a>(&'a self, session: &'a ott_media::route::PlaybackSession) -> AppViews<'a> {
         AppViews { auth: self.session.read(), hubs: self.hubs.view(), listing: self.listing.view(),
             directory: self.directory.view(), section_hubs: self.section_hubs.view(),
             search: self.search.view(), metadata: self.stores.metadata_view(),
-            person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: plx_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout }
+            person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: ott_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout }
     }
 }
 
 /// Ordered addressed receipts, drained by the app once per frame like other UI requests.
 pub(crate) enum LoginOriginReply {
     Started {
-        to: plx_session::auth::owner::ReplyTo,
-        origin: plx_session::auth::owner::LoginOrigin,
+        to: ott_session::auth::owner::ReplyTo,
+        origin: ott_session::auth::owner::LoginOrigin,
         accepted: bool,
         returnable: bool,
     },
     Cancelled {
-        to: plx_session::auth::owner::ReplyTo,
-        origin: plx_session::auth::owner::LoginOrigin,
-        disposition: plx_session::auth::owner::LoginCancelDisposition,
+        to: ott_session::auth::owner::ReplyTo,
+        origin: ott_session::auth::owner::LoginOrigin,
+        disposition: ott_session::auth::owner::LoginCancelDisposition,
     },
 }
 
@@ -189,11 +189,11 @@ pub(crate) struct BridgeInit;
 
 /// Retained read inputs captured before construction. This is not a store decision owner.
 struct StorePublications {
-    hubs: plx_data::pms::HubsSnapshot,
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    section_hubs: plx_data::stores::browse::HubsSnapshot,
-    search: plx_data::stores::search::SearchSnapshot,
+    hubs: ott_data::pms::HubsSnapshot,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    section_hubs: ott_data::stores::browse::HubsSnapshot,
+    search: ott_data::stores::search::SearchSnapshot,
 }
 
 impl LogicalState for BridgeInit {
@@ -215,7 +215,7 @@ impl Host for AppHost {
     // screen bundle; current focus and group cursors remain the input engine's state.
     type Memory = PageMemory;
 
-    fn ui_mode(views: &Self::Views<'_>) -> plx_machine::machine::UiMode { views.ui_mode }
+    fn ui_mode(views: &Self::Views<'_>) -> ott_machine::machine::UiMode { views.ui_mode }
 
     fn shed_memory(memory: &mut PageMemory, focus: Option<u32>) {
         memory.shed_to_identity(focus);
@@ -226,17 +226,17 @@ impl Host for AppHost {
             | AppFx::Library(LibraryReq::PublishShelves { .. }))
     }
 
-    fn views_over<'a>(views: Self::Views<'a>, beneath: Option<plx_machine::machine::ScreenId>) -> Self::Views<'a> {
+    fn views_over<'a>(views: Self::Views<'a>, beneath: Option<ott_machine::machine::ScreenId>) -> Self::Views<'a> {
         AppViews { beneath, ..views }
     }
 }
 
 impl HomeLike for AppHost {
-    fn hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::pms::HubsView<'a> { cx.views.hubs }
+    fn hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::pms::HubsView<'a> { cx.views.hubs }
 }
 
-impl plx_screens::registry::CollectionLike for AppHost {
-    fn collection<'a>(cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> {
+impl ott_screens::registry::CollectionLike for AppHost {
+    fn collection<'a>(cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> {
         cx.views.collection
     }
 
@@ -245,90 +245,90 @@ impl plx_screens::registry::CollectionLike for AppHost {
     }
 }
 
-impl plx_screens::registry::AuthLike for AppHost {
-    fn auth<'a>(cx: &Cx<'a, Self>) -> plx_session::auth::SessionRead<'a> { cx.views.auth }
+impl ott_screens::registry::AuthLike for AppHost {
+    fn auth<'a>(cx: &Cx<'a, Self>) -> ott_session::auth::SessionRead<'a> { cx.views.auth }
     fn incident_reporting_available(_cx: &Cx<'_, Self>) -> bool {
-        plx_telemetry::telemetry::sender::has_sentry()
+        ott_telemetry::telemetry::sender::has_sentry()
     }
 }
 
-impl plx_session::auth::owner::SessionHost for AppHost {
-    fn session_effect(effect: plx_session::auth::owner::SessionFx) -> AppFx {
+impl ott_session::auth::owner::SessionHost for AppHost {
+    fn session_effect(effect: ott_session::auth::owner::SessionFx) -> AppFx {
         AppFx::SessionEffect(effect)
     }
 }
 
-impl plx_data::stores::StoreEffectHost for AppHost {
-    fn endpoint_refresh(request: plx_data::stores::EndpointRefresh) -> AppFx {
-        AppFx::Session(plx_session::auth::SessionCmd::RequestEndpoint { sid: request.sid })
+impl ott_data::stores::StoreEffectHost for AppHost {
+    fn endpoint_refresh(request: ott_data::stores::EndpointRefresh) -> AppFx {
+        AppFx::Session(ott_session::auth::SessionCmd::RequestEndpoint { sid: request.sid })
     }
 }
 
 /// Queue an application command on the same drain as screen effects and worker observations.
-pub(crate) fn execute_session_command(d: &mut Dispatcher<AppHost>, command: plx_session::auth::SessionCmd) {
+pub(crate) fn execute_session_command(d: &mut Dispatcher<AppHost>, command: ott_session::auth::SessionCmd) {
     d.emit(MachineId::Nav, Fx::Deliver(MachineId::Session,
-        Delivery::Machine(AppMsg::Session(plx_session::auth::owner::SessionEvent::Command(command)))));
+        Delivery::Machine(AppMsg::Session(ott_session::auth::owner::SessionEvent::Command(command)))));
 }
 
-pub(crate) fn execute_endpoint_outcomes(d: &mut Dispatcher<AppHost>, endpoints: plx_data::stores::EndpointRefreshSet) {
+pub(crate) fn execute_endpoint_outcomes(d: &mut Dispatcher<AppHost>, endpoints: ott_data::stores::EndpointRefreshSet) {
     execute_endpoint_outcomes_with(endpoints, |command| execute_session_command(d, command));
 }
 
 fn execute_endpoint_outcomes_with(
-    endpoints: plx_data::stores::EndpointRefreshSet,
-    mut execute: impl FnMut(plx_session::auth::SessionCmd),
+    endpoints: ott_data::stores::EndpointRefreshSet,
+    mut execute: impl FnMut(ott_session::auth::SessionCmd),
 ) {
     for request in endpoints.iter() {
-        execute(plx_session::auth::SessionCmd::RequestEndpoint { sid: request.sid });
+        execute(ott_session::auth::SessionCmd::RequestEndpoint { sid: request.sid });
     }
 }
 
-impl plx_screens::registry::PlayerLike for AppHost {
-    fn info_timeout(cx: &Cx<'_, Self>) -> plx_screens::player::input::InfoTimeout {
+impl ott_screens::registry::PlayerLike for AppHost {
+    fn info_timeout(cx: &Cx<'_, Self>) -> ott_screens::player::input::InfoTimeout {
         cx.views.info_timeout
     }
-    fn hud_key_prelude(cx: &Cx<'_, Self>, source: plx_machine::machine::Source) -> Option<bool> {
-        matches!(source, plx_machine::machine::Source::Sdl | plx_machine::machine::Source::RemoteFifo)
+    fn hud_key_prelude(cx: &Cx<'_, Self>, source: ott_machine::machine::Source) -> Option<bool> {
+        matches!(source, ott_machine::machine::Source::Sdl | ott_machine::machine::Source::RemoteFifo)
             .then_some(cx.views.hud_key_paused)
     }
-    fn ott_player_offer(cx: &Cx<'_, Self>, source: plx_machine::machine::Source) -> Option<plx_screens::registry::OttPlayerOffer> {
+    fn ott_player_offer(cx: &Cx<'_, Self>, source: ott_machine::machine::Source) -> Option<ott_screens::registry::OttPlayerOffer> {
         super::events::uses_native_remote_source(source).then(|| cx.views.ott_player_offer.cloned()).flatten()
     }
-    fn multiview_offer(cx: &Cx<'_, Self>) -> Option<plx_appkit::multiview_chrome::ChromeFrame> {
+    fn multiview_offer(cx: &Cx<'_, Self>) -> Option<ott_appkit::multiview_chrome::ChromeFrame> {
         cx.views.multiview_offer.cloned()
     }
-    fn ott_catalog_offer(cx: &Cx<'_, Self>) -> Option<plx_media::route::PlaybackIdentity> {
+    fn ott_catalog_offer(cx: &Cx<'_, Self>) -> Option<ott_media::route::PlaybackIdentity> {
         cx.views.ott_catalog_offer.cloned()
     }
-    fn playback_menu_offer(cx: &Cx<'_, Self>) -> Option<plx_screens::registry::PlayerMenuOffer> {
+    fn playback_menu_offer(cx: &Cx<'_, Self>) -> Option<ott_screens::registry::PlayerMenuOffer> {
         cx.views.playback_menu_offer.cloned()
     }
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession { cx.views.session }
-    fn geometry_offer(cx: &Cx<'_, Self>) -> Option<plx_screens::registry::PlayerGeometryOffer> {
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession { cx.views.session }
+    fn geometry_offer(cx: &Cx<'_, Self>) -> Option<ott_screens::registry::PlayerGeometryOffer> {
         cx.views.geometry_offer.cloned()
     }
 }
 
-impl plx_screens::registry::SearchLike for AppHost {
-    fn search<'a>(cx: &Cx<'a, Self>) -> plx_data::search::view::SearchView<'a> { cx.views.search }
+impl ott_screens::registry::SearchLike for AppHost {
+    fn search<'a>(cx: &Cx<'a, Self>) -> ott_data::search::view::SearchView<'a> { cx.views.search }
 }
 
-impl plx_screens::registry::LibraryLike for AppHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.section_hubs }
-    fn collections_count(cx: &Cx<'_, Self>, section: usize) -> Option<Result<u32, plx_screens::registry::Forbidden>> {
+impl ott_screens::registry::LibraryLike for AppHost {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.section_hubs }
+    fn collections_count(cx: &Cx<'_, Self>, section: usize) -> Option<Result<u32, ott_screens::registry::Forbidden>> {
         super::collections_probe::count(cx.views.directory, section, cx.tick.ms)
     }
 }
 
-impl plx_screens::registry::PersonLike for AppHost {
-    fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a> { cx.views.person }
+impl ott_screens::registry::PersonLike for AppHost {
+    fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a> { cx.views.person }
 }
 
-impl plx_screens::registry::MetadataLike for AppHost {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { cx.views.metadata }
-    fn subtitle_search<'a>(cx: &Cx<'a, Self>) -> Option<plx_data::subsearch::SubSearchView<'a>> {
+impl ott_screens::registry::MetadataLike for AppHost {
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { cx.views.metadata }
+    fn subtitle_search<'a>(cx: &Cx<'a, Self>) -> Option<ott_data::subsearch::SubSearchView<'a>> {
         Some(cx.views.subtitle_search)
     }
 }
@@ -340,32 +340,32 @@ impl plx_screens::registry::MetadataLike for AppHost {
 /// The consent MACHINE (§2.2): the physical owner of the two decisions. The adapter persists and
 /// publishes immutable snapshots; it never supplies the previous decision back to this owner.
 pub(crate) struct ConsentMachine {
-    current: plx_telemetry::telemetry::consent::Consent,
+    current: ott_telemetry::telemetry::consent::Consent,
 }
 
 impl ConsentMachine {
     pub(crate) const SHAPE: &'static str =
         "Consent{asked_version:u32,errors:bool,usage:bool,install_id:option<string>,errors_id:option<string>}";
 
-    fn from_initial(current: plx_telemetry::telemetry::consent::Consent) -> Self { Self { current } }
+    fn from_initial(current: ott_telemetry::telemetry::consent::Consent) -> Self { Self { current } }
 
     fn record(&mut self, adapter: &mut super::adapters::consent::ConsentAdapter,
         errors: bool, usage: bool) {
-        let next = plx_telemetry::telemetry::consent::apply(
-            &self.current, errors, usage, plx_telemetry::telemetry::mint_id);
+        let next = ott_telemetry::telemetry::consent::apply(
+            &self.current, errors, usage, ott_telemetry::telemetry::mint_id);
         for (asked, got, channel) in [
             (errors, next.errors, "crash reports"),
             (usage, next.usage, "usage analytics"),
         ] {
             if asked && !got {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "consent: no /dev/urandom — refusing {channel} rather than inventing an identifier"
                 ));
             }
         }
         adapter.commit(&self.current, &next);
         self.current = next;
-        plx_telemetry::telemetry::flush_soon();
+        ott_telemetry::telemetry::flush_soon();
     }
 
     fn forget(&mut self, adapter: &mut super::adapters::consent::ConsentAdapter) {
@@ -386,7 +386,7 @@ impl ConsentMachine {
     }
 
     #[cfg(test)]
-    fn current(&self) -> &plx_telemetry::telemetry::consent::Consent { &self.current }
+    fn current(&self) -> &ott_telemetry::telemetry::consent::Consent { &self.current }
 }
 
 /// **The one trigger of the per-profile player cells**: the seat they were last restored for.
@@ -410,22 +410,22 @@ impl ConsentMachine {
 /// seats, so the audio-enhancement arm run at boot is the only one there and sets the live cell alone
 /// (a dev-token boot remembers no track and has nothing to clear).
 struct SeatWatch {
-    restored: plx_plex::plex::session::Seat,
+    restored: ott_plex::plex::session::Seat,
     arm_pending: bool,
 }
 
 impl SeatWatch {
     fn new() -> Self {
-        Self { restored: plx_plex::plex::session::Seat::Unseated, arm_pending: true }
+        Self { restored: ott_plex::plex::session::Seat::Unseated, arm_pending: true }
     }
 
     /// The process now occupies `seat`. Restore for it if that is a change; say whether it was.
-    fn arrive(&mut self, seat: plx_plex::plex::session::Seat) -> bool {
+    fn arrive(&mut self, seat: ott_plex::plex::session::Seat) -> bool {
         if self.restored == seat {
             return false;
         }
-        plx_media::route::restore_profile_rows(&plx_plex::plex::session::peek(), &seat,
-            plx_media::route::Overrides { quality: crate::dev::playback_quality_override() });
+        ott_media::route::restore_profile_rows(&ott_plex::plex::session::peek(), &seat,
+            ott_media::route::Overrides { quality: crate::dev::playback_quality_override() });
         let seated = seat.user().is_some();
         self.restored = seat;
         if seated && std::mem::take(&mut self.arm_pending) {
@@ -441,7 +441,7 @@ impl SeatWatch {
 /// What the bridge lends the dispatcher, and what it collects for the loop.
 pub(crate) struct Bridge {
     /// Endpoint refreshes a store step had no room to emit (`EndpointRefreshSet::emit`).
-    endpoint_carry: plx_data::stores::EndpointRefreshSet,
+    endpoint_carry: ott_data::stores::EndpointRefreshSet,
     session_cache_generation: u64,
     /// The `req` of the last `SessionFx::RefreshCache` this bridge handed its adapter. The frame
     /// step's reconcile (`land_session_cache`) refuses an in-flight refresh only when it is this
@@ -450,11 +450,11 @@ pub(crate) struct Bridge {
     /// loses its predecessor's job) still reads as a refresh begun and lost.
     cache_refresh_begun: Option<u32>,
     home_io: Option<super::bootstrap::HomeIo>,
-    recorded_clients: std::collections::BTreeMap<u32, &'static plx_plex::plex::Client>,
+    recorded_clients: std::collections::BTreeMap<u32, &'static ott_plex::plex::Client>,
     initial_subhash: u64,
-    session: plx_session::auth::SessionMachine,
+    session: ott_session::auth::SessionMachine,
     session_adapter: super::adapters::session::SessionAdapter,
-    session_ready: Option<(u64, plx_session::auth::owner::ProfileScope, plx_plex::plex::session::ServerRef, String, plx_session::auth::owner::ReadyInstall)>,
+    session_ready: Option<(u64, ott_session::auth::owner::ProfileScope, ott_plex::plex::session::ServerRef, String, ott_session::auth::owner::ReadyInstall)>,
     login_origin_replies: std::collections::VecDeque<LoginOriginReply>,
     /// The seat the per-profile cells (the player settings and trailer autoplay) were last restored for ([`SeatWatch`]).
     seat_watch: SeatWatch,
@@ -469,24 +469,24 @@ pub(crate) struct Bridge {
     /// The registry's answer for every server slot, refilled in place immediately before each step
     /// that decides from it (`adapters::stores::refill_client_keys`), in the same call. ONE value
     /// kept for the life of the Bridge, so a pump that runs every frame allocates nothing for it.
-    client_keys: plx_plex::plex::ClientKeys,
-    stores: plx_data::stores::Stores,
+    client_keys: ott_plex::plex::ClientKeys,
+    stores: ott_data::stores::Stores,
     mounter: AppMounter,
     /// This frame's publication of the playback session — see `AppViews::session`. Refreshed by
     /// [`Bridge::publish_playback`] from the loop, once per iteration.
-    playback: plx_media::route::PlaybackSession,
+    playback: ott_media::route::PlaybackSession,
     /// Was the publication above refreshed on the last frame? The one bit that lets the retirement
     /// of a stale publication be a single assignment rather than a per-frame one.
     playback_live: bool,
     /// Current frame offer only. It owns no catalog or playback resources.
-    ott_catalog_offer: Option<plx_media::route::PlaybackIdentity>,
-    ott_player_offer: Option<plx_screens::registry::OttPlayerOffer>,
-    multiview_offer: Option<plx_appkit::multiview_chrome::ChromeFrame>,
-    playback_menu_offer: Option<plx_screens::registry::PlayerMenuOffer>,
-    geometry_offer: Option<plx_screens::registry::PlayerGeometryOffer>,
+    ott_catalog_offer: Option<ott_media::route::PlaybackIdentity>,
+    ott_player_offer: Option<ott_screens::registry::OttPlayerOffer>,
+    multiview_offer: Option<ott_appkit::multiview_chrome::ChromeFrame>,
+    playback_menu_offer: Option<ott_screens::registry::PlayerMenuOffer>,
+    geometry_offer: Option<ott_screens::registry::PlayerGeometryOffer>,
     /// Last observed native geometry, also while the player page is covered.
     /// This is a publication cache; the playback session owns the values.
-    native_subtitle_preferences: Option<plx_media::route::NativeSubtitlePreferences>,
+    native_subtitle_preferences: Option<ott_media::route::NativeSubtitlePreferences>,
     /// **Is the hardware video plane bound?** `Player::video_plane_bound`, published here by the
     /// loop on its edges — the rig's own copy of the one bit, for the privileged call at draw
     /// entry (`clear_opaque_region`), which the `Rig` trait gives no argument.
@@ -499,49 +499,49 @@ pub(crate) struct Bridge {
     /// real frame through a real screen trips that assertion and dies inside `text.rs` rather than
     /// on its own assertion. `Split::measure` is `&dyn Measure` already, so erasing it here costs
     /// the app nothing and buys [`Bridge::for_test`].
-    measure: plx_ui::typography::TypographyMeasure<plx_ui::rec::Measurements>,
-    ui_mode: plx_machine::machine::UiMode,
-    info_timeout: plx_screens::player::input::InfoTimeout,
-    hubs: plx_data::pms::HubsSnapshot,
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    section_hubs: plx_data::stores::browse::HubsSnapshot,
-    search: plx_data::stores::search::SearchSnapshot,
+    measure: ott_ui::typography::TypographyMeasure<ott_ui::rec::Measurements>,
+    ui_mode: ott_machine::machine::UiMode,
+    info_timeout: ott_screens::player::input::InfoTimeout,
+    hubs: ott_data::pms::HubsSnapshot,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    section_hubs: ott_data::stores::browse::HubsSnapshot,
+    search: ott_data::stores::search::SearchSnapshot,
     chrome: super::chrome::ChromeSnapshot,
     chrome_selection: u32,
     /// The shared top bar's render state — the strip's scroll/capsules/chip unfurl and the tab
     /// track's glass band (restructure phase 12, PX-WIDGETS, review finding 10). `Bridge` is this
     /// bar's one reachable owner: the only `Rig::draw_chrome` implementation, and the only place
     /// `update_home_chrome` is called from.
-    strip: plx_ui::widgets::StripRender,
+    strip: ott_ui::widgets::StripRender,
     home_commands: std::collections::VecDeque<HomeCmd>,
-    library_commands: std::collections::VecDeque<plx_screens::registry::LibraryCmd>,
+    library_commands: std::collections::VecDeque<ott_screens::registry::LibraryCmd>,
     consent: ConsentMachine,
     /// Requests the owned screens made of the loop this frame (§14), drained by [`frame`]'s caller.
     reqs: Vec<LoopReq>,
     content_reqs: Vec<(MachineId, ContentReq, ReturnState<u32, PageMemory>)>,
     home_reqs: Vec<(MachineId, HomeReq, ReturnState<u32, PageMemory>)>,
     library_reqs: Vec<(MachineId, LibraryReq, ReturnState<u32, PageMemory>)>,
-    search_reqs: Vec<(MachineId, plx_screens::registry::SearchReq, ReturnState<u32, PageMemory>)>,
+    search_reqs: Vec<(MachineId, ott_screens::registry::SearchReq, ReturnState<u32, PageMemory>)>,
     /// What the player's overlay surfaces asked of the loop this frame (§14) — drained by
     /// `playback::player_requests`, which holds the `MainThread` token they cannot.
-    player_reqs: Vec<plx_screens::registry::PlayerReq>,
+    player_reqs: Vec<ott_screens::registry::PlayerReq>,
     /// Original native Settings emitters; admitted against current policy at the App drain.
-    preference_reqs: Vec<(MachineId, plx_screens::registry::PreferenceCmd)>,
-    ott_reqs: Vec<plx_screens::ott::OttOut>,
+    preference_reqs: Vec<(MachineId, ott_screens::registry::PreferenceCmd)>,
+    ott_reqs: Vec<ott_screens::ott::OttOut>,
     /// …and what the item context menu asked, drained by `content::content_requests` — which holds
     /// the route, the trail and the playback session's `&mut` that its dispatch needs.
-    item_menu_reqs: Vec<plx_screens::registry::ItemMenuReq>,
+    item_menu_reqs: Vec<ott_screens::registry::ItemMenuReq>,
     /// What the Watchlist page and its Sort & Filter surface asked, drained by
     /// `content::watchlist_requests` (the Search pattern).
-    watchlist_reqs: Vec<(MachineId, plx_screens::watchlist::page::WatchlistOut, ReturnState<u32, PageMemory>)>,
+    watchlist_reqs: Vec<(MachineId, ott_screens::watchlist::page::WatchlistOut, ReturnState<u32, PageMemory>)>,
     /// What the Watchlist page was last handed from the store (`watchlist::Feed`).
     watchlist: watchlist::Feed,
     /// The catalog page instance the store was last opened for (`watchlist::catalog_feed`).
     catalog_seat: Option<InstanceId>,
     /// The scratch session a Watchlist rig seated for the account it scripts ([`Bridge::seat_watchlist_account_for_test`]).
     #[cfg(test)]
-    watchlist_session: Option<plx_plex::plex::session::TempSession>,
+    watchlist_session: Option<ott_plex::plex::session::TempSession>,
     #[cfg(test)]
     keyboard_calls: Vec<bool>,
     #[cfg(test)]
@@ -554,13 +554,13 @@ pub(crate) struct Bridge {
 
 impl Bridge {
     #[cfg(test)]
-    pub(crate) fn measurement_queries(&self)->Vec<plx_ui::rec::MetricKey> { self.measure.queries() }
+    pub(crate) fn measurement_queries(&self)->Vec<ott_ui::rec::MetricKey> { self.measure.queries() }
     #[cfg(test)]
-    pub(crate) fn measurement_query_trace(&self)->Vec<(plx_ui::rec::MetricKey, bool)> { self.measure.query_trace() }
-    pub(crate) fn prepare_measurements(&mut self, replay: Option<&std::collections::HashMap<plx_ui::rec::MetricKey,u32>>) {
+    pub(crate) fn measurement_query_trace(&self)->Vec<(ott_ui::rec::MetricKey, bool)> { self.measure.query_trace() }
+    pub(crate) fn prepare_measurements(&mut self, replay: Option<&std::collections::HashMap<ott_ui::rec::MetricKey,u32>>) {
         self.measure.prepare(replay);
     }
-    pub(crate) fn take_measurements(&self) -> Result<Vec<(plx_ui::rec::MetricKey,u32)>, &'static str> {
+    pub(crate) fn take_measurements(&self) -> Result<Vec<(ott_ui::rec::MetricKey,u32)>, &'static str> {
         self.measure.drain()
     }
     pub(crate) fn is_controlled_replay(&self) -> bool {
@@ -604,42 +604,42 @@ impl Bridge {
     /// test that needs to choose when a fetch settles builds its Bridge with `Held`
     /// (`StoreRunner::held`) instead.
     pub(crate) fn controlled_home(now_us: fn() -> u64, initial: &super::bootstrap::Initial,
-        mt: &plx_base::task::MainThread, replay: bool) -> Self {
-        static TTF: plx_gfx::text::TtfMeasure = plx_gfx::text::TtfMeasure;
+        mt: &ott_base::task::MainThread, replay: bool) -> Self {
+        static TTF: ott_gfx::text::TtfMeasure = ott_gfx::text::TtfMeasure;
         let preferences = initial.session.persisted.clone();
         let (state, adapter) = initial.home.restore(mt).expect("validated Home initial state");
-        let mut stores = plx_data::stores::Stores::default();
-        stores.hubs = plx_data::stores::hubs::HubsStore::from_parts(state, adapter, &stores.view_ledger);
+        let mut stores = ott_data::stores::Stores::default();
+        stores.hubs = ott_data::stores::hubs::HubsStore::from_parts(state, adapter, &stores.view_ledger);
         let hubs = stores.hubs.snapshot();
         // Arms controlled-content recording/replay's admission ledger over detail terminals —
         // exactly the decision the retired crate-global `record::reset(initial.content.is_some())`
         // made at `stores::tape::init` before Stage B moved the Tracker onto this per-owner
-        // adapter (`plx_data::metadata::record::arm`'s own doc has the history). Must run before this
+        // adapter (`ott_data::metadata::record::arm`'s own doc has the history). Must run before this
         // `Bridge` can admit any detail request.
         stores.metadata.arm_detail_tracker(initial.content.is_some());
         let mut bridge = Self::with_publications_and_stores(&TTF, now_us, initial.session.clone(),
             super::adapters::session::SessionAdapter::controlled_home(mt, replay),
             initial.consent.clone(), super::adapters::consent::ConsentAdapter::live(),
             super::adapters::stores::StoreRunner::live(), StorePublications {
-                hubs, listing:plx_data::stores::browse::ListingSnapshot::empty(),
-                directory:Default::default(), section_hubs:plx_data::stores::browse::HubsSnapshot::empty(),
+                hubs, listing:ott_data::stores::browse::ListingSnapshot::empty(),
+                directory:Default::default(), section_hubs:ott_data::stores::browse::HubsSnapshot::empty(),
                 search:Default::default(),
             }, stores);
         bridge.initial_subhash = initial.hash();
-        bridge.measure = plx_ui::typography::TypographyMeasure::new(if replay {
-            plx_ui::rec::Measurements::Pending(Default::default())
-        } else { plx_ui::rec::Measurements::record(&TTF) });
+        bridge.measure = ott_ui::typography::TypographyMeasure::new(if replay {
+            ott_ui::rec::Measurements::Pending(Default::default())
+        } else { ott_ui::rec::Measurements::record(&TTF) });
         bridge.home_io = Some(super::bootstrap::HomeIo { replay, preferences, requests: Vec::new(), admissions: Default::default(),
             failure: None, profile: bridge.session_adapter.profile_resource_view().expect("controlled publisher") });
         bridge
     }
-    pub(crate) fn new(now_us: fn() -> u64, init: plx_session::auth::SessionInit,
-        consent: plx_telemetry::telemetry::consent::Consent, mt: &plx_base::task::MainThread) -> Self {
+    pub(crate) fn new(now_us: fn() -> u64, init: ott_session::auth::SessionInit,
+        consent: ott_telemetry::telemetry::consent::Consent, mt: &ott_base::task::MainThread) -> Self {
         // A `static`, not `&TtfMeasure` inline: a unit-struct literal DOES const-promote to
         // `'static` today, but that is a rule about the expression rather than a promise about
         // this field, and a `static` states the lifetime outright. Same reasoning as the one
         // `screens::settings`'s test module writes out beside its own measure.
-        static TTF: plx_gfx::text::TtfMeasure = plx_gfx::text::TtfMeasure;
+        static TTF: ott_gfx::text::TtfMeasure = ott_gfx::text::TtfMeasure;
         Self::with_measure(&TTF, now_us, init, super::adapters::session::SessionAdapter::live(mt),
             consent, super::adapters::consent::ConsentAdapter::live(),
             super::adapters::stores::StoreRunner::live())
@@ -650,21 +650,21 @@ impl Bridge {
     /// dies inside `text.rs` on a `debug_assert!`, several frames away from anything it asserted.
     #[cfg(test)]
     pub(crate) fn for_test(now_us: fn() -> u64) -> Self {
-        static FIXTURE: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
+        static FIXTURE: ott_ui::fixture::FixtureMeasure = ott_ui::fixture::FixtureMeasure;
         Self::with_measure(&FIXTURE, now_us,
-            plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session::default()),
+            ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session::default()),
             super::adapters::session::SessionAdapter::fixture(), Default::default(),
             super::adapters::consent::ConsentAdapter::fixture(),
             super::adapters::stores::StoreRunner::held())
     }
 
     fn with_measure(measure: &'static dyn Measure, now_us: fn() -> u64,
-        init: plx_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
-        consent: plx_telemetry::telemetry::consent::Consent,
+        init: ott_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
+        consent: ott_telemetry::telemetry::consent::Consent,
         consent_adapter: super::adapters::consent::ConsentAdapter,
         store_runner: super::adapters::stores::StoreRunner) -> Self {
-        let stores = plx_data::stores::Stores::default();
-        let mut directory = plx_data::stores::browse::DirectorySnapshot::default();
+        let stores = ott_data::stores::Stores::default();
+        let mut directory = ott_data::stores::browse::DirectorySnapshot::default();
         let browse = stores.capture_browse(&mut directory);
         let search = stores.search_snapshot(browse.directory.view(), &Self::household_ids());
         Self::with_publications_and_stores(measure, now_us, init, session_adapter, consent,
@@ -677,50 +677,50 @@ impl Bridge {
     }
 
     #[cfg(test)]
-    pub(crate) fn for_session_test(init: plx_session::auth::SessionInit) -> Self {
-        static FIXTURE: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
+    pub(crate) fn for_session_test(init: ott_session::auth::SessionInit) -> Self {
+        static FIXTURE: ott_ui::fixture::FixtureMeasure = ott_ui::fixture::FixtureMeasure;
         let adapter = super::adapters::session::SessionAdapter::fixture_with(init.persisted.clone());
         Self::with_publications(&FIXTURE, || 0, init, adapter, Default::default(),
             super::adapters::consent::ConsentAdapter::fixture(), StorePublications {
-            hubs: plx_data::pms::HubsSnapshot::empty_for_test(),
-            listing: plx_data::stores::browse::ListingSnapshot::empty_for_test(),
-            directory: Default::default(), section_hubs: plx_data::stores::browse::HubsSnapshot::empty_for_test(),
+            hubs: ott_data::pms::HubsSnapshot::empty_for_test(),
+            listing: ott_data::stores::browse::ListingSnapshot::empty_for_test(),
+            directory: Default::default(), section_hubs: ott_data::stores::browse::HubsSnapshot::empty_for_test(),
             search: Default::default(),
         })
     }
 
     #[cfg(test)]
-    fn for_consent_test(consent: plx_telemetry::telemetry::consent::Consent) -> Self {
-        static FIXTURE: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
+    fn for_consent_test(consent: ott_telemetry::telemetry::consent::Consent) -> Self {
+        static FIXTURE: ott_ui::fixture::FixtureMeasure = ott_ui::fixture::FixtureMeasure;
         Self::with_publications(&FIXTURE, || 0,
-            plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session::default()),
+            ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session::default()),
             super::adapters::session::SessionAdapter::fixture(), consent,
             super::adapters::consent::ConsentAdapter::fixture(), StorePublications {
-                hubs: plx_data::pms::HubsSnapshot::empty_for_test(),
-                listing: plx_data::stores::browse::ListingSnapshot::empty(),
-                directory: Default::default(), section_hubs: plx_data::stores::browse::HubsSnapshot::empty(),
+                hubs: ott_data::pms::HubsSnapshot::empty_for_test(),
+                listing: ott_data::stores::browse::ListingSnapshot::empty(),
+                directory: Default::default(), section_hubs: ott_data::stores::browse::HubsSnapshot::empty(),
                 search: Default::default(),
             })
     }
 
     #[cfg(test)]
-    pub(crate) fn for_consent_resource_test(consent: plx_telemetry::telemetry::consent::Consent) -> Self {
-        static FIXTURE: plx_ui::fixture::FixtureMeasure = plx_ui::fixture::FixtureMeasure;
+    pub(crate) fn for_consent_resource_test(consent: ott_telemetry::telemetry::consent::Consent) -> Self {
+        static FIXTURE: ott_ui::fixture::FixtureMeasure = ott_ui::fixture::FixtureMeasure;
         Self::with_publications(&FIXTURE, || 0,
-            plx_session::auth::SessionInit::captured(plx_plex::plex::session::Session::default()),
+            ott_session::auth::SessionInit::captured(ott_plex::plex::session::Session::default()),
             super::adapters::session::SessionAdapter::fixture(), consent,
             super::adapters::consent::ConsentAdapter::live(), StorePublications {
-                hubs: plx_data::pms::HubsSnapshot::empty_for_test(),
-                listing: plx_data::stores::browse::ListingSnapshot::empty(),
-                directory: Default::default(), section_hubs: plx_data::stores::browse::HubsSnapshot::empty(),
+                hubs: ott_data::pms::HubsSnapshot::empty_for_test(),
+                listing: ott_data::stores::browse::ListingSnapshot::empty(),
+                directory: Default::default(), section_hubs: ott_data::stores::browse::HubsSnapshot::empty(),
                 search: Default::default(),
             })
     }
 
     #[cfg(test)]
     fn with_publications(measure: &'static dyn Measure, now_us: fn() -> u64,
-        init: plx_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
-        consent: plx_telemetry::telemetry::consent::Consent,
+        init: ott_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
+        consent: ott_telemetry::telemetry::consent::Consent,
         consent_adapter: super::adapters::consent::ConsentAdapter,
         reads: StorePublications) -> Self {
         Self::with_publications_and_stores(measure, now_us, init, session_adapter, consent,
@@ -728,19 +728,19 @@ impl Bridge {
     }
 
     fn with_publications_and_stores(measure: &'static dyn Measure, now_us: fn() -> u64,
-        init: plx_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
-        consent: plx_telemetry::telemetry::consent::Consent,
+        init: ott_session::auth::SessionInit, session_adapter: super::adapters::session::SessionAdapter,
+        consent: ott_telemetry::telemetry::consent::Consent,
         consent_adapter: super::adapters::consent::ConsentAdapter,
         store_runner: super::adapters::stores::StoreRunner,
-        reads: StorePublications, stores: plx_data::stores::Stores) -> Self {
+        reads: StorePublications, stores: ott_data::stores::Stores) -> Self {
         Self {
-            session_cache_generation: plx_plex::plex::session::visible_generation(),
+            session_cache_generation: ott_plex::plex::session::visible_generation(),
             cache_refresh_begun: None,
             endpoint_carry: Default::default(),
             home_io: None,
             recorded_clients: std::collections::BTreeMap::new(),
             initial_subhash: 0,
-            session: plx_session::auth::SessionMachine::from_init(init),
+            session: ott_session::auth::SessionMachine::from_init(init),
             session_adapter,
             session_ready: None,
             login_origin_replies: Default::default(),
@@ -751,7 +751,7 @@ impl Bridge {
             client_keys: Default::default(),
             stores,
             mounter: AppMounter::default(),
-            playback: plx_media::route::PlaybackSession::IDLE,
+            playback: ott_media::route::PlaybackSession::IDLE,
             playback_live: false,
             ott_catalog_offer: None,
             ott_player_offer: None,
@@ -760,9 +760,9 @@ impl Bridge {
             geometry_offer: None,
             native_subtitle_preferences: None,
             video_plane: false,
-            measure: plx_ui::typography::TypographyMeasure::new(plx_ui::rec::Measurements::Live(measure)),
-            ui_mode: plx_machine::machine::UiMode::Modern,
-            info_timeout: plx_screens::player::input::InfoTimeout::DEFAULT,
+            measure: ott_ui::typography::TypographyMeasure::new(ott_ui::rec::Measurements::Live(measure)),
+            ui_mode: ott_machine::machine::UiMode::Modern,
+            info_timeout: ott_screens::player::input::InfoTimeout::DEFAULT,
             hubs: reads.hubs,
             listing: reads.listing,
             directory: reads.directory,
@@ -770,7 +770,7 @@ impl Bridge {
             search: reads.search,
             chrome: super::chrome::ChromeSnapshot::default(),
             chrome_selection: 0,
-            strip: plx_ui::widgets::StripRender::new(),
+            strip: ott_ui::widgets::StripRender::new(),
             home_commands: std::collections::VecDeque::new(),
             library_commands: std::collections::VecDeque::new(),
             consent: ConsentMachine::from_initial(consent),
@@ -803,10 +803,10 @@ impl Bridge {
     /// `RefreshCache` effect is the only thing that refills it. The owner decides (one in flight,
     /// backoff on the frame tick); this only reports, on frames where a need exists.
     pub(crate) fn land_session_cache(&mut self, d: &mut Dispatcher<AppHost>) {
-        let generation = plx_plex::plex::session::visible_generation();
+        let generation = ott_plex::plex::session::visible_generation();
         if self.session_cache_generation != generation {
             self.session_cache_generation = generation;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         let event = if let Some(req) = self.session.cache_refresh_in_flight() {
             // The owner is waiting on a refresh. If this bridge began it and the adapter holds no
@@ -816,11 +816,11 @@ impl Bridge {
             // budget) is not lost, and its own answer is coming.
             if self.cache_refresh_begun != Some(req)
                 || self.session_adapter.cache_refresh_req() == Some(req) { return; }
-            plx_session::auth::owner::SessionEvent::CacheRefreshed { req,
-                outcome: plx_plex::plex::session::CacheRefreshOutcome::Refused }
+            ott_session::auth::owner::SessionEvent::CacheRefreshed { req,
+                outcome: ott_plex::plex::session::CacheRefreshOutcome::Refused }
         } else {
-            let Some(need) = plx_plex::plex::session::refresh_need() else { return };
-            plx_session::auth::owner::SessionEvent::CacheObserved(need)
+            let Some(need) = ott_plex::plex::session::refresh_need() else { return };
+            ott_session::auth::owner::SessionEvent::CacheObserved(need)
         };
         d.emit(MachineId::Nav, Fx::Deliver(MachineId::Session, Delivery::Machine(AppMsg::Session(event))));
     }
@@ -829,7 +829,7 @@ impl Bridge {
         std::mem::take(&mut self.reqs)
     }
 
-    pub(crate) fn auth_read(&self) -> plx_session::auth::SessionRead<'_> { self.session.read() }
+    pub(crate) fn auth_read(&self) -> ott_session::auth::SessionRead<'_> { self.session.read() }
 
     /// The exact session owner has committed this Ready epoch and scope.
     pub(crate) fn session_ready_current(&self) -> bool {
@@ -844,32 +844,32 @@ impl Bridge {
     pub fn consent_subhash(&self) -> u64 { self.consent.subhash() }
     pub(crate) fn initial_subhash(&self) -> u64 { self.initial_subhash }
     #[cfg(test)]
-    pub(crate) fn profile_resource_view(&self) -> Option<std::sync::Arc<plx_plex::plex::session::CurrentProfile>> {
+    pub(crate) fn profile_resource_view(&self) -> Option<std::sync::Arc<ott_plex::plex::session::CurrentProfile>> {
         self.session_adapter.profile_resource_view()
     }
-    pub(crate) fn snapshot_session_init(&self) -> plx_session::auth::SessionInit { self.session.snapshot_init() }
+    pub(crate) fn snapshot_session_init(&self) -> ott_session::auth::SessionInit { self.session.snapshot_init() }
 
     /// This synchronous observation precedes the app's external grant mutation.
     /// A queued Cancel must not win just because endpoint work is dispatched later.
     pub(crate) fn login_origin_network_changed(&mut self) {
         if self.session.observe_login_origin_boundary(
-            plx_session::auth::owner::LoginOriginBoundary::NetworkChanged) {
-            plx_machine::idle::invalidate();
+            ott_session::auth::owner::LoginOriginBoundary::NetworkChanged) {
+            ott_machine::idle::invalidate();
         }
     }
 
     pub(crate) fn take_login_origin_replies(&mut self) -> std::collections::VecDeque<LoginOriginReply> {
         std::mem::take(&mut self.login_origin_replies)
     }
-    pub(crate) fn login_origin_return_is_current(&self, origin: plx_session::auth::owner::LoginOrigin,
-        epoch: u64, scope: plx_session::auth::owner::ProfileScope) -> bool {
+    pub(crate) fn login_origin_return_is_current(&self, origin: ott_session::auth::owner::LoginOrigin,
+        epoch: u64, scope: ott_session::auth::owner::ProfileScope) -> bool {
         self.session.origin_return_is_current(origin, epoch, scope)
     }
 
-    pub(crate) fn take_session_ready(&mut self) -> Option<plx_session::auth::ReadyCreds> {
+    pub(crate) fn take_session_ready(&mut self) -> Option<ott_session::auth::ReadyCreds> {
         let (epoch, scope, server, token, install) = self.session_ready.take()?;
         if !self.session.ready_is_current(epoch, scope) { return None; }
-        Some(plx_session::auth::ReadyCreds { origin: server.origin(), address: server.address.clone(),
+        Some(ott_session::auth::ReadyCreds { origin: server.origin(), address: server.address.clone(),
             token, install, tier: server.tier, pin: server.resolve_pin() })
     }
 
@@ -885,111 +885,111 @@ impl Bridge {
         std::mem::take(&mut self.library_reqs)
     }
 
-    pub(crate) fn publish_geometry_offer(&mut self, offer: Option<plx_screens::registry::PlayerGeometryOffer>) {
+    pub(crate) fn publish_geometry_offer(&mut self, offer: Option<ott_screens::registry::PlayerGeometryOffer>) {
         if self.geometry_offer != offer {
             self.geometry_offer = offer;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
-    pub(crate) fn geometry_offer(&self) -> Option<&plx_screens::registry::PlayerGeometryOffer> {
+    pub(crate) fn geometry_offer(&self) -> Option<&ott_screens::registry::PlayerGeometryOffer> {
         self.geometry_offer.as_ref()
     }
-    pub(crate) fn publish_playback_menu_offer(&mut self, offer: Option<plx_screens::registry::PlayerMenuOffer>) {
+    pub(crate) fn publish_playback_menu_offer(&mut self, offer: Option<ott_screens::registry::PlayerMenuOffer>) {
         if self.playback_menu_offer != offer {
             self.playback_menu_offer = offer;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
-    pub(crate) fn playback_menu_offer(&self) -> Option<&plx_screens::registry::PlayerMenuOffer> {
+    pub(crate) fn playback_menu_offer(&self) -> Option<&ott_screens::registry::PlayerMenuOffer> {
         self.playback_menu_offer.as_ref()
     }
-    pub(crate) fn publish_multiview_offer(&mut self, offer: Option<plx_appkit::multiview_chrome::ChromeFrame>) {
+    pub(crate) fn publish_multiview_offer(&mut self, offer: Option<ott_appkit::multiview_chrome::ChromeFrame>) {
         if self.multiview_offer != offer {
             self.multiview_offer = offer;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
-    pub(crate) fn multiview_offer(&self) -> Option<&plx_appkit::multiview_chrome::ChromeFrame> {
+    pub(crate) fn multiview_offer(&self) -> Option<&ott_appkit::multiview_chrome::ChromeFrame> {
         self.multiview_offer.as_ref()
     }
-    pub(crate) fn publish_ott_player_offer(&mut self, offer: Option<plx_screens::registry::OttPlayerOffer>) {
+    pub(crate) fn publish_ott_player_offer(&mut self, offer: Option<ott_screens::registry::OttPlayerOffer>) {
         self.ott_player_offer = offer;
     }
-    pub(crate) fn ott_player_offer(&self) -> Option<&plx_screens::registry::OttPlayerOffer> {
+    pub(crate) fn ott_player_offer(&self) -> Option<&ott_screens::registry::OttPlayerOffer> {
         self.ott_player_offer.as_ref()
     }
-    pub(crate) fn publish_ott_catalog_offer(&mut self, offer: Option<plx_media::route::PlaybackIdentity>) {
+    pub(crate) fn publish_ott_catalog_offer(&mut self, offer: Option<ott_media::route::PlaybackIdentity>) {
         if self.ott_catalog_offer != offer {
             self.ott_catalog_offer = offer;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
-    pub(crate) fn ott_catalog_offer(&self) -> Option<&plx_media::route::PlaybackIdentity> {
+    pub(crate) fn ott_catalog_offer(&self) -> Option<&ott_media::route::PlaybackIdentity> {
         self.ott_catalog_offer.as_ref()
     }
 
-    pub(crate) fn take_ott_reqs(&mut self) -> Vec<plx_screens::ott::OttOut> {
+    pub(crate) fn take_ott_reqs(&mut self) -> Vec<ott_screens::ott::OttOut> {
         std::mem::take(&mut self.ott_reqs)
     }
 
-    pub(crate) fn take_preference_reqs(&mut self) -> Vec<(MachineId, plx_screens::registry::PreferenceCmd)> {
+    pub(crate) fn take_preference_reqs(&mut self) -> Vec<(MachineId, ott_screens::registry::PreferenceCmd)> {
         std::mem::take(&mut self.preference_reqs)
     }
 
     /// A HUD step uses the same deferred, source-checked OTT command door as
     /// native remote input. The content runner revalidates the owner and source.
-    pub(crate) fn queue_ott_player_request(&mut self, request: plx_screens::registry::OttPlayerRequest) {
-        self.player_reqs.push(plx_screens::registry::PlayerReq::OttAction(request));
+    pub(crate) fn queue_ott_player_request(&mut self, request: ott_screens::registry::OttPlayerRequest) {
+        self.player_reqs.push(ott_screens::registry::PlayerReq::OttAction(request));
     }
 
-    pub(crate) fn take_player_reqs(&mut self) -> Vec<plx_screens::registry::PlayerReq> {
+    pub(crate) fn take_player_reqs(&mut self) -> Vec<ott_screens::registry::PlayerReq> {
         std::mem::take(&mut self.player_reqs)
     }
 
-    pub(crate) fn take_item_menu_reqs(&mut self) -> Vec<plx_screens::registry::ItemMenuReq> {
+    pub(crate) fn take_item_menu_reqs(&mut self) -> Vec<ott_screens::registry::ItemMenuReq> {
         std::mem::take(&mut self.item_menu_reqs)
     }
 
-    pub(crate) fn take_search_reqs(&mut self) -> Vec<(MachineId, plx_screens::registry::SearchReq, ReturnState<u32, PageMemory>)> {
+    pub(crate) fn take_search_reqs(&mut self) -> Vec<(MachineId, ott_screens::registry::SearchReq, ReturnState<u32, PageMemory>)> {
         std::mem::take(&mut self.search_reqs)
     }
 
     pub(crate) fn search_selection(&self, d: &Dispatcher<AppHost>, entry: EntryId, focus: Option<FocusKey<u32>>)
-        -> Option<(plx_data::search::Item, plx_ui::popover::Opener)> {
+        -> Option<(ott_data::search::Item, ott_ui::popover::Opener)> {
         let e = d.nav.entry(entry).filter(|e| e.arg == AppArg::Search)?;
         let screen = &e.inst.as_ref()?.screen;
         let parts = CxParts { tick: Tick::default(), press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus, ..Default::default() }, owner: InputOwner::Entry(entry) };
+            focus: ott_machine::machine::FocusRead { current: focus, ..Default::default() }, owner: InputOwner::Entry(entry) };
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
         let card = screen.focused_card(&cx, focus, Some(At::Drawn))?;
-        let item = card.item.downcast_ref::<plx_data::search::Item>()?.clone();
-        Some((item, plx_ui::popover::Opener { rect: Some(card.rest_rect?), ..plx_ui::popover::Opener::NONE }))
+        let item = card.item.downcast_ref::<ott_data::search::Item>()?.clone();
+        Some((item, ott_ui::popover::Opener { rect: Some(card.rest_rect?), ..ott_ui::popover::Opener::NONE }))
     }
 
     pub(crate) fn search_tab_available(&self, tab: HomeTab) -> bool {
         match tab {
-            HomeTab::Movies => self.directory.view().preferred(plx_data::browse::SecKind::Movie).is_some(),
-            HomeTab::Shows => self.directory.view().preferred(plx_data::browse::SecKind::Show).is_some(),
+            HomeTab::Movies => self.directory.view().preferred(ott_data::browse::SecKind::Movie).is_some(),
+            HomeTab::Shows => self.directory.view().preferred(ott_data::browse::SecKind::Show).is_some(),
             _ => true,
         }
     }
 
     pub(crate) fn library_selection(&self, d: &Dispatcher<AppHost>, entry: EntryId, focus: Option<FocusKey<u32>>)
-        -> Option<(plx_data::pms::PmsMovie, plx_ui::popover::Opener)> {
+        -> Option<(ott_data::pms::PmsMovie, ott_ui::popover::Opener)> {
         // The grid and the two pages its header pushes (Collections, Recommended) are all the
         // library screen: a card pressed on any of them is read from the same place.
         let e = d.nav.entry(entry).filter(|e| e.arg.is_library_family())?;
         let screen = &e.inst.as_ref()?.screen;
         let parts = CxParts { tick: Tick::default(), press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(entry) };
+            focus: ott_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(entry) };
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
         let card = screen.focused_card(&cx, focus, Some(At::Drawn))?;
-        let item = card.item.downcast_ref::<plx_data::pms::PmsMovie>()?.clone();
-        Some((item, plx_ui::popover::Opener { rect: Some(card.rest_rect?), ..plx_ui::popover::Opener::NONE }))
+        let item = card.item.downcast_ref::<ott_data::pms::PmsMovie>()?.clone();
+        Some((item, ott_ui::popover::Opener { rect: Some(card.rest_rect?), ..ott_ui::popover::Opener::NONE }))
     }
 
-    pub(crate) fn library_command(d: &mut Dispatcher<AppHost>, command: plx_screens::registry::LibraryCmd) {
-        if let plx_screens::registry::LibraryCmd::SwitchStep(_) = command {
+    pub(crate) fn library_command(d: &mut Dispatcher<AppHost>, command: ott_screens::registry::LibraryCmd) {
+        if let ott_screens::registry::LibraryCmd::SwitchStep(_) = command {
             if let Some(InputOwner::Entry(owner)) = d.nav.input_owner() {
                 if let Some(entry) = d.nav.entry(owner).filter(|entry| matches!(entry.arg, AppArg::LibraryMenu(_))) {
                     if let Some(instance) = entry.inst.as_ref().map(|instance| instance.id) {
@@ -1011,7 +1011,7 @@ impl Bridge {
     pub(crate) fn library_grid_position(d: &Dispatcher<AppHost>) -> Option<(usize, usize)> {
         let entry = d.nav.top_page()?;
         let page = entry.inst.as_ref().and_then(|instance| instance.screen.as_any())
-            .and_then(|page| page.downcast_ref::<plx_screens::library::LibraryScreen>())?;
+            .and_then(|page| page.downcast_ref::<ott_screens::library::LibraryScreen>())?;
         page.grid_position(d.input.engine.current(InputOwner::Entry(entry.id)))
     }
 
@@ -1020,15 +1020,15 @@ impl Bridge {
     pub(crate) fn library_grid_extent(d: &Dispatcher<AppHost>) -> Option<(usize, usize)> {
         let entry = d.nav.top_page()?;
         let page = entry.inst.as_ref().and_then(|instance| instance.screen.as_any())
-            .and_then(|page| page.downcast_ref::<plx_screens::library::LibraryScreen>())?;
+            .and_then(|page| page.downcast_ref::<ott_screens::library::LibraryScreen>())?;
         page.grid_extent()
     }
 
     /// What the Library page's committed listing lists (the TYPE menu's value), if it is on top.
-    pub(crate) fn library_listed(d: &Dispatcher<AppHost>) -> Option<plx_data::browse::LibraryType> {
+    pub(crate) fn library_listed(d: &Dispatcher<AppHost>) -> Option<ott_data::browse::LibraryType> {
         let entry = d.nav.top_page()?;
         let page = entry.inst.as_ref().and_then(|instance| instance.screen.as_any())
-            .and_then(|page| page.downcast_ref::<plx_screens::library::LibraryScreen>())?;
+            .and_then(|page| page.downcast_ref::<ott_screens::library::LibraryScreen>())?;
         Some(page.listed())
     }
 
@@ -1036,21 +1036,21 @@ impl Bridge {
     pub(crate) fn library_shelf_position(d: &Dispatcher<AppHost>) -> Option<(usize, usize)> {
         let entry = d.nav.top_page()?;
         let page = entry.inst.as_ref().and_then(|instance| instance.screen.as_any())
-            .and_then(|page| page.downcast_ref::<plx_screens::library::RecommendedScreen>())?;
+            .and_then(|page| page.downcast_ref::<ott_screens::library::RecommendedScreen>())?;
         page.shelf_position(d.input.engine.current(InputOwner::Entry(entry.id)))
     }
 
     pub(crate) fn library_card_focused(d: &Dispatcher<AppHost>) -> bool {
         let Some(entry) = d.nav.top_page() else { return false };
         let Some(page) = entry.inst.as_ref().and_then(|instance| instance.screen.as_any())
-            .and_then(|page| page.downcast_ref::<plx_screens::library::LibraryScreen>()) else { return false };
+            .and_then(|page| page.downcast_ref::<ott_screens::library::LibraryScreen>()) else { return false };
         matches!(page.probe_viewport(d.input.engine.current(InputOwner::Entry(entry.id))).0, "grid" | "shelf")
     }
 
-    pub(crate) fn enter_library(&mut self, kind: plx_data::browse::SecKind) {
+    pub(crate) fn enter_library(&mut self, kind: ott_data::browse::SecKind) {
         self.mounter.library_kind = Some(kind);
         self.library_commands.clear();
-        self.library_commands.push_back(plx_screens::registry::LibraryCmd::Enter(kind));
+        self.library_commands.push_back(ott_screens::registry::LibraryCmd::Enter(kind));
     }
 
     /// **Aim the store at the PRESS, a dip-out ahead of a Library that is not on screen yet.** The
@@ -1063,15 +1063,15 @@ impl Bridge {
     /// already on a library of this kind stays on it (the reader's last pick), as
     /// `LibraryScreen::sync` keeps it. Not for a Library already on top: its `LibraryCmd::Enter` saves the outgoing
     /// section's cursor from the listing it is still showing, before it switches.
-    pub(crate) fn aim_library(&mut self, kind: plx_data::browse::SecKind) {
+    pub(crate) fn aim_library(&mut self, kind: ott_data::browse::SecKind) {
         let target = {
             let directory = self.directory.view();
             let current = directory.current().map(|i| directory.sections()[i].kind);
             directory.kind_address(kind).filter(|_| current != Some(kind))
         };
         if let Some(target) = target {
-            self.browse_run(plx_data::stores::browse::BrowseCmd::Addressed { target,
-                work: plx_data::stores::browse::LibraryWork::Commit { select: true, choice: false, query: None } });
+            self.browse_run(ott_data::stores::browse::BrowseCmd::Addressed { target,
+                work: ott_data::stores::browse::LibraryWork::Commit { select: true, choice: false, query: None } });
         }
     }
 
@@ -1081,31 +1081,31 @@ impl Bridge {
     }
 
     pub(crate) fn home_opener(&self, d: &Dispatcher<AppHost>, entry: EntryId,
-        focus: Option<FocusKey<u32>>) -> plx_ui::popover::Opener {
+        focus: Option<FocusKey<u32>>) -> ott_ui::popover::Opener {
         let rect = focus.filter(|key| key.entry == entry).and_then(|key| {
             let screen = &d.nav.entry(entry).filter(|e| e.arg == AppArg::Home)?.inst.as_ref()?.screen;
             let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-                focus: plx_machine::machine::FocusRead { current: Some(key) , ..Default::default() }, owner: InputOwner::Entry(entry) };
+                focus: ott_machine::machine::FocusRead { current: Some(key) , ..Default::default() }, owner: InputOwner::Entry(entry) };
             let cx = parts.cx::<AppHost>(self.views(), &self.measure);
             screen.focused_card_rect(&cx, Some(key), At::Drawn)
         });
-        plx_ui::popover::Opener { rect, ..plx_ui::popover::Opener::NONE }
+        ott_ui::popover::Opener { rect, ..ott_ui::popover::Opener::NONE }
     }
 
     /// Restore a detail page that is about to mount to a `Spot` no `ReturnState` holds — see
-    /// [`plx_screens::registry::DetailSeed`].
-    pub(crate) fn seed_detail(&mut self, sid: plx_plex::plex::ServerId, rk: &str, spot: plx_data::metadata::Spot) {
-        self.mounter.seed = Some(plx_screens::registry::DetailSeed { sid, rk: rk.to_string(), spot });
+    /// [`ott_screens::registry::DetailSeed`].
+    pub(crate) fn seed_detail(&mut self, sid: ott_plex::plex::ServerId, rk: &str, spot: ott_data::metadata::Spot) {
+        self.mounter.seed = Some(ott_screens::registry::DetailSeed { sid, rk: rk.to_string(), spot });
     }
 
     /// Where the next player instance returns to — see `AppMounter::player_origin`.
-    pub(crate) fn seed_player_origin(&mut self, origin: plx_screens::player::Origin) {
+    pub(crate) fn seed_player_origin(&mut self, origin: ott_screens::player::Origin) {
         self.mounter.player_origin = Some(origin);
     }
 
     /// How long the next player instance pins its transport for — see
     /// [`AppMounter::player_hud_start`]. Set by `start_playback` and consumed by the mount.
-    pub(crate) fn seed_player_hud(&mut self, start: plx_screens::player::input::HudStart) {
+    pub(crate) fn seed_player_hud(&mut self, start: ott_screens::player::input::HudStart) {
         self.mounter.player_hud_start = Some(start);
     }
 
@@ -1114,13 +1114,13 @@ impl Bridge {
         d.input.engine.current(InputOwner::Entry(entry))
     }
 
-    fn with_home<R>(&self, d: &Dispatcher<AppHost>, f: impl for<'a> FnOnce(&plx_screens::home::HomeScreen,
+    fn with_home<R>(&self, d: &Dispatcher<AppHost>, f: impl for<'a> FnOnce(&ott_screens::home::HomeScreen,
         &'a Cx<'a, AppHost>, Option<FocusKey<u32>>) -> R) -> Option<R> {
         let entry = d.nav.top_page()?;
-        let home = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<plx_screens::home::HomeScreen>()?;
+        let home = entry.inst.as_ref()?.screen.as_any()?.downcast_ref::<ott_screens::home::HomeScreen>()?;
         let focus = Self::home_focus(d);
         let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(entry.id) };
+            focus: ott_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(entry.id) };
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
         Some(f(home, &cx, focus))
     }
@@ -1130,10 +1130,10 @@ impl Bridge {
     pub(crate) fn collection_card_focused(&self, d: &Dispatcher<AppHost>) -> bool {
         let Some(entry) = d.nav.top_page() else { return false };
         let Some(page) = entry.inst.as_ref().and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::collection::CollectionScreen>()) else { return false };
+            .and_then(|s| s.downcast_ref::<ott_screens::collection::CollectionScreen>()) else { return false };
         let focus = d.input.engine.current(InputOwner::Entry(entry.id));
         let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus, ..Default::default() }, owner: InputOwner::Entry(entry.id) };
+            focus: ott_machine::machine::FocusRead { current: focus, ..Default::default() }, owner: InputOwner::Entry(entry.id) };
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
         page.focused_item::<AppHost>(focus, &cx).is_some()
     }
@@ -1181,9 +1181,9 @@ impl Bridge {
         let route = &route;
         if wears_tab_bar(route) {
             d.nav.tabs.strip_fallback = Some(match route {
-                AppArg::Search => plx_ui::widgets::TAB_KEY_SEARCH,
-                AppArg::Watchlist => plx_ui::widgets::TAB_KEY_WATCHLIST,
-                _ => plx_screens::home::STRIP_HOME_ELEM,
+                AppArg::Search => ott_ui::widgets::TAB_KEY_SEARCH,
+                AppArg::Watchlist => ott_ui::widgets::TAB_KEY_WATCHLIST,
+                _ => ott_screens::home::STRIP_HOME_ELEM,
             });
             if let Some(io) = &self.home_io {
                 refresh_chrome(&mut self.chrome, &self.measure, self.directory.view(),
@@ -1239,7 +1239,7 @@ impl Bridge {
     }
 
     pub(crate) fn update_home_chrome(&mut self, d: &mut Dispatcher<AppHost>,
-        glass: &mut plx_ui::frame::glass::GlassPlan, dt: f32) {
+        glass: &mut ott_ui::frame::glass::GlassPlan, dt: f32) {
         let selected = self.navigation_presentation().view_tab.unwrap_or(self.chrome_selection) as i32;
         let focus = Self::home_focus(d);
         if let Some(idx) = self.chrome.take_pulse() {
@@ -1285,10 +1285,10 @@ impl Bridge {
     pub(crate) fn request_home_menu(&mut self, d: &Dispatcher<AppHost>) -> bool {
         let Some(entry) = d.nav.top_page() else { return false };
         let Some(home) = entry.inst.as_ref().and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::home::HomeScreen>()) else { return false };
-        if <plx_screens::home::HomeScreen as Screen<AppHost>>::strip_reachable(home) { return false; }
+            .and_then(|s| s.downcast_ref::<ott_screens::home::HomeScreen>()) else { return false };
+        if <ott_screens::home::HomeScreen as Screen<AppHost>>::strip_reachable(home) { return false; }
         let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: Self::home_focus(d) , ..Default::default() }, owner: InputOwner::Entry(entry.id) };
+            focus: ott_machine::machine::FocusRead { current: Self::home_focus(d) , ..Default::default() }, owner: InputOwner::Entry(entry.id) };
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
         if home.grid_position::<AppHost>(parts.focus.current, &cx).is_none() { return false; }
         self.home_command(HomeCmd::ItemMenu)
@@ -1300,27 +1300,27 @@ impl Bridge {
     /// a `MenuHost` for the loop to put on `app.route`; the surface's argument carries all of it
     /// now, including the two bits that variant existed to say.
     pub(crate) fn content_menu_arg(&self, d: &Dispatcher<AppHost>, entry: EntryId, ret: &ReturnState<u32, PageMemory>)
-        -> Option<plx_screens::registry::ItemMenuArg> {
+        -> Option<ott_screens::registry::ItemMenuArg> {
         let e = d.nav.entry(entry)?;
         let real = &e.inst.as_ref()?.screen;
         let screen = real.as_any()?;
         let mut parts = CxParts { tick: Tick { ms: 0, dt_us: 0 },
-            press: plx_machine::machine::PressRead { scale: 1.0, is_long: false, held_ms: None, owner: None },
-            focus: plx_machine::machine::FocusRead { current: None , ..Default::default() },
-            owner: plx_machine::machine::InputOwner::Entry(entry) };
-        parts.owner = plx_machine::machine::InputOwner::Entry(entry);
+            press: ott_machine::machine::PressRead { scale: 1.0, is_long: false, held_ms: None, owner: None },
+            focus: ott_machine::machine::FocusRead { current: None , ..Default::default() },
+            owner: ott_machine::machine::InputOwner::Entry(entry) };
+        parts.owner = ott_machine::machine::InputOwner::Entry(entry);
         parts.focus.current = ret.focus;
         let cx = parts.cx::<AppHost>(self.views(), &self.measure);
-        if let Some(page) = screen.downcast_ref::<plx_screens::detail::DetailScreen>() {
+        if let Some(page) = screen.downcast_ref::<ott_screens::detail::DetailScreen>() {
             let sid = match &e.arg { AppArg::Content(ContentArg::Detail { sid, .. }) => *sid, _ => return None };
             let rect = page.focused_rect::<AppHost>(ret.focus, &cx, At::Drawn);
-            let meta = <AppHost as plx_screens::registry::MetadataLike>::metadata(&cx);
+            let meta = <AppHost as ott_screens::registry::MetadataLike>::metadata(&cx);
             if let Some((rk, show_rk, index, mark)) = page.focused_season(ret.focus, meta) {
                 // the season's address rides on the menu: the strip's item is no catalog row, so
                 // the write's scope cannot be read off one (`apply_item_action`)
                 let mut arg = strip_menu_arg(sid, &rk, ItemMenuKind::Season { mark, show_rk, index }, entry, ret.focus, rect);
                 // a season acts on its show: the page's own catalog id, when the page is the show
-                arg.watchlist = self.watchlist_face(page.watchlist_hex(), plx_data::watchlist::model::Kind::Show, true);
+                arg.watchlist = self.watchlist_face(page.watchlist_hex(), ott_data::watchlist::model::Kind::Show, true);
                 return Some(arg);
             }
             if let Some((rk, mark)) = page.focused_episode(ret.focus, meta) {
@@ -1330,7 +1330,7 @@ impl Bridge {
                     .map(|ep| ep.versions.clone())
                     .unwrap_or_default();
                 let mut arg = strip_menu_arg(sid, &rk, ItemMenuKind::Episode { mark, versions }, entry, ret.focus, rect);
-                arg.watchlist = self.watchlist_face(page.watchlist_hex(), plx_data::watchlist::model::Kind::Show, true);
+                arg.watchlist = self.watchlist_face(page.watchlist_hex(), ott_data::watchlist::model::Kind::Show, true);
                 return Some(arg);
             }
         }
@@ -1341,7 +1341,7 @@ impl Bridge {
         // requests, which carry the `from_deck` / `from_home` bits this arm would drop.
         if !matches!(e.arg, AppArg::Content(_)) { return None; }
         let card = real.focused_card(&cx, ret.focus, Some(At::Drawn))?;
-        let item = card.item.downcast_ref::<plx_data::pms::PmsMovie>().filter(|m| plx_screens::item_menu::has_actions(m))?;
+        let item = card.item.downcast_ref::<ott_data::pms::PmsMovie>().filter(|m| ott_screens::item_menu::has_actions(m))?;
         let mut arg = card_menu_arg(item, false, false, entry, ret.focus, card.rect);
         arg.watchlist = self.watchlist_card_face(item);
         Some(arg)
@@ -1349,7 +1349,7 @@ impl Bridge {
 
     /// Drive `popover`'s host-user counters from the surface phases (module doc).
     fn sync_host(&mut self, d: &Dispatcher<AppHost>, dt: f32) {
-        plx_ui::popover::host::set_reflow(d.host_reflow(), dt);
+        ott_ui::popover::host::set_reflow(d.host_reflow(), dt);
         let live: Vec<(EntryId, bool, bool)> = d
             .nav
             .modals
@@ -1360,7 +1360,7 @@ impl Bridge {
                 // DERIVED from the container's own policy table, never a second `matches!` over
                 // `Style` — see `modal::style_caches_host`, which carries what the hand-written
                 // list here cost `fps:library-switch` when `Style::Compact` was left off it.
-                let cached = plx_ui::containers::modal::style_caches_host(s.style);
+                let cached = ott_ui::containers::modal::style_caches_host(s.style);
                 (s.entry.id, cached, s.phase == Phase::Closing)
             })
             .collect();
@@ -1368,10 +1368,10 @@ impl Bridge {
         let mut keep = Vec::new();
         for (id, cached, closing) in self.held.drain(..) {
             match live.iter().find(|(e, _, _)| *e == id) {
-                None => plx_ui::popover::surface_released(cached, closing),
+                None => ott_ui::popover::surface_released(cached, closing),
                 Some((_, _, now_closing)) => {
                     if *now_closing && !closing {
-                        plx_ui::popover::surface_closing(cached);
+                        ott_ui::popover::surface_closing(cached);
                     }
                     keep.push((id, cached, *now_closing));
                 }
@@ -1379,9 +1379,9 @@ impl Bridge {
         }
         for (id, cached, closing) in live {
             if !keep.iter().any(|(e, _, _)| *e == id) {
-                plx_ui::popover::surface_held(cached);
+                ott_ui::popover::surface_held(cached);
                 if closing {
-                    plx_ui::popover::surface_closing(cached);
+                    ott_ui::popover::surface_closing(cached);
                 }
                 keep.push((id, cached, closing));
             }
@@ -1412,10 +1412,10 @@ impl Bridge {
 /// whoever took it, which is this type.
 impl Drop for Bridge {
     fn drop(&mut self) {
-        plx_ui::popover::host::reset_reflow();
+        ott_ui::popover::host::reset_reflow();
         self.session_adapter.cancel_all();
         for (_, cached, closing) in self.held.drain(..) {
-            plx_ui::popover::surface_released(cached, closing);
+            ott_ui::popover::surface_released(cached, closing);
         }
     }
 }
@@ -1427,7 +1427,7 @@ impl Bridge {
     /// started before this returns, in the same call: the store's read claims gate its pumps, and a
     /// step that left its job on the outbox would read as a read in flight with nothing running.
     /// The step is handed `browse_session()`, read after the store observed its pin write.
-    pub(crate) fn browse_run(&mut self, cmd: plx_data::stores::browse::BrowseCmd) -> bool {
+    pub(crate) fn browse_run(&mut self, cmd: ott_data::stores::browse::BrowseCmd) -> bool {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let session = self.browse_session();
         let changed = self.stores.browse_run(cmd, &self.client_keys, &session);
@@ -1437,19 +1437,19 @@ impl Bridge {
 
     /// Is any shelf of the addressed section committed? The Library pages' publication gate reads it
     /// (`content::library_publication_command`).
-    pub(crate) fn hubs_committed(&self, target: plx_data::stores::browse::SectionAddress) -> bool {
+    pub(crate) fn hubs_committed(&self, target: ott_data::stores::browse::SectionAddress) -> bool {
         self.stores.browse_hubs_committed(target)
     }
 
     /// One discovery pass of the Library's source discovery: refill the keys, step, and start the
-    /// read the step asked for ([`plx_data::stores::StoreJob::BrowseDiscovery`]), all in this call.
+    /// read the step asked for ([`ott_data::stores::StoreJob::BrowseDiscovery`]), all in this call.
     /// The discovery claim is raised by the step, so a job left on the outbox would read as a read
     /// in flight with nothing running. Every sender outside the controlled Home arm comes through
     /// here (`frame_ingest`, `activate_server_owned`, the live `StoreWork::BrowseDiscovery` arm), and
     /// the job is started as a direct one: only the controlled arm records it
     /// ([`Bridge::admit_home_jobs`]). The step is handed `browse_session()`, which a landing's pins
     /// resolve from.
-    pub(crate) fn browse_discover_pump(&mut self) -> plx_data::stores::StoreOutcome {
+    pub(crate) fn browse_discover_pump(&mut self) -> ott_data::stores::StoreOutcome {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let session = self.browse_session();
         let outcome = self.stores.browse_discover_pump(&self.client_keys, &session);
@@ -1457,7 +1457,7 @@ impl Bridge {
         outcome
     }
 
-    pub(crate) fn person_run(&mut self, cmd: plx_data::stores::person::PersonCmd) -> bool {
+    pub(crate) fn person_run(&mut self, cmd: ott_data::stores::person::PersonCmd) -> bool {
         self.stores.person_run(cmd)
     }
 
@@ -1472,13 +1472,13 @@ impl Bridge {
         changed
     }
 
-    pub(crate) fn person_view(&self) -> plx_data::person::PersonView<'_> {
+    pub(crate) fn person_view(&self) -> ott_data::person::PersonView<'_> {
         self.stores.person_view()
     }
 
     /// Run one Collection command with the registry's answer as of now. A command emits no job
     /// (the page's request is the pump's), so there is nothing to drain.
-    pub(crate) fn collection_run(&mut self, cmd: plx_data::stores::collection::CollectionCmd) -> bool {
+    pub(crate) fn collection_run(&mut self, cmd: ott_data::stores::collection::CollectionCmd) -> bool {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         self.stores.collection_run(cmd, &self.client_keys)
     }
@@ -1524,7 +1524,7 @@ impl Bridge {
     /// Run one subtitle-search command. A command decides from the model alone (the request is the
     /// pump's, which is where the registry's answer is read), so it emits no job; the drain stays
     /// so that a command which one day does is started in the call that ran it.
-    pub(crate) fn subsearch_run(&mut self, cmd: plx_data::subsearch::SubSearchCmd) -> bool {
+    pub(crate) fn subsearch_run(&mut self, cmd: ott_data::subsearch::SubSearchCmd) -> bool {
         let changed = self.stores.subtitle_search_run(cmd);
         self.start_store_jobs_of(StoreId::SubtitleSearch);
         changed
@@ -1543,7 +1543,7 @@ impl Bridge {
     /// The bare store, for a seam that is handed a `&mut MetadataStore` instead of the Bridge
     /// (`playback::PlaybackResources`). A command run on it that emits a job leaves the job on the
     /// outbox: the caller owes [`Bridge::start_store_jobs`] as soon as that call returns.
-    pub(crate) fn metadata_mut(&mut self) -> &mut plx_data::stores::metadata::MetadataStore {
+    pub(crate) fn metadata_mut(&mut self) -> &mut ott_data::stores::metadata::MetadataStore {
         &mut self.stores.metadata
     }
 
@@ -1564,7 +1564,7 @@ impl Bridge {
     /// it itself the moment the call returns ([`Bridge::start_store_jobs`]). A sender that does
     /// neither is not lost: the next pump's backstop starts the job a frame late, counts it in
     /// `late_store_jobs` and logs it, and the test rigs fail on that count.
-    pub(crate) fn metadata_run(&mut self, cmd: plx_data::stores::metadata::MetadataCmd) -> bool {
+    pub(crate) fn metadata_run(&mut self, cmd: ott_data::stores::metadata::MetadataCmd) -> bool {
         let changed = self.stores.metadata_run(cmd);
         self.start_store_jobs_of(StoreId::Metadata);
         changed
@@ -1598,7 +1598,7 @@ impl Bridge {
         ids.iter().map(|&id| self.start_store_jobs_of(id)).sum()
     }
 
-    fn start_jobs(&mut self, jobs: Vec<plx_data::stores::StoreJob>) -> usize {
+    fn start_jobs(&mut self, jobs: Vec<ott_data::stores::StoreJob>) -> usize {
         let started = jobs.len();
         for job in jobs {
             self.store_runner.start(job);
@@ -1616,7 +1616,7 @@ impl Bridge {
             return;
         }
         self.late_store_jobs += late;
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "stores: WARN {late} store job(s) reached a pump unstarted ({} so far): a sender bypassed its Bridge drain (metadata_run / metadata_pump_season / person_pump / collection_pump / catalog_open / catalog_pump / subsearch_pump / search_run / search_pump / reconcile_pump / browse_run / browse_discover_pump / hubs_run / viewstate_run / viewstate_pump / notify_pump / start_store_jobs_in / start_store_jobs_of / start_store_jobs)",
             self.late_store_jobs
         ));
@@ -1647,7 +1647,7 @@ impl Bridge {
     /// were parked: the kinds an entry's drain started, for a rig that grades the entry and not the
     /// read. The claims their steps raised stay up, as for a worker that has not answered.
     #[cfg(test)]
-    pub(crate) fn take_held_store_jobs_for_test(&mut self) -> Vec<plx_data::stores::StoreJob> {
+    pub(crate) fn take_held_store_jobs_for_test(&mut self) -> Vec<ott_data::stores::StoreJob> {
         self.store_runner.take_held()
     }
 
@@ -1675,7 +1675,7 @@ impl Bridge {
             "a pump's backstop had to start store jobs their sender left unstarted: that sender bypassed its Bridge drain (metadata_run / metadata_pump_season / person_pump / collection_pump / catalog_open / catalog_pump / subsearch_pump / search_run / search_pump / reconcile_pump / browse_run / browse_discover_pump / hubs_run / viewstate_run / viewstate_pump / notify_pump / start_store_jobs_in / start_store_jobs_of / start_store_jobs)");
     }
 
-    pub(crate) fn metadata_view(&self) -> plx_data::metadata::MetadataView<'_> {
+    pub(crate) fn metadata_view(&self) -> ott_data::metadata::MetadataView<'_> {
         self.stores.metadata_view()
     }
 
@@ -1690,10 +1690,10 @@ impl Bridge {
     /// The outcome's `endpoints` are the refreshes the edit's Hubs step settled (a launch the
     /// runner refused since the last Hubs step is settled by whatever steps Hubs next): the caller
     /// carries them.
-    pub(crate) fn viewstate_run(&mut self, cmd: plx_data::stores::viewstate::ViewStateCmd) -> plx_data::stores::StoreOutcome {
+    pub(crate) fn viewstate_run(&mut self, cmd: ott_data::stores::viewstate::ViewStateCmd) -> ott_data::stores::StoreOutcome {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let outcome = self.stores.viewstate_run(cmd, self.directory.view(), &self.client_keys, Self::profile_scope());
-        self.start_store_jobs_in(plx_data::stores::Stores::VIEWSTATE_FILLS);
+        self.start_store_jobs_in(ott_data::stores::Stores::VIEWSTATE_FILLS);
         outcome
     }
 
@@ -1709,19 +1709,19 @@ impl Bridge {
     /// reach Hubs as `ApplyView` only, which launches nothing, so this drains no outbox; the step
     /// still settles a refused launch, so the endpoint refreshes it owes are returned for the caller
     /// to carry.
-    pub(crate) fn stops_pump(&mut self) -> plx_data::stores::EndpointRefreshSet {
-        let stops = plx_data::stores::take_landings_owed(
+    pub(crate) fn stops_pump(&mut self) -> ott_data::stores::EndpointRefreshSet {
+        let stops = ott_data::stores::take_landings_owed(
             &self.stores.landgate,
-            plx_data::stores::StoreId::ViewStop,
-            |got: &[plx_data::viewstate::StopRecord]| got.is_empty() && plx_media::route::stops_owed(),
-            plx_media::route::take_landed_stops,
+            ott_data::stores::StoreId::ViewStop,
+            |got: &[ott_data::viewstate::StopRecord]| got.is_empty() && ott_media::route::stops_owed(),
+            ott_media::route::take_landed_stops,
         );
         if stops.is_empty() {
             return Default::default();
         }
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let endpoints = self.stores.stops_landed(stops, self.directory.view(), &self.client_keys);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         endpoints
     }
 
@@ -1729,14 +1729,14 @@ impl Bridge {
     /// lands, a profile switch resets it, and the page reads its notice through `take_notices`.
     pub(crate) fn watchlist_pump(&mut self) {
         if self.stores.watchlist.pump_with_gate(&self.stores.landgate, &Self::seated_profile()) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
-    pub(crate) fn viewstate_pump(&mut self) -> plx_data::stores::EndpointRefreshSet {
+    pub(crate) fn viewstate_pump(&mut self) -> ott_data::stores::EndpointRefreshSet {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let endpoints = self.stores.viewstate_pump(self.directory.view(), &self.client_keys, Self::profile_scope());
-        self.start_store_jobs_in(plx_data::stores::Stores::VIEWSTATE_FILLS);
+        self.start_store_jobs_in(ott_data::stores::Stores::VIEWSTATE_FILLS);
         endpoints
     }
 
@@ -1746,12 +1746,12 @@ impl Bridge {
     /// goes on, in the same call: an end-of-stream fan-out it queues starts ViewState's next write,
     /// so both outboxes are drained here (`Stores::RECONCILE_FILLS`); the shared `Stores` call's
     /// other fan-outs emit no jobs of their own.
-    pub(crate) fn reconcile_pump(&mut self) -> plx_data::stores::EndpointRefreshSet {
+    pub(crate) fn reconcile_pump(&mut self) -> ott_data::stores::EndpointRefreshSet {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let mut outcome = self.stores.reconcile_pump(self.directory.view(), &self.client_keys, Self::profile_scope());
-        self.start_store_jobs_in(plx_data::stores::Stores::RECONCILE_FILLS);
+        self.start_store_jobs_in(ott_data::stores::Stores::RECONCILE_FILLS);
         if outcome.changed {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         if self.stores.network_held() {
             return outcome.endpoints; // a membership re-query is a network read
@@ -1777,21 +1777,21 @@ impl Bridge {
     /// only server slots and counts, never a session, key or identifier.
     /// `true` when a feed came back after a gap, so the caller owes the covered pages a re-read;
     /// and the endpoint refreshes the map's quiet refetches settled, for the caller to carry.
-    pub(crate) fn notify_pump(&mut self, pages: &[ContentArg], shown: plx_data::stores::notify_map::Shown)
-        -> (bool, plx_data::stores::EndpointRefreshSet) {
+    pub(crate) fn notify_pump(&mut self, pages: &[ContentArg], shown: ott_data::stores::notify_map::Shown)
+        -> (bool, ott_data::stores::EndpointRefreshSet) {
         let out = self.stores.notify_pump();
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let mut spent = self.stores.notify_map(&out, pages, shown, self.directory.view(), &self.client_keys);
-        self.start_store_jobs_in(plx_data::stores::Stores::NOTIFY_FILLS);
+        self.start_store_jobs_in(ott_data::stores::Stores::NOTIFY_FILLS);
         if !spent.refetched.is_empty() || !spent.invalidated.is_empty() {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "notify: refetched {} source(s) invalidated {} server(s)", spent.refetched.len(), spent.invalidated.len()));
         }
         for plays in &out.plays {
-            plx_base::eventlog::log(&format!("notify: sid={} sessions={}", plays.sid.raw(), plays.sessions.len()));
+            ott_base::eventlog::log(&format!("notify: sid={} sessions={}", plays.sid.raw(), plays.sessions.len()));
         }
         for (sid, epoch) in &out.resynced {
-            plx_base::eventlog::log(&format!("notify: sid={} resync epoch={epoch}", sid.raw()));
+            ott_base::eventlog::log(&format!("notify: sid={} resync epoch={epoch}", sid.raw()));
         }
         (!out.resynced.is_empty(), std::mem::take(&mut spent.endpoints))
     }
@@ -1818,13 +1818,13 @@ impl Bridge {
     }
 
     /// Owe the read-back of what a page holds on screen (`Stores::owe_read_back`).
-    pub(crate) fn owe_read_back(&mut self, keys: plx_data::stores::HeldKeys) {
+    pub(crate) fn owe_read_back(&mut self, keys: ott_data::stores::HeldKeys) {
         self.stores.owe_read_back(keys);
     }
 
     /// Owe the read-back of a Detail page's own item, which owes the page its in-place re-read
     /// (`Stores::owe_page_read`).
-    pub(crate) fn owe_page_read(&mut self, keys: plx_data::stores::HeldKeys) {
+    pub(crate) fn owe_page_read(&mut self, keys: ott_data::stores::HeldKeys) {
         self.stores.owe_page_read(keys);
     }
 
@@ -1833,7 +1833,7 @@ impl Bridge {
     /// listing, and its Recommended page, which shows the section's shelves), Search's results, and
     /// the Person / Filmography / Collection store when it is showing that very page. Nothing for
     /// any other page.
-    pub(crate) fn held_keys(&self, arg: &AppArg) -> plx_data::stores::HeldKeys {
+    pub(crate) fn held_keys(&self, arg: &AppArg) -> ott_data::stores::HeldKeys {
         match arg {
             arg if arg.is_library_family() => self.stores.library_held_keys(),
             AppArg::Search => self.stores.search.held_keys(),
@@ -1846,12 +1846,12 @@ impl Bridge {
     }
 
     /// The Home sources, in display order: what a Home re-read asks one quiet refetch of each.
-    pub(crate) fn hub_source_ids(&self) -> Vec<plx_plex::plex::ServerId> {
+    pub(crate) fn hub_source_ids(&self) -> Vec<ott_plex::plex::ServerId> {
         self.stores.hubs.source_ids()
     }
 
     /// The rows the read-back has landed since the last call (`Stores::take_landed_views`).
-    pub(crate) fn take_landed_views(&mut self) -> Vec<(plx_plex::plex::ServerId, String)> {
+    pub(crate) fn take_landed_views(&mut self) -> Vec<(ott_plex::plex::ServerId, String)> {
         self.stores.take_landed_views()
     }
 
@@ -1859,33 +1859,33 @@ impl Bridge {
     /// server's household mark against. The Bridge reads the session here and hands the answer to
     /// the store; the data layer reads no session global for it.
     fn household_ids() -> Vec<i64> {
-        plx_plex::plex::session::peek().household_ids()
+        ott_plex::plex::session::peek().household_ids()
     }
 
     /// The profile the Watchlist and catalog frame passes are handed: the seated one, as the Session
     /// owner published it. An `Arc` clone, so the two per-frame passes cost nothing to read it; a pass
     /// that cannot capture needs no more.
-    fn seated_profile() -> std::sync::Arc<plx_plex::plex::session::CurrentProfile> {
-        plx_plex::plex::session::current_snapshot()
+    fn seated_profile() -> std::sync::Arc<ott_plex::plex::session::CurrentProfile> {
+        ott_plex::plex::session::current_snapshot()
     }
 
     /// What a Watchlist or catalog step that can CAPTURE is handed: the seated profile and the identity
     /// to act as, read from ONE snapshot, now. It is built on every call that can capture and never
     /// kept, so a capture reads the plex.tv credential at the moment it is made. `plex_tv_credential`
     /// reads the registry (the legacy-owner fallback), so it is called here and nowhere in `data/`.
-    pub(crate) fn watchlist_input() -> plx_data::watchlist::WatchlistInput {
+    pub(crate) fn watchlist_input() -> ott_data::watchlist::WatchlistInput {
         let profile = Self::seated_profile();
-        let credential = profile.user.as_ref().and_then(plx_plex::plex::session::plex_tv_credential);
-        let client_id = plx_plex::plex::session::peek().client_id.clone();
-        plx_data::watchlist::WatchlistInput::new(profile, credential, &client_id)
+        let credential = profile.user.as_ref().and_then(ott_plex::plex::session::plex_tv_credential);
+        let client_id = ott_plex::plex::session::peek().client_id.clone();
+        ott_data::watchlist::WatchlistInput::new(profile, credential, &client_id)
     }
 
     /// The session Browse's step is handed. The store observes its pending pin write's receipt FIRST
     /// and the registry is read AFTER, so a saved write is never paired with a session from before it.
     /// The two lines must not swap, and the `Arc` is never kept across Bridge calls.
-    fn browse_session(&self) -> std::sync::Arc<plx_plex::plex::session::Session> {
+    fn browse_session(&self) -> std::sync::Arc<ott_plex::plex::session::Session> {
         self.stores.browse.borrow().observe_pin_write();
-        plx_plex::plex::session::peek()
+        ott_plex::plex::session::peek()
     }
 
     /// The profile the Session owner has seated, as the scope counter it allocated and published
@@ -1893,7 +1893,7 @@ impl Bridge {
     /// never on a same-profile token refresh. ViewState's step takes it as an argument and drops a
     /// write pressed under another one; the Bridge reads the session here, the data layer does not.
     fn profile_scope() -> u32 {
-        plx_plex::plex::session::current_gen()
+        ott_plex::plex::session::current_gen()
     }
 
     /// Search commands snapshot their initial favourite-library ranking from the same retained
@@ -1902,7 +1902,7 @@ impl Bridge {
     /// A command emits no fetch (the requests are the pump's), but a recents edit
     /// (`RememberRecent` / `ClearRecents`) emits its `StoreJob::SaveRecents` here, and this drain is
     /// what starts it.
-    pub(crate) fn search_run(&mut self, cmd: plx_data::stores::search::SearchCmd) -> bool {
+    pub(crate) fn search_run(&mut self, cmd: ott_data::stores::search::SearchCmd) -> bool {
         let changed = self.stores.search_run(cmd, self.directory.view());
         self.start_store_jobs_of(StoreId::Search);
         changed
@@ -1918,7 +1918,7 @@ impl Bridge {
         changed
     }
 
-    pub(crate) fn browse_directory(&self) -> plx_data::stores::browse::DirectoryView<'_> {
+    pub(crate) fn browse_directory(&self) -> ott_data::stores::browse::DirectoryView<'_> {
         self.directory.view()
     }
 
@@ -1929,7 +1929,7 @@ impl Bridge {
         self.stores.hubs.has_staged()
     }
 
-    pub(crate) fn hubs_snapshot(&self) -> plx_data::pms::HubsSnapshot {
+    pub(crate) fn hubs_snapshot(&self) -> ott_data::pms::HubsSnapshot {
         self.stores.hubs.snapshot()
     }
 
@@ -1940,13 +1940,13 @@ impl Bridge {
     }
 
     /// Is no prompted Hubs read of source `sid` out or waiting for room? (A quiet read is not one.)
-    pub(crate) fn hub_source_settled(&self, sid: plx_plex::plex::ServerId) -> bool {
+    pub(crate) fn hub_source_settled(&self, sid: ott_plex::plex::ServerId) -> bool {
         self.stores.hubs.source_settled(sid)
     }
 
     /// Synchronous addressed Hubs command against this owner's retained Browse directory. Used by
     /// callers outside the per-frame dispatch (server activation, boot).
-    pub(crate) fn hubs_run(&mut self, cmd: plx_data::stores::hubs::HubsCmd) -> plx_data::stores::StoreOutcome {
+    pub(crate) fn hubs_run(&mut self, cmd: ott_data::stores::hubs::HubsCmd) -> ott_data::stores::StoreOutcome {
         super::adapters::stores::refill_client_keys(&mut self.client_keys);
         let directory = self.directory.view();
         let out = self.stores.hubs.run_with_directory(cmd, directory, &self.client_keys);
@@ -1957,11 +1957,11 @@ impl Bridge {
     /// One store's generation, for the recorder's per-frame landing scan
     /// (`recorder::Recplay::end_frame_with`) — every store lives on this owner's `Stores`
     /// aggregate now, so this is the one door onto all seven.
-    pub(crate) fn store_gen(&self, id: plx_data::stores::StoreId) -> u32 {
+    pub(crate) fn store_gen(&self, id: ott_data::stores::StoreId) -> u32 {
         self.stores.gen(id)
     }
 
-    pub(crate) fn landgate(&self) -> &plx_machine::landgate::Gate { &self.stores.landgate }
+    pub(crate) fn landgate(&self) -> &ott_machine::landgate::Gate { &self.stores.landgate }
 
     /// **Landing claims still open**, by store name: a request this owner spawned whose answer no
     /// take has moved out yet. The frame-dump driver (`dev::framedump`) holds the picture while any
@@ -1970,7 +1970,7 @@ impl Bridge {
     /// (metadata, person, collection, search, view state) keep their claim inside the store and
     /// answer through `take_owed` alone, so a request spawned this iteration is seen by NEXT
     /// iteration's take, which holds the picture until the answer is in (`Gate::take_starved`,
-    /// `plx_machine::landgate`'s module doc).
+    /// `ott_machine::landgate`'s module doc).
     #[cfg(all(feature = "hostsim", feature = "devtriggers"))]
     pub(crate) fn open_claims(&self) -> Vec<&'static str> {
         let mut open = Vec::new();
@@ -2018,7 +2018,7 @@ impl Bridge {
     #[cfg(test)]
     pub(crate) fn seed_registered_browse_for_test(
         &mut self,
-        sids: [plx_plex::plex::ServerId; 2],
+        sids: [ott_plex::plex::ServerId; 2],
     ) {
         self.stores.browse.borrow_mut().seed_registered_table_for_test(sids);
         self.refresh_browse_directory();
@@ -2027,7 +2027,7 @@ impl Bridge {
     /// The Library grid holds `count` items of `sid` (ratingKeys "1"...), none watched, on a
     /// registered two-source table.
     #[cfg(all(test, feature = "hostsim"))]
-    pub(crate) fn seed_library_grid_for_test(&mut self, sid: plx_plex::plex::ServerId, count: usize) {
+    pub(crate) fn seed_library_grid_for_test(&mut self, sid: ott_plex::plex::ServerId, count: usize) {
         self.seed_registered_browse_for_test([sid, sid]);
         self.stores.browse.borrow_mut().seed_items_for_test(count);
     }
@@ -2046,19 +2046,19 @@ impl Bridge {
     /// `mod tests`) reaches its owned `(state, adapter)` pair through here rather than the deleted
     /// process-wide catalog.
     #[cfg(test)]
-    pub(crate) fn seed_hubs_for_test(&mut self, items: usize, hub_state: plx_data::pms::HubState) {
+    pub(crate) fn seed_hubs_for_test(&mut self, items: usize, hub_state: ott_data::pms::HubState) {
         self.stores.hubs.seed_for_test(items, hub_state);
     }
 
     /// Test hook: publish `shelves` as Search's results.
     #[cfg(test)]
-    pub(crate) fn publish_search_for_test(&mut self, shelves: Vec<plx_data::search::Shelf>) {
+    pub(crate) fn publish_search_for_test(&mut self, shelves: Vec<ott_data::search::Shelf>) {
         self.stores.search.publish_shelves_for_test(shelves);
     }
 
     /// Test hook: the keys owed a read-back and not yet sent.
     #[cfg(test)]
-    pub(crate) fn read_back_pending_for_test(&self) -> plx_data::stores::HeldKeys {
+    pub(crate) fn read_back_pending_for_test(&self) -> ott_data::stores::HeldKeys {
         self.stores.reconcile.pending_for_test()
     }
 
@@ -2090,9 +2090,9 @@ impl Bridge {
     #[cfg(test)]
     pub(crate) fn seed_hubs_for_directory_test(
         &mut self,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         items: usize,
-        hub_state: plx_data::pms::HubState,
+        hub_state: ott_data::pms::HubState,
     ) {
         let directory = self.directory.view();
         self.stores.hubs.seed_for_directory_test(sid, items, hub_state, directory);
@@ -2119,7 +2119,7 @@ impl Bridge {
     }
 
     pub(crate) fn bind_primary(&mut self, recorded: u32) -> Result<(), &'static str> {
-        let resource = plx_plex::plex::client_opt().ok_or("missing controlled primary")?;
+        let resource = ott_plex::plex::client_opt().ok_or("missing controlled primary")?;
         if resource.instance_gen() != recorded || resource.id().raw() != 0 {
             return Err("initial primary binding mismatch");
         }
@@ -2128,7 +2128,7 @@ impl Bridge {
         }
         Ok(())
     }
-    pub(crate) fn recorded_client(&self, id: u32) -> Option<&'static plx_plex::plex::Client> {
+    pub(crate) fn recorded_client(&self, id: u32) -> Option<&'static ott_plex::plex::Client> {
         self.recorded_clients.get(&id).copied()
     }
     /// Does [`Rig::draw_chrome`] paint the shared top bar for this argument? Pulled out of that
@@ -2166,27 +2166,27 @@ impl Bridge {
         self.video_plane = bound;
     }
 
-    pub(crate) fn publish_playback(&mut self, session: &plx_media::route::PlaybackSession, live: bool) {
+    pub(crate) fn publish_playback(&mut self, session: &ott_media::route::PlaybackSession, live: bool) {
         self.sync_subtitle_preferences(session);
         if live {
             self.playback = session.publication();
             self.playback_live = true;
         } else if self.playback_live {
-            self.playback = plx_media::route::PlaybackSession::IDLE;
+            self.playback = ott_media::route::PlaybackSession::IDLE;
             self.playback_live = false;
         }
     }
 
-    fn restore_native_subtitle_geometry(value: plx_media::route::NativeSubtitlePreferences) {
-        plx_media::route::restore_subtitle_size(value.size);
-        plx_media::route::restore_subtitle_position(value.position);
-        plx_media::player::restore_subtitle_tone(value.tone);
+    fn restore_native_subtitle_geometry(value: ott_media::route::NativeSubtitlePreferences) {
+        ott_media::route::restore_subtitle_size(value.size);
+        ott_media::route::restore_subtitle_position(value.position);
+        ott_media::player::restore_subtitle_tone(value.tone);
     }
 
     /// Apply only on source/preference changes. Returning to Plex reads its current
     /// seat's mirror and never resets quality or audio settings in flight.
-    pub(crate) fn sync_subtitle_preferences(&mut self, ps: &plx_media::route::PlaybackSession) {
-        let value = plx_media::route::native_subtitle_preferences(ps);
+    pub(crate) fn sync_subtitle_preferences(&mut self, ps: &ott_media::route::PlaybackSession) {
+        let value = ott_media::route::native_subtitle_preferences(ps);
         if self.native_subtitle_preferences == value {
             return;
         }
@@ -2194,8 +2194,8 @@ impl Bridge {
         if let Some(value) = value {
             Self::restore_native_subtitle_geometry(value);
         } else {
-            plx_media::route::restore_profile_subtitle_rows(
-                &plx_plex::plex::session::peek(), &self.seat_watch.restored);
+            ott_media::route::restore_profile_subtitle_rows(
+                &ott_plex::plex::session::peek(), &self.seat_watch.restored);
         }
     }
 }
@@ -2205,7 +2205,7 @@ impl Bridge {
     /// `deliver_inner`'s caller emits them; every store-step arm ends here so none can forget.
     ///
     /// An associated function over the field (not `&mut self`) so an arm holding `home_io` can call it.
-    fn carry(carried: &mut plx_data::stores::EndpointRefreshSet, due: plx_data::stores::EndpointRefreshSet) -> Handled {
+    fn carry(carried: &mut ott_data::stores::EndpointRefreshSet, due: ott_data::stores::EndpointRefreshSet) -> Handled {
         carried.merge(due);
         Handled::Yes
     }
@@ -2216,7 +2216,7 @@ impl Bridge {
     /// of the same turn (`StoreWork::BrowseDiscovery`) writes the discovery line: the ledger is one
     /// ordered queue. An associated function over the fields (not `&mut self`) so an arm holding
     /// `home_io` can call it.
-    fn admit_home_jobs(stores: &mut plx_data::stores::Stores,
+    fn admit_home_jobs(stores: &mut ott_data::stores::Stores,
         runner: &mut super::adapters::stores::StoreRunner, io: &mut super::bootstrap::HomeIo, id: StoreId) {
         for job in stores.take_jobs_of(id) {
             runner.start_admitted(job, Some(io));
@@ -2240,13 +2240,13 @@ impl Bridge {
             return Handled::Yes;
         }
         if let AppMsg::Session(event) = msg {
-            use plx_session::auth::owner::SessionEvent;
+            use ott_session::auth::owner::SessionEvent;
             if to != MachineId::Session { return Handled::No; }
             match event {
                 SessionEvent::Result(envelope) if !self.session_adapter.admitted(envelope) => return Handled::No,
                 SessionEvent::Admission(reply) if !reply.accepted
                     && self.session_adapter.resource_admitted(reply) => return Handled::No,
-                SessionEvent::Command(plx_session::auth::owner::Command::BackAtRoot { .. })
+                SessionEvent::Command(ott_session::auth::owner::Command::BackAtRoot { .. })
                     if !self.session_adapter.claim_root_press() => return Handled::No,
                 _ => {}
             }
@@ -2255,13 +2255,13 @@ impl Bridge {
             let publication = self.session.publication();
             let cx = parts.cx::<AppHost>(AppViews { auth: publication.read(),
                 hubs: self.hubs.view(), listing: self.listing.view(), directory: self.directory.view(),
-                section_hubs: self.section_hubs.view(), search: self.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.playback, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: plx_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout,
+                section_hubs: self.section_hubs.view(), search: self.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.playback, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: ott_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout,
             }, &self.measure);
             let handled = self.session.step(event, &cx, fx);
             // #132: the owner logs nothing, and the Profiles screen cannot see a read-out that
             // existed before it mounted — so the one step that ENTERED it is announced here.
-            if let Some(line) = plx_session::auth::owner::roster_readout_entered(&publication, &self.session.publication()) {
-                plx_base::eventlog::log(&line);
+            if let Some(line) = ott_session::auth::owner::roster_readout_entered(&publication, &self.session.publication()) {
+                ott_base::eventlog::log(&line);
             }
             return handled;
         }
@@ -2275,7 +2275,7 @@ impl Bridge {
             return Handled::No;
         };
         if StoreId::from_ord(ord) != Some(store) {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "stores: a {} event was addressed to store ordinal {} — dropped",
                 store.name(),
                 ord.0
@@ -2291,8 +2291,8 @@ impl Bridge {
                     Self::admit_home_jobs(&mut self.stores, &mut self.store_runner, io, StoreId::Hubs);
                     return Self::carry(&mut self.endpoint_carry, due);
                 }
-                AppMsg::Store(StoreCmd::Browse(plx_data::stores::browse::BrowseCmd::Discovery(result))) => {
-                    let mut endpoints = plx_data::stores::EndpointRefreshSet::default();
+                AppMsg::Store(StoreCmd::Browse(ott_data::stores::browse::BrowseCmd::Discovery(result))) => {
+                    let mut endpoints = ott_data::stores::EndpointRefreshSet::default();
                     let outcome = self.stores.browse.borrow_mut()
                         .apply_discovery(result, &io.preferences);
                     endpoints.merge(outcome.endpoints);
@@ -2304,14 +2304,14 @@ impl Bridge {
                     }
                     return Self::carry(&mut self.endpoint_carry, endpoints);
                 }
-                AppMsg::StoreWork(plx_data::stores::StoreWork::Hubs) => {
+                AppMsg::StoreWork(ott_data::stores::StoreWork::Hubs) => {
                     super::adapters::stores::refill_client_keys(&mut self.client_keys);
                     let directory = self.directory.view();
                     let due = self.stores.hubs.tick_with_directory(parts.tick.dt(), directory, &self.client_keys).endpoints;
                     Self::admit_home_jobs(&mut self.stores, &mut self.store_runner, io, StoreId::Hubs);
                     return Self::carry(&mut self.endpoint_carry, due);
                 }
-                AppMsg::StoreWork(plx_data::stores::StoreWork::BrowseDiscovery) => {
+                AppMsg::StoreWork(ott_data::stores::StoreWork::BrowseDiscovery) => {
                     super::adapters::stores::refill_client_keys(&mut self.client_keys);
                     self.stores.browse_controlled_discover(&self.client_keys);
                     Self::admit_home_jobs(&mut self.stores, &mut self.store_runner, io, StoreId::Browse);
@@ -2368,29 +2368,29 @@ impl Bridge {
                 self.start_store_jobs_of(StoreId::Hubs);
                 Self::carry(&mut self.endpoint_carry, due)
             }
-            AppMsg::StoreWork(plx_data::stores::StoreWork::Hubs) => {
+            AppMsg::StoreWork(ott_data::stores::StoreWork::Hubs) => {
                 super::adapters::stores::refill_client_keys(&mut self.client_keys);
                 let directory = self.directory.view();
                 let due = self.stores.hubs.tick_with_directory(parts.tick.dt(), directory, &self.client_keys).endpoints;
                 self.start_store_jobs_of(StoreId::Hubs);
                 Self::carry(&mut self.endpoint_carry, due)
             }
-            AppMsg::StoreWork(plx_data::stores::StoreWork::BrowseDiscovery) => {
+            AppMsg::StoreWork(ott_data::stores::StoreWork::BrowseDiscovery) => {
                 let due = self.browse_discover_pump().endpoints;
                 Self::carry(&mut self.endpoint_carry, due)
             }
-            AppMsg::StoreWork(plx_data::stores::StoreWork::Browse) => {
+            AppMsg::StoreWork(ott_data::stores::StoreWork::Browse) => {
                 super::adapters::stores::refill_client_keys(&mut self.client_keys);
                 let session = self.browse_session();
                 let due = self.stores.browse.borrow_mut().pump_with_gate(&self.stores.landgate, &self.client_keys, &session).endpoints;
                 self.start_store_jobs_of(StoreId::Browse);
                 Self::carry(&mut self.endpoint_carry, due)
             }
-            AppMsg::StoreWork(plx_data::stores::StoreWork::Search { dt_us }) => {
+            AppMsg::StoreWork(ott_data::stores::StoreWork::Search { dt_us }) => {
                 self.search_pump(*dt_us as f32 / 1_000_000.0);
                 Handled::Yes
             }
-            AppMsg::StoreWork(plx_data::stores::StoreWork::SubtitleSearch) => {
+            AppMsg::StoreWork(ott_data::stores::StoreWork::SubtitleSearch) => {
                 self.subsearch_pump();
                 Handled::Yes
             }
@@ -2401,14 +2401,14 @@ impl Bridge {
 
 impl Rig<AppHost> for Bridge {
     fn draw_chrome(&mut self, arg: &AppArg, _parts: &CxParts<u32>,
-        nav: plx_ui::screen::NavPresentation,
-        glass: Option<&mut plx_ui::frame::glass::GlassPlan>) {
+        nav: ott_ui::screen::NavPresentation,
+        glass: Option<&mut ott_ui::frame::glass::GlassPlan>) {
         if !Self::draws_chrome_for(arg) { return; }
         let Some(glass) = glass else { return };
-        let p = plx_ui::Painter::root().alpha(nav.chrome_alpha).translate(0.0, -nav.chrome_lift);
+        let p = ott_ui::Painter::root().alpha(nav.chrome_alpha).translate(0.0, -nav.chrome_lift);
         let chrome = self.chrome.read(self.strip.chip_expand_pos());
         self.strip.draw(chrome.labels, p, glass.tab_band_mut());
-        plx_ui::widgets::profile_chip_with(
+        ott_ui::widgets::profile_chip_with(
             p,
             chrome.profile,
             chrome.chip_expand,
@@ -2417,34 +2417,34 @@ impl Rig<AppHost> for Bridge {
     }
     /// The chip's DRAWN rect: `chip_cap` at the strip's live unfurl and the captured name's width,
     /// through the host page's tuck (`presented`), exactly what [`Bridge::draw_chrome`] draws.
-    fn bar_member_rect(&self, elem: u32, presented: plx_ui::screen::NavPresentation) -> Option<plx_ui::Rect> {
-        (elem == plx_ui::widgets::TAB_KEY_CHIP).then(|| {
+    fn bar_member_rect(&self, elem: u32, presented: ott_ui::screen::NavPresentation) -> Option<ott_ui::Rect> {
+        (elem == ott_ui::widgets::TAB_KEY_CHIP).then(|| {
             let chrome = self.chrome.read(self.strip.chip_expand_pos());
-            presented.chrome_rect(plx_ui::widgets::chip_cap(chrome.chip_expand.clamp(0.0, 1.0), chrome.profile.name_w))
+            presented.chrome_rect(ott_ui::widgets::chip_cap(chrome.chip_expand.clamp(0.0, 1.0), chrome.profile.name_w))
         })
     }
     /// The account menu's chip lift (the dispatcher's `Z::OPENER` pass): the SAME captured profile and
     /// unfurl [`Bridge::draw_chrome`] used, on the same painter (the host page's tuck, alpha and
     /// lift), over the stack's frozen ground. The material is this frame's tab face from `GlassPlan`.
-    fn lift_bar_member(&mut self, elem: u32, presented: plx_ui::screen::NavPresentation,
-        material: Option<plx_gfx::gfx::GlassFace>, ground: &plx_ui::underlay::UnderlayField) {
-        if elem != plx_ui::widgets::TAB_KEY_CHIP { return; }
+    fn lift_bar_member(&mut self, elem: u32, presented: ott_ui::screen::NavPresentation,
+        material: Option<ott_gfx::gfx::GlassFace>, ground: &ott_ui::underlay::UnderlayField) {
+        if elem != ott_ui::widgets::TAB_KEY_CHIP { return; }
         let chrome = self.chrome.read(self.strip.chip_expand_pos());
-        let p = plx_ui::Painter::root().alpha(presented.chrome_alpha).translate(0.0, -presented.chrome_lift);
-        plx_ui::widgets::lift_profile_chip(p, chrome.profile, chrome.chip_expand, material, ground);
+        let p = ott_ui::Painter::root().alpha(presented.chrome_alpha).translate(0.0, -presented.chrome_lift);
+        ott_ui::widgets::lift_profile_chip(p, chrome.profile, chrome.chip_expand, material, ground);
     }
-    fn page_alpha(&self) -> f32 { plx_ui::nav::page_alpha() }
-    fn navigation_presentation(&self) -> plx_ui::screen::NavPresentation {
-        plx_ui::screen::NavPresentation {
-            page_alpha: plx_ui::nav::page_alpha(),
-            chrome_alpha: plx_ui::nav::chrome_alpha(),
-            view_tab: u32::try_from(plx_ui::nav::view_tab(-1)).ok(),
-            blur_amount: plx_ui::nav::blur_amount(),
+    fn page_alpha(&self) -> f32 { ott_ui::nav::page_alpha() }
+    fn navigation_presentation(&self) -> ott_ui::screen::NavPresentation {
+        ott_ui::screen::NavPresentation {
+            page_alpha: ott_ui::nav::page_alpha(),
+            chrome_alpha: ott_ui::nav::chrome_alpha(),
+            view_tab: u32::try_from(ott_ui::nav::view_tab(-1)).ok(),
+            blur_amount: ott_ui::nav::blur_amount(),
             chrome_lift: 0.0,
         }
     }
-    fn surface_scope(&mut self) -> Option<plx_ui::popover::host::Live> {
-        Some(plx_ui::popover::host::live())
+    fn surface_scope(&mut self) -> Option<ott_ui::popover::host::Live> {
+        Some(ott_ui::popover::host::live())
     }
     fn split(&mut self) -> Split<'_, AppHost> {
         Split {
@@ -2453,7 +2453,7 @@ impl Rig<AppHost> for Bridge {
                 hubs: self.hubs.view(),
                 listing: self.listing.view(),
                 directory: self.directory.view(),
-                section_hubs: self.section_hubs.view(), search: self.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.playback, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: plx_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout,
+                section_hubs: self.section_hubs.view(), search: self.search.view(), metadata: self.stores.metadata_view(), person: self.stores.person_view(), collection: self.stores.collection_view(), subtitle_search: self.stores.subtitle_search_view(), session: &self.playback, ott_catalog_offer: self.ott_catalog_offer.as_ref(), ott_player_offer: self.ott_player_offer.as_ref(), multiview_offer: self.multiview_offer.as_ref(), playback_menu_offer: self.playback_menu_offer.as_ref(), geometry_offer: self.geometry_offer.as_ref(), hud_key_paused: ott_media::player::transport::paused(), beneath: None, ui_mode: self.ui_mode, info_timeout: self.info_timeout,
             },
             measure: &self.measure,
         }
@@ -2477,7 +2477,7 @@ impl Rig<AppHost> for Bridge {
         self.app_effect(from, fx, out);
     }
     fn log(&mut self, line: &str) {
-        plx_base::eventlog::log(line);
+        ott_base::eventlog::log(line);
     }
     fn system_keyboard(&mut self, up: bool) {
         #[cfg(test)]
@@ -2505,7 +2505,7 @@ impl Rig<AppHost> for Bridge {
     /// `PresentEvent::VideoPlane`, and `tv::window::opaque_route` only sends a wayland request when
     /// the answer CHANGES — so the loop's own call beside it (`app/run.rs`, from the same bit) is
     /// a `static` read and a return, not a second claim. Delegates to `run::rig_opaque_route`
-    /// (D4) rather than naming `plx_platform::tv::window::opaque_route` here directly — see that function's
+    /// (D4) rather than naming `ott_platform::tv::window::opaque_route` here directly — see that function's
     /// doc for why.
     fn opaque_route(&mut self, video_plane_bound: bool) {
         super::run::rig_opaque_route(video_plane_bound);
@@ -2538,7 +2538,7 @@ impl Bridge {
         }
         match fx {
             AppFx::Session(command) => out.push(Fx::Deliver(MachineId::Session,
-                Delivery::Machine(AppMsg::Session(plx_session::auth::owner::SessionEvent::Command(command))))),
+                Delivery::Machine(AppMsg::Session(ott_session::auth::owner::SessionEvent::Command(command))))),
             AppFx::SessionEffect(effect) => self.session_effect(effect, out),
             AppFx::Preferences(command) => self.preference_reqs.push((from, command)),
             AppFx::Store(id, cmd) => out.push(Fx::Deliver(MachineId::Store(id.ord()), Delivery::Machine(AppMsg::Store(cmd)))),
@@ -2552,17 +2552,17 @@ impl Bridge {
             AppFx::Library(req) => self.library_reqs.push((from, req, self.effect_return.clone())),
             AppFx::Search(req) => self.search_reqs.push((from, req, self.effect_return.clone())),
             AppFx::Player(req) => {
-                if let plx_screens::registry::PlayerReq::OpenCatalog(request)
-                    | plx_screens::registry::PlayerReq::OpenSettings(request) = &req {
+                if let ott_screens::registry::PlayerReq::OpenCatalog(request)
+                    | ott_screens::registry::PlayerReq::OpenSettings(request) = &req {
                     if from != MachineId::Instance(request.owner) { return; }
                 }
-                if let plx_screens::registry::PlayerReq::Menu(request) = &req {
+                if let ott_screens::registry::PlayerReq::Menu(request) = &req {
                     if from != MachineId::Instance(request.owner) { return; }
                 }
                 let addressed = match &req {
-                    plx_screens::registry::PlayerReq::CommitTrackAddressed(request) => Some(request.reply),
-                    plx_screens::registry::PlayerReq::ViewportAddressed(request) => Some(request.reply),
-                    plx_screens::registry::PlayerReq::GeometryAddressed(request) => Some(request.reply),
+                    ott_screens::registry::PlayerReq::CommitTrackAddressed(request) => Some(request.reply),
+                    ott_screens::registry::PlayerReq::ViewportAddressed(request) => Some(request.reply),
+                    ott_screens::registry::PlayerReq::GeometryAddressed(request) => Some(request.reply),
                     _ => None,
                 };
                 if addressed.is_some_and(|reply| reply.to != from || !matches!(from, MachineId::Instance(_))) { return; }
@@ -2579,9 +2579,9 @@ impl Bridge {
 
     /// Resource execution returns typed deliveries to the existing FIFO. In particular a
     /// commit acknowledgement never recursively steps the owner outside drain/carry budgets.
-    fn session_effect(&mut self, effect: plx_session::auth::owner::SessionFx, out: &mut Effects<'_, AppHost>) {
-        use plx_session::auth::owner::{SessionEvent, SessionFx, AdmissionReply};
-        use plx_machine::machine::{Addr, RequestId};
+    fn session_effect(&mut self, effect: ott_session::auth::owner::SessionFx, out: &mut Effects<'_, AppHost>) {
+        use ott_session::auth::owner::{SessionEvent, SessionFx, AdmissionReply};
+        use ott_machine::machine::{Addr, RequestId};
         if let Some(io) = &mut self.home_io {
             if matches!(effect, SessionFx::Capture { .. } | SessionFx::Work { .. }
                 | SessionFx::Coordinator(_) | SessionFx::Erase { .. } | SessionFx::Incident { .. }
@@ -2596,7 +2596,7 @@ impl Bridge {
             SessionFx::Commit { req, epoch, arrival, plan } => {
                 let managed = self.session.pending_managed_activation(req, epoch, arrival).cloned();
                 if let Some(permit) = self.session.commit_permit(req, epoch, arrival) {
-                    if plan.registry.iter().any(|op| matches!(op, plx_session::auth::owner::RegistryPlan::Managed { .. })) {
+                    if plan.registry.iter().any(|op| matches!(op, ott_session::auth::owner::RegistryPlan::Managed { .. })) {
                         deliver(SessionEvent::Commit(self.session_adapter.begin_managed_commit(permit, &plan, managed.as_ref())));
                     } else if let Some(reply) = self.session_adapter.begin_commit(permit, &plan) {
                         deliver(SessionEvent::Commit(reply));
@@ -2699,10 +2699,10 @@ impl Bridge {
                 }
             }
             SessionFx::Coordinator(action) => {
-                if matches!(action, plx_session::auth::owner::CoordinatorAction::LocalDataErased) {
+                if matches!(action, ott_session::auth::owner::CoordinatorAction::LocalDataErased) {
                     self.reqs.push(LoopReq::LocalDataErased);
                 }
-                if matches!(action, plx_session::auth::owner::CoordinatorAction::CloseTelemetry) {
+                if matches!(action, ott_session::auth::owner::CoordinatorAction::CloseTelemetry) {
                     self.consent.forget(&mut self.consent_adapter);
                 }
                 self.session_adapter.coordinator(action);
@@ -2752,7 +2752,7 @@ fn step_store(cmd: &StoreCmd, _cx: &Cx<'_, AppHost>, _fx: &mut Effects<'_, AppHo
 // ---------------------------------------------------------------------------------------------
 
 /// The dispatcher's frame, once per loop iteration: the pending navigation's own commit (at
-/// [`PageDip`](plx_ui::containers::transition::PageDip)'s floor), the stores' notices, then
+/// [`PageDip`](ott_ui::containers::transition::PageDip)'s floor), the stores' notices, then
 /// the ten steps WITHOUT the draw (the loop draws at its own slot, on its own gate). Returns the
 /// top page's heartbeat word.
 ///
@@ -2772,24 +2772,24 @@ pub(crate) fn frame_with_tap(
     rig: &mut Bridge,
     tick: Tick,
     inputs: Vec<InputEvent<u32>>,
-    tap: &mut dyn plx_ui::dispatch::Tap<AppHost>,
+    tap: &mut dyn ott_ui::dispatch::Tap<AppHost>,
 ) -> (&'static str, FrameReport) {
-    let _frame_scope = plx_base::task::FrameScope::enter();
+    let _frame_scope = ott_base::task::FrameScope::enter();
     if matches!(d.top_arg(), Some(AppArg::Login | AppArg::Profiles)) && rig.session.needs_ready_commit() {
-        execute_session_command(d, plx_session::auth::SessionCmd::TakeReady);
+        execute_session_command(d, ott_session::auth::SessionCmd::TakeReady);
     }
     frame_ingest(d, rig, tick, inputs, Bridge::take_live_results, tap)
 }
 
-pub(crate) type AppResults = Vec<(plx_machine::machine::Addr, AppMsg)>;
+pub(crate) type AppResults = Vec<(ott_machine::machine::Addr, AppMsg)>;
 
 /// Home's hubs — the one adapter result the dispatcher delivers, and a LANDING SITE exactly like
-/// the legacy pumps' mailboxes, so it goes through `plx_machine::landgate`: under a replay the arrival
+/// the legacy pumps' mailboxes, so it goes through `ott_machine::landgate`: under a replay the arrival
 /// waits for the frame the recording delivered it on (§3.3 step 3). Off a replay, one relaxed
 /// atomic load and the same call.
 impl Bridge {
     /// Home's hubs — the one adapter result the dispatcher delivers, and a LANDING SITE exactly
-    /// like the legacy pumps' mailboxes, so it goes through `plx_machine::landgate`: under a replay the
+    /// like the legacy pumps' mailboxes, so it goes through `ott_machine::landgate`: under a replay the
     /// arrival waits for the frame the recording delivered it on (§3.3 step 3). Off a replay, one
     /// relaxed atomic load and the same call.
     fn take_hubs_results(&self) -> AppResults {
@@ -2801,9 +2801,9 @@ impl Bridge {
             |_| self.stores.hubs.owed(), || self.stores.hubs.take_results());
         results.sort_by_key(|result| result.request_id());
         results.into_iter().map(|result| (
-            plx_machine::machine::Addr {
+            ott_machine::machine::Addr {
                 to: MachineId::Store(StoreId::Hubs.ord()),
-                req: plx_machine::machine::RequestId(result.request_id()),
+                req: ott_machine::machine::RequestId(result.request_id()),
             },
             AppMsg::HubsResult(result),
         )).collect()
@@ -2813,7 +2813,7 @@ impl Bridge {
     pub(crate) fn settle_session_io_for_test(&mut self, d: &mut Dispatcher<AppHost>) {
         for _ in 0..32 {
             if !self.session_adapter.persistence_pending() { return; }
-            plx_base::storage_worker::drain_for_test();
+            ott_base::storage_worker::drain_for_test();
             frame_with_tap(d, self, Tick::default(), Vec::new(), &mut NoTap);
         }
         panic!("session persistence did not settle");
@@ -2823,23 +2823,23 @@ impl Bridge {
         // Landing sequence within auth is authoritative. Do not sort it by request ID:
         // profile Ready and its late roster can be separated by other requests' progress.
         let mut results: AppResults = self.session_adapter.take_results().into_iter()
-            .map(|envelope| (envelope.addr, AppMsg::Session(plx_session::auth::owner::SessionEvent::Result(envelope))))
+            .map(|envelope| (envelope.addr, AppMsg::Session(ott_session::auth::owner::SessionEvent::Result(envelope))))
             .collect();
         if let Some(reply) = self.session_adapter.take_capture() {
-            results.push((reply.addr, AppMsg::Session(plx_session::auth::owner::SessionEvent::Read(reply))));
+            results.push((reply.addr, AppMsg::Session(ott_session::auth::owner::SessionEvent::Read(reply))));
         }
         self.session_adapter.cancel_superseded_commits(|req, epoch, arrival|
             self.session.commit_is_current(req, epoch, arrival));
         if let Some(completed) = self.session_adapter.take_committed() {
             let disk_event = completed.disk_event();
-            let disk_addr = plx_machine::machine::Addr { to: MachineId::Session,
-                req: plx_machine::machine::RequestId(completed.req) };
+            let disk_addr = ott_machine::machine::Addr { to: MachineId::Session,
+                req: ott_machine::machine::RequestId(completed.req) };
             if let Some(permit) = self.session.commit_permit(completed.req, completed.epoch, completed.arrival) {
                 let reply = self.session_adapter.finish_commit(permit, completed);
-                let addr = plx_machine::machine::Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(reply.req) };
-                results.push((addr, AppMsg::Session(plx_session::auth::owner::SessionEvent::Commit(reply))));
+                let addr = ott_machine::machine::Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(reply.req) };
+                results.push((addr, AppMsg::Session(ott_session::auth::owner::SessionEvent::Commit(reply))));
                 if let Some(completion) = self.session_adapter.take_live_completion() {
-                    results.push((addr, AppMsg::Session(plx_session::auth::owner::SessionEvent::Persistence(completion))));
+                    results.push((addr, AppMsg::Session(ott_session::auth::owner::SessionEvent::Persistence(completion))));
                 }
             }
             // Losing the permit forbids registry/profile publication, not accounting for a
@@ -2847,28 +2847,28 @@ impl Bridge {
             if let Some(event) = disk_event { results.push((disk_addr, AppMsg::Session(event))); }
         }
         if let Some(event) = self.session_adapter.take_erased(&mut self.stores.metadata) {
-            results.push((plx_machine::machine::Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(0) },
+            results.push((ott_machine::machine::Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(0) },
                 AppMsg::Session(event)));
         }
         if let Some((req, outcome)) = self.session_adapter.take_cache_refresh() {
-            results.push((plx_machine::machine::Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(0) },
-                AppMsg::Session(plx_session::auth::owner::SessionEvent::CacheRefreshed { req, outcome })));
+            results.push((ott_machine::machine::Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(0) },
+                AppMsg::Session(ott_session::auth::owner::SessionEvent::CacheRefreshed { req, outcome })));
         }
         // What became of the report whose Report ID the sign-in screen shows: held, delivered or
         // dropped.
         if let Some((id, delivery)) = self.session_adapter.take_incident_delivery() {
-            results.push((plx_machine::machine::Addr { to: MachineId::Session, req: plx_machine::machine::RequestId(0) },
-                AppMsg::Session(plx_session::auth::owner::SessionEvent::IncidentReported { id, delivery })));
+            results.push((ott_machine::machine::Addr { to: MachineId::Session, req: ott_machine::machine::RequestId(0) },
+                AppMsg::Session(ott_session::auth::owner::SessionEvent::IncidentReported { id, delivery })));
         }
         results.extend(self.take_hubs_results());
         if self.home_io.is_some() {
             if let Some(result) = self.stores.landgate.take_owed(StoreId::Browse.ord(), StoreId::Browse.name(),
                 || self.stores.browse.borrow().discovery_owed(),
                 || self.stores.browse.borrow_mut().take_discovery()) {
-                results.push((plx_machine::machine::Addr {
+                results.push((ott_machine::machine::Addr {
                     to: MachineId::Store(StoreId::Browse.ord()),
-                    req: plx_machine::machine::RequestId(result.request_id()),
-                }, AppMsg::Store(StoreCmd::Browse(plx_data::stores::browse::BrowseCmd::Discovery(result)))));
+                    req: ott_machine::machine::RequestId(result.request_id()),
+                }, AppMsg::Store(StoreCmd::Browse(ott_data::stores::browse::BrowseCmd::Discovery(result)))));
             }
         }
         results
@@ -2896,7 +2896,7 @@ pub(crate) fn frame_with_results(
     tick: Tick,
     inputs: Vec<InputEvent<u32>>,
     take: impl FnOnce() -> AppResults,
-    tap: &mut dyn plx_ui::dispatch::Tap<AppHost>,
+    tap: &mut dyn ott_ui::dispatch::Tap<AppHost>,
 ) -> (&'static str, FrameReport) {
     frame_ingest(d, rig, tick, inputs, |_| take(), tap)
 }
@@ -2907,11 +2907,11 @@ fn frame_ingest(
     tick: Tick,
     inputs: Vec<InputEvent<u32>>,
     take: impl FnOnce(&mut Bridge) -> AppResults,
-    tap: &mut dyn plx_ui::dispatch::Tap<AppHost>,
+    tap: &mut dyn ott_ui::dispatch::Tap<AppHost>,
 ) -> (&'static str, FrameReport) {
-    let _frame_scope = plx_base::task::FrameScope::enter();
+    let _frame_scope = ott_base::task::FrameScope::enter();
     #[cfg(test)]
-    plx_base::testlock::assert_held("the store pump behind an app::bridge frame");
+    ott_base::testlock::assert_held("the store pump behind an app::bridge frame");
     // The Watchlist's answers land AHEAD of the page's tick, never after it: a feed that landed
     // after the tick would draw the new cards at their final slots for one frame before the
     // landing began from the old ones (a snap, then a jump back).
@@ -2922,7 +2922,7 @@ fn frame_ingest(
     // a discovery result and the directory publication are observed in one frame. Controlled
     // execution instead recaptures at its addressed result delivery above, preserving recording.
     if rig.home_io.is_none() {
-        plx_base::storage_worker::pump_retained();
+        ott_base::storage_worker::pump_retained();
         rig.land_session_cache(d);
         let outcome = rig.browse_discover_pump();
         execute_endpoint_outcomes(d, outcome.endpoints);
@@ -2971,26 +2971,26 @@ fn frame_ingest(
     // scope each (§4.4) now; the page's tick runs in none.
     let results = take(rig);
     let session_records: Vec<_> = results.iter().filter_map(|(addr, message)| match message {
-        AppMsg::Session(plx_session::auth::owner::SessionEvent::Result(envelope)) => Some((*addr, envelope.clone())),
+        AppMsg::Session(ott_session::auth::owner::SessionEvent::Result(envelope)) => Some((*addr, envelope.clone())),
         _ => None,
     }).collect();
     rig.session_adapter.validate_supplied(&session_records)
         .expect("Session ingest requires an exactly addressed, admitted transfer batch");
-    let report = plx_base::diag::spans::span("dframe", || d.frame_with(rig, tick, inputs, results, tap, false));
+    let report = ott_base::diag::spans::span("dframe", || d.frame_with(rig, tick, inputs, results, tap, false));
     d.prune(&report.unmounted);
-    plx_base::diag::spans::span("dsync", || rig.sync_host(d, tick.dt()));
+    ott_base::diag::spans::span("dsync", || rig.sync_host(d, tick.dt()));
     // On the simulator, a frame the video plane alone presented is not reported as damage: the
     // loop's gate presents it on its own video-plane term anyway, and the report would keep the
-    // settled-capture clock (`plx_machine::idle::last_change_ms`) from ever seeing a paused player at rest
+    // settled-capture clock (`ott_machine::idle::last_change_ms`) from ever seeing a paused player at rest
     // (`FrameReport::video_only`). The television keeps the unconditional report it always had.
     let video_only = cfg!(feature = "hostsim") && report.video_only;
     if report.presented && !video_only {
         // The dispatcher's gate wants a frame: the loop's gate presents it. While a surface is up
         // this bump is the PANEL's — `take_page_damage` subtracts the panel's claims BY COUNT, and
-        // a page's own landings reach `plx_machine::idle` from the pumps outside this frame (the poster
+        // a page's own landings reach `ott_machine::idle` from the pumps outside this frame (the poster
         // adapter, `pms::commit`), where nothing claims them.
-        let _own = surface.then(plx_machine::idle::OwnScope::open);
-        plx_machine::idle::invalidate();
+        let _own = surface.then(ott_machine::idle::OwnScope::open);
+        ott_machine::idle::invalidate();
     }
     // **Publish the transition's presentation** for the readers that draw outside a page's own
     // `DrawFrame` (`ui::popover`'s panel and scrim, the profile chip's redraw, the glass track's
@@ -2998,7 +2998,7 @@ fn frame_ingest(
     // frame, from the container's own transition — see `ui::nav`'s module doc.
     let tab = d.nav.tabs.stack.pending_dest()
         .and_then(|arg| pill_of_arg(arg, rig.directory.view()));
-    plx_ui::nav::publish(d.nav.tabs.stack.page_alpha(), d.nav.tabs.stack.chrome_alpha(), tab);
+    ott_ui::nav::publish(d.nav.tabs.stack.page_alpha(), d.nav.tabs.stack.chrome_alpha(), tab);
     // **The heartbeat's `route=` word IS the top page's own name** (§15.2). It used to be
     // `route_word(app.route)` with this line asserting the two agreed every frame; there is one
     // source now, and the `debug_assert_eq!` that guarded the pair is gone with the pair.
@@ -3057,7 +3057,7 @@ pub(crate) fn content_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
     out
 }
 
-/// `plxnative-focusx` for every card section (`plx_ui::card_probe`): the focused card of the frame
+/// `plxnative-focusx` for every card section (`ott_ui::card_probe`): the focused card of the frame
 /// just drawn, on whichever page drew it. `cdk` is the ratingKey inside the card's artwork path
 /// (`push_rk`'s filter, so a path or a token cannot reach the log), `cdx`/`cdy`/`cdw` its drawn
 /// screen rect, `cdi`/`cdn` its slot in the run of cards the section holds (a shelf's source, a grid's painted
@@ -3069,8 +3069,8 @@ pub(crate) fn content_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
 #[cfg(feature = "devtriggers")]
 fn push_card_probe(out: &mut String) {
     use std::fmt::Write;
-    if !plx_ui::card_probe::armed() { return; }
-    let Some(c) = plx_ui::card_probe::peek() else { return };
+    if !ott_ui::card_probe::armed() { return; }
+    let Some(c) = ott_ui::card_probe::peek() else { return };
     let rk = ["/library/metadata/", "/library/collections/"].iter()
         .find_map(|root| c.key.strip_prefix(root))
         .and_then(|rest| rest.split('/').next())
@@ -3078,7 +3078,7 @@ fn push_card_probe(out: &mut String) {
         .unwrap_or("");
     let _ = write!(out, " cdx={} cdy={} cdw={} cdi={} cdn={} cdg={} cda={} cdr={} cdb={} cdk=", c.x.round() as i64,
         c.y.round() as i64, c.w.round() as i64, c.index, c.len, c.global,
-        c.ready.map_or(-1, i64::from), plx_ui::card_probe::regressions(), plx_ui::card_probe::returned_bare());
+        c.ready.map_or(-1, i64::from), ott_ui::card_probe::regressions(), ott_ui::card_probe::returned_bare());
     crate::focusprobe::push_rk(out, rk);
     if let Some((x, w)) = c.caption {
         let _ = write!(out, " cdc={} cdcw={}", x.round() as i64, w.round() as i64);
@@ -3098,14 +3098,14 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
     // `osel=`), because a recording taken before this phase and one taken after must be
     // comparable. `haschap=` stays in `push_player`: it is a fact about the ITEM, not the panel.
     if matches!(page.arg, AppArg::Player) {
-        use plx_screens::player::overlay::{OverlayKind, Panel};
+        use ott_screens::player::overlay::{OverlayKind, Panel};
         let player = page.inst.as_ref().and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::player::PlayerScreen>());
+            .and_then(|s| s.downcast_ref::<ott_screens::player::PlayerScreen>());
         let surface = d.nav.modals.surfaces.iter().rev()
             .filter(|s| matches!(s.entry.arg, AppArg::PlayerOverlay(_)))
             .find_map(|s| s.entry.inst.as_ref())
             .and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::player::overlay::PlayerOverlayScreen>());
+            .and_then(|s| s.downcast_ref::<ott_screens::player::overlay::PlayerOverlayScreen>());
         let kind = surface.map(|s| s.kind());
         let is = |want: fn(&OverlayKind) -> bool| kind.as_ref().is_some_and(want);
         let sel = surface.map_or(0, |s| s.sel());
@@ -3114,7 +3114,7 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
             Some(Panel::Tracks(t)) => (t.active_audio(), t.active_sub()),
             _ => (0, -1),
         };
-        let infolast = matches!(surface.map(|s| s.panel()), Some(Panel::Info(p)) if p.at_last(plx_appkit::info_panel::detail_rk(rig.stores.metadata_view()).is_some()));
+        let infolast = matches!(surface.map(|s| s.panel()), Some(Panel::Info(p)) if p.at_last(ott_appkit::info_panel::detail_rk(rig.stores.metadata_view()).is_some()));
         let menu = is(|k| matches!(k, OverlayKind::Tracks { .. }));
         let info = is(|k| matches!(k, OverlayKind::Info));
         let chap = is(|k| matches!(k, OverlayKind::Chapters));
@@ -3131,21 +3131,21 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
     }
     if matches!(page.arg, AppArg::Home) {
         let Some(home) = page.inst.as_ref().and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::home::HomeScreen>()) else { return String::new() };
+            .and_then(|s| s.downcast_ref::<ott_screens::home::HomeScreen>()) else { return String::new() };
         let focus = Bridge::home_focus(d);
         let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(page.id) };
+            focus: ott_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(page.id) };
         let cx = parts.cx::<AppHost>(rig.views(), &rig.measure);
         let position = home.grid_position::<AppHost>(focus, &cx);
         let (row, col) = position.map(|(r, c)| (r as i64, c as i64)).unwrap_or((-1, -1));
         let hf = match rig.chrome.focus(focus) {
-            plx_ui::widgets::TopFocus::Chip => -1,
-            plx_ui::widgets::TopFocus::Pill(i) => -(i as i64 + 2),
-            plx_ui::widgets::TopFocus::Away => focus.filter(|key| key.elem < 2).map_or(-1, |key| key.elem as i64),
+            ott_ui::widgets::TopFocus::Chip => -1,
+            ott_ui::widgets::TopFocus::Pill(i) => -(i as i64 + 2),
+            ott_ui::widgets::TopFocus::Away => focus.filter(|key| key.elem < 2).map_or(-1, |key| key.elem as i64),
         };
         let grid = home.snap_target() >= 0.5;
         let mut out = format!(" snapt={} snapp={} hf={hf} row={row} col={col}", grid as u8,
-            (!<plx_screens::home::HomeScreen as Screen<AppHost>>::strip_reachable(home)) as u8);
+            (!<ott_screens::home::HomeScreen as Screen<AppHost>>::strip_reachable(home)) as u8);
         crate::focusprobe::push_item(&mut out, if grid { home.focused_item::<AppHost>(focus, &cx) } else { home.hero_item::<AppHost>(&cx) });
         // `plxnative-focusx`: where the focused card is DRAWN, in whole canvas pixels. It moves
         // every frame a row scrolls, so an armed run logs a line per frame: that is the point.
@@ -3153,7 +3153,7 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
         // leading-edge teleport a window slide once caused) from it. Off by default, so the
         // fingerprint grammar the replay recordings pin does not change.
         #[cfg(feature = "devtriggers")]
-        if plx_base::devtrig::flag("focusx") {
+        if ott_base::devtrig::flag("focusx") {
             let at = At::Drawn;
             let _ = write!(out, " fx={}", home.focused_rect::<AppHost>(focus, &cx, at)
                 .map_or(-99999, |r| r.x.round() as i64));
@@ -3166,15 +3166,15 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
         // walks any of them reads the same fingerprint. Only an instance that holds neither (the
         // page is not mounted yet) answers the empty line.
         let screen = page.inst.as_ref().and_then(|i| i.screen.as_any());
-        let library = screen.and_then(|s| s.downcast_ref::<plx_screens::library::LibraryScreen>());
-        let recommended = screen.and_then(|s| s.downcast_ref::<plx_screens::library::RecommendedScreen>());
+        let library = screen.and_then(|s| s.downcast_ref::<ott_screens::library::LibraryScreen>());
+        let recommended = screen.and_then(|s| s.downcast_ref::<ott_screens::library::RecommendedScreen>());
         let focus = d.input.engine.current(InputOwner::Entry(page.id));
         let parts = CxParts { tick: Tick::default(), press: Default::default(),
-            focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(page.id) };
+            focus: ott_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(page.id) };
         let cx = parts.cx::<AppHost>(rig.views(), &rig.measure);
         let menu = d.top_surface_name() == Some("library_menu");
         let pill = if menu { -1 } else { match rig.chrome.focus(focus) {
-            plx_ui::widgets::TopFocus::Pill(index) => index as i32, _ => -1,
+            ott_ui::widgets::TopFocus::Pill(index) => index as i32, _ => -1,
         }};
         let (item, (region, row, col, x, y)) = match (library, recommended) {
             (Some(library), _) => (library.focused_item(focus, &cx), library.probe_viewport(focus)),
@@ -3189,7 +3189,7 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
         // `plxnative-focusx`: the handoff's two drawn alphas (chrome, capsule) -- off by default, so
         // the fingerprint grammar the replay recordings pin does not change.
         #[cfg(feature = "devtriggers")]
-        if plx_base::devtrig::flag("focusx") {
+        if ott_base::devtrig::flag("focusx") {
             if let Some(library) = library {
                 let (chrome, capsule) = library.probe_handoff();
                 let _ = write!(out, " hand={chrome:.3},{capsule:.3}");
@@ -3199,18 +3199,18 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
     }
     if matches!(page.arg, AppArg::Search) {
         let Some(search) = page.inst.as_ref().and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::search::SearchScreen>()) else { return String::new() };
+            .and_then(|s| s.downcast_ref::<ott_screens::search::SearchScreen>()) else { return String::new() };
         let focus = d.input.engine.current(InputOwner::Entry(page.id));
         // The shared bar decides Chip/Strip first — those elems live outside this screen's own
         // group space (`SearchScreen::probe`'s doc), so asking the screen about them would just
         // be asking it about a `FocusKey` it has no group for and getting the same default back.
         let top = rig.chrome.focus(focus);
         let (zone, row, col, recent, card) = match top {
-            plx_ui::widgets::TopFocus::Chip => ("Chip", -1i64, -1i64, -1i64, false),
-            plx_ui::widgets::TopFocus::Pill(_) => ("Strip", -1i64, -1i64, -1i64, false),
-            plx_ui::widgets::TopFocus::Away => search.probe(focus),
+            ott_ui::widgets::TopFocus::Chip => ("Chip", -1i64, -1i64, -1i64, false),
+            ott_ui::widgets::TopFocus::Pill(_) => ("Strip", -1i64, -1i64, -1i64, false),
+            ott_ui::widgets::TopFocus::Away => search.probe(focus),
         };
-        let pill = match top { plx_ui::widgets::TopFocus::Pill(i) => i as i64, _ => -1 };
+        let pill = match top { ott_ui::widgets::TopFocus::Pill(i) => i as i64, _ => -1 };
         return format!(" zone={zone} editing={} row={row} col={col} recent={recent} pill={pill} card={} below={} clear={}",
             u8::from(search.is_editing()), u8::from(card), search.probe_below(), search.recents_shown());
     }
@@ -3219,21 +3219,21 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
     let Some(instance) = d.nav.entry(owner).and_then(|e| e.inst.as_ref()) else { return String::new() };
     let focus = d.focus();
     let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 },
-        press: plx_machine::machine::PressRead { scale: 1.0, is_long: false, held_ms: None, owner: None },
-        focus: plx_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(owner) };
+        press: ott_machine::machine::PressRead { scale: 1.0, is_long: false, held_ms: None, owner: None },
+        focus: ott_machine::machine::FocusRead { current: focus , ..Default::default() }, owner: InputOwner::Entry(owner) };
     let cx = parts.cx::<AppHost>(rig.views(), &rig.measure);
     let mut groups = Vec::new();
     instance.screen.groups(&cx, &mut groups);
     let group = focus.and_then(|f| instance.screen.group_of(&f.elem, &cx));
     let card = group.and_then(|g| groups.iter().find(|x| x.id == g))
-        .is_some_and(|g| g.elem == plx_ui::screen::ElemKind::Card);
+        .is_some_and(|g| g.elem == ott_ui::screen::ElemKind::Card);
     let mut out = String::new();
     match &page.arg {
         AppArg::Content(ContentArg::Detail { sid, rk }) => {
             // The probe's `col=` is the card's index in the Related row; a restore names a card of
             // the tail window by its listing position instead (`Spot::tail_col`).
             let listed = cx.views.metadata.current();
-            let col_of = |spot: &plx_data::metadata::Spot| spot.tail_position().zip(listed)
+            let col_of = |spot: &ott_data::metadata::Spot| spot.tail_position().zip(listed)
                 .and_then(|(at, d)| d.related_tail.positions.iter().position(|&p| p == at).map(|k| (d.related_tail.head + k) as i32))
                 .unwrap_or(spot.col);
             let mut sp = match instance.screen.memory_at(focus) {
@@ -3270,14 +3270,14 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
             crate::focusprobe::push_rk(&mut out, rk);
             out.push_str(" ep=");
             let episode = instance.screen.as_any()
-                .and_then(|s| s.downcast_ref::<plx_screens::detail::DetailScreen>())
-                .and_then(|s| s.focused_episode(focus, <AppHost as plx_screens::registry::MetadataLike>::metadata(&cx)));
+                .and_then(|s| s.downcast_ref::<ott_screens::detail::DetailScreen>())
+                .and_then(|s| s.focused_episode(focus, <AppHost as ott_screens::registry::MetadataLike>::metadata(&cx)));
             if let Some((rk, mark)) = episode {
                 crate::focusprobe::push_rk(&mut out, &rk);
                 out.push_str(match mark {
-                    plx_ui::widgets::PosterMark::None => " epwatched=no",
-                    plx_ui::widgets::PosterMark::InProgress => " epwatched=part",
-                    plx_ui::widgets::PosterMark::Watched => " epwatched=yes",
+                    ott_ui::widgets::PosterMark::None => " epwatched=no",
+                    ott_ui::widgets::PosterMark::InProgress => " epwatched=part",
+                    ott_ui::widgets::PosterMark::Watched => " epwatched=yes",
                 });
             } else { out.push_str("- epwatched=-"); }
         }
@@ -3286,15 +3286,15 @@ fn page_probe(d: &Dispatcher<AppHost>, rig: &Bridge) -> String {
                 && d.nav.entry(owner).is_some_and(|e| matches!(e.arg, AppArg::Content(ContentArg::Filmography { .. })));
             let _ = write!(out, " card={} filmography={}", card as u8, filmography as u8);
             let item = instance.screen.focused_card(&cx, focus, None)
-                .and_then(|card| card.item.downcast_ref::<plx_data::pms::PmsMovie>());
+                .and_then(|card| card.item.downcast_ref::<ott_data::pms::PmsMovie>());
             if let Some(item) = item {
                 let _ = write!(out, " sid={} rk=", item.sid.raw());
                 crate::focusprobe::push_rk(&mut out, &item.rk);
             } else { out.push_str(" sid=- rk=-"); }
         }
-        AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef { rk, sec, tag, .. })) => {
+        AppArg::Content(ContentArg::Collection(ott_plex::plex::collections::CollectionRef { rk, sec, tag, .. })) => {
             let item = instance.screen.focused_card(&cx, focus, None)
-                .and_then(|card| card.item.downcast_ref::<plx_data::pms::PmsMovie>());
+                .and_then(|card| card.item.downcast_ref::<ott_data::pms::PmsMovie>());
             let _ = write!(out, " card={} collection_rk=", card as u8);
             crate::focusprobe::push_rk(&mut out, rk);
             let _ = write!(out, " sec={sec} tag={tag}");
@@ -3368,10 +3368,10 @@ pub(crate) fn dismiss_ott_catalogs(d: &mut Dispatcher<AppHost>) {
 /// to take and nothing to freeze (`ui/popover.rs`'s `HostPolicy::Live` says exactly this about the
 /// player route). `survives_failure` is the `…` popover's alone — see `OverlayKind`.
 pub(crate) fn open_player_overlay(
-    ps: &plx_media::route::PlaybackSession,
-    meta: plx_data::metadata::MetadataView<'_>,
+    ps: &ott_media::route::PlaybackSession,
+    meta: ott_data::metadata::MetadataView<'_>,
     d: &mut Dispatcher<AppHost>,
-    kind: plx_screens::player::overlay::OverlayKind,
+    kind: ott_screens::player::overlay::OverlayKind,
 ) {
     // Already up? Then this press is a re-ADDRESS of the entry that exists — the Audio disc
     // pressed while the Subtitles tab is showing — and never a second surface of the same kind.
@@ -3385,7 +3385,7 @@ pub(crate) fn open_player_overlay(
     d.request(
         MachineId::Nav,
         NavOp::Present(AppArg::PlayerOverlay(
-            plx_screens::player::overlay::PlayerOverlayArg { kind },
+            ott_screens::player::overlay::PlayerOverlayArg { kind },
         )),
     );
 }
@@ -3393,7 +3393,7 @@ pub(crate) fn open_player_overlay(
 /// Which player panel owns input right now, if one does.
 pub(crate) fn player_overlay_kind(
     d: &Dispatcher<AppHost>,
-) -> Option<plx_screens::player::overlay::OverlayKind> {
+) -> Option<ott_screens::player::overlay::OverlayKind> {
     let InputOwner::Entry(id) = d.nav.input_owner()? else { return None };
     match &d.nav.entry(id)?.arg {
         AppArg::PlayerOverlay(arg) => Some(arg.kind),
@@ -3482,7 +3482,7 @@ pub(crate) fn dismiss_player_overlays(d: &mut Dispatcher<AppHost>) {
 /// (`plxnative-menupick`) and for the focus probe's `sel=`.
 pub(crate) fn player_overlay_mut(
     d: &mut Dispatcher<AppHost>,
-) -> Option<&mut plx_screens::player::overlay::PlayerOverlayScreen> {
+) -> Option<&mut ott_screens::player::overlay::PlayerOverlayScreen> {
     let InputOwner::Entry(id) = d.nav.input_owner()? else { return None };
     d.nav
         .entry_mut(id)?
@@ -3490,7 +3490,7 @@ pub(crate) fn player_overlay_mut(
         .as_mut()?
         .screen
         .as_any_mut()?
-        .downcast_mut::<plx_screens::player::overlay::PlayerOverlayScreen>()
+        .downcast_mut::<ott_screens::player::overlay::PlayerOverlayScreen>()
 }
 
 /// **Open one of the Detail page's own panels on the container tree** (§6.2's page-owned panels).
@@ -3508,16 +3508,16 @@ pub(crate) fn player_overlay_mut(
 pub(crate) fn open_content_panel(
     d: &mut Dispatcher<AppHost>,
     host: InstanceId,
-    subject: Option<(plx_plex::plex::ServerId, &str)>,
-    panel: plx_screens::registry::ContentPanel,
+    subject: Option<(ott_plex::plex::ServerId, &str)>,
+    panel: ott_screens::registry::ContentPanel,
 ) {
     // WHICH surface a panel is — its style and its argument — is the registry's
     // (`ContentPanel::surface`), so a new page-owned panel is declared where the screen is. What is
     // this function's is the PRESENTING: refuse a second copy of one already up, hand the
     // container the style through its one-shot handshake, and request the op.
     let Some((style, arg)) = panel.surface(host, subject) else { return };
-    let id = plx_ui::screen::ScreenArg::id(&arg);
-    if surface_up(d, move |up| plx_ui::screen::ScreenArg::id(up) == id) {
+    let id = ott_ui::screen::ScreenArg::id(&arg);
+    if surface_up(d, move |up| ott_ui::screen::ScreenArg::id(up) == id) {
         return;
     }
     d.nav.next_style = style;
@@ -3528,8 +3528,8 @@ pub(crate) fn open_content_panel(
 /// a canonical argument needs no float equality. `None` (a host with nothing focused, or the
 /// headless trigger) resolves to the panel's own centred fallback HERE, once, rather than every
 /// frame inside the screen.
-fn anchor_bits(rect: Option<plx_ui::Rect>) -> [u32; 4] {
-    let r = rect.unwrap_or_else(plx_screens::item_menu::fallback_anchor);
+fn anchor_bits(rect: Option<ott_ui::Rect>) -> [u32; 4] {
+    let r = rect.unwrap_or_else(ott_screens::item_menu::fallback_anchor);
     [r.x.to_bits(), r.y.to_bits(), r.w.to_bits(), r.h.to_bits()]
 }
 
@@ -3538,14 +3538,14 @@ fn anchor_bits(rect: Option<plx_ui::Rect>) -> [u32; 4] {
 /// all five are the same arm: the row rides in the argument instead of being looked up in the hub
 /// catalog, which only Home's cards are ever in.
 pub(crate) fn card_menu_arg(
-    item: &plx_data::pms::PmsMovie,
+    item: &ott_data::pms::PmsMovie,
     from_deck: bool,
     from_home: bool,
     host: EntryId,
     focus: Option<FocusKey<u32>>,
-    rect: Option<plx_ui::Rect>,
-) -> plx_screens::registry::ItemMenuArg {
-    plx_screens::registry::ItemMenuArg {
+    rect: Option<ott_ui::Rect>,
+) -> ott_screens::registry::ItemMenuArg {
+    ott_screens::registry::ItemMenuArg {
         sid: item.sid, // the ROW's server, not the current one
         rk: item.rk.clone(),
         kind: ItemMenuKind::Card { row: Box::new(item.clone()), from_deck },
@@ -3563,14 +3563,14 @@ pub(crate) fn card_menu_arg(
 /// rather than a catalog row: no row to carry, and `loaded_episode` set for the filmstrip so the
 /// dispatch routes Play from Start and the scrobble through that page's own episode path.
 fn strip_menu_arg(
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     rk: &str,
     kind: ItemMenuKind,
     host: EntryId,
     focus: Option<FocusKey<u32>>,
-    rect: Option<plx_ui::Rect>,
-) -> plx_screens::registry::ItemMenuArg {
-    plx_screens::registry::ItemMenuArg {
+    rect: Option<ott_ui::Rect>,
+) -> ott_screens::registry::ItemMenuArg {
+    ott_screens::registry::ItemMenuArg {
         sid,
         rk: rk.to_string(),
         loaded_episode: matches!(kind, ItemMenuKind::Episode { .. }),
@@ -3602,7 +3602,7 @@ fn strip_menu_arg(
 /// while the menu owns input. That was `Popover::caching_host()` plus the loop's own
 /// `Route::ItemMenu` draw/update arms — one policy stated in three places — and it is the
 /// container's single answer now.
-pub(crate) fn open_item_menu(d: &mut Dispatcher<AppHost>, arg: plx_screens::registry::ItemMenuArg) {
+pub(crate) fn open_item_menu(d: &mut Dispatcher<AppHost>, arg: ott_screens::registry::ItemMenuArg) {
     if surface_up(d, |a| matches!(a, AppArg::ItemMenu(_))) {
         return;
     }
@@ -3622,7 +3622,7 @@ pub(crate) fn item_menu_up(d: &Dispatcher<AppHost>) -> bool {
 
 /// The item menu's own instance — its cursor and its captured opener, read where the container is
 /// in scope, exactly as the player's panels are.
-pub(crate) fn item_menu(d: &Dispatcher<AppHost>) -> Option<&plx_screens::item_menu::ItemMenuScreen> {
+pub(crate) fn item_menu(d: &Dispatcher<AppHost>) -> Option<&ott_screens::item_menu::ItemMenuScreen> {
     d.nav
         .modals
         .surfaces
@@ -3633,7 +3633,7 @@ pub(crate) fn item_menu(d: &Dispatcher<AppHost>) -> Option<&plx_screens::item_me
         .as_ref()?
         .screen
         .as_any()?
-        .downcast_ref::<plx_screens::item_menu::ItemMenuScreen>()
+        .downcast_ref::<ott_screens::item_menu::ItemMenuScreen>()
 }
 
 /// **Present the profile menu** over whichever bar-wearing page is on top (idempotent while it is
@@ -3661,7 +3661,7 @@ pub(crate) fn account_menu_up(d: &Dispatcher<AppHost>) -> bool {
 /// container is in scope, exactly as the player's panels are.
 pub(crate) fn account_menu(
     d: &Dispatcher<AppHost>,
-) -> Option<&plx_screens::account_menu::AccountMenuScreen> {
+) -> Option<&ott_screens::account_menu::AccountMenuScreen> {
     d.nav
         .modals
         .surfaces
@@ -3672,7 +3672,7 @@ pub(crate) fn account_menu(
         .as_ref()?
         .screen
         .as_any()?
-        .downcast_ref::<plx_screens::account_menu::AccountMenuScreen>()
+        .downcast_ref::<ott_screens::account_menu::AccountMenuScreen>()
 }
 
 /// Present the Settings surface at its root (idempotent while it is up) — the account menu's
@@ -3698,7 +3698,7 @@ pub(crate) fn nav_root(d: &mut Dispatcher<AppHost>, arg: AppArg) {
 }
 
 /// **Is `arg` already the settled `Root`** — the stack exactly `[arg]`, that entry MOUNTED, and
-/// nothing pending? Exactly [`NavStack::root_settled`](plx_ui::containers::stack::NavStack::root_settled),
+/// nothing pending? Exactly [`NavStack::root_settled`](ott_ui::containers::stack::NavStack::root_settled),
 /// which is also `is_inert`'s own `Root` rule (§stack.rs) — shared rather than restated so the two
 /// answers to "has this landing settled" can never drift apart.
 ///
@@ -3752,8 +3752,8 @@ pub(crate) fn follow_auth_landing(pages: &mut Dispatcher<AppHost>, bridge: &mut 
         // lists (the memory mirrors and the profiles' own player values) cannot leak into the new
         // session. The profile's player and trailer cells are not restored here: the seat is
         // (`SeatWatch`, at the `PublishProfile` that precedes this `Ready`).
-        let saved = plx_plex::plex::session::peek();
-        plx_media::route::restore_install_rows(&saved);
+        let saved = ott_plex::plex::session::peek();
+        ott_media::route::restore_install_rows(&saved);
         let endpoints = super::boot::install_pms_owned(bridge, &c.origin,
             &c.address, &c.token, c.tier, c.pin.as_ref(), &c.install);
         execute_endpoint_outcomes(pages, endpoints);
@@ -3771,13 +3771,13 @@ pub(crate) fn follow_auth_landing(pages: &mut Dispatcher<AppHost>, bridge: &mut 
         // single-user account this is the earliest authorized moment there is.
         super::input::maybe_ask_consent(pages);
         bridge.refresh_browse_directory();
-        if plx_data::stores::browse::onboard::asks(bridge.browse_directory(), &plx_plex::plex::session::peek()) {
-            plx_base::eventlog::log("login: server installed — asking which sources feed Home");
+        if ott_data::stores::browse::onboard::asks(bridge.browse_directory(), &ott_plex::plex::session::peek()) {
+            ott_base::eventlog::log("login: server installed — asking which sources feed Home");
             // no `enter()`: rooting the stack at the page is what mounts the owned screen
             // (`boot.rs`), and a ROOT is right because the sweep above has just emptied the tree.
             nav_root_if_unsettled(pages, AppArg::Onboard);
         } else {
-            plx_base::eventlog::log("login: server installed — entering Home");
+            ott_base::eventlog::log("login: server installed — entering Home");
             nav_root_if_unsettled(pages, AppArg::Home);
         }
     } else if bridge.auth_read().0.persistence_warning.is_some() {
@@ -3789,8 +3789,8 @@ pub(crate) fn follow_auth_landing(pages: &mut Dispatcher<AppHost>, bridge: &mut 
         match bridge.auth_read().0.phase {
             // A Ready decision can still await its queued disk/registry ACK. Keep the current
             // flow page until the exact owner handoff is available.
-            plx_session::auth::Phase::Ready => {}
-            plx_session::auth::Phase::Profiles | plx_session::auth::Phase::Switching => {
+            ott_session::auth::Phase::Ready => {}
+            ott_session::auth::Phase::Profiles | ott_session::auth::Phase::Switching => {
                 // No `enter()`-on-change guard any more (phase 6): the picker is an owned screen,
                 // so a route that is ALREADY `Profiles` mints nothing (`bridge::frame`'s
                 // `Some(_) => {}` arm) and the existing instance's state — the roster cursor, an
@@ -3852,7 +3852,7 @@ pub(crate) fn nav_select_tab(d: &mut Dispatcher<AppHost>, arg: AppArg) {
 /// landings. It is a LANDING rather than a navigation, which is why it reuses: pushing blindly
 /// would put a second copy of a page the user is already standing on over the first.
 pub(crate) fn show_page(d: &mut Dispatcher<AppHost>, want: AppArg) {
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::screen::ScreenArg;
     if d.nav.top_page().map(|e| e.arg.same_instance(&want)).unwrap_or(false) { return; }
     let existing = d.nav.tabs.stack.entries.iter().rev()
         .find(|e| e.arg.same_instance(&want)).map(|e| e.id);
@@ -3888,8 +3888,8 @@ pub(crate) fn nav_push_with_return(
 /// or stepped, so Up from the page found no pills to land on. (A click on the bar is not asked of the
 /// route at all: the chip and pills are stops of the hit map, registered where the bar is drawn.)
 pub(crate) fn wears_tab_bar(arg: &AppArg) -> bool {
-    use plx_ui::screen::ScreenArg;
-    arg.chrome() == plx_machine::machine::Chrome::TabBar
+    use ott_ui::screen::ScreenArg;
+    arg.chrome() == ott_machine::machine::Chrome::TabBar
 }
 
 /// **Which PILL of the shared strip a page argument is**, for the pending selection the capsule
@@ -3899,7 +3899,7 @@ pub(crate) fn wears_tab_bar(arg: &AppArg) -> bool {
 /// The Library's pill is its TYPE, and the argument carries none (which library the grid shows is
 /// the `browse` store's business): the answer is the section the store is pointing at, which
 /// `nav_tab`'s `LibraryCmd::Enter` has already aimed.
-fn pill_of_arg(arg: &AppArg, directory: plx_data::stores::browse::DirectoryView<'_>) -> Option<usize> {
+fn pill_of_arg(arg: &AppArg, directory: ott_data::stores::browse::DirectoryView<'_>) -> Option<usize> {
     use crate::app::chrome::{pill_of, Pill};
     match arg {
         AppArg::Home => pill_of(directory, Pill::Home),
@@ -3945,15 +3945,15 @@ pub(crate) fn nav_tab(
                     Pill::Home => HomeTab::Home,
                     Pill::Search => HomeTab::Search,
                     Pill::Watchlist => HomeTab::Watchlist,
-                    Pill::Section(plx_data::browse::SecKind::Movie) => HomeTab::Movies,
-                    Pill::Section(plx_data::browse::SecKind::Show) => HomeTab::Shows,
+                    Pill::Section(ott_data::browse::SecKind::Movie) => HomeTab::Movies,
+                    Pill::Section(ott_data::browse::SecKind::Show) => HomeTab::Shows,
                 };
                 rig.home_command(HomeCmd::FocusStrip(want));
             }
             AppArg::Home
         }
         HomeTab::Movies | HomeTab::Shows => {
-            let kind = if tab == HomeTab::Movies { plx_data::browse::SecKind::Movie } else { plx_data::browse::SecKind::Show };
+            let kind = if tab == HomeTab::Movies { ott_data::browse::SecKind::Movie } else { ott_data::browse::SecKind::Show };
             rig.enter_library(kind);
             if d.top_arg() != Some(&AppArg::Library) { rig.aim_library(kind); }
             AppArg::Library
@@ -3981,7 +3981,7 @@ pub(crate) fn nav_home_pill(
 
 /// A peer of Home: select that pill unless it is already the page on top.
 fn nav_peer(d: &mut Dispatcher<AppHost>, arg: AppArg, ret: Option<ReturnState<u32, PageMemory>>) {
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::screen::ScreenArg;
     if d.nav.top_page().map(|e| e.arg.same_instance(&arg)).unwrap_or(false) { return; }
     match ret {
         Some(ret) => d.request_with_return(MachineId::Nav, NavOp::SelectTab(arg), ret),
@@ -3997,10 +3997,10 @@ fn nav_peer(d: &mut Dispatcher<AppHost>, arg: AppArg, ret: Option<ReturnState<u3
 /// SEED (`DetailSeed`) exactly as it rode on the trail node's `Spot` before.
 pub(crate) fn open_detail(
     d: &mut Dispatcher<AppHost>, rig: &mut Bridge,
-    sid: plx_plex::plex::ServerId, rk: &str, season: Option<std::os::raw::c_int>,
+    sid: ott_plex::plex::ServerId, rk: &str, season: Option<std::os::raw::c_int>,
     ret: Option<ReturnState<u32, PageMemory>>,
 ) {
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::screen::ScreenArg;
     let arg = AppArg::Content(ContentArg::Detail { sid, rk: rk.to_string() });
     // The page is already on its way (a second press inside the push's dip-out): the pending push
     // is inert against its twin (`NavStack::is_inert`) and its prepared body has spent its seed,
@@ -4009,7 +4009,7 @@ pub(crate) fn open_detail(
     if d.nav.tabs.stack.pending_dest().is_some_and(|pending| pending.same_instance(&arg)) {
         return;
     }
-    let spot = plx_data::metadata::Spot {
+    let spot = ott_data::metadata::Spot {
         season: season.map(|s| s as i64),
         ..Default::default()
     };
@@ -4149,7 +4149,7 @@ pub(crate) fn dismiss_surfaces(d: &mut Dispatcher<AppHost>) {
 /// page is Home; the page underneath it a frame later is the freshly-mounted sign-in screen; so
 /// for every frame the spring is still running, a cached picture of a page that no longer exists
 /// draws on top of the one that replaced it. Legacy hit this exact seam and answered it with
-/// `plx_ui::settings::hide()` — direct, synchronous field mutation, not a queued request — and
+/// `ott_ui::settings::hide()` — direct, synchronous field mutation, not a queued request — and
 /// `ModalStack::hide` is that same shape ported to the container tree: it snaps `Phase::Closing`
 /// AND the motion to 0 (already settled) on THIS surface, in THIS call, rather than parking a
 /// request for later. Bypassing `d.request` here is deliberate for the same reason `hide`'s own
@@ -4206,7 +4206,7 @@ fn tracks_probe(d: &Dispatcher<AppHost>) -> (bool, i32) {
         .inst
         .as_ref()
         .and_then(|i| i.screen.as_any())
-        .and_then(|a| a.downcast_ref::<plx_screens::tracks_panel::TracksPanelScreen>())
+        .and_then(|a| a.downcast_ref::<ott_screens::tracks_panel::TracksPanelScreen>())
         .map(|p| p.page())
         .unwrap_or(0);
     (true, page)
@@ -4257,19 +4257,19 @@ pub(crate) fn consent_up(d: &Dispatcher<AppHost>) -> bool {
 /// The pair mirrors `Dispatcher::top_page`'s own shape rather than searching the whole tree: an
 /// overlay presented on the player's page-owned `ModalStack` is a SURFACE, so the player stays the
 /// top PAGE and this keeps answering with it while a panel is up.
-pub(crate) fn player(d: &Dispatcher<AppHost>) -> Option<&plx_screens::player::PlayerScreen> {
+pub(crate) fn player(d: &Dispatcher<AppHost>) -> Option<&ott_screens::player::PlayerScreen> {
     d.nav
         .top_page()?
         .inst
         .as_ref()?
         .screen
         .as_any()?
-        .downcast_ref::<plx_screens::player::PlayerScreen>()
+        .downcast_ref::<ott_screens::player::PlayerScreen>()
 }
 
 pub(crate) fn player_mut(
     d: &mut Dispatcher<AppHost>,
-) -> Option<&mut plx_screens::player::PlayerScreen> {
+) -> Option<&mut ott_screens::player::PlayerScreen> {
     let entry = d.nav.top_page()?.id;
     d.nav
         .entry_mut(entry)?
@@ -4277,7 +4277,7 @@ pub(crate) fn player_mut(
         .as_mut()?
         .screen
         .as_any_mut()?
-        .downcast_mut::<plx_screens::player::PlayerScreen>()
+        .downcast_mut::<ott_screens::player::PlayerScreen>()
 }
 
 /// **Seat the player page's `FocusEngine` on the group its HUD cursor names** — the engine's half
@@ -4323,7 +4323,7 @@ pub(crate) fn page_owned(d: &Dispatcher<AppHost>) -> bool {
 pub(crate) fn search_owns_input(d: &Dispatcher<AppHost>) -> bool {
     !d.surface_up()
         && d.top_screen().and_then(|screen| screen.as_any())
-            .is_some_and(|screen| screen.is::<plx_screens::search::SearchScreen>())
+            .is_some_and(|screen| screen.is::<ott_screens::search::SearchScreen>())
 }
 
 /// Provider addresses can contain credentials, so every OTT editor is private
@@ -4331,16 +4331,16 @@ pub(crate) fn search_owns_input(d: &Dispatcher<AppHost>) -> bool {
 pub(crate) fn ott_private_text(d: &Dispatcher<AppHost>) -> bool {
     ott_ui_target(d).and_then(|owner| d.nav.instance(owner))
         .and_then(|body| body.screen.as_any())
-        .and_then(|screen| screen.downcast_ref::<plx_screens::ott::OttScreen>())
-        .is_some_and(plx_screens::ott::OttScreen::handles_private_text)
+        .and_then(|screen| screen.downcast_ref::<ott_screens::ott::OttScreen>())
+        .is_some_and(ott_screens::ott::OttScreen::handles_private_text)
 }
 
 /// Read only the interactive OTT screen's closed presentation counters.
 pub(crate) fn ott_guide_presentation(d: &Dispatcher<AppHost>) -> Option<serde_json::Value> {
     ott_ui_target(d).and_then(|owner| d.nav.instance(owner))
         .and_then(|body| body.screen.as_any())
-        .and_then(|screen| screen.downcast_ref::<plx_screens::ott::OttScreen>())
-        .map(plx_screens::ott::OttScreen::guide_presentation_diagnostics)
+        .and_then(|screen| screen.downcast_ref::<ott_screens::ott::OttScreen>())
+        .map(ott_screens::ott::OttScreen::guide_presentation_diagnostics)
 }
 
 /// Text-capable owned pages consume SDL/remote text directly. Legacy queue
@@ -4469,7 +4469,7 @@ pub(crate) fn every_surface_word() -> Vec<&'static str> {
 /// A key for the dispatcher: the raw SDL fields classified once (`ui::consts::classify`), the
 /// fork's packed state read as an edge.
 pub(crate) fn key_input(sym: u32, wcode: u32, state: u32, now: Tick, source: Source) -> InputEvent<u32> {
-    use plx_ui::consts::{classify, Key as K};
+    use ott_ui::consts::{classify, Key as K};
     // Transport keys retain their raw identity under Other; only D-pad arrows navigate.
     let key = match classify(sym, wcode) {
         K::Up => Key::Up,
@@ -4904,17 +4904,17 @@ mod deep_shelves_route_tests;
 #[cfg(test)]
 mod preference_effect_tests {
     use super::*;
-    use plx_screens::registry::PreferenceCmd;
+    use ott_screens::registry::PreferenceCmd;
     use std::sync::mpsc::{self, TryRecvError};
 
     #[test]
     fn controlled_preferences_are_rejected_before_capture_or_persistence() {
-        let _serial = plx_base::testlock::serial();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let temp = plx_plex::plex::session::TempSession::new("controlled-preference-effects");
+        let _serial = ott_base::testlock::serial();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let temp = ott_plex::plex::session::TempSession::new("controlled-preference-effects");
         let before = std::fs::read(temp.path()).unwrap();
-        let quality = plx_media::route::quality();
-        let mode = plx_media::route::direct_play_mode();
+        let quality = ott_media::route::quality();
+        let mode = ott_media::route::direct_play_mode();
         for replay in [false, true] {
             let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
             let mut bridge = Bridge::controlled_home(|| 0, &initial, &mt, replay);
@@ -4928,9 +4928,9 @@ mod preference_effect_tests {
             for save_quality in [false, true] {
                 let (reply, receipt) = mpsc::channel();
                 let choice = if save_quality {
-                    plx_media::route::Choice::Quality(plx_media::route::Quality::P480)
+                    ott_media::route::Choice::Quality(ott_media::route::Quality::P480)
                 } else {
-                    plx_media::route::Choice::DirectPlay(plx_media::route::DirectPlayMode::Forced)
+                    ott_media::route::Choice::DirectPlay(ott_media::route::DirectPlayMode::Forced)
                 };
                 let command = PreferenceCmd::Choose(choice, reply);
                 bridge.app_effect(MachineId::Instance(InstanceId(1)), AppFx::Preferences(command), &mut out);
@@ -4940,8 +4940,8 @@ mod preference_effect_tests {
             assert_eq!(bridge.controlled_failure(), Some("unsupported controlled preferences effect"));
             assert!(emitted.is_empty());
         }
-        assert_eq!(plx_media::route::quality(), quality);
-        assert_eq!(plx_media::route::direct_play_mode(), mode);
+        assert_eq!(ott_media::route::quality(), quality);
+        assert_eq!(ott_media::route::direct_play_mode(), mode);
         assert_eq!(std::fs::read(temp.path()).unwrap(), before);
     }
 }
@@ -4949,7 +4949,7 @@ mod preference_effect_tests {
 #[cfg(test)]
 #[test]
 fn transport_keys_keep_their_identity_through_dispatcher_input() {
-    use plx_ui::consts::{self, Key as Physical};
+    use ott_ui::consts::{self, Key as Physical};
     for (sym, wcode, expected) in [(0, consts::WCODE_FASTFORWARD, Physical::Right { alt: true }),
         (consts::WCODE_REWIND, 0, Physical::Left { alt: true })] {
         for state in [1, 0x101, 0] {
@@ -4966,9 +4966,9 @@ fn transport_keys_keep_their_identity_through_dispatcher_input() {
 impl Bridge {
     /// Prepare the real proof once, carrying the original fixed deadlines.
     /// The caller revokes cancellation on intervening policy or intent changes.
-    pub(crate) fn prepare_managed(&mut self, activation: plx_session::auth::owner::ManagedActivation,
-        source: plx_plex::plex::session::SourceRef, proof: plx_plex::plex::grant::ImportProof,
-        deadline: plx_base::task::time::MainDeadline, context_deadline: plx_base::task::time::MainDeadline,
+    pub(crate) fn prepare_managed(&mut self, activation: ott_session::auth::owner::ManagedActivation,
+        source: ott_plex::plex::session::SourceRef, proof: ott_plex::plex::grant::ImportProof,
+        deadline: ott_base::task::time::MainDeadline, context_deadline: ott_base::task::time::MainDeadline,
         cancellation: std::sync::Arc<std::sync::atomic::AtomicBool>)
         -> Result<(), super::adapters::session::ManagedError> {
         if !self.session.managed_activation_admissible(&activation) {
@@ -4991,7 +4991,7 @@ impl Bridge {
             completion.operation, completion.req, completion.epoch, completion.arrival) { return None; }
         Some(completion)
     }
-    pub(crate) fn refresh_managed(&mut self, operation: u64, proof: plx_plex::plex::grant::ImportProof) -> bool {
+    pub(crate) fn refresh_managed(&mut self, operation: u64, proof: ott_plex::plex::grant::ImportProof) -> bool {
         self.session.managed_operation() == Some(operation) && self.session_adapter.refresh_managed(operation, proof)
     }
 }

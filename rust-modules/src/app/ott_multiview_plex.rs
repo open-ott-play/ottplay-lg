@@ -2,8 +2,8 @@
 //! No native session, active-server switch, watch-state update or transcode session is created.
 //! A native credential witness is NOT a grant for a remote server to fetch this URL.
 use super::*;
-use crate::app::ott_plex_prepare::CapturedAuthority;
-use plx_plex::plex::{self, BoundedRead, DirectSourceWitness, Metadata};
+use crate::app::plex_prepare::CapturedAuthority;
+use ott_plex::plex::{self, BoundedRead, DirectSourceWitness, Metadata};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Error {
@@ -32,7 +32,7 @@ impl Capture {
         favorite: &Favorite,
         session: String,
     ) -> Result<Self, Error> {
-        use plx_data::ott::favorites::Locator;
+        use ott_data::ott::favorites::Locator;
         profile.validate().map_err(|_| Error::Invalid)?;
         favorite.validate().map_err(|_| Error::Invalid)?;
         let Locator::Plex {
@@ -127,14 +127,14 @@ impl Capture {
     }
     pub fn prepare_metadata(
         self,
-        off: &plx_base::task::OffFrame,
+        off: &ott_base::task::OffFrame,
         cancel: &AtomicBool,
     ) -> Result<PreparedMetadata, Error> {
         self.prepare_with(off, cancel, |read, key| read.metadata(key))
     }
     fn prepare_with(
         self,
-        _off: &plx_base::task::OffFrame,
+        _off: &ott_base::task::OffFrame,
         cancel: &AtomicBool,
         fetch: impl FnOnce(&BoundedRead, &str) -> Option<Metadata>,
     ) -> Result<PreparedMetadata, Error> {
@@ -221,11 +221,11 @@ pub(super) struct InputAuthority {
 impl InputAuthority {
     /// This source stays process-private and is usable only while the captured
     /// explicit server credential and direct-source witness remain current.
-    pub fn local_source(&self) -> Result<plx_media::ff::ExternalSource, Error> {
+    pub fn local_source(&self) -> Result<ott_media::ff::ExternalSource, Error> {
         if !self.current() {
             return Err(Error::Changed);
         }
-        Ok(plx_media::ff::ExternalSource::Http(
+        Ok(ott_media::ff::ExternalSource::Http(
             self.expected_url.clone(),
         ))
     }

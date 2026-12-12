@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the private ASS facade with a pinned, statically contained font stack.
 
-Only plx_ass_* leaves the resulting shared library. No firmware FreeType, FriBidi,
+Only ott_ass_* leaves the resulting shared library. No firmware FreeType, FriBidi,
 HarfBuzz, libass, or platform font provider can affect its ABI or rendering.
 The same source pins and configuration build both the ARM library and host one.
 """
@@ -173,7 +173,7 @@ def verify_library(path, darwin, readelf=None, *, host=False):
     unexpected = set(needed) - allowed
     if unexpected:
         raise ValueError('unexpected runtime dependencies: ' + ', '.join(sorted(unexpected)))
-    if not names or any(not name.startswith('plx_ass_') for name in names):
+    if not names or any(not name.startswith('ott_ass_') for name in names):
         raise ValueError('font stack leaked a symbol outside the private ASS facade')
     print('libass: dependency/export isolation PASS', flush=True)
 
@@ -337,7 +337,7 @@ def build_locked(host, darwin, target, prefix, work, sources):
                str(ROOT / 'src/ass.c'), str(ROOT / 'src/ass_fonts.c'), str(ROOT / 'src/ass_text.c'),
                *map(str, objects), '-lm']
     if darwin:
-        symbols = sorted(set(re.findall(r'\b(plx_ass_\w+)\s*\(', (ROOT / 'include/ass.h').read_text())))
+        symbols = sorted(set(re.findall(r'\b(ott_ass_\w+)\s*\(', (ROOT / 'include/ass.h').read_text())))
         if not symbols:
             raise ValueError('no exported ASS facade functions')
         exports = work / 'exports.txt'
@@ -346,7 +346,7 @@ def build_locked(host, darwin, target, prefix, work, sources):
                     '-Wl,-exported_symbols_list,' + str(exports)]
     else:
         exports = work / 'exports.map'
-        exports.write_text('{ global: plx_ass_*; local: *; };\n')
+        exports.write_text('{ global: ott_ass_*; local: *; };\n')
         command += ['-shared', '-Wl,-soname,' + name, '-Wl,--no-undefined',
                     '-Wl,--exclude-libs,ALL', '-Wl,--version-script=' + str(exports)]
         if not host:

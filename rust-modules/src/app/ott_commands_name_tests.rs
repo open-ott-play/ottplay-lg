@@ -5,8 +5,8 @@ const LINK: &str = "portal::[key:fixture-secret]https://portal.fixture.invalid/a
 
 fn fixture(kind: ProviderKind, name: &str) -> Runtime {
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
-    let worker = plx_base::task::OffFrame::for_test();
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture(&worker).unwrap());
+    let worker = ott_base::task::OffFrame::for_test();
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture(&worker).unwrap());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture-runtime");
     runtime.write_permit.revoke();
     runtime.provider = kind;

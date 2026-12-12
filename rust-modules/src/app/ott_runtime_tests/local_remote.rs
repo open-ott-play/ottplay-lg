@@ -27,7 +27,7 @@ fn local_request(app: &mut App, op: &str, extra: serde_json::Value) -> serde_jso
 
 #[test]
 fn local_sources_reports_an_empty_complete_inventory_without_mutating_saved_state() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app_fixture();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let response = local_request(&mut app, "sources", serde_json::json!({}));
@@ -43,7 +43,7 @@ fn local_sources_reports_an_empty_complete_inventory_without_mutating_saved_stat
 
 #[test]
 fn local_sources_remains_read_only_in_standby() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app_fixture();
     app.ott_standby = true;
     let response = local_request(&mut app, "sources", serde_json::json!({}));

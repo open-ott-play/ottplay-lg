@@ -89,16 +89,16 @@ impl Drop for Pms {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         if let Some(t) = self.thread.take() { let _ = t.join(); }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// A Stores whose Library grid holds rows `1`..`4` (show, season, episode, episode): none watched.
 fn library(pms: &Pms) -> (Stores, ServerId) {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("parents", "127.0.0.1", pms.port, "token", "parents-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("parents", "127.0.0.1", pms.port, "token", "parents-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     let stores = Stores::default();
     stores.browse.borrow_mut().seed_registered_table_for_test([sid, sid]);
     stores.browse.borrow_mut().seed_items_for_test(4);
@@ -147,7 +147,7 @@ fn search_row(stores: &Stores, sid: ServerId, rk: &str) -> bool {
 /// season tiles — rows the press never touched — get their tick.
 #[test]
 fn marking_the_last_episode_watched_ticks_the_shows_library_tile_and_its_season() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.watched.lock().unwrap().insert("4".into());
     let (mut stores, sid) = library(&pms);
@@ -162,7 +162,7 @@ fn marking_the_last_episode_watched_ticks_the_shows_library_tile_and_its_season(
 /// A season row and a show row in Search update the same way.
 #[test]
 fn a_season_row_and_a_show_row_in_search_update_the_same_way() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.watched.lock().unwrap().insert("4".into());
     let (mut stores, sid) = library(&pms);
@@ -181,11 +181,11 @@ fn a_season_row_and_a_show_row_in_search_update_the_same_way() {
 /// A parent row on another server is not patched by this server's parent: the pair is the identity.
 #[test]
 fn a_show_row_on_another_server_is_not_patched() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (a, b) = (serve(), serve());
     a.truth.watched.lock().unwrap().insert("4".into());
     let (mut stores, sid_a) = library(&a);
-    let sid_b = plx_plex::plex::register_for_test("parents-b", "127.0.0.1", b.port, "token", "parents-b");
+    let sid_b = ott_plex::plex::register_for_test("parents-b", "127.0.0.1", b.port, "token", "parents-b");
     let other = Item::Media(PmsMovie { sid: sid_b, rk: "1".into(), kind: 1, unwatched: true, ..Default::default() });
     stores.search.publish_shelves_for_test(vec![Shelf {
         epoch: 0, window: Default::default(), kind: Kind::Show, items: vec![other],
@@ -201,7 +201,7 @@ fn a_show_row_on_another_server_is_not_patched() {
 /// they cost exactly one more read, which carries both.
 #[test]
 fn an_episode_costs_one_extra_read_for_its_season_and_show() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     press(&mut stores, sid, "3", Write::Watched);
@@ -212,7 +212,7 @@ fn an_episode_costs_one_extra_read_for_its_season_and_show() {
 /// A movie names no season and no show, so its read-back is the one read.
 #[test]
 fn a_movie_costs_exactly_one_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     press(&mut stores, sid, "m", Write::Watched);
@@ -246,7 +246,7 @@ fn a_show_scope_press_overtakes_an_out_parent_read() {
         parent_row(sid, "2", 2, "1"), parent_row(sid, "1", 1, ""), parent_row(sid, "9", 1, ""),
     ])) });
     let mut published = Vec::new();
-    store.pump_with_gate(&plx_machine::landgate::Gate::default(), false, &ClientKeys::default(), &mut |c| published.push(c.rk));
+    store.pump_with_gate(&ott_machine::landgate::Gate::default(), false, &ClientKeys::default(), &mut |c| published.push(c.rk));
     assert_eq!(published, ["9"], "the stale show and season rows are dropped; the unrelated show lands");
 }
 
@@ -290,7 +290,7 @@ fn an_unstarted_parent_that_was_asked_for_again_goes_back_as_an_item() {
 /// not one pair per episode.
 #[test]
 fn request_volume_is_one_batch_per_server_per_round() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     press(&mut stores, sid, "3", Write::Watched);
@@ -303,7 +303,7 @@ fn request_volume_is_one_batch_per_server_per_round() {
 /// Parent facts that agree with the rows change nothing, so no store raises a notice for them.
 #[test]
 fn parent_facts_that_agree_with_the_rows_raise_no_notice() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     pms.truth.watched.lock().unwrap().extend(["3".to_string(), "4".to_string()]);
     let (mut stores, sid) = library(&pms);
@@ -325,7 +325,7 @@ fn parent_facts_that_agree_with_the_rows_raise_no_notice() {
 // ---- what a stranger's playback owes the Detail pages (L2-4) ------------------------------------
 
 fn stranger_stops(sid: ServerId, rks: &[&str]) -> crate::stores::notify::NotifyOut {
-    use plx_plex::plex::notify::{PlaySession, PlayState};
+    use ott_plex::plex::notify::{PlaySession, PlayState};
     crate::stores::notify::NotifyOut {
         plays: vec![crate::stores::notify::NotifyPlays {
             sid,
@@ -364,7 +364,7 @@ fn map(stores: &mut Stores, out: &crate::stores::notify::NotifyOut, pages: &[cra
 /// (`take_landed_views` -> `app::content::reconcile_details` -> `DetailReconcile`).
 #[test]
 fn an_episode_played_elsewhere_reaches_the_shows_open_detail() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     show_detail_open(&mut stores, sid);
@@ -379,7 +379,7 @@ fn an_episode_played_elsewhere_reaches_the_shows_open_detail() {
 /// The same stop with no Detail on the stack owes nothing, and one for ANOTHER show's page neither.
 #[test]
 fn an_episode_played_elsewhere_owes_nothing_without_the_shows_detail_on_the_stack() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     show_detail_open(&mut stores, sid);
@@ -394,7 +394,7 @@ fn an_episode_played_elsewhere_owes_nothing_without_the_shows_detail_on_the_stac
 /// does not.
 #[test]
 fn detail_item_stop_routes_via_detail_reconcile_delivery() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let pms = serve();
     let (mut stores, sid) = library(&pms);
     stores.search.publish_shelves_for_test(vec![Shelf {

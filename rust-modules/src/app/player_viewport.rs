@@ -1,11 +1,11 @@
 //! One app-owned placement lease for the same native player. The screen asks;
 //! this runner verifies its live owner and performs only the media placement API.
 use super::{bridge::AppHost, App};
-use plx_machine::machine::{Delivery, Fx, InstanceId, MachineId, RequestId};
-use plx_media::player::viewport::{self, Source, Target};
-use plx_screens::registry::{AppMsg, PlayerReq, PlayerViewportAction as Action,
+use ott_machine::machine::{Delivery, Fx, InstanceId, MachineId, RequestId};
+use ott_media::player::viewport::{self, Source, Target};
+use ott_screens::registry::{AppMsg, PlayerReq, PlayerViewportAction as Action,
     PlayerViewportFailure as Failure, PlayerViewportOutcome as Outcome, PlayerViewportRequest};
-use plx_ui::{dispatch::Dispatcher, screen::ScreenEvent};
+use ott_ui::{dispatch::Dispatcher, screen::ScreenEvent};
 
 const UNRECORDED: &str = "Native player placement is outside the supported recording domain";
 
@@ -32,7 +32,7 @@ impl Placement {
     pub(crate) fn has_lease(&self) -> bool { self.lease.is_some() }
 }
 
-fn screen(d: &Dispatcher<AppHost>, owner: InstanceId) -> Option<&plx_screens::ott::OttScreen> {
+fn screen(d: &Dispatcher<AppHost>, owner: InstanceId) -> Option<&ott_screens::ott::OttScreen> {
     let body = d.nav.instance(owner)?;
     if body.staged { return None; }
     body.screen.as_any()?.downcast_ref()

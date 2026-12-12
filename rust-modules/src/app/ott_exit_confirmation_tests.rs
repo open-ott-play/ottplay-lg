@@ -1,7 +1,7 @@
 //! Mount actual page and modal owners. Home is observed at the loop-request boundary.
 use super::*;
-use plx_machine::machine::{Key, Tick};
-use plx_screens::registry::LoopReq;
+use ott_machine::machine::{Key, Tick};
+use ott_screens::registry::LoopReq;
 
 fn settle(app: &mut App) {
     for _ in 0..80 {
@@ -15,7 +15,7 @@ fn catalogue(mode: UiMode, page: &'static str, panel: bool) -> (Box<App>, Box<Ru
     let mut app = Box::new(crate::app::run::lifecycle_regression_tests::app());
     let mut runtime = Box::new(Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test()));
     runtime.remote = Remote::disabled_for_test("dev_fixture", "exit-question");
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap());
     runtime.loaded = true;
     runtime.public_preferences.accept(None);
     runtime.saved.settings.insert("interfaceMode".into(), json!(mode.index()));
@@ -58,7 +58,7 @@ fn home_requests(app: &mut App) -> usize {
 
 #[test]
 fn classic_page_and_fullscreen_catalogue_confirm_once_and_cancel_preserves_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     {
         for page in ["channels", "favorites"] {
             let (mut app, mut runtime) = catalogue(UiMode::Classic, page, false);
@@ -94,7 +94,7 @@ fn classic_page_and_fullscreen_catalogue_confirm_once_and_cancel_preserves_work(
 
 #[test]
 fn classic_catalogue_over_playback_closes_the_list_instead_of_asking() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for page in ["channels", "favorites"] {
         let (mut app, mut runtime) = catalogue(UiMode::Classic, page, true);
         // FOSS's BACK from the list opened over playback closes it and returns to
@@ -107,7 +107,7 @@ fn classic_catalogue_over_playback_closes_the_list_instead_of_asking() {
 
 #[test]
 fn classic_page_question_rejects_a_queued_cover_standby_changed_list_or_policy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["consent", "settings", "standby", "scope", "search", "policy"] {
         let (mut app, mut runtime) = catalogue(UiMode::Classic, "favorites", false);
         assert_eq!(action(&mut runtime, &mut app, &OttAction::Back), Some(Ok(())));
@@ -135,7 +135,7 @@ fn classic_page_question_rejects_a_queued_cover_standby_changed_list_or_policy()
 
 #[test]
 fn classic_inner_pickers_and_modern_catalogue_keep_their_back_handlers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = catalogue(UiMode::Classic, "channels", true);
     for page in ["categories", "settings", "providers", "profiles", "multiview-local", "vportal-quality", "guide"] {
         runtime.page = page;

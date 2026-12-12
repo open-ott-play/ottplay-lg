@@ -61,7 +61,7 @@ impl Fixture {
 }
 impl Drop for Fixture {
     fn drop(&mut self) {
-        plx_base::testscratch::remove_tree(&self.0);
+        ott_base::testscratch::remove_tree(&self.0);
     }
 }
 fn page(answer: Answer) -> BrowsePage {

@@ -1,6 +1,6 @@
 use super::*;
-use plx_machine::machine::PosterKey;
-use plx_ui::tex::{Source, Warm};
+use ott_machine::machine::PosterKey;
+use ott_ui::tex::{Source, Warm};
 use std::cell::RefCell;
 
 thread_local! {
@@ -28,11 +28,11 @@ impl Source for ArtSpy {
 /// of the same cold slot and kept an otherwise settled screen decoding/uploading forever.
 #[test]
 fn scrolled_grid_admits_only_visible_art_and_never_rewarms_hidden_rows() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     // Source installation and observations are thread-local to this test. A descriptive draw
     // traverses the actual Part implementation while its primitive declarations avoid GL.
-    plx_ui::tex::install(&ArtSpy);
-    let painter = plx_ui::Painter::root();
+    ott_ui::tex::install(&ArtSpy);
+    let painter = ott_ui::Painter::root();
     for episodes in [false, true] {
         let fixture = Fixture::art_listing(episodes);
         let mut page = fixture.screen();
@@ -43,7 +43,7 @@ fn scrolled_grid_admits_only_visible_art_and_never_rewarms_hidden_rows() {
         page.sync(&fixture.cx(None));
         let window = page.pair.detail.window();
         let (lo, hi) = (window.start, window.end);
-        let visible: Vec<_> = (lo..hi).filter(|&i| plx_ui::cards::paint_visible(
+        let visible: Vec<_> = (lo..hi).filter(|&i| ott_ui::cards::paint_visible(
             painter, page.pair.detail.rect_at(&fixture.cx(None), i), 1.0, false)).collect();
         assert!(lo > 0 && !visible.is_empty() && visible.len() < hi - lo,
             "the fixture needs both actually visible cards and culled buffered cards");
@@ -64,7 +64,7 @@ fn scrolled_grid_admits_only_visible_art_and_never_rewarms_hidden_rows() {
             ART_REQUESTS.with(|calls| *calls.borrow_mut() = Default::default());
             let cx = fixture.cx(focus);
             {
-                let _discovery = plx_ui::frame::backdrop::discover(
+                let _discovery = ott_ui::frame::backdrop::discover(
                     std::rc::Rc::new(RefCell::new(Default::default())));
                 for _ in 0..12 {
                     let mut frame = DrawFrame::new(&cx, painter);
@@ -85,7 +85,7 @@ fn scrolled_grid_admits_only_visible_art_and_never_rewarms_hidden_rows() {
             // The normal paint pass admits warm requests (discovery/source replay does not).
             // Translate the retained page outside the canvas so the production cull keeps all
             // primitives away from GL, but both hidden-card paths still execute normally.
-            assert!(!plx_gfx::gfx::blur_source_pass());
+            assert!(!ott_gfx::gfx::blur_source_pass());
             for _ in 0..12 {
                 let mut frame = DrawFrame::new(&cx, painter.translate(2.0 * SCR_W, 0.0));
                 page.pair.detail.draw(&mut frame, Rect::FULL);
@@ -107,9 +107,9 @@ fn scrolled_grid_admits_only_visible_art_and_never_rewarms_hidden_rows() {
 /// cut. The focused card resolves first; everything else keeps reading order.
 #[test]
 fn the_focused_card_asks_for_its_art_before_its_neighbours() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::tex::install(&ArtSpy);
-    let painter = plx_ui::Painter::root();
+    let _guard = ott_base::testlock::serial();
+    ott_ui::tex::install(&ArtSpy);
+    let painter = ott_ui::Painter::root();
     for episodes in [false, true] {
         let prefix = if episodes { "/still/" } else { "/poster/" };
         for seated in [0usize, 3] {
@@ -123,7 +123,7 @@ fn the_focused_card_asks_for_its_art_before_its_neighbours() {
             let cx = fixture.cx(Some(focus));
             ART_REQUESTS.with(|calls| *calls.borrow_mut() = Default::default());
             {
-                let _discovery = plx_ui::frame::backdrop::discover(
+                let _discovery = ott_ui::frame::backdrop::discover(
                     std::rc::Rc::new(RefCell::new(Default::default())));
                 let mut frame = DrawFrame::new(&cx, painter);
                 page.pair.detail.draw(&mut frame, Rect::FULL);

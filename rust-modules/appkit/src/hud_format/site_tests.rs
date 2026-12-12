@@ -6,7 +6,7 @@
 //! examples' copies and every `invalid/*.lint.json`) with
 //!
 //! ```text
-//! PLX_HUD_SCHEMA_WRITE=1 PATH="$HOME/.cargo/bin:$PATH" make test-crate C=plx_appkit T=hud_format
+//! PLX_HUD_SCHEMA_WRITE=1 PATH="$HOME/.cargo/bin:$PATH" make test-crate C=ott_appkit T=hud_format
 //! ```
 //!
 //! and commit what changed. The invalid examples' own `*.plxhud.json` are authored, not generated.
@@ -19,7 +19,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use plx_ui::rec::strict_json::Value;
+use ott_ui::rec::strict_json::Value;
 
 use super::schema_check::{accepts, check as schema_check, is_prefix};
 use super::{check, parse, report, schema, schema_emit};
@@ -63,7 +63,7 @@ fn first_difference(what: &str, expected: &str, actual: &str) -> Option<String> 
             (a, b) => {
                 return Some(format!(
                     "{what} is not what the table emits.\n  line {line}, regenerated: {}\n  line {line}, committed:   {}\n  \
-                     if the change is deliberate, rewrite the golden with `{BLESS}=1 make test-crate C=plx_appkit T=hud_format` and commit it",
+                     if the change is deliberate, rewrite the golden with `{BLESS}=1 make test-crate C=ott_appkit T=hud_format` and commit it",
                     a.unwrap_or("<end of text>"),
                     b.unwrap_or("<end of text>"),
                 ));
@@ -83,7 +83,7 @@ fn golden(rel: &str, expected: &str) {
     }
     let committed = fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
-            "{}: {e}; if the file is new, write it with `{BLESS}=1 make test-crate C=plx_appkit T=hud_format`",
+            "{}: {e}; if the file is new, write it with `{BLESS}=1 make test-crate C=ott_appkit T=hud_format`",
             path.display()
         )
     });

@@ -4,8 +4,8 @@ use super::{
     protocol::{Config, Request, Response},
     transport::{self, Outcome, Task},
 };
-use plx_appkit::notification_banner::{Banner, Renderer, Severity};
-use plx_ui::tex::Decoded;
+use ott_appkit::notification_banner::{Banner, Renderer, Severity};
+use ott_ui::tex::Decoded;
 use serde_json::Value;
 use std::{
     collections::VecDeque,
@@ -87,7 +87,7 @@ impl State {
         self.seen.clear();
         self.renderer.clear();
         self.next_poll = 0;
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     pub(super) fn suspend(&mut self) {
         self.retire();
@@ -99,19 +99,19 @@ impl State {
         now: u64,
         osd_opacity: f32,
         reduced_motion: bool,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         self.renderer.draw(
             &self.banners,
             now,
             osd_opacity,
             reduced_motion,
-            plx_ui::Painter::root(),
+            ott_ui::Painter::root(),
             measure,
         );
     }
     pub(super) fn needs_frame(&self, now: u64) -> bool {
-        plx_appkit::notification_banner::needs_frame(&self.banners, now)
+        ott_appkit::notification_banner::needs_frame(&self.banners, now)
     }
     fn push(&mut self, banner: Banner) {
         if banner.image.is_some() {
@@ -121,7 +121,7 @@ impl State {
             self.banners.remove(0);
         }
         self.banners.push(banner);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     pub(super) fn tick(
         &mut self,
@@ -173,7 +173,7 @@ impl State {
         self.banners
             .retain(|banner| now < banner.expires_ms && active);
         if count != self.banners.len() {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         if let Some(flight) = self.poll.take() {
             match flight.task.poll() {
@@ -440,7 +440,7 @@ pub(super) fn decode_media(
     if jpeg_dimensions(&bytes)? != (descriptor.width, descriptor.height) {
         return None;
     }
-    let (w, h, rgba) = plx_gfx::img::img_decode_owned(&bytes)?;
+    let (w, h, rgba) = ott_gfx::img::img_decode_owned(&bytes)?;
     if w != u32::from(descriptor.width)
         || h != u32::from(descriptor.height)
         || rgba.len() != usize::from(descriptor.width) * usize::from(descriptor.height) * 4

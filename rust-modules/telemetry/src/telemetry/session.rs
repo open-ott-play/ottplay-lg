@@ -140,7 +140,7 @@ impl Finished {
 
 /// UTC `YYYY-MM-DDTHH:MM:SSZ`, the form the documentation's examples use.
 pub(super) fn iso(unix: u64) -> String {
-    let (y, m, d) = plx_net::net::civil_date(unix as i64);
+    let (y, m, d) = ott_net::net::civil_date(unix as i64);
     let s = unix % 86_400;
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", s / 3_600, s % 3_600 / 60, s % 60)
 }
@@ -427,7 +427,7 @@ fn drive(event: Event) {
             SessionFx::Persist(stored) => persist_off_thread(stored),
             SessionFx::Clear => clear_state(),
             SessionFx::Finish(f) if !f.reportable(clk.unix) => {
-                plx_base::eventlog::log("telemetry: a session ended on a clock that was never set; dropped");
+                ott_base::eventlog::log("telemetry: a session ended on a clock that was never set; dropped");
             }
             // The process is ending: nothing runs after this, so it is written here.
             SessionFx::Finish(f) if event == Event::Shutdown => {
@@ -442,7 +442,7 @@ fn drive(event: Event) {
 /// count the pending sessions and written synced, neither of which belongs on the frame thread.
 fn spool_off_thread(f: Finished) {
     let job = f.clone();
-    let queued = plx_base::storage_worker::submit(move || {
+    let queued = ott_base::storage_worker::submit(move || {
         if spool(&job) {
             super::flush_soon();
         }
@@ -453,7 +453,7 @@ fn spool_off_thread(f: Finished) {
         }
     }
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 }
 
 /// The app is in use: boot, or crash reports were just switched on.
@@ -510,7 +510,7 @@ pub fn recover_and_start(crashes_found: usize) {
 fn recover_and_start_at(crashes_found: usize, now_unix: u64) {
     if let Some(stored) = read_state() {
         if now_unix < super::crashreport::FIRST_PLAUSIBLE_NOW {
-            plx_base::eventlog::log("telemetry: clock not set; an unfinished session is kept for a later boot");
+            ott_base::eventlog::log("telemetry: clock not set; an unfinished session is kept for a later boot");
             return;
         }
         if let (true, Some(did)) = (gate(), super::consent::errors_id()) {
@@ -520,7 +520,7 @@ fn recover_and_start_at(crashes_found: usize, now_unix: u64) {
                         return; // keep it: the next boot tries again
                     }
                 }
-                None => plx_base::eventlog::log("telemetry: an unfinished session could not be reported truthfully; dropped"),
+                None => ott_base::eventlog::log("telemetry: an unfinished session could not be reported truthfully; dropped"),
             }
         }
         clear_state();
@@ -533,7 +533,7 @@ fn state_paths() -> Vec<std::path::PathBuf> {
     if let Some(root) = TEST_ROOT.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         return vec![root.join("telemetry-session.json")];
     }
-    plx_base::paths::telemetry_session_candidates()
+    ott_base::paths::telemetry_session_candidates()
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -549,7 +549,7 @@ pub fn redirect_for_test(root: Option<std::path::PathBuf>) {
 fn read_state() -> Option<Stored> {
     state_paths()
         .iter()
-        .filter_map(|p| plx_plex::plex::session::read_owned_regular(p))
+        .filter_map(|p| ott_plex::plex::session::read_owned_regular(p))
         .find_map(|b| serde_json::from_slice::<Stored>(&b).ok())
 }
 
@@ -557,11 +557,11 @@ fn read_state() -> Option<Stored> {
 fn persist_off_thread(stored: Stored) {
     let generation = GENERATION.load(Ordering::SeqCst);
     let paths = state_paths();
-    if plx_base::storage_worker::submit(move || write_if_current(generation, &paths, &stored)).is_err() {
-        plx_base::eventlog::log("telemetry: the session state could not be queued for persistence");
+    if ott_base::storage_worker::submit(move || write_if_current(generation, &paths, &stored)).is_err() {
+        ott_base::eventlog::log("telemetry: the session state could not be queued for persistence");
     }
     #[cfg(any(test, feature = "test-support"))]
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
 }
 
 /// The worker's half: write unless the state was deleted since `generation` was read.
@@ -571,8 +571,8 @@ fn write_if_current(generation: u64, paths: &[std::path::PathBuf], stored: &Stor
         return; // the session ended or was withdrawn while this waited
     }
     let Ok(json) = serde_json::to_vec(stored) else { return };
-    if !paths.iter().any(|p| plx_plex::plex::session::write_atomic(p, &json).is_ok()) {
-        plx_base::eventlog::log("telemetry: could not persist the session state to ANY candidate path");
+    if !paths.iter().any(|p| ott_plex::plex::session::write_atomic(p, &json).is_ok()) {
+        ott_base::eventlog::log("telemetry: could not persist the session state to ANY candidate path");
     }
 }
 
@@ -601,7 +601,7 @@ fn spool(f: &Finished) -> bool {
     }
     let appended = super::spool::append_if(&record, super::consent::allows_errors);
     if appended == Some(false) {
-        plx_base::eventlog::log("telemetry: a session report could not be spooled");
+        ott_base::eventlog::log("telemetry: a session report could not be spooled");
     }
     appended != Some(false)
 }
@@ -853,13 +853,13 @@ mod tests {
     // ---- the driver, against a scratch directory ----------------------------------------------
 
     struct Rig {
-        _serial: plx_base::testlock::Serial,
+        _serial: ott_base::testlock::Serial,
         root: std::path::PathBuf,
     }
 
     impl Rig {
         fn new(tag: &str, errors_id: Option<&str>) -> Self {
-            let serial = plx_base::testlock::serial();
+            let serial = ott_base::testlock::serial();
             let root = std::env::temp_dir().join(format!("plx-session-{tag}-{}", std::process::id()));
             let _ = std::fs::remove_dir_all(&root);
             std::fs::create_dir_all(&root).unwrap();
@@ -1037,7 +1037,7 @@ mod tests {
 
     #[test]
     fn deleting_all_local_data_names_the_session_state() {
-        let names: Vec<String> = plx_base::paths::telemetry_session_candidates()
+        let names: Vec<String> = ott_base::paths::telemetry_session_candidates()
             .iter()
             .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
             .collect();

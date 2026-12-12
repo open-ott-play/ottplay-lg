@@ -2,11 +2,11 @@
 //! existing app fixture. Revoked write permits keep storage untouched.
 use super::*;
 use crate::app::ott_runtime::menu_visibility as menu;
-use plx_appkit::menu_visibility::{Change, Item, Visibility};
+use ott_appkit::menu_visibility::{Change, Item, Visibility};
 
 struct ResetProjection(Visibility);
 impl Drop for ResetProjection {
-    fn drop(&mut self) { plx_appkit::menu_visibility::project(self.0); }
+    fn drop(&mut self) { ott_appkit::menu_visibility::project(self.0); }
 }
 fn mounted() -> App {
     let mut app = app_fixture();
@@ -41,7 +41,7 @@ fn set(app: &App) -> OttAction {
 
 #[test]
 fn actual_menu_page_offers_toggles_reset_and_settings_recovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     act(&mut app, OttAction::EditSetting("menu.items".into())).unwrap();
     let runtime = app.ott.as_ref().unwrap();
@@ -55,7 +55,7 @@ fn actual_menu_page_offers_toggles_reset_and_settings_recovery() {
 
 #[test]
 fn stale_menu_choice_and_wrong_page_do_not_start_a_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     act(&mut app, OttAction::EditSetting("menu.items".into())).unwrap();
     let old = set(&app);
@@ -69,9 +69,9 @@ fn stale_menu_choice_and_wrong_page_do_not_start_a_writer() {
 
 #[test]
 fn actual_menu_set_uses_one_writer_and_failed_save_preserves_visibility() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = ResetProjection(plx_appkit::menu_visibility::projected());
-    plx_appkit::menu_visibility::project(Default::default());
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetProjection(ott_appkit::menu_visibility::projected());
+    ott_appkit::menu_visibility::project(Default::default());
     let mut app = mounted();
     act(&mut app, OttAction::EditSetting("menu.items".into())).unwrap();
     let action = set(&app);
@@ -80,18 +80,18 @@ fn actual_menu_set_uses_one_writer_and_failed_save_preserves_visibility() {
     let runtime = app.ott.as_ref().unwrap();
     assert!(runtime.saving);
     assert!(runtime.saved.settings.get(menu::KEY).is_none());
-    assert!(plx_appkit::menu_visibility::projected().visible(Item::Audio));
+    assert!(ott_appkit::menu_visibility::projected().visible(Item::Audio));
     let job = runtime.rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(&job, Job::Saved(Err(_), None, false, _)));
     runtime.tx.send(job).unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     runtime_tick(&mut app);
-    assert!(plx_appkit::menu_visibility::projected().visible(Item::Audio));
+    assert!(ott_appkit::menu_visibility::projected().visible(Item::Audio));
     assert!(!app.ott.as_ref().unwrap().saving);
 }
 
 #[test]
 fn menu_change_is_parental_settings_protected_and_kiosk_blocked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     act(&mut app, OttAction::EditSetting("menu.items".into())).unwrap();
     let runtime = app.ott.as_mut().unwrap();
@@ -112,9 +112,9 @@ fn menu_change_is_parental_settings_protected_and_kiosk_blocked() {
 
 #[test]
 fn accepted_saved_projects_without_navigation_but_unknown_saved_never_does() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = ResetProjection(plx_appkit::menu_visibility::projected());
-    plx_appkit::menu_visibility::project(Default::default());
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetProjection(ott_appkit::menu_visibility::projected());
+    ott_appkit::menu_visibility::project(Default::default());
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
     let candidate = menu::candidate(&runtime.saved, Change::Set { item: Item::Audio, visible: false }).unwrap();
@@ -125,10 +125,10 @@ fn accepted_saved_projects_without_navigation_but_unknown_saved_never_does() {
     let runtime = app.ott.as_mut().unwrap();
     assert_eq!(runtime.page, "profiles");
     assert_eq!(runtime.play_generation, generation);
-    assert!(!plx_appkit::menu_visibility::projected().visible(Item::Audio));
+    assert!(!ott_appkit::menu_visibility::projected().visible(Item::Audio));
     runtime.tx.send(Job::Uncertain(Some(candidate), None)).unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     runtime_tick(&mut app);
-    assert!(plx_appkit::menu_visibility::projected().is_default());
+    assert!(ott_appkit::menu_visibility::projected().is_default());
     assert!(app.ott.as_ref().unwrap().persistence_uncertain);
 }
 
@@ -151,9 +151,9 @@ fn wire(app: &mut App, id: u64, params: Value) -> Option<Value> {
 
 #[test]
 fn remote_integer_get_set_reaches_the_same_writer_and_failed_saved_keeps_default() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = ResetProjection(plx_appkit::menu_visibility::projected());
-    plx_appkit::menu_visibility::project(Default::default());
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetProjection(ott_appkit::menu_visibility::projected());
+    ott_appkit::menu_visibility::project(Default::default());
     let mut app = mounted();
     let runtime = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let before = wire(&mut app, 71, json!({"op":"get","runtime":runtime,"id":"menuShowAudio"})).unwrap();
@@ -173,12 +173,12 @@ fn remote_integer_get_set_reaches_the_same_writer_and_failed_saved_keeps_default
     runtime.tx.send(job).unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     runtime_tick(&mut app);
     assert!(!app.ott.as_ref().unwrap().saving);
-    assert!(plx_appkit::menu_visibility::projected().visible(Item::Audio));
+    assert!(ott_appkit::menu_visibility::projected().visible(Item::Audio));
 }
 
 #[test]
 fn remote_menu_rejects_boolean_before_consuming_the_integer_write_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_ref().unwrap().remote.runtime().to_owned();
     let before = wire(&mut app, 81, json!({"op":"get","runtime":runtime,"id":"menuShowAudio"})).unwrap();
@@ -209,12 +209,12 @@ fn remote_menu_rejects_boolean_before_consuming_the_integer_write_receipt() {
 
 #[test]
 fn remote_menu_get_projects_stored_and_effective_integer_values() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = ResetProjection(plx_appkit::menu_visibility::projected());
+    let _serial = ott_base::testlock::serial();
+    let _reset = ResetProjection(ott_appkit::menu_visibility::projected());
     let mut app = mounted();
     let r = app.ott.as_mut().unwrap();
     r.saved = menu::candidate(&r.saved, Change::Set { item: Item::Audio, visible: false }).unwrap();
-    plx_appkit::menu_visibility::project(menu::visibility(r));
+    ott_appkit::menu_visibility::project(menu::visibility(r));
     let runtime = r.remote.runtime().to_owned();
     let reply = wire(&mut app, 91, json!({"op":"get","runtime":runtime,"id":"menuShowAudio"})).unwrap();
     assert_eq!(reply["status"], "ok");

@@ -9,7 +9,7 @@ const EFFECT_LIMIT: usize = 64;
 // Highlight emits no backend command. Activation emits at most Focus+AudioOwner.
 const UI_EFFECT_RESERVE: usize = 2;
 
-pub(super) fn player_action(app: &mut App, event: plx_appkit::multiview_chrome::Event) {
+pub(super) fn player_action(app: &mut App, event: ott_appkit::multiview_chrome::Event) {
     let Some(mut runtime) = app.ott.take() else {
         app.bridge.publish_multiview_offer(None);
         return;
@@ -18,7 +18,7 @@ pub(super) fn player_action(app: &mut App, event: plx_appkit::multiview_chrome::
     // stale refusal. A later fresh publication must not be hidden by the cache.
     runtime.multiview_ui.published = None;
     let local = runtime.multiview_local.active();
-    use plx_appkit::multiview_chrome::Event::{OpenWindowChannels, OpenWindowMenu};
+    use ott_appkit::multiview_chrome::Event::{OpenWindowChannels, OpenWindowMenu};
     let window_action = match event {
         OpenWindowChannels { slot, .. } => Some((slot, false)),
         OpenWindowMenu { slot, .. } => Some((slot, true)),
@@ -28,7 +28,7 @@ pub(super) fn player_action(app: &mut App, event: plx_appkit::multiview_chrome::
         runtime.multiview_local.owns_ui(&runtime, app)
     } else {
         runtime.multiview_picture.as_ref().is_some_and(|identity| {
-            plx_media::route::playback_identity_matches(&app.player.session, identity)
+            ott_media::route::playback_identity_matches(&app.player.session, identity)
         })
     };
     if !owned || (window_action.is_some()
@@ -54,7 +54,7 @@ pub(super) fn player_action(app: &mut App, event: plx_appkit::multiview_chrome::
                 runtime.multiview_effects.extend(transition.effects);
                 runtime.changed();
                 if let Some((slot, menu)) = window_action {
-                    if let Some(slot) = plx_data::ott::multiview::SlotId::new(slot) {
+                    if let Some(slot) = ott_data::ott::multiview::SlotId::new(slot) {
                         if let Err(error) = multiview_local_menu::open_window(&mut runtime, app, slot, menu) {
                             runtime.status = error.into();
                             runtime.changed();
@@ -82,10 +82,10 @@ pub(super) struct State {
 #[derive(PartialEq, Eq)]
 struct Publication {
     scene: multiview::SceneStatus,
-    geometry: plx_appkit::multiview_layout::RasterPlan,
-    focused: Option<plx_data::ott::multiview::SlotId>,
-    audio: Option<plx_data::ott::multiview::SlotId>,
-    notices: [Option<plx_appkit::multiview_chrome::ProviderNotice>; 9],
+    geometry: ott_appkit::multiview_layout::RasterPlan,
+    focused: Option<ott_data::ott::multiview::SlotId>,
+    audio: Option<ott_data::ott::multiview::SlotId>,
+    notices: [Option<ott_appkit::multiview_chrome::ProviderNotice>; 9],
 }
 
 /// Publish controls only for the current local scene or an admitted service
@@ -97,8 +97,8 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) {
                 return None;
             }
             runtime.multiview_local.geometry(
-                plx_base::surface::LOGICAL_W as u32,
-                plx_base::surface::LOGICAL_H as u32,
+                ott_base::surface::LOGICAL_W as u32,
+                ott_base::surface::LOGICAL_H as u32,
             )?
         } else {
             if !multiview_output::owns_picture(runtime, app) {
@@ -112,9 +112,9 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) {
             focused: runtime.multiview.focused_slot(),
             audio: runtime.multiview.audio_route_state().applied,
             notices: std::array::from_fn(|i| {
-                let slot = plx_data::ott::multiview::SlotId::new(i as u8)?;
+                let slot = ott_data::ott::multiview::SlotId::new(i as u8)?;
                 if !runtime.multiview_local.active() { return None; }
-                plx_appkit::multiview_chrome::ProviderNotice::from_stop(runtime.multiview_local.last_stop(slot))
+                ott_appkit::multiview_chrome::ProviderNotice::from_stop(runtime.multiview_local.last_stop(slot))
             }),
         })
     })();
@@ -135,7 +135,7 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) {
     if existing.is_some() && !changed {
         return;
     }
-    use plx_appkit::multiview_chrome as chrome;
+    use ott_appkit::multiview_chrome as chrome;
     let plan = &publication.geometry;
     let Ok(revision) = existing.map(|frame| frame.state().revision).map(Ok).unwrap_or_else(|| {
         runtime.multiview.publish_ui_offer().map(|offer| offer.ui_serial)
@@ -184,9 +184,9 @@ pub(super) fn publish(runtime: &mut Runtime, app: &mut App) {
     }
 }
 
-fn backend_plan(runtime: &Runtime) -> Option<plx_appkit::multiview_layout::RasterPlan> {
-    use plx_appkit::multiview_layout as geometry;
-    use plx_data::ott::multiview::Layout;
+fn backend_plan(runtime: &Runtime) -> Option<ott_appkit::multiview_layout::RasterPlan> {
+    use ott_appkit::multiview_layout as geometry;
+    use ott_data::ott::multiview::Layout;
     let mode = match runtime.multiview.layout() {
         Some(Layout::Single) => geometry::Mode::Perimeter { satellites: 0 },
         Some(Layout::PictureInPicture) => geometry::Mode::Pip,
@@ -219,27 +219,27 @@ fn backend_plan(runtime: &Runtime) -> Option<plx_appkit::multiview_layout::Raste
 }
 
 fn project_frame(
-    plan: &plx_appkit::multiview_layout::RasterPlan,
-    views: &[plx_appkit::multiview_chrome::SlotView],
-    state: plx_appkit::multiview_chrome::ViewState,
-) -> Result<plx_appkit::multiview_chrome::ChromeFrame, plx_appkit::multiview_chrome::ChromeError> {
-    plx_appkit::multiview_chrome::ChromeFrame::from_raster_in(
+    plan: &ott_appkit::multiview_layout::RasterPlan,
+    views: &[ott_appkit::multiview_chrome::SlotView],
+    state: ott_appkit::multiview_chrome::ViewState,
+) -> Result<ott_appkit::multiview_chrome::ChromeFrame, ott_appkit::multiview_chrome::ChromeError> {
+    ott_appkit::multiview_chrome::ChromeFrame::from_raster_in(
         plan,
         views,
         state,
         1.0,
-        plx_ui::Rect::FULL,
+        ott_ui::Rect::FULL,
     )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_appkit::{multiview_chrome as chrome, multiview_layout as geometry};
+    use ott_appkit::{multiview_chrome as chrome, multiview_layout as geometry};
     #[test]
     fn local_common_geometry_keeps_grid_video_and_pointer_slots_aligned() {
         for mode in [geometry::Mode::Grid4, geometry::Mode::Grid9] {
-            let plan = geometry::Layout::new(plx_ui::Rect::FULL, mode, 1.0)
+            let plan = geometry::Layout::new(ott_ui::Rect::FULL, mode, 1.0)
                 .unwrap()
                 .rasterize_even(7)
                 .unwrap();
@@ -251,7 +251,7 @@ mod tests {
             };
             let frame = project_frame(&plan, &[], state).unwrap();
             let pointer =
-                geometry::PointerMap::contain(plx_ui::Rect::FULL, plx_ui::Rect::FULL).unwrap();
+                geometry::PointerMap::contain(ott_ui::Rect::FULL, ott_ui::Rect::FULL).unwrap();
             for slot in frame.slots() {
                 let r = slot.bounds;
                 assert_eq!(
@@ -272,7 +272,7 @@ mod tests {
     }
     #[test]
     fn changed_geometry_cannot_publish_stale_pointer_offer() {
-        let plan = geometry::Layout::new(plx_ui::Rect::FULL, geometry::Mode::Grid4, 1.0)
+        let plan = geometry::Layout::new(ott_ui::Rect::FULL, geometry::Mode::Grid4, 1.0)
             .unwrap()
             .rasterize_even(8)
             .unwrap();

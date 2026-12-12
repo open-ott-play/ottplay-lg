@@ -3,14 +3,14 @@
 fn terminal_catalog_return_app() -> App {
     let mut app = m3u_navigation_fixture();
     let runtime = app.ott.as_mut().unwrap();
-    let saved = runtime.interface_mode_candidate(plx_machine::machine::UiMode::Modern);
+    let saved = runtime.interface_mode_candidate(ott_machine::machine::UiMode::Modern);
     runtime.last_checkpoint_ms = runtime.now_ms();
     runtime.saving = true;
     runtime.save_navigation = SaveNavigation::Preserve;
     runtime.save_playback_epoch = runtime.playback_epoch;
     runtime.tx.send(Job::Saved(Ok(saved), None, false, json!({"status":"ok"}))).unwrap();
     runtime_tick(&mut app);
-    assert_eq!(app.bridge.ui_mode(), plx_machine::machine::UiMode::Modern);
+    assert_eq!(app.bridge.ui_mode(), ott_machine::machine::UiMode::Modern);
     assert!(!app.ott.as_ref().unwrap().saving);
     app
 }
@@ -21,7 +21,7 @@ fn terminal_catalog_status(app: &mut App, serial: u64) -> Value {
 
 #[test]
 fn completed_empty_catalog_return_retains_completion_without_reloading() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = terminal_catalog_return_app();
     app.ott.as_mut().unwrap().catalog.entries.clear();
     app.ott.as_mut().unwrap().selected = None;
@@ -63,7 +63,7 @@ fn completed_empty_catalog_return_retains_completion_without_reloading() {
 
 #[test]
 fn failed_catalog_return_retains_visible_error_and_rows_without_retrying() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     const FAILURE: &str = "Source unavailable";
     for had_batch in [false, true] {
         let mut app = terminal_catalog_return_app();
@@ -122,7 +122,7 @@ fn failed_catalog_return_retains_visible_error_and_rows_without_retrying() {
 
 #[test]
 fn terminal_catalog_return_cannot_restore_failure_into_a_changed_source_or_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in ["profile", "source", "generation"] {
         let mut app = terminal_catalog_return_app();
         mount_ott(&mut app, "channels", false);
@@ -183,7 +183,7 @@ fn completed_catalog_with_actions() -> App {
         runtime.entropy = Some([7; 16]);
         // Actions uses organization identities, unlike the generic navigation
         // fixture's bare IDs. Admit the same rows through the actual M3U parser.
-        let mut catalog = plx_data::ott::parse_m3u(
+        let mut catalog = ott_data::ott::parse_m3u(
             "#EXTM3U\n#EXTINF:-1 group-title=\"News\",One\nhttps://media.invalid/one.mp4\n\
              #EXTINF:-1 group-title=\"News\",Two\nhttps://media.invalid/two.mp4\n",
             runtime.active().unwrap(),
@@ -217,7 +217,7 @@ fn completed_catalog_with_actions() -> App {
 
 #[test]
 fn completed_catalog_settings_and_channel_back_preserve_actions_without_reviving_workers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for through_settings in [false, true] {
         let mut app = completed_catalog_with_actions();
         let runtime = app.ott.as_ref().unwrap();
@@ -278,7 +278,7 @@ fn completed_catalog_settings_and_channel_back_preserve_actions_without_reviving
 
 #[test]
 fn settings_catalog_return_does_not_rearm_a_replaced_source_or_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in ["profile", "source", "generation"] {
         let mut app = completed_catalog_with_actions();
         terminal_catalog_action(&mut app, OttAction::ShowSettings);
@@ -311,7 +311,7 @@ fn settings_catalog_return_does_not_rearm_a_replaced_source_or_generation() {
 
 #[test]
 fn settings_category_return_restores_complete_actions_without_reviving_workers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = Box::new(completed_catalog_with_actions());
     app.ott.as_mut().unwrap().write_permit.revoke();
     let owner = app.pages.top_page();
@@ -384,7 +384,7 @@ fn settings_category_return_restores_complete_actions_without_reviving_workers()
 
 #[test]
 fn settings_category_return_rejects_stale_profile_source_and_generation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for replacement in ["profile", "source", "generation"] {
         let mut app = Box::new(completed_catalog_with_actions());
         app.ott.as_mut().unwrap().write_permit.revoke();

@@ -1,7 +1,7 @@
 //! Volatile catalogue binding for an already-authorized native Plex session.
 //! Never writes Saved, selects an account, copies credentials or starts a worker.
 use super::*;
-use crate::app::ott_plex::ClassicRead;
+use crate::app::plex_source::ClassicRead;
 
 const CHANGED: &str = "Plex source is no longer available";
 
@@ -10,9 +10,9 @@ const CHANGED: &str = "Plex source is no longer available";
 #[derive(Clone)]
 pub(super) struct ClassicAuthority {
     epoch: u64,
-    selected_server: plx_plex::plex::ServerId,
-    scope: plx_plex::plex::grant::GrantScope,
-    authority: Arc<crate::app::ott_plex_prepare::CapturedAuthority>,
+    selected_server: ott_plex::plex::ServerId,
+    scope: ott_plex::plex::grant::GrantScope,
+    authority: Arc<crate::app::plex_prepare::CapturedAuthority>,
 }
 impl ClassicAuthority {
     pub(super) fn same_authority(&self, other: &Self) -> bool {
@@ -36,7 +36,7 @@ pub(super) fn parental_authority(runtime: &Runtime)
     }
     let Some(binding) = runtime.classic_source.active.as_ref() else { return Ok(None); };
     if binding.generation != runtime.generation
-        || binding.selected_server != plx_plex::plex::current_server()
+        || binding.selected_server != ott_plex::plex::current_server()
         || !durable_current(runtime, binding)
         || runtime.effective_profile() != Some(&binding.profile)
     {
@@ -60,7 +60,7 @@ struct Binding {
     profile: ProviderProfile,
     durable: bool,
     epoch: u64,
-    selected_server: plx_plex::plex::ServerId,
+    selected_server: ott_plex::plex::ServerId,
     generation: u64,
     read: ClassicRead,
     category: String,
@@ -70,7 +70,7 @@ impl Binding {
         app.bridge.session_ready_current()
             && app.bridge.auth_read().0.flow_epoch == self.epoch
             && self.read.current()
-            && self.selected_server == plx_plex::plex::current_server()
+            && self.selected_server == ott_plex::plex::current_server()
     }
 }
 
@@ -199,8 +199,8 @@ pub(super) fn refresh(runtime: &mut Runtime) -> bool {
 
 /// A native route names its server explicitly where possible. Discover-only
 /// content has no local-server authority; the coordinator shows its safe fallback.
-fn route_server(app: &App) -> Option<plx_plex::plex::ServerId> {
-    use plx_screens::registry::ContentArg;
+fn route_server(app: &App) -> Option<ott_plex::plex::ServerId> {
+    use ott_screens::registry::ContentArg;
     match app.route() {
         AppArg::Content(ContentArg::Detail { sid, .. }
             | ContentArg::Person { sid, .. } | ContentArg::Filmography { sid, .. }) => Some(sid),
@@ -208,7 +208,7 @@ fn route_server(app: &App) -> Option<plx_plex::plex::ServerId> {
         AppArg::Content(ContentArg::Catalog { .. }) => None,
         AppArg::Home | AppArg::Library | AppArg::LibraryCollections { .. }
             | AppArg::LibraryRecommended { .. } | AppArg::Search | AppArg::Watchlist =>
-            Some(plx_plex::plex::current_server()),
+            Some(ott_plex::plex::current_server()),
         _ => None,
     }
 }
@@ -226,20 +226,20 @@ pub(super) fn ensure_catalog(runtime: &mut Runtime, app: &mut App)
 /// identity and input owner before passing the corresponding server here.
 /// This function admits catalogue reads only; it never creates Playing state.
 pub(super) fn ensure_server_catalog(runtime: &mut Runtime, app: &mut App,
-    server: plx_plex::plex::ServerId) -> Result<bool, &'static str>
+    server: ott_plex::plex::ServerId) -> Result<bool, &'static str>
 {
     ensure_source(runtime, app, Some(server))
 }
 
 fn ensure_source(runtime: &mut Runtime, app: &mut App,
-    server: Option<plx_plex::plex::ServerId>) -> Result<bool, &'static str>
+    server: Option<ott_plex::plex::ServerId>) -> Result<bool, &'static str>
 {
     reconcile(runtime, app);
     if !runtime.loaded || runtime.persistence_uncertain
         || input_policy::navigation(runtime).is_err() { return Ok(false); }
     if !app.bridge.session_ready_current() { return Ok(false); }
     let Some(sid) = server else { return Ok(false); };
-    let Some(client) = plx_plex::plex::client_for(sid) else { return Ok(false); };
+    let Some(client) = ott_plex::plex::client_for(sid) else { return Ok(false); };
     let read = match ClassicRead::capture(client) { Ok(read) => read, Err(_) => return Ok(false) };
     let source = client.machine_id();
     if let Some(existing) = profile(runtime) {
@@ -269,7 +269,7 @@ fn ensure_source(runtime: &mut Runtime, app: &mut App,
     let is_durable = saved_profile.is_some();
     let profile = if let Some(profile) = saved_profile { profile } else {
         if runtime.classic_source.prefix.is_empty() {
-            let hash = plx_data::ott::favorites_wire::hash(runtime.remote.runtime().as_bytes());
+            let hash = ott_data::ott::favorites_wire::hash(runtime.remote.runtime().as_bytes());
             runtime.classic_source.prefix = format!("classic-{}-", &hash[..16]);
         }
         if runtime.saved.profiles.profiles.iter().any(|profile|
@@ -294,7 +294,7 @@ fn ensure_source(runtime: &mut Runtime, app: &mut App,
     release(runtime);
     runtime.classic_source.active = Some(Binding {
         profile: profile.clone(), durable: is_durable, epoch,
-        selected_server: plx_plex::plex::current_server(),
+        selected_server: ott_plex::plex::current_server(),
         generation: runtime.generation, read, category,
     });
     // Preexisting ordinary catalogues have no captured session receipt. Even

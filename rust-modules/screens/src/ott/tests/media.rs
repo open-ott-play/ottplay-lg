@@ -48,7 +48,7 @@ fn card_presentation_uses_media_type_and_not_the_provider_name() {
 
 #[test]
 fn progress_uses_known_counts_without_inventing_a_total() {
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::from_tag("en"));
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::from_tag("en"));
     let mut view = (*typed(1, &["a"], OttMediaKind::Movie)).clone();
     view.catalog_progress = Some(OttCatalogProgress { loaded: 1, total: None, loading: true, complete: false });
     let status = super::super::media::status(&view);
@@ -110,7 +110,7 @@ fn restore_respects_deliberate_selection_and_never_jumps_afterwards() {
     fresh.install(Arc::new(partial));
     let first = fresh.keys["item:first"];
     deliver(&mut fresh, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: first }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: first }, by: ott_ui::screen::By::Dir });
     assert!(fresh.restore_memory.is_none());
     fresh.install(typed(3, &["first", "late"], OttMediaKind::Movie));
     assert_eq!(fresh.form.selected_id().map(String::as_str), Some("item:first"));
@@ -130,13 +130,13 @@ fn restore_keeps_valid_header_focus_outside_the_body_form() {
 
 #[test]
 fn favorite_card_marker_roundtrips_without_moving_selection_or_hiding_other_state() {
-    use plx_ui::cards::{CardSource, StackPage, Tile};
-    use plx_ui::icons::Icon;
-    let _lock = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    use ott_ui::cards::{CardSource, StackPage, Tile};
+    use ott_ui::icons::Icon;
+    let _lock = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let cx = Cx { views: (), tick: Default::default(), measure: &measure,
         focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     for kind in [OttMediaKind::Movie, OttMediaKind::LiveChannel] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         for (revision, favorite) in [false, true, false].into_iter().enumerate() {
@@ -155,11 +155,11 @@ fn favorite_card_marker_roundtrips_without_moving_selection_or_hiding_other_stat
             for focused in [false, true] {
                 let style = super::super::media::style(kind == OttMediaKind::LiveChannel);
                 let scale = if focused { style.focus_scale } else { 1.0 };
-                let tile = Tile { rect: plx_ui::Rect::new(
+                let tile = Tile { rect: ott_ui::Rect::new(
                     100.0 - style.w * (scale - 1.0) * 0.5, 100.0 - style.h * (scale - 1.0) * 0.5,
                     style.w * scale, style.h * scale), scale, radius: style.radius * scale, focused };
-                let marks = plx_ui::draw_census::capture_icons(||
-                    CardSource::<TestHost>::overlay(&cards, plx_ui::Painter::recording(), 0, &tile, &measure));
+                let marks = ott_ui::draw_census::capture_icons(||
+                    CardSource::<TestHost>::overlay(&cards, ott_ui::Painter::recording(), 0, &tile, &measure));
                 assert_eq!(marks.iter().filter(|(icon, _)| *icon == Icon::BookmarkFill).count(), usize::from(favorite),
                     "favorite={favorite}, focused={focused}, kind={kind:?}");
                 if favorite {
@@ -169,8 +169,8 @@ fn favorite_card_marker_roundtrips_without_moving_selection_or_hiding_other_stat
                     assert!(rect.x + rect.w <= tile.rect.x + tile.rect.w);
                     assert!(rect.y + rect.h <= tile.rect.y + tile.rect.h);
                 }
-                let other = plx_ui::draw_census::capture_icons(||
-                    CardSource::<TestHost>::overlay(&cards, plx_ui::Painter::recording(), 1, &tile, &measure));
+                let other = ott_ui::draw_census::capture_icons(||
+                    CardSource::<TestHost>::overlay(&cards, ott_ui::Painter::recording(), 1, &tile, &measure));
                 assert!(other.is_empty(), "the mark belongs only to its exact row");
             }
         }
@@ -182,7 +182,7 @@ fn restore_late_selection_with_header_focus() -> OttScreen {
     original.install(typed(1, &["first", "late"], OttMediaKind::Movie));
     let late = original.keys["item:late"];
     deliver(&mut original, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: late }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: late }, by: ott_ui::screen::By::Dir });
     let memory = Screen::<TestHost>::memory_at(&original,
         Some(FocusKey { entry: EntryId(1), elem: original.keys["nav:browse"] }));
     let mut fresh = OttScreen::new(EntryId(1), InstanceId(1));
@@ -212,7 +212,7 @@ fn deliberate_item_pick_cancels_pending_selection_saved_under_a_header() {
     let mut fresh = restore_late_selection_with_header_focus();
     let first = fresh.keys["item:first"];
     deliver(&mut fresh, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: first }, by: plx_ui::screen::By::Pointer });
+        to: FocusKey { entry: EntryId(1), elem: first }, by: ott_ui::screen::By::Pointer });
     assert!(fresh.restore_memory.is_none());
     fresh.install(typed(3, &["first", "late"], OttMediaKind::Movie));
     assert_eq!(fresh.snapshot.rows[fresh.media.unwrap()].id, "first");
@@ -225,7 +225,7 @@ fn header_navigation_updates_pending_focus_without_discarding_selected_item() {
     let mut fresh = restore_late_selection_with_header_focus();
     let description = fresh.keys["nav:description"];
     deliver(&mut fresh, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: description }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: description }, by: ott_ui::screen::By::Dir });
     assert_eq!(fresh.restore_memory.as_ref().and_then(|memory| memory.selected.as_deref()), Some("late"));
     fresh.install(typed(3, &["first", "late"], OttMediaKind::Movie));
     assert_eq!(fresh.snapshot.rows[fresh.media.unwrap()].id, "late");
@@ -264,7 +264,7 @@ fn disabling_a_deliberately_chosen_interim_item_does_not_restore_the_cancelled_t
     let mut fresh = restore_late_selection_with_header_focus();
     let first = fresh.keys["item:first"];
     deliver(&mut fresh, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: first }, by: plx_ui::screen::By::Pointer });
+        to: FocusKey { entry: EntryId(1), elem: first }, by: ott_ui::screen::By::Pointer });
     assert!(fresh.restore_memory.is_none());
     let mut next = (*typed(3, &["first", "late"], OttMediaKind::Movie)).clone();
     next.rows[0].enabled = false;

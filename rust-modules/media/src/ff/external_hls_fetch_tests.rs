@@ -461,9 +461,9 @@ impl Drop for Server {
     }
 }
 
-fn curl() -> plx_base::testlock::Serial {
-    let serial = plx_base::testlock::serial();
-    assert!(plx_net::net::global_init());
+fn curl() -> ott_base::testlock::Serial {
+    let serial = ott_base::testlock::serial();
+    assert!(ott_net::net::global_init());
     assert!(
         crate::curlio::available(),
         "loopback tests require host libcurl"
@@ -474,9 +474,9 @@ fn curl() -> plx_base::testlock::Serial {
 fn captured(
     f: impl FnOnce() -> Result<(String, String), &'static str>,
 ) -> (Result<(String, String), &'static str>, Vec<String>) {
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         let result = f();
-        let log = std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default();
+        let log = std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default();
         let lines: Vec<_> = log
             .lines()
             .filter(|line| line.contains("hls: playlist stage="))
@@ -702,8 +702,8 @@ fn playlist_transport_failure_is_not_http_or_timeout_and_success_is_unchanged() 
 #[test]
 fn open_error_mapping_is_closed_for_every_transport_variant() {
     use crate::curlio::OpenErr;
-    let _serial = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _serial = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let trace = FetchTrace {
             stage: PlaylistStage::Shared,
             depth: 0,
@@ -825,10 +825,10 @@ fn live_refresh_http_failure_keeps_checked_cause_through_producer_settlement() {
         let server = Server::start(status, Duration::ZERO, Duration::ZERO, None);
         let mut video = crate::aq::aq_new(1024);
         let mut audio = crate::aq::aq_new(1024);
-        let mut stream = plx_net::stream::http_stream_boxed();
+        let mut stream = ott_net::stream::http_stream_boxed();
         let result = demux_video(&server.url, "h264", "aac", None,
             &mut *video, &mut *audio, &mut *stream, None);
-        plx_net::stream::http_close(&mut *stream);
+        ott_net::stream::http_close(&mut *stream);
         crate::aq::aq_destroy(&mut *video);
         crate::aq::aq_destroy(&mut *audio);
         assert!(matches!(&result, Err(HlsExit::OpenFailed { outcome, .. }) if *outcome == expected));
@@ -921,10 +921,10 @@ fn malformed_live_refresh_cannot_gain_a_retryable_network_cause() {
         let server = Server::script(vec![(200, body)], Duration::ZERO, Duration::ZERO, None);
         let mut video = crate::aq::aq_new(1024);
         let mut audio = crate::aq::aq_new(1024);
-        let mut stream = plx_net::stream::http_stream_boxed();
+        let mut stream = ott_net::stream::http_stream_boxed();
         let result = demux_video(&server.url, "h264", "aac", None,
             &mut *video, &mut *audio, &mut *stream, None);
-        plx_net::stream::http_close(&mut *stream);
+        ott_net::stream::http_close(&mut *stream);
         crate::aq::aq_destroy(&mut *video);
         crate::aq::aq_destroy(&mut *audio);
         assert!(result.is_err());
@@ -948,7 +948,7 @@ fn segment_missing_after_bounded_retries_preserves_server_state_but_auth_stays_r
         let segment = crate::hls::Segment { sequence: 1, duration: Duration::from_millis(100),
             resource: resource(&server.url).unwrap() };
         let mut queue = crate::aq::aq_new(1024);
-        let mut stream = plx_net::stream::http_stream_boxed();
+        let mut stream = ott_net::stream::http_stream_boxed();
         let mut net = HlsNet { hs: &mut *stream, curl: None };
         let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
         let mut state = H264SegmentState::default();
@@ -959,7 +959,7 @@ fn segment_missing_after_bounded_retries_preserves_server_state_but_auth_stays_r
                 video: HlsVideoEntry::External(&mut state), mp2: None },
             &mut clock, &mut *queue, &mut net, "", SegmentAcquisition::for_cursor(None)) };
         drop(net);
-        plx_net::stream::http_close(&mut *stream);
+        ott_net::stream::http_close(&mut *stream);
         crate::aq::aq_destroy(&mut *queue);
         if status == 404 {
             assert!(matches!(result, Err(HlsExit::OpenFailed {

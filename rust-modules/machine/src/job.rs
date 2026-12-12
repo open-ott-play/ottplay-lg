@@ -7,7 +7,7 @@
 //! the one results already take: the landing, then the pump.
 //!
 //! This is the `machine` layer, so it names nothing above `base` and nothing store-specific. A
-//! store's own job enum, its request types and its port live with the store (`plx_data::stores`),
+//! store's own job enum, its request types and its port live with the store (`ott_data::stores`),
 //! and the runner lives in the application.
 //!
 //! Tests of a step read the jobs it emitted with [`assert_fx!`] instead of waiting on a thread.

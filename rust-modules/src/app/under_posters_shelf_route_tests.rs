@@ -10,22 +10,22 @@
 use super::*;
 use super::home_chrome_route_tests::{home_shelves_of, TITLES};
 use super::test_support::World;
-use plx_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
+use ott_plex::plex::session::{UnderPosters, UnderPostersDetails as Details};
 
 /// Holds the live setting on its default for the test and puts it back after it.
 pub(super) struct Cell;
 impl Cell {
     pub(super) fn default() -> Self {
-        plx_media::route::restore_under_posters(UnderPosters::DEFAULT);
+        ott_media::route::restore_under_posters(UnderPosters::DEFAULT);
         Cell
     }
 }
 impl Drop for Cell {
-    fn drop(&mut self) { plx_media::route::restore_under_posters(UnderPosters::DEFAULT); }
+    fn drop(&mut self) { ott_media::route::restore_under_posters(UnderPosters::DEFAULT); }
 }
 
 /// The facts a focused poster is worded from; `resume` puts it 20 of its 100 minutes in.
-fn facts(resume: bool) -> impl Fn(&mut plx_data::pms::PmsMovie) {
+fn facts(resume: bool) -> impl Fn(&mut ott_data::pms::PmsMovie) {
     move |m| {
         m.year = 1999;
         m.genre = Some("Drama".into());
@@ -43,10 +43,10 @@ const GENRE: &str = "Drama";
 const AGE_SCORE: &str = "PG-13 \u{b7} 7.8";
 const VIDEO: &str = "1080p \u{b7} HDR";
 /// 80 of 100 minutes left, as the deck words it.
-fn left() -> String { plx_ui::fmt::time_left(80 * 60 * 1000) }
+fn left() -> String { ott_ui::fmt::time_left(80 * 60 * 1000) }
 
 pub(super) fn set(w: &mut World, title: bool, details: Details) {
-    plx_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
+    ott_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
     w.frames(60);
 }
 
@@ -65,7 +65,7 @@ const TABLE: [(bool, Details, Option<&str>); 8] = [
 
 fn home(resume: bool, name: &str) -> World {
     let mut w = World::home_with_disc(name, [7; 12]);
-    plx_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "1", &|m| { facts(resume)(m); m.title = "Heat".into(); });
+    ott_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "1", &|m| { facts(resume)(m); m.title = "Heat".into(); });
     w.frames(30);
     w.press(Key::Down);
     w.frames(60);
@@ -103,7 +103,7 @@ fn a_continue_watching_tile_on_home_keeps_its_time_left_line() {
 /// deck whose OK opens the page (the default) draws none under any setting.
 #[test]
 fn the_play_mark_leads_the_first_line_drawn_whenever_ok_plays_the_deck_card() {
-    use plx_media::route::{deck_press, restore_deck_press, DeckPress};
+    use ott_media::route::{deck_press, restore_deck_press, DeckPress};
     struct Back(DeckPress);
     impl Drop for Back {
         fn drop(&mut self) { restore_deck_press(self.0); }
@@ -143,7 +143,7 @@ fn the_focused_title_is_one_ink_on_every_poster_surface() {
         let first = drawn.runs.iter().filter(|run| run.label)
             .min_by(|a, b| a.at.y.total_cmp(&b.at.y)).expect("a focused poster draws its title").text.clone();
         // the line's own run, not its 1 px shadow beneath it
-        let shadow = plx_ui::caption_policy::CAPTION_SHADOW;
+        let shadow = ott_ui::caption_policy::CAPTION_SHADOW;
         let ink = drawn.runs.iter().filter(|run| run.label && run.text == first && run.ink[..3] != shadow[..3])
             .map(|run| run.ink).next().expect("the title line draws its ink");
         (first, ink)
@@ -201,7 +201,7 @@ fn a_continue_watching_tile_on_recommended_keeps_its_time_left_line() {
 /// A Home hub tile of one kind, carrying only the facts a server sends for it.
 struct Tile {
     name: &'static str,
-    edit: fn(&mut plx_data::pms::PmsMovie),
+    edit: fn(&mut ott_data::pms::PmsMovie),
     /// The title line (the name a reader knows the tile by).
     title: &'static str,
     /// The details line per picker, `[YearLength, Genre, Video, AgeRatingScore]`: the picked fact
@@ -213,34 +213,34 @@ const PICKERS: [Details; 4] = [Details::YearLength, Details::Genre, Details::Vid
 
 /// Season six of The Office as a Recently Added hub holds it: a season has no length, and this
 /// server sent it no year, genre, rating or stream facts.
-fn bare_season(m: &mut plx_data::pms::PmsMovie) {
+fn bare_season(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 2; m.title = "Season 6".into(); m.show_title = "The Office".into(); m.season_index = 6;
 }
-fn rich_season(m: &mut plx_data::pms::PmsMovie) {
+fn rich_season(m: &mut ott_data::pms::PmsMovie) {
     bare_season(m);
     m.year = 2009; m.genre = Some("Comedy".into()); m.rating = "TV-14".into(); m.audience_rating = Some(8.5);
     m.video_resolution = Some("1080".into()); m.hdr = true;
 }
 /// A season the server titled itself, numbered 0.
-fn specials(m: &mut plx_data::pms::PmsMovie) {
+fn specials(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 2; m.title = "Specials".into(); m.show_title = "The Office".into(); m.season_index = 0;
 }
-fn bare_show(m: &mut plx_data::pms::PmsMovie) {
+fn bare_show(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 1; m.title = "Severance".into(); m.year = 2022;
 }
-fn bare_episode(m: &mut plx_data::pms::PmsMovie) {
+fn bare_episode(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 3; m.title = "Pilot".into(); m.show_title = "Severance".into(); m.season_index = 1; m.ep_index = 8;
 }
 /// An episode the server numbered neither by season nor by episode (a date-numbered series, an
 /// item mid-scan): its address is empty, so the line says what it is.
-fn unnumbered_episode(m: &mut plx_data::pms::PmsMovie) {
+fn unnumbered_episode(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 3; m.title = "Pilot".into(); m.show_title = "Severance".into(); m.season_index = 0; m.ep_index = 0;
 }
 /// A season the server gave neither a title nor a number: the specials folder.
-fn untitled_specials(m: &mut plx_data::pms::PmsMovie) {
+fn untitled_specials(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 2; m.title = String::new(); m.show_title = "The Office".into(); m.season_index = 0;
 }
-fn bare_movie(m: &mut plx_data::pms::PmsMovie) {
+fn bare_movie(m: &mut ott_data::pms::PmsMovie) {
     m.kind = 0; m.title = "Heat".into(); m.year = 1995;
 }
 
@@ -263,11 +263,11 @@ fn caption(w: &mut World) -> Vec<String> { w.drawn().caption_lines() }
 /// Home with the Continue Watching deck as row 0 and a Recently Added shelf as row 1, focused on the
 /// shelf's first poster (`r1`), which `edit` has made the kind of tile the test wants: a poster that
 /// carries no state, as the deck's episodes do.
-fn home_tile(name: &str, edit: fn(&mut plx_data::pms::PmsMovie)) -> World {
+fn home_tile(name: &str, edit: fn(&mut ott_data::pms::PmsMovie)) -> World {
     let mut w = World::home_with_disc(name, [7; 12]);
     w.bridge.stores.hubs.seed_deck_home_for_test(1);
     w.frames(30);
-    plx_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "r1", &edit);
+    ott_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), "r1", &edit);
     w.frames(30);
     w.press(Key::Down);
     w.press(Key::Down);
@@ -305,7 +305,7 @@ fn a_poster_shelf_tile_of_any_kind_never_leaves_a_turned_on_line_empty() {
 fn home_from_hubs(name: &str, hubs: &str) -> World {
     let mut w = World::home_with_disc(name, [7; 12]);
     let body = format!(r#"{{"MediaContainer":{{"Hub":{hubs}}}}}"#);
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(&body).expect("a /hubs answer").media_container;
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(&body).expect("a /hubs answer").media_container;
     w.bridge.stores.hubs.seed_hubs_response_for_test(&mc);
     w.frames(60);
     w
@@ -340,9 +340,9 @@ fn an_untitled_season_is_drawn_in_homes_recently_added_seasons() {
 
 /// Rewrite the cards with rating keys `1..=cols` (the keys every shelf of [`home_shelves_of`] shares)
 /// with `edit(card, rating key)`, and let the page take the publication in.
-pub(super) fn describe_cards(w: &mut World, cols: usize, edit: &dyn Fn(&mut plx_data::pms::PmsMovie, usize)) {
+pub(super) fn describe_cards(w: &mut World, cols: usize, edit: &dyn Fn(&mut ott_data::pms::PmsMovie, usize)) {
     for rk in 1..=cols {
-        plx_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), &rk.to_string(), &|m| edit(m, rk));
+        ott_data::pms::edit_test_item(w.bridge.stores.hubs.state_mut(), &rk.to_string(), &|m| edit(m, rk));
     }
     w.frames(30);
 }
@@ -360,17 +360,17 @@ pub(super) fn describe_cards(w: &mut World, cols: usize, edit: &dyn Fn(&mut plx_
 fn a_setting_changed_under_a_kept_home_reaches_the_card_after_back() {
     let mut w = home(false, "cap-home-kept");
     let _cell = Cell::default();
-    let published = |w: &World| plx_data::pms::hubs_snapshot(w.bridge.stores.hubs.state()).view().generation;
+    let published = |w: &World| ott_data::pms::hubs_snapshot(w.bridge.stores.hubs.state()).view().generation;
     let (focus, generation, entry) = (w.focus(), published(&w), w.d.nav.top_page().map(|page| page.id));
     assert!(focus.is_some() && entry.is_some(), "premise: Home holds focus on a poster");
     assert_eq!(w.drawn().caption_lines(), [YEAR_LENGTH], "premise: the default draws the year and length");
     // A change to a Title line, to Nothing, to a one-line band, to another picker, and back to the default.
     for (title, details, line) in [TABLE[2], TABLE[6], TABLE[7], TABLE[4], (false, Details::YearLength, Some(YEAR_LENGTH))] {
         let setting = format!("title {title}, details {details:?}");
-        open_settings_at(&mut w.d, plx_screens::family::SettingsPage::UnderPosters);
+        open_settings_at(&mut w.d, ott_screens::family::SettingsPage::UnderPosters);
         w.frames(40);
         assert_ne!(w.focus(), focus, "premise ({setting}): the Settings page holds focus over the kept Home");
-        plx_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
+        ott_media::route::restore_under_posters(UnderPosters { title, details, show_sort_info: false });
         w.frames(30);
         w.press(Key::Back);
         w.frames(60);
@@ -392,7 +392,7 @@ fn a_setting_changed_under_a_kept_home_reaches_the_card_after_back() {
 /// under a closed band, before the walk and after it), its lines ending above that heading.
 #[test]
 fn a_released_poster_is_captioned_at_rest_after_a_held_walk() {
-    use plx_ui::cards::band_open_for;
+    use ott_ui::cards::band_open_for;
     const STEPS: usize = 8;
     // The pop of every card that is not at exactly 1.0, as `(shelf, card, pop)`.
     let off_rest = |w: &World| -> Vec<(usize, usize, f32)> {

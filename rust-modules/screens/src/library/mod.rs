@@ -35,31 +35,31 @@ mod selector_matrix_tests;
 
 use std::ops::Range;
 use std::borrow::Cow;
-use plx_data::browse::{SecFetch, SecKind};
+use ott_data::browse::{SecFetch, SecKind};
 use crate::registry::{
     AppFx, AppMsg, HomeTab, LibraryCmd, LibraryIdentity, LibraryLike, LibraryMemory,
     LibraryReq, LibrarySectionIdentity, LibraryViewport, PageMemory,
 };
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
-use plx_ui::consts::{MARGIN_X, SCR_W, SCR_H, K_SCROLL};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_ui::consts::{MARGIN_X, SCR_W, SCR_H, K_SCROLL};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind,
     InstanceId, Key, LogicalState, Machine, MachineId,
 };
-use plx_ui::master_detail::{
+use ott_ui::master_detail::{
     Follow, MasterDetail, MasterDetailGroups, MasterDetailLayout, MasterDetailPolicy, MasterSide,
     Outcome as MasterOutcome, Region,
 };
-use plx_machine::present::Provenance;
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_ui::screen::{
     At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, Focusable,
     GroupKind, GroupSpec, Link, Part, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step,
 };
-use plx_ui::page_regions::{Arrival, BackStep, PageRegions};
-use plx_ui::{Rect, Spring};
-use plx_ui::xfade::Xfade;
+use ott_ui::page_regions::{Arrival, BackStep, PageRegions};
+use ott_ui::{Rect, Spring};
+use ott_ui::xfade::Xfade;
 use identity::{KeyRegistry, KeyRegion, region_of_elem};
 use layout::{Layout, Block, CONTENT_TOP};
 use toolbar::{CollectionsControl, COLLECTIONS, CRUMB_ROOT, RECOMMENDED, SORTFILTER};
@@ -77,24 +77,24 @@ const MORE: u32 = 4;
 const PLAINTEXT_GROUP: GroupId = GroupId(0x4c49_4213);
 const PLAINTEXT_CANCEL: u32 = 5;
 const PLAINTEXT_CONNECT: u32 = 6;
-const STRIP: GroupId = plx_ui::containers::tabs::STRIP;
+const STRIP: GroupId = ott_ui::containers::tabs::STRIP;
 
 pub const SHAPE: [&str; 10] = [
     "LibraryScreen{entry:u32,instance:u32,kind:u32,wanted_kind:Option<u32>,scroll:{pos:f32,vel:f32},scroll_target:f32,restore_scroll:Option<f32>,live:bool,initial:bool,provisional:Option<u32>,placed:[(group:u32,elem:u32)],sweep_down:bool,epoch:Option<u32>,query:Option<u32>,grid_reset_pending:bool,page_fade:Xfade{phase:u8,t:f32},grid_fade:Xfade{phase:u8,t:f32},handoff:Handoff{tucked:bool,chrome:f32,capsule:f32},pair:MasterDetailState{side:u32,follow:u32,band:u32,door:Option<u32>},pending:PendingTransactions,ground_seeded:bool,ground:PageGround,switched:bool,chrome:LibraryChrome,memory:PageMemory::Library,viewport_cache:[LibraryViewport],libraries:[(elem:u32,section:u32)],readout:u32,layout:LibraryLayout,target_layout:LibraryLayout,grid:LibraryGrid,rail:LibraryRail}",
     transactions::SHAPE,
-    plx_ui::widgets::PageGround::SHAPE,
+    ott_ui::widgets::PageGround::SHAPE,
     "LibraryHeader{switched:bool}",
     "LibraryChrome{pair_groups:{master:u32,detail:u32}}",
     Layout::SHAPE,
     GridPart::SHAPE,
     RailPart::SHAPE,
     // The header row's pills, held by the screen (`header_capsules`, `header_pop`).
-    plx_ui::widgets::TabStrip::SHAPE,
+    ott_ui::widgets::TabStrip::SHAPE,
     "HeaderPop{sp:[Spring{pos:f32,vel:f32};1],focused:Option<u32>}",
 ];
 
 struct Regions;
-impl<H: LibraryLike> plx_ui::master_detail::KeyRegion<H> for Regions {
+impl<H: LibraryLike> ott_ui::master_detail::KeyRegion<H> for Regions {
     fn region(&self, elem: &u32, _: &Cx<'_, H>) -> Option<Region> {
         match region_of_elem(*elem) {
             Some(KeyRegion::Grid) => Some(Region::Detail),
@@ -147,7 +147,7 @@ pub struct LibraryScreen {
     /// What the committed listing lists — a projection of the store's publication, refreshed by
     /// `sync` like the layout's episode geometry, so not logical state of its own. The toolbar
     /// reads it: collections take no filters, so FILTER leaves the row while they are listed.
-    listed: plx_data::browse::LibraryType,
+    listed: ott_data::browse::LibraryType,
     keys: KeyRegistry,
     pair: MasterDetail<RailPart, GridPart, Regions>,
     /// The names on the header row (the library on view among them) and, last, `MORE` when some
@@ -158,12 +158,12 @@ pub struct LibraryScreen {
     /// The header row as `sync` last built it (`header.rs`): rebuilt only when [`Self::header_key`]
     /// moves (`RowCache`, the one rule the Recommended page and the Watchlist hold their row by).
     /// No row before the first sync.
-    header: plx_ui::page_header::RowCache<plx_ui::page_header::HeaderRow>,
+    header: ott_ui::page_header::RowCache<ott_ui::page_header::HeaderRow>,
     /// The header row's pills: the focus capsule and the selection plate, and the focus pop. Held
     /// HERE and not in the row, so a library switch (which replaces the whole row) does not start
     /// them over: the capsule travels from the old stop to the new.
-    header_capsules: plx_ui::widgets::TabStrip,
-    header_pop: plx_ui::widgets::CtlPop<1>,
+    header_capsules: ott_ui::widgets::TabStrip,
+    header_pop: ott_ui::widgets::CtlPop<1>,
     /// The row's content swap: the Collections count cross-fading in place when a rebuilt row
     /// changes it, the control fading out when the same library's row loses it and in when its
     /// count lands (or dissolving between two x when the count's digits move it). A library
@@ -171,11 +171,11 @@ pub struct LibraryScreen {
     /// for the same reason (a library switch replaces the row), but unlike them it is NOT hashed
     /// into the canon: the capsules' position steers the next frame, while `collections` is no part
     /// of the screen's shape (a recording never probes), so the swap has nothing to be a function of.
-    header_swap: plx_ui::page_header::HeaderSwap,
+    header_swap: ott_ui::page_header::HeaderSwap,
     /// The library (server, section key) the row in `header` was built for: a rebuild for another
     /// library is a switch (`HeaderSwap::begin_switch`), for the same one the page's own row
     /// changing (`HeaderSwap::begin`). A projection, not canon.
-    header_of: Option<(Option<plx_plex::plex::ServerId>, i64)>,
+    header_of: Option<(Option<ott_plex::plex::ServerId>, i64)>,
     /// What the Collections control knows (`LibraryScreen::refresh_header` reads
     /// `LibraryLike::collections_count` for the library on view each `sync`): the same library's
     /// last count is held across a read of nothing, another library's never is.
@@ -188,10 +188,10 @@ pub struct LibraryScreen {
     collections_asked: Option<u32>,
     /// The type the page below was listing when it pushed the Collections page (a TV library may
     /// be on Seasons or Episodes): where the section goes back to when the page is left.
-    type_before_collections: Option<plx_data::browse::LibraryType>,
+    type_before_collections: Option<ott_data::browse::LibraryType>,
     /// The total of the library's unfiltered listing the page last saw, keyed by the listing it
     /// belongs to: the "312 of 1,284" read-out's denominator. A projection, not canon.
-    unfiltered: Option<((LibrarySectionIdentity, u32, plx_data::browse::LibraryType), i64)>,
+    unfiltered: Option<((LibrarySectionIdentity, u32, ott_data::browse::LibraryType), i64)>,
     /// A library was just chosen with OK: the page seats the name the reader pressed and shows the
     /// top of the page, where the header is, instead of restoring the new library's scroll.
     switched: bool,
@@ -213,8 +213,8 @@ pub struct LibraryScreen {
     scroll: Spring,
     scroll_target: f32,
     /// The top chrome and the capsule, as drawn: decided from `scroll_target` and run on the swap
-    /// clock, in sequence (`plx_ui::scroll_chrome`). Stepped beside the scroll spring.
-    handoff: plx_ui::scroll_chrome::Handoff,
+    /// clock, in sequence (`ott_ui::scroll_chrome`). Stepped beside the scroll spring.
+    handoff: ott_ui::scroll_chrome::Handoff,
     restore_scroll: Option<f32>,
     viewports: Vec<LibraryViewport>,
     /// The grid key an `Enter::Fresh` names to seat, kept projected until the engine has seated it.
@@ -240,7 +240,7 @@ pub struct LibraryScreen {
     placed: Vec<(GroupId, u32)>,
     sweep_down: bool,
     // Paint-only state: ambient colours choose neither focus nor activation.
-    ground: plx_ui::widgets::PageGround,
+    ground: ott_ui::widgets::PageGround,
     ground_seeded: bool,
     /// The failed source's server, when discovery offers the question for it
     /// (`plex::grant::offers`) — the grant table's, not logical state.
@@ -250,9 +250,9 @@ pub struct LibraryScreen {
     clock: super::clock_readout::ClockWatch,
     /// The question, asked from the failed read-out's *Connect*.
     plaintext_alert: super::plaintext_question::PlaintextAlert,
-    /// The standing "Hold OK for options" hint over a card (`plx_ui::hold_hint`, once per
+    /// The standing "Hold OK for options" hint over a card (`ott_ui::hold_hint`, once per
     /// install). Paint-only: not hashed, not in the shape.
-    hold_hint: plx_ui::hold_hint::HoldHint,
+    hold_hint: ott_ui::hold_hint::HoldHint,
 }
 
 impl LibraryScreen {
@@ -277,19 +277,19 @@ impl LibraryScreen {
                 MasterDetailGroups { master: RAIL_GROUP, detail: GRID_GROUP },
                 MasterDetailPolicy::new(MasterSide::Right, Follow::Live), Regions,
             ),
-            libraries: Vec::new(), folded: Vec::new(), header: plx_ui::page_header::RowCache::new(), header_capsules: plx_ui::widgets::TabStrip::new(), header_pop: plx_ui::widgets::CtlPop::new(), header_swap: plx_ui::page_header::HeaderSwap::new(), header_of: None, collections: CollectionsControl::Unknown, collections_sort: false, collections_asked: None,
+            libraries: Vec::new(), folded: Vec::new(), header: ott_ui::page_header::RowCache::new(), header_capsules: ott_ui::widgets::TabStrip::new(), header_pop: ott_ui::widgets::CtlPop::new(), header_swap: ott_ui::page_header::HeaderSwap::new(), header_of: None, collections: CollectionsControl::Unknown, collections_sort: false, collections_asked: None,
             type_before_collections: None, unfiltered: None,
             switched: false, enter_remembered: false, section: None, epoch: None, query: None, grid_reset_pending: false,
             layout, target_layout: layout,
-            scroll: Spring::at(0.0), scroll_target: 0.0, handoff: plx_ui::scroll_chrome::Handoff::new(), restore_scroll: None,
+            scroll: Spring::at(0.0), scroll_target: 0.0, handoff: ott_ui::scroll_chrome::Handoff::new(), restore_scroll: None,
             viewports: Vec::new(), seat_wanted: None,
             pending: PendingTransactions::default(), page_fade: Xfade::new(), grid_fade: Xfade::new(),
             readout: Readout::Loading, live: true, buried: false, initial: true, provisional: None, placed: Vec::new(), sweep_down: true,
-            ground: plx_ui::widgets::PageGround::new(), ground_seeded: false,
+            ground: ott_ui::widgets::PageGround::new(), ground_seeded: false,
             plaintext: Default::default(),
             clock: Default::default(),
             plaintext_alert: super::plaintext_question::PlaintextAlert::new(PLAINTEXT_GROUP, PLAINTEXT_CANCEL, PLAINTEXT_CONNECT),
-            hold_hint: plx_ui::hold_hint::HoldHint::new(),
+            hold_hint: ott_ui::hold_hint::HoldHint::new(),
         }
     }
 
@@ -313,7 +313,7 @@ impl LibraryScreen {
     fn key(&self, elem: u32) -> FocusKey<u32> { FocusKey { entry: self.entry, elem } }
 
     /// What the committed listing lists — the TYPE menu's value as the page last synced it.
-    pub fn listed(&self) -> plx_data::browse::LibraryType { self.listed }
+    pub fn listed(&self) -> ott_data::browse::LibraryType { self.listed }
 
     /// The header row's group: the library names, "+N" and the controls.
     #[cfg(any(test, feature = "test-support"))]
@@ -365,7 +365,7 @@ impl LibraryScreen {
     /// Card `i`'s settled cell with the focused caption band folded in, and the grid's column count:
     /// what a test reads the room the band opened under a row of cards from.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn probe_cell(&self, i: usize) -> (plx_ui::Rect, usize) { (self.pair.detail.probe_cell(i), self.layout.cols()) }
+    pub fn probe_cell(&self, i: usize) -> (ott_ui::Rect, usize) { (self.pair.detail.probe_cell(i), self.layout.cols()) }
 
     /// How many header rows this page has built: the build counter of its `RowCache`/`SharedRow`.
     #[cfg(any(test, feature = "test-support"))]
@@ -398,7 +398,7 @@ impl LibraryScreen {
 
     /// Does the page draw the scroll capsule once its chrome has tucked? The one predicate
     /// [`Self::draw`] asks (the header names two or more libraries to restate).
-    pub(super) fn capsule_wanted(&self) -> bool { plx_ui::scroll_chrome::capsule_shown(self.libraries.len()) }
+    pub(super) fn capsule_wanted(&self) -> bool { ott_ui::scroll_chrome::capsule_shown(self.libraries.len()) }
 
     #[cfg(any(test, feature = "test-support"))]
     pub fn probe_capsule_wanted(&self) -> bool { self.capsule_wanted() }
@@ -453,14 +453,14 @@ impl LibraryScreen {
     /// Episodes listing, whose landscape stills are not on the policy like every other landscape
     /// surface (`registry::captions::still_label` words their 92 px block in the 114 px legacy band,
     /// which the policy's 80 / 40 px gap would run under the next row).
-    fn grid_policy(&self) -> Option<plx_ui::caption_policy::CaptionPolicy> {
-        (self.listed != plx_data::browse::LibraryType::Episodes).then(parts::caption_policy)
+    fn grid_policy(&self) -> Option<ott_ui::caption_policy::CaptionPolicy> {
+        (self.listed != ott_data::browse::LibraryType::Episodes).then(parts::caption_policy)
     }
 
     fn sync<H: LibraryLike>(&mut self, cx: &Cx<'_, H>) {
         let listing = H::listing(cx);
         self.listed = listing.library_type();
-        self.layout = self.layout.with_episodes(self.listed == plx_data::browse::LibraryType::Episodes);
+        self.layout = self.layout.with_episodes(self.listed == ott_data::browse::LibraryType::Episodes);
         let directory = H::directory(cx);
         let identity = listing.id().map(|id| LibrarySectionIdentity { sid: id.sid, key: id.section });
         let epoch = listing.id().map(|id| id.epoch).or(directory.epoch());
@@ -613,9 +613,9 @@ impl LibraryScreen {
             self.layout.rows
         } else { rows };
         let episodes = self.layout.is_episodes();
-        let persistent = self.kind == SecKind::Movie && self.listed == plx_data::browse::LibraryType::Primary
+        let persistent = self.kind == SecKind::Movie && self.listed == ott_data::browse::LibraryType::Primary
             && crate::registry::captions::show_sort_info();
-        let band_h = self.grid_policy().as_ref().map_or(plx_ui::cards::LEGACY_BAND_H, plx_ui::caption_policy::band_h);
+        let band_h = self.grid_policy().as_ref().map_or(ott_ui::cards::LEGACY_BAND_H, ott_ui::caption_policy::band_h);
         self.layout = if self.readout == Readout::Failed {
             Layout::failed(true)
         } else { Layout::new(true, rows) }.with_episodes(episodes).with_band_h(band_h).with_sort_info(persistent)
@@ -643,7 +643,7 @@ impl LibraryScreen {
     }
 
     /// Seat `group` as the page's arrival (`seat_on`). The grid's tile that takes the seat arrives, a
-    /// restore's way ([`Grid::arrive`](plx_ui::cards::Grid::arrive)) never: it grows from rest on the
+    /// restore's way ([`Grid::arrive`](ott_ui::cards::Grid::arrive)) never: it grows from rest on the
     /// standard lift spring whether the page seated it under the dissolve or when a listing that
     /// answered late landed its cells, and does not appear lifted in one frame.
     fn seat_arrival<H: LibraryLike>(&mut self, group: GroupId, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
@@ -653,7 +653,7 @@ impl LibraryScreen {
         self.seat_on(group, cx, fx);
     }
 
-    /// **This page's column** (`plx_ui::page_regions`): the header row, the status read-out when
+    /// **This page's column** (`ott_ui::page_regions`): the header row, the status read-out when
     /// the listing failed and the grid when it has titles, with the A-Z rail beside the grid. The
     /// Library walks up it on BACK; the Collections page, pushed over the Library, does not (it
     /// pops to the page that opened it). One declaration: the links, BACK, the first seat and the
@@ -766,7 +766,7 @@ impl LibraryScreen {
         fx.invalidate(Provenance::Input);
     }
 
-    pub fn focused_item<'a, H: LibraryLike>(&self, focus: Option<FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a plx_data::pms::PmsMovie> {
+    pub fn focused_item<'a, H: LibraryLike>(&self, focus: Option<FocusKey<u32>>, cx: &Cx<'a, H>) -> Option<&'a ott_data::pms::PmsMovie> {
         let key = focus.filter(|key| key.entry == self.entry)?;
         if let Some(index) = self.pair.detail.index_of(key.elem) { return H::listing(cx).item(index); }
         None
@@ -776,8 +776,8 @@ impl LibraryScreen {
     /// CARD focus rests on, one whose hold opens an item menu (a grid poster with
     /// a library item behind it that `registry::item_has_menu`, so not a collection; not a chip, the rail, a heading or a covered page), and whether it
     /// has arrived (the page scroll, the fade and the card's own glide).
-    fn hint_input<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> plx_ui::hold_hint::HintInput {
-        let none = plx_ui::hold_hint::HintInput::default();
+    fn hint_input<H: LibraryLike>(&self, cx: &Cx<'_, H>) -> ott_ui::hold_hint::HintInput {
+        let none = ott_ui::hold_hint::HintInput::default();
         if !self.hold_hint.wants_input(cx.press.held_ms.is_some()) {
             return none;
         }
@@ -791,7 +791,7 @@ impl LibraryScreen {
         let still = (self.scroll.pos - self.scroll_target).abs() < 0.5
             && self.scroll.vel.abs() < 0.5
             && self.page_fade.alpha() * self.grid_fade.alpha() > 0.99;
-        plx_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
+        ott_ui::hold_hint::HintInput::for_placed(key.elem, drawn, still, cx.press.held_ms)
     }
 
     pub fn grid_position(&self, focus: Option<FocusKey<u32>>) -> Option<(usize, usize)> {
@@ -824,7 +824,7 @@ impl LibraryScreen {
         let region = match elem {
             Some(elem) if self.toolbar_elems().contains(&elem) => "toolbar", Some(RETRY) => "status",
             Some(elem) if region_of_elem(elem) == Some(KeyRegion::Rail) => "rail",
-            Some(elem) if elem >= plx_ui::dispatch::STRIP_BASE => "strip",
+            Some(elem) if elem >= ott_ui::dispatch::STRIP_BASE => "strip",
             Some(_) => "library", None => "none",
         };
         (region, -1, -1, 0.0, self.scroll.pos)
@@ -862,7 +862,7 @@ impl LibraryScreen {
     pub(super) fn open_listing<H: LibraryLike>(&mut self, listing: Listing, _cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
         if listing == self.listing { return; }
         let Some(section) = self.section.as_ref().and_then(|section| u32::try_from(section.key).ok()) else { return };
-        if listing == Listing::Collections && self.listed != plx_data::browse::LibraryType::Collections {
+        if listing == Listing::Collections && self.listed != ott_data::browse::LibraryType::Collections {
             self.type_before_collections = Some(self.listed);
         }
         fx.push(Fx::App(AppFx::Library(LibraryReq::OpenListing { listing, section })));
@@ -870,11 +870,11 @@ impl LibraryScreen {
 
     /// Stage `kind` as the section's listing type, the edit the Sort & Filter menu's Show rows
     /// deliver. False when the listing has no address yet.
-    fn request_type<H: LibraryLike>(&mut self, kind: plx_data::browse::LibraryType, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> bool {
+    fn request_type<H: LibraryLike>(&mut self, kind: ott_data::browse::LibraryType, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> bool {
         let Some(target) = GridTarget::from_view(H::listing(cx)) else { return false };
         let address = SectionAddress { epoch: target.epoch, sid: target.sid, section: target.section };
         self.step(&ScreenEvent::App(AppMsg::LibraryEdit {
-            target: address, edit: plx_data::stores::browse::QueryEdit::LibraryType(kind),
+            target: address, edit: ott_data::stores::browse::QueryEdit::LibraryType(kind),
         }), cx, fx);
         true
     }
@@ -886,7 +886,7 @@ impl LibraryScreen {
     /// page was pushed (its films when it has none noted). The same call heals a section left on
     /// collections by a run that ended on the Collections page, which the saved view restores.
     fn follow_listing_type<H: LibraryLike>(&mut self, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) {
-        use plx_data::browse::LibraryType;
+        use ott_data::browse::LibraryType;
         match self.listing {
             Listing::Collections => {
                 let Some(epoch) = self.epoch else { return };
@@ -965,7 +965,7 @@ impl LibraryScreen {
             fx.push(Fx::App(AppFx::Library(req)));
             return Handled::Yes;
         }
-        use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
+        use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
         let req = match elem {
             TAB_KEY_HOME => Some(LibraryReq::Tab(HomeTab::Home)),
             TAB_KEY_MOVIES => Some(LibraryReq::Tab(HomeTab::Movies)),
@@ -1011,10 +1011,10 @@ impl LibraryScreen {
         let query = grid.map(|(target, action)| (SectionAddress {
             epoch: target.epoch, sid: target.sid, section: target.section,
         }, match action {
-            GridAction::Sort { key, desc } => plx_data::stores::browse::QueryEdit::Sort { key, desc },
-            GridAction::Unwatched { desired } => plx_data::stores::browse::QueryEdit::Unwatched(desired),
-            GridAction::Genre { id } => plx_data::stores::browse::QueryEdit::Genre(id),
-            GridAction::LibraryType(kind) => plx_data::stores::browse::QueryEdit::LibraryType(kind),
+            GridAction::Sort { key, desc } => ott_data::stores::browse::QueryEdit::Sort { key, desc },
+            GridAction::Unwatched { desired } => ott_data::stores::browse::QueryEdit::Unwatched(desired),
+            GridAction::Genre { id } => ott_data::stores::browse::QueryEdit::Genre(id),
+            GridAction::LibraryType(kind) => ott_data::stores::browse::QueryEdit::LibraryType(kind),
         }));
         if let Some(target) = selected {
             let query = query.filter(|(address, _)| *address == target).map(|(_, edit)| edit);
@@ -1069,7 +1069,7 @@ impl LibraryScreen {
             LibraryCmd::Page(direction) => {
                 let Some((row, col)) = self.grid_position(cx.focus.current) else { return Handled::No };
                 let total = self.pair.detail.total();
-                let Some(index) = plx_ui::screen::grid_page_index(
+                let Some(index) = ott_ui::screen::grid_page_index(
                     row * self.layout.cols() + col, total, self.layout.cols(), 2, direction)
                     else { return Handled::No; };
                 if let Some(elem) = self.pair.detail.elem_for(cx, &mut self.keys,
@@ -1087,8 +1087,8 @@ impl LibraryScreen {
                     self.sweep_down = true;
                 }
                 fx.push(Fx::Deliver(MachineId::Instance(self.instance), Delivery::Screen(
-                    ScreenEvent::Input(plx_machine::machine::InputEvent {
-                        at: cx.tick, source: plx_machine::machine::Source::Script,
+                    ScreenEvent::Input(ott_machine::machine::InputEvent {
+                        at: cx.tick, source: ott_machine::machine::Source::Script,
                         kind: InputKind::Key { key: if self.sweep_down { Key::Down } else { Key::Up },
                             sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
                     }))));
@@ -1119,7 +1119,7 @@ impl LibraryScreen {
                             }).unwrap_or(H::listing(cx).unwatched());
                             let address = SectionAddress { epoch: target.epoch, sid: target.sid, section: target.section };
                             return self.step(&ScreenEvent::App(AppMsg::LibraryEdit {
-                                target: address, edit: plx_data::stores::browse::QueryEdit::Unwatched(!current),
+                                target: address, edit: ott_data::stores::browse::QueryEdit::Unwatched(!current),
                             }), cx, fx);
                         }
                     }
@@ -1235,13 +1235,13 @@ impl LibraryScreen {
                 self.follow_listing_type(cx, fx);
             }
             ScreenEvent::WillLeave(leave) => {
-                if matches!(leave, plx_machine::machine::Leave::Deeper) { self.buried = true; }
+                if matches!(leave, ott_machine::machine::Leave::Deeper) { self.buried = true; }
                 self.save_cursor(cx, fx);
                 self.flush(fx);
             }
             ScreenEvent::App(AppMsg::Library(command)) => return self.command(*command, cx, fx),
             ScreenEvent::App(AppMsg::LibraryEdit { target, edit }) => {
-                use plx_data::stores::browse::QueryEdit;
+                use ott_data::stores::browse::QueryEdit;
                 if Some(target.epoch) != self.epoch { return Handled::No; }
                 let target = self.pending.section().map(|section| SectionAddress {
                     epoch: section.epoch, sid: section.identity.sid, section: section.identity.key,
@@ -1356,14 +1356,14 @@ impl LibraryScreen {
                     let colours = self.focused_item(focused, cx).filter(|item| item.has_blur).map(|item| item.blur)
                         .or_else(|| (!self.ground_seeded).then(|| H::listing(cx).item(0).filter(|item| item.has_blur).map(|item| item.blur)).flatten());
                     self.ground_seeded |= colours.is_some();
-                    self.ground.key(colours, plx_ui::widgets::PageGround::CARD_W, dt);
+                    self.ground.key(colours, ott_ui::widgets::PageGround::CARD_W, dt);
                     self.step_header(cx, dt);
                     self.scroll.step(self.scroll_target, K_SCROLL, dt);
                     // A page still dissolving in shows its seat unpopped: the lift starts on the
                     // dissolve's last frame, where it can be seen, instead of playing out under the
                     // fade or the held image of a route dip (the page arrives in its first poster).
                     // A page that returns is not put to sleep (`Grid::dormant`).
-                    self.pair.detail.dormant(self.page_fade.is_arriving() || plx_ui::containers::transition::page_image_held());
+                    self.pair.detail.dormant(self.page_fade.is_arriving() || ott_ui::containers::transition::page_image_held());
                     self.handoff.step(dt, self.scroll.pos, self.scroll_target, self.layout.grid_pitch(), self.capsule_wanted());
                     // The grid steps its pop and bands. A content landing that moved the focused
                     // element's row (`Landed`) comes back as the document shift that keeps the
@@ -1467,7 +1467,7 @@ impl LibraryScreen {
                     return Handled::Yes;
                 }
                 if let InputKind::Key { sym, wcode, edge: Edge::Down, .. } = input.kind {
-                    if let Some(dir) = plx_ui::consts::page_dir(sym, wcode) {
+                    if let Some(dir) = ott_ui::consts::page_dir(sym, wcode) {
                         return self.command(LibraryCmd::Page(dir), cx, fx);
                     }
                 }
@@ -1522,7 +1522,7 @@ impl<H: LibraryLike> Focusable<H> for LibraryScreen {
             return self.pair.neighbour(key, dir, cx);
         }
         if let Some(focus) = self.header_focus().filter(|focus| focus.contains(key.elem)) { return focus.neighbour(key, dir); }
-        plx_ui::page_regions::row_neighbour(self.entry, &self.row_elems(self.group_of(&key.elem, cx)), key, dir)
+        ott_ui::page_regions::row_neighbour(self.entry, &self.row_elems(self.group_of(&key.elem, cx)), key, dir)
     }
     fn place(&self, elem: &u32, cx: &Cx<'_, H>, at: At) -> Option<Placed> {
         if let Some(placed) = self.plaintext_alert.place(*elem) { return placed; }
@@ -1550,7 +1550,7 @@ impl<H: LibraryLike> Focusable<H> for LibraryScreen {
         // A key nothing places any more lands on the header row, which always has its stops (the
         // grid's keys are projected on demand, so the first seat's group may hold none to name).
         self.row_elems(Some(LIBRARY_GROUP)).first().copied().map(|elem| self.key(elem))
-            .unwrap_or_else(|| self.key(plx_ui::dispatch::STRIP_BASE))
+            .unwrap_or_else(|| self.key(ott_ui::dispatch::STRIP_BASE))
     }
     fn seat(&self, group: GroupId, from: Placed, cx: &Cx<'_, H>) -> FocusKey<u32> {
         if let Some(key) = self.plaintext_alert.seat(group, self.entry) { return key; }
@@ -1559,10 +1559,10 @@ impl<H: LibraryLike> Focusable<H> for LibraryScreen {
         // nearest the key); once the reader has been on the row, the engine's remembered seat (the
         // last control used) wins first. That rule is the shared row's, not this page's.
         if group == LIBRARY_GROUP {
-            return self.header_focus().map_or_else(|| self.key(plx_ui::dispatch::STRIP_BASE), |focus| focus.seat(from));
+            return self.header_focus().map_or_else(|| self.key(ott_ui::dispatch::STRIP_BASE), |focus| focus.seat(from));
         }
         // The failed read-out's one control.
-        self.key(self.row_elems(Some(group)).first().copied().unwrap_or(plx_ui::dispatch::STRIP_BASE))
+        self.key(self.row_elems(Some(group)).first().copied().unwrap_or(ott_ui::dispatch::STRIP_BASE))
     }
 }
 
@@ -1577,7 +1577,7 @@ impl LibraryScreen {
 }
 /// The panel the page's content is placed and hit-tested in: everything under the top bar.
 fn content_clip() -> Rect {
-    Rect::new(0.0, plx_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - plx_ui::widgets::TOP_BAR_BOTTOM)
+    Rect::new(0.0, ott_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - ott_ui::widgets::TOP_BAR_BOTTOM)
 }
 fn row_group(id: GroupId, len: usize, extent: Rect, elem: ElemKind) -> GroupSpec {
     GroupSpec { id, kind: GroupKind::Row { wrap: false }, seat: Seat::Remembered,
@@ -1589,12 +1589,12 @@ impl<H: LibraryLike> Screen<H> for LibraryScreen {
         self.plaintext_alert.relabel();
     }
 
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let item = self.focused_item(focus, cx)?;
         let placed = focus.zip(at).and_then(|(key, at)| Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         LibraryScreen::redraw_focused::<H>(self, f, focus)
     }
     fn glides(&self) -> bool { true }
@@ -1615,7 +1615,7 @@ impl<H: LibraryLike> Screen<H> for LibraryScreen {
         self.with_regions(|regions| regions.links(out));
         self.pair.links(out);
     }
-    fn holds_arrival(&self, dir: plx_ui::screen::Dir) -> bool {
+    fn holds_arrival(&self, dir: ott_ui::screen::Dir) -> bool {
         self.with_regions(|regions| regions.holds(dir))
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> { Some(self) }

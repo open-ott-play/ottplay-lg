@@ -43,7 +43,7 @@ fn sleep(app: &mut App) {
 
 #[test]
 fn standby_blocks_eager_catalogue_metadata_restore_and_resolver_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     sleep(&mut app);
     let runtime = app.ott.as_mut().unwrap();
@@ -67,7 +67,7 @@ fn standby_blocks_eager_catalogue_metadata_restore_and_resolver_admission() {
 
 #[test]
 fn suspend_preserves_partial_catalogue_and_pending_saved_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     let runtime = app.ott.as_mut().unwrap();
     runtime.continuity = continuity::Continuity::new(runtime.generation,
@@ -87,7 +87,7 @@ fn suspend_preserves_partial_catalogue_and_pending_saved_target() {
 
 #[test]
 fn old_catalogue_and_metadata_results_do_not_mutate_suspended_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     let generation = app.ott.as_ref().unwrap().generation;
     let metadata_generation = app.ott.as_ref().unwrap().metadata_generation;
@@ -110,7 +110,7 @@ fn old_catalogue_and_metadata_results_do_not_mutate_suspended_state() {
 
 #[test]
 fn waking_waits_for_original_worker_retirement_and_keeps_newer_queued_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     sleep(&mut app);
     let mut next = profile(); next.id = "newer-source".into();
@@ -131,7 +131,7 @@ fn waking_waits_for_original_worker_retirement_and_keeps_newer_queued_source() {
 
 #[test]
 fn cancelled_plex_result_is_drained_without_publishing_an_old_failure() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     let runtime = app.ott.as_mut().unwrap();
     let token = runtime.begin_plex_restore();
@@ -149,7 +149,7 @@ fn cancelled_plex_result_is_drained_without_publishing_an_old_failure() {
 
 #[test]
 fn late_plex_result_does_not_release_a_newer_worker_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime_fixture();
     runtime.resume_source_work();
     let old = runtime.begin_plex_restore();
@@ -164,14 +164,14 @@ fn late_plex_result_does_not_release_a_newer_worker_slot() {
 
 #[test]
 fn suspended_metadata_rebuild_waits_for_local_ready_and_retains_only_logical_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = prepared();
     let runtime = app.ott.as_mut().unwrap();
     let favorite = Favorite {
-        title: "Film".into(), origin: plx_data::ott::favorites::Origin {
+        title: "Film".into(), origin: ott_data::ott::favorites::Origin {
             provider: "local".into(), profile: "Home".into(), subprofile: None,
             source_alias: "Movies".into(),
-        }, locator: plx_data::ott::favorites::Locator::Local {
+        }, locator: ott_data::ott::favorites::Locator::Local {
             root_alias: "Movies".into(), relative_path: "Film.mp4".into(),
         },
     };
@@ -217,9 +217,9 @@ fn suspended_metadata_rebuild_waits_for_local_ready_and_retains_only_logical_tar
 struct ResetControl;
 impl ResetControl {
     fn new() -> Self {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         Self
     }
 }
@@ -227,10 +227,10 @@ impl Drop for ResetControl {
     fn drop(&mut self) {
         // The test's App drops before this guard. The outer serial guard also
         // drains the existing task worker before releasing global test ownership.
-        plx_base::task::drain_workers_for_test();
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_base::task::drain_workers_for_test();
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -267,7 +267,7 @@ fn failed_pinned_request() -> Box<App> {
     runtime.tx.send(Job::Play(generation, source, Err("fixture resolve failed"))).unwrap();
     app.ott = Some(runtime);
     runtime_tick(&mut app);
-    assert!(plx_media::route::playback_identity(&app.player.session).is_none());
+    assert!(ott_media::route::playback_identity(&app.player.session).is_none());
     let runtime = app.ott.as_ref().unwrap();
     assert!(runtime.play_target.is_none() && !runtime.resolver_busy);
     assert_eq!(runtime.kiosk_health(&app).unwrap().health.as_str(), "error");
@@ -276,7 +276,7 @@ fn failed_pinned_request() -> Box<App> {
 
 #[test]
 fn initial_pinned_resolver_failure_retries_real_admission_after_ten_seconds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     let mut runtime = app.ott.take().unwrap();
@@ -289,7 +289,7 @@ fn initial_pinned_resolver_failure_retries_real_admission_after_ten_seconds() {
     assert_ne!(runtime.play_generation, generation);
     assert!(runtime.play_target.is_some());
     assert_eq!(runtime.kiosk_health(&app).unwrap().retries, 1);
-    assert!(plx_media::route::playback_identity(&app.player.session).is_none(),
+    assert!(ott_media::route::playback_identity(&app.player.session).is_none(),
         "retry admission must not be claimed as decoded playback");
     // Do not run a subsequent main tick: the existing worker only creates an
     // inert Plex ReadySource. No native request/decoder/network can be started.
@@ -299,7 +299,7 @@ fn initial_pinned_resolver_failure_retries_real_admission_after_ten_seconds() {
 
 #[test]
 fn initial_retry_cannot_cross_a_changed_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     let mut runtime = app.ott.take().unwrap();
@@ -326,12 +326,12 @@ fn assert_initial_retry_stays_blocked(app: &mut App, at_ms: u64) {
 
 #[test]
 fn initial_retry_cannot_cross_viewer_pause_or_standby() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     // Real inert native actuator supplies an accepted Pause; no decoder starts.
-    app.adapters.player.install(plx_media::player::engine::engine_after_reload_for_test());
-    assert!(plx_media::player::pause(&mut app.adapters.player));
+    app.adapters.player.install(ott_media::player::engine::engine_after_reload_for_test());
+    assert!(ott_media::player::pause(&mut app.adapters.player));
     let now = app.ott.as_ref().unwrap().now_ms();
     assert_initial_retry_stays_blocked(&mut app, now + 60_000);
     sleep(&mut app);
@@ -340,25 +340,25 @@ fn initial_retry_cannot_cross_viewer_pause_or_standby() {
 
 #[test]
 fn initial_retry_cannot_cross_a_newer_native_admission_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     let mut runtime = app.ott.take().unwrap();
     let generation = runtime.play_generation;
     let now = runtime.now_ms();
     // The actual route fence invalidates the predecessor's request ticket.
-    plx_media::route::cancel_play(&mut app.player.session);
-    let ticket = plx_media::route::play_request_ticket();
+    ott_media::route::cancel_play(&mut app.player.session);
+    let ticket = ott_media::route::play_request_ticket();
     runtime.kiosk_recovery_tick_at(&mut app, now + 60_000);
     assert_eq!(runtime.play_generation, generation);
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
     assert!(runtime.play_target.is_none());
     app.ott = Some(runtime);
 }
 
 #[test]
 fn failed_initial_pin_survives_already_backgrounded_suspend_and_rebinds_on_wake() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     // Real WindowActivity receives DID background before Runtime::suspend, as
@@ -370,7 +370,7 @@ fn failed_initial_pin_survives_already_backgrounded_suspend_and_rebinds_on_wake(
     let retained = runtime.resume_pending.as_ref().expect("current admitted pin is retained");
     assert!(retained.kiosk_selection.is_some());
     assert!(runtime.play_target.is_none());
-    assert!(!plx_media::route::play_pending());
+    assert!(!ott_media::route::play_pending());
     app.window_activity.event(0x106);
     super::super::resume(&mut app);
     let mut runtime = app.ott.take().unwrap();
@@ -389,7 +389,7 @@ fn failed_initial_pin_survives_already_backgrounded_suspend_and_rebinds_on_wake(
     assert!(runtime.resume_pending.is_none());
     assert_eq!(runtime.play_target.as_ref().unwrap().id, id);
     let queued = runtime.resolver_next.take().expect("wake actually admitted a fresh request");
-    assert!(plx_media::route::playback_identity(&app.player.session).is_none());
+    assert!(ott_media::route::playback_identity(&app.player.session).is_none());
     runtime.tx.send(Job::Play(queued.generation, queued.profile,
         Err("fixture resolve failed after wake"))).unwrap();
     runtime_tick(&mut app);
@@ -399,7 +399,7 @@ fn failed_initial_pin_survives_already_backgrounded_suspend_and_rebinds_on_wake(
 
 #[test]
 fn retained_initial_pin_rejects_changed_policy_or_source_at_the_real_binder() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     for policy_changed in [true, false] {
         let mut app = failed_pinned_request();
@@ -426,10 +426,10 @@ fn retained_initial_pin_rejects_changed_policy_or_source_at_the_real_binder() {
 
 #[test]
 fn stale_initial_pin_cannot_be_retained_after_a_new_native_request_ticket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
     app.window_activity.event(0x104);
     super::super::suspend(&mut app);
     assert!(app.ott.as_ref().unwrap().resume_pending.is_none());
@@ -437,7 +437,7 @@ fn stale_initial_pin_cannot_be_retained_after_a_new_native_request_ticket() {
 
 #[test]
 fn failed_initial_pin_never_overwrites_an_existing_continuation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     let newer = PlaybackRequest::ordinary("newer-choice", 4_000);
@@ -448,7 +448,7 @@ fn failed_initial_pin_never_overwrites_an_existing_continuation() {
 
 #[test]
 fn strict_only_saved_change_preserves_initial_failure_retry_without_restarting_now() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetControl::new();
     let mut app = failed_pinned_request();
     let runtime = app.ott.as_mut().unwrap();

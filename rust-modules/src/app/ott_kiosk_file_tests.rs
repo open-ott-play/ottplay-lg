@@ -4,7 +4,7 @@ use super::*;
 use crate::app::ott_local_root::LocalSource;
 use crate::app::ott_local_session as local;
 use crate::app::ott_runtime::tests::local_integration as fixture;
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 
 fn setup_file() -> (fixture::TempDir, Box<App>, local::BoundSource) {
     let (guard, mut app, mut source) = fixture::setup();
@@ -66,7 +66,7 @@ fn setup_file() -> (fixture::TempDir, Box<App>, local::BoundSource) {
 
 #[test]
 fn file_item_pin_captures_exact_proof_and_rebinds_without_global_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let mut runtime = app.ott.take().unwrap();
     let prepared = prepare(&runtime, &app, Some("1"), true).unwrap();
@@ -108,7 +108,7 @@ fn file_item_pin_captures_exact_proof_and_rebinds_without_global_favorites() {
 
 #[test]
 fn file_source_never_becomes_folder_pin_or_sibling_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let mut runtime = app.ott.take().unwrap();
     assert!(folder_fingerprint(&runtime, &source.id).is_err());
@@ -123,7 +123,7 @@ fn file_source_never_becomes_folder_pin_or_sibling_item() {
 
 #[test]
 fn file_prepared_and_typed_pin_reject_same_generation_reopened_capability() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, source) = setup_file();
     let mut runtime = app.ott.take().unwrap();
     let prepared = prepare(&runtime, &app, Some("1"), true).unwrap();
@@ -161,7 +161,7 @@ fn file_prepared_and_typed_pin_reject_same_generation_reopened_capability() {
 
 #[test]
 fn file_queue_membership_does_not_forge_a_plex_queue_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, _) = setup_file();
     let mut runtime = app.ott.take().unwrap();
     let prepared = prepare(&runtime, &app, Some("1"), true).unwrap();
@@ -194,7 +194,7 @@ fn file_queue_membership_does_not_forge_a_plex_queue_owner() {
 
 #[test]
 fn imported_file_item_pin_cannot_replace_receiving_device_attestation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, _) = setup_file();
     let mut runtime = app.ott.take().unwrap();
     let prepared = prepare(&runtime, &app, Some("1"), true).unwrap();
@@ -226,9 +226,9 @@ fn imported_file_item_pin_cannot_replace_receiving_device_attestation() {
 struct RouteReset;
 impl Drop for RouteReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 fn install_file(app: &mut App, source: &local::BoundSource) {
@@ -236,7 +236,7 @@ fn install_file(app: &mut App, source: &local::BoundSource) {
     let selection = runtime.bind_local_selection(source).unwrap();
     let read = runtime.capture_local_source(&selection).unwrap();
     let media =
-        plx_media::ff::ExternalSource::HeldLocal(read.source.single_file("clip.mp4").unwrap());
+        ott_media::ff::ExternalSource::HeldLocal(read.source.single_file("clip.mp4").unwrap());
     let entry = runtime.catalog.entries[0].clone();
     playback::replace_player(
         &mut app.player,
@@ -245,8 +245,8 @@ fn install_file(app: &mut App, source: &local::BoundSource) {
         &mut app.refresh_hubs,
         &mut app.pages,
     );
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    let info = plx_media::ff::inspect::MediaInfo {
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    let info = ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(),
         resolved_source: None,
         hls_playback: None,
@@ -261,16 +261,16 @@ fn install_file(app: &mut App, source: &local::BoundSource) {
         audio_bit_depth: 16,
         dovi: Default::default(),
     };
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         media.clone(),
         "first",
         "One clip",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     app.ott.as_mut().unwrap().playing = Some(Playing { channel_capture: None,
         archive: None,
@@ -289,7 +289,7 @@ fn install_file(app: &mut App, source: &local::BoundSource) {
 
 #[test]
 fn observed_file_item_requires_the_installed_held_file() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RouteReset;
     let (_guard, mut app, source) = setup_file();
     install_file(&mut app, &source);

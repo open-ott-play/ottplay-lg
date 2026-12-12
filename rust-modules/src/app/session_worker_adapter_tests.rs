@@ -5,17 +5,17 @@
 //! (these four were `auth_session_worker_tests.rs`'s).
 
 use crate::app::adapters::session::SessionAdapter;
-use plx_session::auth::owner::{self, SessionArrival, SessionOp, SessionWorkKey};
-use plx_session::auth::test_support::cached_session;
-use plx_session::auth::{
+use ott_session::auth::owner::{self, SessionArrival, SessionOp, SessionWorkKey};
+use ott_session::auth::test_support::cached_session;
+use ott_session::auth::{
     discovery_insecure_only_message, observation, profile_switch_worker_with_io,
     profile_switch_worker_with_output, settled_probe_for_test, ProfileSwitchOutcomeProgress,
     ProfileSwitchProgress, ProfileWorkIo, SessionIdentity, SettledProbe, UserTile,
 };
-use plx_plex::plex::account::{AccountClient, CallEvidence, Resource, SwitchOutcome, SwitchedUser};
-use plx_plex::plex::probe::{self, Outcome};
-use plx_plex::plex::session::SourceRef;
-use plx_machine::machine::RequestId;
+use ott_plex::plex::account::{AccountClient, CallEvidence, Resource, SwitchOutcome, SwitchedUser};
+use ott_plex::plex::probe::{self, Outcome};
+use ott_plex::plex::session::SourceRef;
+use ott_machine::machine::RequestId;
 
 /// **The next account to sign in must be asked afresh.** The maintainer's scenario (2026-09-04):
 /// account A consents to both channels, signs out, account B signs in through the QR flow — and
@@ -27,7 +27,7 @@ use plx_machine::machine::RequestId;
 /// before resource deletion; no network work is launched here.
 #[test]
 fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
-    use plx_telemetry::telemetry::consent;
+    use ott_telemetry::telemetry::consent;
     /// Every crate-global redirect this test takes, handed back on drop — so a failed
     /// assertion cannot leave the next test writing into this one's directory.
     struct Redirects {
@@ -36,16 +36,16 @@ fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
     }
     impl Drop for Redirects {
         fn drop(&mut self) {
-            plx_telemetry::telemetry::spool::set_test_path(None);
-            plx_telemetry::telemetry::redirect_for_test(None);
-            plx_plex::plex::session::redirect_for_test(None);
+            ott_telemetry::telemetry::spool::set_test_path(None);
+            ott_telemetry::telemetry::redirect_for_test(None);
+            ott_plex::plex::session::redirect_for_test(None);
             if let Some(c) = self.saved.take() {
                 consent::install(c);
             }
             let _ = std::fs::remove_dir_all(&self.dir);
         }
     }
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let dir =
         std::env::temp_dir().join(format!("plxnative-signout-consent-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -54,13 +54,13 @@ fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
         dir: dir.clone(),
         saved: consent::current(),
     };
-    plx_plex::plex::session::redirect_for_test(Some(dir.join("auth.json")));
+    ott_plex::plex::session::redirect_for_test(Some(dir.join("auth.json")));
     let consent_file = dir.join("telemetry.json");
-    plx_telemetry::telemetry::redirect_for_test(Some(consent_file.clone()));
-    plx_telemetry::telemetry::spool::set_test_path(Some(dir.join("spool.jsonl")));
+    ott_telemetry::telemetry::redirect_for_test(Some(consent_file.clone()));
+    ott_telemetry::telemetry::spool::set_test_path(Some(dir.join("spool.jsonl")));
 
     // Account A answers yes to both, which mints both identifiers and persists the decision.
-    plx_telemetry::telemetry::record(consent::apply(
+    ott_telemetry::telemetry::record(consent::apply(
         &consent::Consent::default(),
         true,
         true,
@@ -68,7 +68,7 @@ fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
     ));
     assert!(consent::allows_usage() && consent::errors_id().is_some());
     assert!(
-        plx_telemetry::telemetry::persistence::load(std::slice::from_ref(&consent_file)).any(),
+        ott_telemetry::telemetry::persistence::load(std::slice::from_ref(&consent_file)).any(),
         "the decision was persisted for account A"
     );
 
@@ -76,21 +76,21 @@ fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
         consent::current().expect("account A decision is published"),
     );
     let mut dispatcher =
-        plx_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
+        ott_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
     dispatcher.emit(
-        plx_machine::machine::MachineId::Session,
-        plx_machine::machine::Fx::App(
-            plx_screens::registry::AppFx::SessionEffect(
+        ott_machine::machine::MachineId::Session,
+        ott_machine::machine::Fx::App(
+            ott_screens::registry::AppFx::SessionEffect(
                 owner::SessionFx::Coordinator(owner::CoordinatorAction::CloseTelemetry),
             ),
         ),
     );
     dispatcher.frame_with(
         &mut bridge,
-        plx_machine::machine::Tick::default(),
+        ott_machine::machine::Tick::default(),
         Vec::new(),
         Vec::new(),
-        &mut plx_ui::dispatch::NoTap,
+        &mut ott_ui::dispatch::NoTap,
         false,
     );
 
@@ -109,7 +109,7 @@ fn signing_out_leaves_no_consent_and_no_identifier_for_the_next_account() {
         consent::should_ask(&after, false),
         "the next authorized sign-in must put the question on screen again"
     );
-    let reopened = plx_telemetry::telemetry::persistence::load(std::slice::from_ref(&consent_file));
+    let reopened = ott_telemetry::telemetry::persistence::load(std::slice::from_ref(&consent_file));
     assert!(
         !consent_file.exists() && !reopened.answered() && reopened.errors_id.is_none(),
         "the persisted decision outlived the sign-out and would resume A's at the next boot"
@@ -130,7 +130,7 @@ fn instance_profile_worker_completes_offline_policy_on_its_own_landing() {
         adapter.launch(RequestId(1), SessionWorkKey { epoch, op: SessionOp::ProfileSwitch },
             true, |job| { job(); true }, move |output| {
                 profile_switch_worker_with_output(epoch, expected, stored, tile, None,
-                    false, &plx_plex::plex::grant::PlaintextAsk::undecided(), &output,
+                    false, &ott_plex::plex::grant::PlaintextAsk::undecided(), &output,
                     |_, _, _| SwitchOutcome::Unreachable);
             }).unwrap();
     }
@@ -162,7 +162,7 @@ fn a_grant_verified_only_over_plaintext_reports_the_shared_insecure_only_copy() 
                 id: 1, uuid: "u-kid".into(), title: "Kid".into(), auth_token: "kid-token".into(),
             })
         }
-        fn resources(&mut self, _: &AccountClient) -> Result<Vec<Resource>, plx_plex::plex::account::CallEvidence> {
+        fn resources(&mut self, _: &AccountClient) -> Result<Vec<Resource>, ott_plex::plex::account::CallEvidence> {
             Ok(vec![Resource {
                 name: "srv".into(), client_identifier: "srv".into(), provides: "server".into(),
                 owned: true, access_token: "srv-token".into(), ..Default::default()
@@ -203,7 +203,7 @@ fn a_grant_verified_only_over_plaintext_reports_the_shared_insecure_only_copy() 
 /// refusal says so; a request that got no answer keeps the connection wording.
 #[test]
 fn a_refused_profile_resources_request_does_not_blame_the_connection() {
-    use plx_net::net::{RequestError, RequestFailure};
+    use ott_net::net::{RequestError, RequestFailure};
 
     struct FailingResourcesIo(Option<CallEvidence>);
     impl ProfileWorkIo for FailingResourcesIo {

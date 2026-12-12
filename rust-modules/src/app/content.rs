@@ -7,12 +7,12 @@
 //! It was "content navigation during the legacy route transition" while there were two navigation
 //! systems; phase 12 (D1) left one, and what is here is the application's half of it.
 
-use plx_screens::player::input::HudStart;
+use ott_screens::player::input::HudStart;
 use super::*;
 use super::run::Frame;
-use plx_screens::registry::{AppMsg, ContentArg, ContentReq, HomeHubIdentity, HomeItemIdentity, HomeReq, HomeTab, PageMemory};
-use plx_machine::machine::{Delivery, EntryId, Fx, InputOwner, MachineId, NavOp};
-use plx_ui::screen::{ReturnState, ScreenEvent};
+use ott_screens::registry::{AppMsg, ContentArg, ContentReq, HomeHubIdentity, HomeItemIdentity, HomeReq, HomeTab, PageMemory};
+use ott_machine::machine::{Delivery, EntryId, Fx, InputOwner, MachineId, NavOp};
+use ott_ui::screen::{ReturnState, ScreenEvent};
 
 // (`node` stood here — `ContentArg` → `ui::trail::Node`, one of the two conversions the trail
 // needed. A `ContentArg` IS the page's identity; there is nothing to convert it to.)
@@ -21,9 +21,9 @@ use plx_ui::screen::{ReturnState, ScreenEvent};
 /// validates playback policy before using the same injected performer.
 #[cfg(test)]
 pub(super) fn drain_item_menu_requests<R: super::playback::PlaybackResources>(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     resources: &mut R,
     menu_play_await: &mut Option<super::input::MenuPlayAwait>,
@@ -35,31 +35,31 @@ pub(super) fn drain_item_menu_requests<R: super::playback::PlaybackResources>(
 
 #[allow(clippy::too_many_arguments)]
 fn perform_item_menu_requests<R: super::playback::PlaybackResources>(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
     bridge: &mut super::bridge::Bridge,
     resources: &mut R,
     menu_play_await: &mut Option<super::input::MenuPlayAwait>,
     now: u32,
-    requests: Vec<plx_screens::registry::ItemMenuReq>,
+    requests: Vec<ott_screens::registry::ItemMenuReq>,
 ) {
     for req in requests {
         unsafe { super::input::apply_item_action(ps, pa, req, pages, bridge, resources, menu_play_await, now); }
     }
 }
 
-pub(super) fn play_intent_allowed(app: &mut App, play: &plx_screens::registry::PlayIntent) -> bool {
+pub(super) fn play_intent_allowed(app: &mut App, play: &ott_screens::registry::PlayIntent) -> bool {
     match play {
-        plx_screens::registry::PlayIntent::Item { sid, rk, .. } =>
+        ott_screens::registry::PlayIntent::Item { sid, rk, .. } =>
             super::ott_runtime::foreign_ui_play_allowed(app, *sid, rk),
-        plx_screens::registry::PlayIntent::Movie { item, .. } =>
+        ott_screens::registry::PlayIntent::Movie { item, .. } =>
             super::ott_runtime::foreign_ui_play_allowed(app, item.sid, &item.rk),
     }
 }
 
-fn item_menu_play_allowed(app: &mut App, request: &plx_screens::registry::ItemMenuReq) -> bool {
-    use plx_screens::item_menu::Action;
+fn item_menu_play_allowed(app: &mut App, request: &ott_screens::registry::ItemMenuReq) -> bool {
+    use ott_screens::item_menu::Action;
     match &request.act {
         Action::Play(key) if request.item.as_ref().is_some_and(|item|
             item.rk == *key && !matches!(item.kind, 0 | 3)) => true, // metadata-only continuation
@@ -74,7 +74,7 @@ fn item_menu_play_allowed(app: &mut App, request: &plx_screens::registry::ItemMe
 }
 
 struct HeldFeature {
-    play: plx_screens::registry::PlayIntent,
+    play: ott_screens::registry::PlayIntent,
     resume_ns: i64,
     /// `Some` for a page navigation's own captured spot (BACK returns there); `None` for an
     /// item-menu-initiated play, which never carried one — see [`hold_feature`].
@@ -93,7 +93,7 @@ fn halt_preview(app: &mut App) {
 std::thread_local! {
     /// The page instance whose hero started the preview in flight, set when its
     /// `ContentReq::PreviewStart` is accepted. See [`halt_preview_off_its_page`].
-    static PREVIEW_HOST: std::cell::Cell<Option<plx_machine::machine::InstanceId>> =
+    static PREVIEW_HOST: std::cell::Cell<Option<ott_machine::machine::InstanceId>> =
         const { std::cell::Cell::new(None) };
 }
 
@@ -112,7 +112,7 @@ pub(super) fn preview_must_halt(active: bool, abandoning: bool, host_owns_input:
 /// An app suspend is the one exit that leaves input where it was, and the lifecycle arm halts
 /// the preview itself.
 fn halt_preview_off_its_page(app: &mut App) {
-    let active = plx_media::player::preview::occupies() || plx_media::route::is_preview(&app.player.session);
+    let active = ott_media::player::preview::occupies() || ott_media::route::is_preview(&app.player.session);
     if !active {
         PREVIEW_HOST.with(|h| h.set(None));
         return;
@@ -121,7 +121,7 @@ fn halt_preview_off_its_page(app: &mut App) {
         .with(std::cell::Cell::get)
         .and_then(|instance| app.pages.nav.entry_of_instance(instance))
         .is_some_and(|entry| app.pages.nav.input_owner() == Some(InputOwner::Entry(entry)));
-    if preview_must_halt(active, plx_media::player::preview::abandoning(), host_owns_input) {
+    if preview_must_halt(active, ott_media::player::preview::abandoning(), host_owns_input) {
         log("preview: its page no longer owns input — halting");
         halt_preview(app);
         PREVIEW_HOST.with(|h| h.set(None));
@@ -130,14 +130,14 @@ fn halt_preview_off_its_page(app: &mut App) {
 
 /// The `&mut App`-free half of [`halt_preview`], for call sites (the item menu's own action
 /// dispatch in `app::input`) that only have the playback session and adapter, not the whole
-/// frame. Both must start abandonment before checking [`plx_media::player::preview::occupies`] —
+/// frame. Both must start abandonment before checking [`ott_media::player::preview::occupies`] —
 /// see [`hold_feature`]'s doc for why a still-abandoning preview needs a hold rather than a
 /// synchronous play.
 pub(super) fn halt_preview_now(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
 ) {
-    plx_media::player::preview::halt(ps, pa);
+    ott_media::player::preview::halt(ps, pa);
 }
 
 /// Queue a play for [`drain_held_feature`] to perform once a still-abandoning preview's Load
@@ -148,7 +148,7 @@ pub(super) fn halt_preview_now(
 /// (an ordinary page Play, and the item menu's Play Trailer) must hold through here rather
 /// than call `request_play`/`start_playback` directly.
 pub(super) fn hold_feature(
-    play: plx_screens::registry::PlayIntent,
+    play: ott_screens::registry::PlayIntent,
     resume_ns: i64,
     ret: Option<ReturnState<u32, PageMemory>>,
 ) {
@@ -168,25 +168,25 @@ pub(super) fn hold_feature(
 
 /// After `request_play` accepts, extras (trailers included) install an Info-card descriptor so
 /// the card names the extra rather than the parent. Feature plays leave `now_playing` alone.
-fn note_extra_now_playing(meta: &mut plx_data::stores::metadata::MetadataStore, sid: plx_plex::plex::ServerId, rk: &str, context: &str) {
-    if plx_data::metadata::context_omits_queue_continuous(context) {
-        let now_playing = plx_data::metadata::trailer_now_playing(meta.state(), sid, rk);
+fn note_extra_now_playing(meta: &mut ott_data::stores::metadata::MetadataStore, sid: ott_plex::plex::ServerId, rk: &str, context: &str) {
+    if ott_data::metadata::context_omits_queue_continuous(context) {
+        let now_playing = ott_data::metadata::trailer_now_playing(meta.state(), sid, rk);
         meta.run(
-            plx_data::stores::metadata::MetadataCmd::SetNowPlaying(now_playing),
+            ott_data::stores::metadata::MetadataCmd::SetNowPlaying(now_playing),
         );
     }
 }
 
 pub(super) fn request_play_intent(
-    session: &mut plx_media::route::PlaybackSession,
-    meta: &mut plx_data::stores::metadata::MetadataStore,
-    play: &plx_screens::registry::PlayIntent,
+    session: &mut ott_media::route::PlaybackSession,
+    meta: &mut ott_data::stores::metadata::MetadataStore,
+    play: &ott_screens::registry::PlayIntent,
 ) -> bool {
     match play {
-        plx_screens::registry::PlayIntent::Item {
+        ott_screens::registry::PlayIntent::Item {
             sid, rk, part, vcodec, acodec, title, context, version,
         } => {
-            let ok = plx_media::route::request_play(
+            let ok = ott_media::route::request_play(
                 session, meta, super::playback::start_caps(), *sid, rk, part, vcodec, acodec, title, context, *version,
             );
             if ok {
@@ -194,8 +194,8 @@ pub(super) fn request_play_intent(
             }
             ok
         }
-        plx_screens::registry::PlayIntent::Movie { item, version } =>
-            plx_media::route::request_play_movie(session, meta, super::playback::start_caps(), item, &super::playback::movie_ctx(item), *version),
+        ott_screens::registry::PlayIntent::Movie { item, version } =>
+            ott_media::route::request_play_movie(session, meta, super::playback::start_caps(), item, &super::playback::movie_ctx(item), *version),
     }
 }
 
@@ -232,22 +232,22 @@ pub(super) fn play_clearance(occupies: bool, live: bool, preview: bool, player_m
 /// means hold the play; an orphan is stopped here, so `true` always means the slot is free.
 /// Every Play reachable from a page goes through this one door.
 pub(super) fn clear_engine_for_play(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
     player_mounted: bool,
 ) -> bool {
     halt_preview_now(ps, pa);
     match play_clearance(
-        plx_media::player::preview::occupies(),
+        ott_media::player::preview::occupies(),
         pa.is_live(),
-        plx_media::route::is_preview(ps),
+        ott_media::route::is_preview(ps),
         player_mounted,
     ) {
         PlayClearance::Hold => false,
         PlayClearance::Clear => true,
         PlayClearance::RetireOrphan => {
             log("play: stopping an off-route engine nothing owns before the new Load");
-            plx_media::player::stop_bufferfeed(ps, pa);
+            ott_media::player::stop_bufferfeed(ps, pa);
             true
         }
     }
@@ -282,20 +282,20 @@ fn drain_held_feature(app: &mut App) {
     );
 }
 
-// TEST ONLY. This file's four test modules call `plx_data::metadata`'s free reads and
-// `plx_data::stores::metadata`'s command apply at hundreds of call sites, a shape written for the
+// TEST ONLY. This file's four test modules call `ott_data::metadata`'s free reads and
+// `ott_data::stores::metadata`'s command apply at hundreds of call sites, a shape written for the
 // old crate-global metadata statics and the deleted `stores::metadata::apply` shim — see
 // `screens::detail::tests`'s `TEST_METADATA` for the identical reasoning. The owner lives here,
 // confined to the thread each test body runs on, reached only through
 // `MetadataStore::run`/`state_mut`/`view` (the sole owner API), never a second mechanism.
 #[cfg(test)]
 thread_local! {
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
 #[cfg(test)]
-fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
@@ -349,15 +349,15 @@ mod play_clearance_tests {
 #[cfg(test)]
 mod held_feature_tests {
     use super::*;
-    use plx_screens::registry::PlayIntent;
+    use ott_screens::registry::PlayIntent;
 
-    fn parent_with_extra() -> plx_data::metadata::Detail {
-        plx_data::metadata::Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+    fn parent_with_extra() -> ott_data::metadata::Detail {
+        ott_data::metadata::Detail {
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "movie".into(),
             kind: "movie".into(),
             title: "Movie".into(),
-            extras: vec![plx_data::metadata::Extra {
+            extras: vec![ott_data::metadata::Extra {
                 rk: "9".into(),
                 title: "Official Trailer".into(),
                 dur_ms: 120_000,
@@ -368,8 +368,8 @@ mod held_feature_tests {
         }
     }
 
-    fn leftover_episode_now_playing() -> plx_data::metadata::NowPlaying {
-        plx_data::metadata::NowPlaying {
+    fn leftover_episode_now_playing() -> ott_data::metadata::NowPlaying {
+        ott_data::metadata::NowPlaying {
             ott: None,
             is_episode: true,
             is_real_episode: true,
@@ -388,7 +388,7 @@ mod held_feature_tests {
 
     fn trailer_play(context: &str) -> PlayIntent {
         PlayIntent::Item {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "9".into(),
             part: "/p".into(),
             vcodec: String::new(),
@@ -406,7 +406,7 @@ mod held_feature_tests {
     /// The post-accept half of [`request_play_intent`] / [`drain_held_feature`]. A full
     /// `request_play` would leave the process-wide player in Resolving and poison parallel tests.
     fn drain_held_play_now_playing() {
-        if plx_media::player::preview::occupies() {
+        if ott_media::player::preview::occupies() {
             return;
         }
         let Some(held) = HELD_FEATURE.with(|slot| slot.borrow_mut().take()) else { return };
@@ -417,12 +417,12 @@ mod held_feature_tests {
 
     #[test]
     fn a_held_trailer_play_installs_now_playing_for_the_info_card() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
         test_store().run(
-            plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(leftover_episode_now_playing())),
+            ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(leftover_episode_now_playing())),
         );
-        install_held(trailer_play(plx_data::metadata::TRAILER_CONTEXT));
+        install_held(trailer_play(ott_data::metadata::TRAILER_CONTEXT));
         drain_held_play_now_playing();
         let np = test_store().view().now_playing().expect("held trailer Play must install NowPlaying");
         assert!(!np.is_episode);
@@ -430,20 +430,20 @@ mod held_feature_tests {
         assert_eq!(np.ep_title, "Official Trailer");
         assert_eq!(np.dur_ms, 120_000);
         assert_eq!(np.detail_rk, "movie");
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
     fn a_held_show_trailer_play_labels_the_info_card_with_the_extra() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(plx_data::metadata::Detail {
-            sid: plx_plex::plex::ServerId::UNSET,
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(ott_data::metadata::Detail {
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "show".into(),
             kind: "show".into(),
             is_show: true,
             title: "Show".into(),
-            extras: vec![plx_data::metadata::Extra {
+            extras: vec![ott_data::metadata::Extra {
                 rk: "9".into(),
                 title: "Official Trailer".into(),
                 dur_ms: 90_000,
@@ -452,39 +452,39 @@ mod held_feature_tests {
             }],
             ..Default::default()
         }));
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        install_held(trailer_play(plx_data::metadata::TRAILER_CONTEXT));
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        install_held(trailer_play(ott_data::metadata::TRAILER_CONTEXT));
         drain_held_play_now_playing();
         let np = test_store().view().now_playing().expect("held show trailer Play must install NowPlaying");
         assert!(np.is_episode, "a show parent labels Go to Show");
         assert_eq!(np.title, "Show");
         assert_eq!(np.ep_title, "Official Trailer");
         assert_eq!(np.dur_ms, 90_000);
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
     fn a_held_extra_play_installs_now_playing_the_same_way() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        install_held(trailer_play(plx_data::metadata::EXTRA_CONTEXT));
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        install_held(trailer_play(ott_data::metadata::EXTRA_CONTEXT));
         drain_held_play_now_playing();
         assert_eq!(
             test_store().view().now_playing().map(|n| n.ep_title.as_str()),
             Some("Official Trailer"),
         );
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     #[test]
     fn a_held_feature_play_does_not_replace_now_playing() {
-        let _g = plx_base::testlock::serial();
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
+        let _g = ott_base::testlock::serial();
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), Some(parent_with_extra()));
         test_store().run(
-            plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(leftover_episode_now_playing())),
+            ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(leftover_episode_now_playing())),
         );
         install_held(trailer_play(""));
         drain_held_play_now_playing();
@@ -492,8 +492,8 @@ mod held_feature_tests {
             test_store().view().now_playing().is_some_and(|n| n.detail_rk == "show"),
             "ordinary Play must not install a trailer descriptor"
         );
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     /// [`HeldFeature::ret`] widened to `Option<ReturnState<..>>` so `app::input::apply_item_action`
@@ -504,8 +504,8 @@ mod held_feature_tests {
     /// swapping one for the other would seed a BACK-return spot no item-menu play ever had.
     #[test]
     fn a_none_ret_round_trips_through_the_held_queue_unchanged() {
-        let _g = plx_base::testlock::serial();
-        hold_feature(trailer_play(plx_data::metadata::TRAILER_CONTEXT), 0, None);
+        let _g = ott_base::testlock::serial();
+        hold_feature(trailer_play(ott_data::metadata::TRAILER_CONTEXT), 0, None);
         let held_ret_is_none = HELD_FEATURE.with(|slot| slot.borrow().as_ref().map(|h| h.ret.is_none()));
         assert_eq!(
             held_ret_is_none,
@@ -546,17 +546,17 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
     }
     for request in player_reqs {
         let request = match request {
-            plx_screens::registry::PlayerReq::Multiview(event) => {
+            ott_screens::registry::PlayerReq::Multiview(event) => {
                 super::ott_runtime::multiview_player_action(app, event);
                 continue;
             }
-            plx_screens::registry::PlayerReq::Menu(request) => {
+            ott_screens::registry::PlayerReq::Menu(request) => {
                 match super::ott_runtime::player_menu_action(app, request) {
                     Ok(Some(request)) => request,
                     Ok(None) | Err(_) => continue,
                 }
             }
-            plx_screens::registry::PlayerReq::OttAction(request) => {
+            ott_screens::registry::PlayerReq::OttAction(request) => {
                 match super::ott_runtime::remote_player_action(app, request) {
                     Ok(Some(request)) => request,
                     Ok(None) | Err(_) => continue,
@@ -564,11 +564,11 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
             }
             request => request,
         };
-        if let plx_screens::registry::PlayerReq::OpenCatalog(request) = request {
+        if let ott_screens::registry::PlayerReq::OpenCatalog(request) = request {
             let _ = super::ott_runtime::open_player_catalog(app, request);
             continue;
         }
-        if let plx_screens::registry::PlayerReq::OpenSettings(request) = request {
+        if let ott_screens::registry::PlayerReq::OpenSettings(request) = request {
             let _ = super::ott_runtime::open_player_settings(app, request);
             continue;
         }
@@ -604,7 +604,7 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
             }
             ContentReq::Present(arg) => {
                 halt_preview(app);
-                app.pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+                app.pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
                 app.pages.request_with_return(source, NavOp::Present(AppArg::Content(arg)), ret);
             }
             ContentReq::Back => {
@@ -637,16 +637,16 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
             ContentReq::PreviewStart { sid, rk, part, vcodec, acodec, title } => {
                 if !super::ott_runtime::foreign_play_allowed(app, sid, &rk) { continue; }
                 if part.is_empty() {
-                    plx_media::player::preview::note_no_extra(sid, &rk);
+                    ott_media::player::preview::note_no_extra(sid, &rk);
                     continue;
                 }
                 if !matches!(
-                    plx_media::player::preview::request_start(sid, &rk, fr.now),
-                    plx_media::player::preview::Start::Accepted
+                    ott_media::player::preview::request_start(sid, &rk, fr.now),
+                    ott_media::player::preview::Start::Accepted
                 ) {
                     continue;
                 }
-                let ok = plx_media::route::request_preview(
+                let ok = ott_media::route::request_preview(
                     &mut app.player.session,
                     app.bridge.metadata_mut(),
                     super::playback::start_caps(),
@@ -660,14 +660,14 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
                 if ok {
                     PREVIEW_HOST.with(|h| h.set(Some(instance)));
                 } else {
-                    plx_media::player::preview::note_admission_refused();
+                    ott_media::player::preview::note_admission_refused();
                 }
             }
             ContentReq::PreviewStop => halt_preview(app),
             // Full-trailer mode's transport. Unlike every neighbour here it does NOT halt the
             // preview — it is the one request whose whole point is that the session survives it.
             ContentReq::PreviewTransport(play) => {
-                plx_media::player::preview::transport(
+                ott_media::player::preview::transport(
                     &mut app.player.session,
                     &mut app.adapters.player,
                     play,
@@ -677,7 +677,7 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
             // own — `player::preview::seek` decides that (a refused/failed seek's own outcome),
             // exactly as `PreviewTransport` above never halts on a bare pause.
             ContentReq::PreviewSeek(target_ns) => {
-                plx_media::player::preview::seek(
+                ott_media::player::preview::seek(
                     &mut app.player.session,
                     &mut app.adapters.player,
                     target_ns,
@@ -716,14 +716,14 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
 /// hero group's last control. Restore that cursor without introducing a Home-local focus copy. The
 /// loop runs this from [`home_requests`] and the route-test world's pump from its own, so a BACK on a
 /// shelf lands focus on the billboard in both.
-pub(crate) fn fold_to_hero(pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>, source: MachineId, entry: EntryId) {
+pub(crate) fn fold_to_hero(pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>, source: MachineId, entry: EntryId) {
     let remembered = pages.input.engine.remembered_for(entry).into_iter()
-        .find(|(group, _)| *group == plx_machine::machine::GroupId(0)).map(|(_, elem)| elem);
-    let focus = remembered.map(|elem| plx_ui::screen::FocusTarget::Elem(
-        plx_machine::machine::FocusKey { entry, elem }))
-        .unwrap_or(plx_ui::screen::FocusTarget::ContainerGroup(plx_machine::machine::GroupId(0)));
+        .find(|(group, _)| *group == ott_machine::machine::GroupId(0)).map(|(_, elem)| elem);
+    let focus = remembered.map(|elem| ott_ui::screen::FocusTarget::Elem(
+        ott_machine::machine::FocusKey { entry, elem }))
+        .unwrap_or(ott_ui::screen::FocusTarget::ContainerGroup(ott_machine::machine::GroupId(0)));
     pages.emit(MachineId::Nav, Fx::Deliver(source,
-        Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh { focus }))));
+        Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh { focus }))));
 }
 
 /// Home chooses an action and a stable item; only the application performs navigation,
@@ -759,7 +759,7 @@ fn home_requests(app: &mut App, now: u32) {
             HomeReq::ItemMenu { sid, rk } => {
                 let snapshot = app.bridge.hubs_snapshot();
                 let Some(item) = home_item(snapshot.view(), sid, &rk)
-                    .filter(|item| plx_screens::item_menu::has_actions(item)) else { continue };
+                    .filter(|item| ott_screens::item_menu::has_actions(item)) else { continue };
                 let from_deck = home_menu_from_deck(&ret);
                 let opener = app.bridge.home_opener(&app.pages, entry, ret.focus);
                 // `from_home: true` is the ONE thing `MenuHost::Home` still decided by phase 10;
@@ -775,26 +775,26 @@ fn home_requests(app: &mut App, now: u32) {
     }
 }
 
-fn home_item<'a>(view: plx_data::pms::HubsView<'a>, sid: plx_plex::plex::ServerId, rk: &str) -> Option<&'a plx_data::pms::PmsMovie> {
+fn home_item<'a>(view: ott_data::pms::HubsView<'a>, sid: ott_plex::plex::ServerId, rk: &str) -> Option<&'a ott_data::pms::PmsMovie> {
     (0..view.hub_count()).find_map(|i| view.hub(i)?.items.iter()
-        .find(|item| plx_plex::plex::same_item((item.sid, &item.rk), (sid, rk)))
+        .find(|item| ott_plex::plex::same_item((item.sid, &item.rk), (sid, rk)))
         .map(|item| &**item))
 }
 
 /// Resolve identity against the retained selected item, never against the current server.
-fn search_target(item: &plx_data::search::Item, request: &plx_screens::registry::SearchReq) -> Option<AppArg> {
-    use plx_screens::registry::SearchReq;
+fn search_target(item: &ott_data::search::Item, request: &ott_screens::registry::SearchReq) -> Option<AppArg> {
+    use ott_screens::registry::SearchReq;
     match (item, request) {
-        (plx_data::search::Item::Media(item), SearchReq::Detail { sid, rk })
+        (ott_data::search::Item::Media(item), SearchReq::Detail { sid, rk })
             if item.sid == *sid && item.rk == *rk && !rk.is_empty() =>
             Some(AppArg::Content(ContentArg::Detail { sid: *sid, rk: rk.clone() })),
-        (plx_data::search::Item::Tag(item), SearchReq::Person { sid, key, guid, .. }) => {
+        (ott_data::search::Item::Tag(item), SearchReq::Person { sid, key, guid, .. }) => {
             let current = if item.id.is_empty() || item.id == "0" { &item.tag_key } else { &item.id };
             (item.sid == *sid && current == key && !key.is_empty() && item.tag_key == *guid)
                 .then(|| AppArg::Content(ContentArg::Person { sid: *sid, key: current.clone(),
                     guid: item.tag_key.clone(), name: item.name.clone(), thumb: item.thumb.clone() }))
         }
-        (plx_data::search::Item::Collection(hit), SearchReq::Collection { sid, rk, tag })
+        (ott_data::search::Item::Collection(hit), SearchReq::Collection { sid, rk, tag })
             if hit.item.sid == *sid && hit.item.rk == *rk && hit.tag == *tag =>
             hit.route().map(AppArg::Content),
         _ => None,
@@ -802,7 +802,7 @@ fn search_target(item: &plx_data::search::Item, request: &plx_screens::registry:
 }
 
 fn search_requests(app: &mut App) {
-    use plx_screens::registry::SearchReq;
+    use ott_screens::registry::SearchReq;
     for (source, request, ret) in app.bridge.take_search_reqs() {
         let MachineId::Instance(instance) = source else { continue };
         let Some(entry) = app.pages.nav.entry_of_instance(instance) else { continue };
@@ -828,8 +828,8 @@ fn search_requests(app: &mut App) {
                 bridge::nav_push_with_return(&mut app.pages, target, ret);
             }
             SearchReq::ItemMenu { sid, rk } => {
-                let Some((plx_data::search::Item::Media(item), opener)) = app.bridge.search_selection(&app.pages, entry, ret.focus) else { continue };
-                if item.sid != *sid || item.rk != *rk || !plx_screens::item_menu::has_actions(&item) { continue; }
+                let Some((ott_data::search::Item::Media(item), opener)) = app.bridge.search_selection(&app.pages, entry, ret.focus) else { continue };
+                if item.sid != *sid || item.rk != *rk || !ott_screens::item_menu::has_actions(&item) { continue; }
                 let mut arg = bridge::card_menu_arg(&item, false, false, entry, ret.focus, opener.rect);
                 app.bridge.watchlist_open_if_idle();
                 arg.watchlist = app.bridge.watchlist_card_face(&item);
@@ -844,7 +844,7 @@ fn search_requests(app: &mut App) {
 /// names no sibling, so every navigation it makes is a request here: the strip's tabs and chip,
 /// BACK, the hold menu, the options surface.
 fn watchlist_requests(app: &mut App) {
-    use plx_screens::watchlist::page::WatchlistOut;
+    use ott_screens::watchlist::page::WatchlistOut;
     for (source, request, ret) in app.bridge.take_watchlist_reqs() {
         let MachineId::Instance(instance) = source else { continue };
         let Some(entry) = app.pages.nav.entry_of_instance(instance) else { continue };
@@ -864,10 +864,10 @@ fn watchlist_requests(app: &mut App) {
 /// nothing but a Watchlist page being on the stack). Shared with the tests' pump for the reason
 /// [`library_navigation`] is: a test that presses OK on the pill sees the menu the TV opens.
 pub(crate) fn watchlist_request(
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, entry: EntryId,
-    request: plx_screens::watchlist::page::WatchlistOut, ret: ReturnState<u32, PageMemory>, ok_armed: &mut bool,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, entry: EntryId,
+    request: ott_screens::watchlist::page::WatchlistOut, ret: ReturnState<u32, PageMemory>, ok_armed: &mut bool,
 ) {
-    use plx_screens::watchlist::page::WatchlistOut;
+    use ott_screens::watchlist::page::WatchlistOut;
     match request {
         WatchlistOut::SetOptions(options) => {
             if pages.nav.tabs.stack.entries.iter().any(|e| e.arg == AppArg::Watchlist) {
@@ -902,16 +902,16 @@ pub(crate) fn watchlist_request(
 #[cfg(test)]
 mod search_action_tests {
     use super::*;
-    use plx_screens::registry::SearchReq;
-    use plx_data::search::{Item, TagHit};
+    use ott_screens::registry::SearchReq;
+    use ott_data::search::{Item, TagHit};
 
     #[test]
     fn owned_search_targets_validate_retained_identity_and_use_retained_labels() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let a = plx_plex::plex::register_for_test("action-a", "127.0.0.1", 1, "synthetic", "fixture");
-        let b = plx_plex::plex::register_for_test("action-b", "127.0.0.1", 2, "synthetic", "fixture");
-        let media = Item::Media(plx_data::pms::PmsMovie { sid: a, rk: "same".into(), ..Default::default() });
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let a = ott_plex::plex::register_for_test("action-a", "127.0.0.1", 1, "synthetic", "fixture");
+        let b = ott_plex::plex::register_for_test("action-b", "127.0.0.1", 2, "synthetic", "fixture");
+        let media = Item::Media(ott_data::pms::PmsMovie { sid: a, rk: "same".into(), ..Default::default() });
         assert!(matches!(search_target(&media, &SearchReq::Detail { sid: a, rk: "same".into() }),
             Some(AppArg::Content(ContentArg::Detail { sid, rk })) if sid == a && rk == "same"));
         assert!(search_target(&media, &SearchReq::Detail { sid: b, rk: "same".into() }).is_none());
@@ -932,40 +932,40 @@ mod search_action_tests {
             assert!(search_target(&tag, &SearchReq::Detail { sid: a, rk: key.into() }).is_none());
         }
         assert!(search_target(&Item::Tag(TagHit::default()), &person(Default::default(), "", "")).is_none());
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// OK on a collection hit opens the COLLECTION page — never the item detail its ratingKey would
     /// otherwise address — with the retained hit's full identity: ratingKey, section, tag id, name.
     #[test]
     fn a_collection_hit_opens_the_collection_page_with_its_retained_identity() {
-        let _serial = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let a = plx_plex::plex::register_for_test("coll-a", "127.0.0.1", 1, "synthetic", "fixture");
-        let b = plx_plex::plex::register_for_test("coll-b", "127.0.0.1", 2, "synthetic", "fixture");
-        let hit = Item::Collection(plx_data::search::CollectionHit {
-            item: plx_data::pms::PmsMovie { sid: a, rk: "50007".into(), sec: 1, title: "Shorts".into(),
-                kind: plx_data::pms::KIND_COLLECTION, ..Default::default() },
+        let _serial = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let a = ott_plex::plex::register_for_test("coll-a", "127.0.0.1", 1, "synthetic", "fixture");
+        let b = ott_plex::plex::register_for_test("coll-b", "127.0.0.1", 2, "synthetic", "fixture");
+        let hit = Item::Collection(ott_data::search::CollectionHit {
+            item: ott_data::pms::PmsMovie { sid: a, rk: "50007".into(), sec: 1, title: "Shorts".into(),
+                kind: ott_data::pms::KIND_COLLECTION, ..Default::default() },
             tag: 7 });
         let req = |sid, rk: &str, tag| SearchReq::Collection { sid, rk: rk.into(), tag };
         assert!(search_target(&hit, &req(a, "50007", 7)) == Some(AppArg::Content(ContentArg::Collection(
-            plx_plex::plex::collections::CollectionRef { sid: a, rk: "50007".into(), sec: 1, tag: 7, name: "Shorts".into() }))));
+            ott_plex::plex::collections::CollectionRef { sid: a, rk: "50007".into(), sec: 1, tag: 7, name: "Shorts".into() }))));
         assert!(search_target(&hit, &req(b, "50007", 7)).is_none(), "another server's key");
         assert!(search_target(&hit, &req(a, "50008", 7)).is_none(), "a stale selection");
         assert!(search_target(&hit, &SearchReq::Detail { sid: a, rk: "50007".into() }).is_none(),
             "a collection never opens as an item detail");
         // the tag-shaped fallback: no ratingKey, resolved on the page by section + tag id
-        let tag = Item::Collection(plx_data::search::CollectionHit::from_tag(
+        let tag = Item::Collection(ott_data::search::CollectionHit::from_tag(
             &TagHit { sid: a, id: "7".into(), sec: 1, name: "Shorts".into(), ..Default::default() }));
         assert!(search_target(&tag, &req(a, "", 7)) == Some(AppArg::Content(ContentArg::Collection(
-            plx_plex::plex::collections::CollectionRef::by_tag(a, 1, 7, "Shorts")))));
+            ott_plex::plex::collections::CollectionRef::by_tag(a, 1, 7, "Shorts")))));
         assert!(search_target(&tag, &req(a, "", 8)).is_none());
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 fn library_requests(app: &mut App, now: u32) {
-    use plx_screens::registry::LibraryReq;
+    use ott_screens::registry::LibraryReq;
     for (source, request, ret) in app.bridge.take_library_reqs() {
         let MachineId::Instance(instance) = source else { continue };
         let Some(entry) = app.pages.nav.entry_of_instance(instance) else { continue };
@@ -995,10 +995,10 @@ fn library_requests(app: &mut App, now: u32) {
 /// are the Recommended page's whole content, so its route must be let through too. The loop
 /// (`library_requests`) and the app-tier tests' pump both call this.
 pub(crate) fn library_publish_shelves(
-    pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+    pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
     bridge: &mut bridge::Bridge,
     entry: EntryId,
-    target: plx_data::stores::browse::SectionAddress,
+    target: ott_data::stores::browse::SectionAddress,
     hidden_page: bool,
     at_head: bool,
 ) {
@@ -1019,26 +1019,26 @@ pub(crate) fn library_publish_shelves(
 /// the routing the TV runs, not a copy of it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) unsafe fn library_page_request(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
     menu_play_await: &mut Option<super::input::MenuPlayAwait>,
     ok_armed: &mut bool,
     now: u32,
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
     bridge: &mut bridge::Bridge,
-    instance: plx_machine::machine::InstanceId,
+    instance: ott_machine::machine::InstanceId,
     entry: EntryId,
-    request: plx_screens::registry::LibraryReq,
+    request: ott_screens::registry::LibraryReq,
     ret: ReturnState<u32, PageMemory>,
 ) {
-    use plx_screens::registry::{LibraryReq, LibraryMenuArg};
+    use ott_screens::registry::{LibraryReq, LibraryMenuArg};
     let source = MachineId::Instance(instance);
     match request {
         LibraryReq::PublishShelves { .. } => unreachable!("`library_requests` publishes them"),
         LibraryReq::OpenListing { .. } | LibraryReq::BackToHome { .. } | LibraryReq::Tab(_) | LibraryReq::Account =>
             unreachable!("`library_navigation` performed it"),
         LibraryReq::Menu { kind, anchor, target, folded, control } => {
-            pages.nav.next_style = plx_ui::containers::modal::Style::Compact;
+            pages.nav.next_style = ott_ui::containers::modal::Style::Compact;
             pages.request(source, NavOp::Present(AppArg::LibraryMenu(LibraryMenuArg {
                 host: instance, target, kind, anchor, folded,
                 opener: Some((entry, control)),
@@ -1046,7 +1046,7 @@ pub(crate) unsafe fn library_page_request(
         }
         LibraryReq::ItemMenu { sid, rk, from_deck } => {
             let Some((item, opener)) = bridge.library_selection(pages, entry, ret.focus) else { return };
-            if item.sid != sid || item.rk != rk || !plx_screens::item_menu::has_actions(&item) { return; }
+            if item.sid != sid || item.rk != rk || !ott_screens::item_menu::has_actions(&item) { return; }
             let mut arg = bridge::card_menu_arg(&item, from_deck, false, entry, ret.focus, opener.rect);
             bridge.watchlist_open_if_idle();
             arg.watchlist = bridge.watchlist_card_face(&item);
@@ -1070,13 +1070,13 @@ pub(crate) unsafe fn library_page_request(
 /// this, so a test drives the routing the TV runs rather than a copy of it. A request that is not
 /// one of these comes back with its `ret` for the caller to act on.
 pub(crate) fn library_navigation(
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, request: &plx_screens::registry::LibraryReq,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge, request: &ott_screens::registry::LibraryReq,
     ret: ReturnState<u32, PageMemory>,
 ) -> Option<ReturnState<u32, PageMemory>> {
-    use plx_screens::registry::LibraryReq;
+    use ott_screens::registry::LibraryReq;
     match request {
         LibraryReq::OpenListing { listing, section } => {
-            use plx_screens::library::Listing;
+            use ott_screens::library::Listing;
             let arg = match listing {
                 Listing::Collections => AppArg::LibraryCollections { section: *section },
                 Listing::Recommended => AppArg::LibraryRecommended { section: *section },
@@ -1100,7 +1100,7 @@ pub(crate) fn library_navigation(
 /// has not committed, else dismiss the surface this page is (or the one on its way), else pop.
 /// Shared with the tests' pump for the reason [`library_navigation`] is.
 pub(crate) fn content_back(
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>, source: MachineId, entry: EntryId, ret: ReturnState<u32, PageMemory>,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>, source: MachineId, entry: EntryId, ret: ReturnState<u32, PageMemory>,
 ) {
     if bridge::nav_cancel(pages) { return; }
     if pages.nav.is_surface(entry) {
@@ -1117,10 +1117,10 @@ pub(crate) fn content_back(
 /// **The page moves the Watchlist asks for** — BACK to Home and the strip's pills — shared with the
 /// tests' pump for the reason [`library_navigation`] is.
 pub(crate) fn watchlist_navigation(
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge,
-    request: &plx_screens::watchlist::page::WatchlistOut, ret: ReturnState<u32, PageMemory>,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>, rig: &mut bridge::Bridge,
+    request: &ott_screens::watchlist::page::WatchlistOut, ret: ReturnState<u32, PageMemory>,
 ) -> Option<ReturnState<u32, PageMemory>> {
-    use plx_screens::watchlist::page::WatchlistOut;
+    use ott_screens::watchlist::page::WatchlistOut;
     match request {
         WatchlistOut::Back => bridge::nav_tab(pages, rig, HomeTab::Home, None, Some(ret)),
         WatchlistOut::Tab(tab) => {
@@ -1137,12 +1137,12 @@ pub(crate) fn watchlist_navigation(
 }
 
 fn home_tab_available(
-    directory: plx_data::stores::browse::DirectoryView<'_>,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
     tab: HomeTab,
 ) -> bool {
     let kind = match tab {
-        HomeTab::Movies => Some(plx_data::stores::browse::SecKind::Movie),
-        HomeTab::Shows => Some(plx_data::stores::browse::SecKind::Show),
+        HomeTab::Movies => Some(ott_data::stores::browse::SecKind::Movie),
+        HomeTab::Shows => Some(ott_data::stores::browse::SecKind::Show),
         _ => None,
     };
     kind.is_none_or(|kind| directory.tab_of_kind(kind).is_some())
@@ -1156,15 +1156,15 @@ fn home_tab_available(
 /// springs back (`Phase::Up` counts as live), and holding that first landing would keep the page on
 /// its spinner for as long as the spring takes to rest, forever on a frozen clock.
 fn library_publication_command(
-    dispatcher: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
-    target: plx_data::stores::browse::SectionAddress,
+    dispatcher: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
+    target: ott_data::stores::browse::SectionAddress,
     hidden_page: bool,
     at_head: bool,
     committed: bool,
-) -> plx_data::stores::browse::BrowseCmd {
+) -> ott_data::stores::browse::BrowseCmd {
     let press_holds = committed && dispatcher.input.press.is_live();
-    plx_data::stores::browse::BrowseCmd::Addressed { target,
-        work: plx_data::stores::browse::LibraryWork::Hubs {
+    ott_data::stores::browse::BrowseCmd::Addressed { target,
+        work: ott_data::stores::browse::LibraryWork::Hubs {
             may_publish: hidden_page || (at_head && !press_holds),
         },
     }
@@ -1172,11 +1172,11 @@ fn library_publication_command(
 
 /// What the store may land of the reads it staged quietly, this frame: Home is looked at when it
 /// is the page on top and the dip is not holding it dark. The store decides in data
-/// ([`plx_data::stores::hubs::HubsCmd::Publish`]); the press check and the command are adjacent,
+/// ([`ott_data::stores::hubs::HubsCmd::Publish`]); the press check and the command are adjacent,
 /// like [`library_publication_command`].
-fn home_publication_command(app: &App) -> plx_data::stores::hubs::HubsCmd {
+fn home_publication_command(app: &App) -> ott_data::stores::hubs::HubsCmd {
     let visible = app.route() == AppArg::Home && !app.pages.nav.tabs.stack.transition.floor_held();
-    plx_data::stores::hubs::HubsCmd::Publish {
+    ott_data::stores::hubs::HubsCmd::Publish {
         home_top_visible: visible,
         focused_hub: app.bridge.home_focused_hub(&app.pages),
         press_live: app.pages.input.press.is_live(),
@@ -1195,11 +1195,11 @@ mod library_publication_tests {
     use super::*;
 
     fn frame(
-        pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         rig: &mut bridge::Bridge,
         frame_no: &mut u32,
     ) {
-        let (_, report) = bridge::frame(pages, rig, plx_machine::machine::Tick {
+        let (_, report) = bridge::frame(pages, rig, ott_machine::machine::Tick {
             ms: *frame_no * 16,
             dt_us: 16_000,
         }, Vec::new());
@@ -1209,25 +1209,25 @@ mod library_publication_tests {
     }
 
     fn seed_detail_return(
-        pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         entry: EntryId,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         episode: &str,
-    ) -> (plx_data::metadata::Spot, plx_machine::machine::FocusKey<u32>) {
-        let spot = plx_data::metadata::Spot {
+    ) -> (ott_data::metadata::Spot, ott_machine::machine::FocusKey<u32>) {
+        let spot = ott_data::metadata::Spot {
             section: 2,
             col: 3,
             ep_text: true,
             saved_col: [0, 1, 3, 0, 0, 0, 0, 0],
             season: Some(2),
         };
-        let focus = plx_machine::machine::FocusKey { entry, elem: 3003 };
+        let focus = ott_machine::machine::FocusKey { entry, elem: 3003 };
         let retained = pages.nav.entry_mut(entry).expect("Detail A remains on the stack");
         retained.ret.focus = Some(focus);
-        retained.ret.memory = PageMemory::Detail(plx_screens::registry::DetailMemory {
+        retained.ret.memory = PageMemory::Detail(ott_screens::registry::DetailMemory {
             spot: spot.clone(),
-            keys: vec![plx_screens::registry::DetailKey {
-                identity: plx_screens::registry::DetailIdentity::Episode {
+            keys: vec![ott_screens::registry::DetailKey {
+                identity: ott_screens::registry::DetailIdentity::Episode {
                     sid,
                     rk: episode.into(),
                     text: true,
@@ -1240,16 +1240,16 @@ mod library_publication_tests {
     }
 
     fn detail_restore_target(
-        pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         entry: EntryId,
     ) -> Option<(
-        plx_data::metadata::Spot,
+        ott_data::metadata::Spot,
         Option<String>,
-        plx_screens::registry::DetailRefreshPhase,
+        ott_screens::registry::DetailRefreshPhase,
     )> {
         pages.nav.entry(entry).and_then(|entry| entry.inst.as_ref())
             .and_then(|instance| instance.screen.as_any())
-            .and_then(|screen| screen.downcast_ref::<plx_screens::detail::DetailScreen>())
+            .and_then(|screen| screen.downcast_ref::<ott_screens::detail::DetailScreen>())
             .and_then(|screen| screen.restore_target_for_test()
                 .map(|(spot, episode)| (spot, episode, screen.refresh_for_test())))
     }
@@ -1258,9 +1258,9 @@ mod library_publication_tests {
     /// reconcile moves neither, so a test that seeded them compares them after the reconcile and
     /// after the landing.
     fn retained_return(
-        pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         entry: EntryId,
-    ) -> (Option<plx_data::metadata::Spot>, Option<plx_machine::machine::FocusKey<u32>>) {
+    ) -> (Option<ott_data::metadata::Spot>, Option<ott_machine::machine::FocusKey<u32>>) {
         let ret = &pages.nav.entry(entry).expect("the Detail entry is on the stack").ret;
         let spot = match &ret.memory {
             PageMemory::Detail(memory) => Some(memory.spot.clone()),
@@ -1270,23 +1270,23 @@ mod library_publication_tests {
     }
 
     fn detail_refresh_phase(
-        pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         entry: EntryId,
-    ) -> plx_screens::registry::DetailRefreshPhase {
+    ) -> ott_screens::registry::DetailRefreshPhase {
         pages.nav.entry(entry).and_then(|entry| entry.inst.as_ref())
             .and_then(|instance| instance.screen.as_any())
-            .and_then(|screen| screen.downcast_ref::<plx_screens::detail::DetailScreen>())
+            .and_then(|screen| screen.downcast_ref::<ott_screens::detail::DetailScreen>())
             .expect("retained Detail instance").refresh_for_test()
     }
 
     fn detail_return_waiting(
-        pages: &plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         entry: EntryId,
     ) -> Option<bool> {
         pages.nav.entry(entry).and_then(|entry| entry.inst.as_ref())
             .and_then(|instance| instance.screen.as_any())
-            .and_then(|screen| screen.downcast_ref::<plx_screens::detail::DetailScreen>())
-            .map(plx_screens::detail::DetailScreen::return_waiting_for_test)
+            .and_then(|screen| screen.downcast_ref::<ott_screens::detail::DetailScreen>())
+            .map(ott_screens::detail::DetailScreen::return_waiting_for_test)
     }
 
     // This module drives a REAL `bridge::Bridge` (`rig`) through the production frame driver, so
@@ -1295,11 +1295,11 @@ mod library_publication_tests {
     // Bridge-less screen fixtures. `land_detail_for_test`/`drain_detail_workers` below shadow the
     // file-level helpers of the same name for exactly that reason.
     fn land_detail_for_test(
-        rig: &mut bridge::Bridge, sid: plx_plex::plex::ServerId, rk: &str, gen: u32,
-        detail: Option<plx_data::metadata::Detail>,
+        rig: &mut bridge::Bridge, sid: ott_plex::plex::ServerId, rk: &str, gen: u32,
+        detail: Option<ott_data::metadata::Detail>,
     ) -> bool {
         let (state, adapter) = rig.metadata_mut().split_for_test();
-        plx_data::metadata::land_detail_for_test(state, adapter, sid, rk, gen, detail)
+        ott_data::metadata::land_detail_for_test(state, adapter, sid, rk, gen, detail)
     }
 
     /// Complete every detail fetch the rig admitted and install the landings. Deterministic: a
@@ -1313,9 +1313,9 @@ mod library_publication_tests {
     }
 
     struct SettleDetailBeforeRestoredEnter {
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         generation: u32,
-        detail: Option<plx_data::metadata::Detail>,
+        detail: Option<ott_data::metadata::Detail>,
         expected_fresh: bool,
         landed: bool,
         // Captured from `rig.metadata_mut()` just before the `frame_with_tap` call that invokes
@@ -1323,21 +1323,21 @@ mod library_publication_tests {
         // dispatcher already holds `rig` mutably for the whole call), so this raw pointer is the
         // only way to reach the SAME store the mounted `DetailScreen` reads — the disconnected
         // `test_store()` thread-local this used to call was the original bug.
-        store: *mut plx_data::stores::metadata::MetadataStore,
+        store: *mut ott_data::stores::metadata::MetadataStore,
     }
 
-    impl plx_ui::dispatch::Tap<bridge::AppHost> for SettleDetailBeforeRestoredEnter {
-        fn effect(&mut self, _frame: u64, stamped: &plx_machine::machine::Stamped<bridge::AppHost>) {
+    impl ott_ui::dispatch::Tap<bridge::AppHost> for SettleDetailBeforeRestoredEnter {
+        fn effect(&mut self, _frame: u64, stamped: &ott_machine::machine::Stamped<bridge::AppHost>) {
             if self.landed || !matches!(&stamped.fx,
                 Fx::Deliver(_, Delivery::Screen(ScreenEvent::Enter(
-                    plx_ui::screen::Enter::Restored)))) { return; }
+                    ott_ui::screen::Enter::Restored)))) { return; }
             self.landed = true;
             // SAFETY: `store` was captured from `rig.metadata_mut()` immediately before this same
             // `frame_with_tap` call, which holds `rig` exclusively for its duration; nothing else
             // touches the metadata store while the dispatcher is mid-frame delivering this effect.
             let store = unsafe { &mut *self.store };
             let (state, adapter) = store.split_for_test();
-            let fresh = plx_data::metadata::land_detail_for_test(
+            let fresh = ott_data::metadata::land_detail_for_test(
                 state,
                 adapter,
                 self.sid,
@@ -1351,26 +1351,26 @@ mod library_publication_tests {
     }
 
     fn detail_with_episode(
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         rk: &str,
         title: &str,
         watched: bool,
-    ) -> plx_data::metadata::Detail {
-        plx_data::metadata::Detail {
+    ) -> ott_data::metadata::Detail {
+        ott_data::metadata::Detail {
             sid,
             rk: rk.into(),
             title: title.into(),
             watched,
             is_show: true,
             kind: "show".into(),
-            seasons: vec![plx_data::metadata::Season {
+            seasons: vec![ott_data::metadata::Season {
                 rk: "season-2".into(),
                 index: 2,
                 title: "Season 2".into(),
                 leaf_count: 1,
                 viewed_leaf_count: 0,
             }],
-            episodes: vec![plx_data::metadata::Episode {
+            episodes: vec![ott_data::metadata::Episode {
                 rk: "episode-a".into(),
                 index: 1,
                 season: 2,
@@ -1383,13 +1383,13 @@ mod library_publication_tests {
 
     #[test]
     fn home_tab_validation_reads_the_supplied_directory() {
-        let sid = plx_plex::plex::ServerId::from_raw(3);
-        let directory = plx_data::stores::browse::DirectorySnapshot::fixture(7, 0, vec![
-            plx_data::stores::browse::SectionView {
+        let sid = ott_plex::plex::ServerId::from_raw(3);
+        let directory = ott_data::stores::browse::DirectorySnapshot::fixture(7, 0, vec![
+            ott_data::stores::browse::SectionView {
                 sid: Some(sid),
                 key: 11,
-                kind: plx_data::stores::browse::SecKind::Movie,
-                row: plx_data::stores::browse::SrcRow {
+                kind: ott_data::stores::browse::SecKind::Movie,
+                row: ott_data::stores::browse::SrcRow {
                     section: 0,
                     title: "Movies".into(),
                     pinned: true,
@@ -1406,11 +1406,11 @@ mod library_publication_tests {
 
     #[test]
     fn a_fresh_arm_at_rest_scale_still_blocks_visible_shelf_publication() {
-        let mut dispatcher = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
-        let target = plx_data::stores::browse::SectionAddress { epoch: 1, sid: plx_plex::plex::ServerId::from_raw(0), section: 1 };
-        let allowed = |d: &plx_ui::dispatch::Dispatcher<bridge::AppHost>, hidden, head| {
+        let mut dispatcher = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let target = ott_data::stores::browse::SectionAddress { epoch: 1, sid: ott_plex::plex::ServerId::from_raw(0), section: 1 };
+        let allowed = |d: &ott_ui::dispatch::Dispatcher<bridge::AppHost>, hidden, head| {
             matches!(library_publication_command(d, target, hidden, head, true),
-                plx_data::stores::browse::BrowseCmd::Addressed { work: plx_data::stores::browse::LibraryWork::Hubs { may_publish: true }, .. })
+                ott_data::stores::browse::BrowseCmd::Addressed { work: ott_data::stores::browse::LibraryWork::Hubs { may_publish: true }, .. })
         };
         assert!(allowed(&dispatcher, false, true));
         dispatcher.input.press.begin(0);
@@ -1433,8 +1433,8 @@ mod library_publication_tests {
     /// for the press: the shelf under the finger must not move.
     #[test]
     fn a_first_publication_is_never_held_by_a_press_a_republication_is() {
-        let mut dispatcher = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
-        let target = plx_data::stores::browse::SectionAddress { epoch: 1, sid: plx_plex::plex::ServerId::from_raw(0), section: 1 };
+        let mut dispatcher = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let target = ott_data::stores::browse::SectionAddress { epoch: 1, sid: ott_plex::plex::ServerId::from_raw(0), section: 1 };
         let press = &mut dispatcher.input.press;
         press.begin(0);
         press.release(100);
@@ -1447,9 +1447,9 @@ mod library_publication_tests {
         // The frame dump's held repeat: the same instant, again and again.
         for _ in 0..600 { press.tick(now, 0.0); }
         assert!(press.is_active(), "premise: the activated press is still springing back");
-        let allowed = |d: &plx_ui::dispatch::Dispatcher<bridge::AppHost>, head, committed| {
+        let allowed = |d: &ott_ui::dispatch::Dispatcher<bridge::AppHost>, head, committed| {
             matches!(library_publication_command(d, target, false, head, committed),
-                plx_data::stores::browse::BrowseCmd::Addressed { work: plx_data::stores::browse::LibraryWork::Hubs { may_publish: true }, .. })
+                ott_data::stores::browse::BrowseCmd::Addressed { work: ott_data::stores::browse::LibraryWork::Hubs { may_publish: true }, .. })
         };
         assert!(allowed(&dispatcher, true, false),
             "the page an activated press opened may publish its FIRST hubs at its head");
@@ -1463,12 +1463,12 @@ mod library_publication_tests {
     /// never reaches another server's page of the same key.
     #[test]
     fn a_landed_row_owes_a_re_read_only_to_the_detail_pages_that_show_it() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::from_raw(2);
-        let other = plx_plex::plex::ServerId::from_raw(3);
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::from_raw(2);
+        let other = ott_plex::plex::ServerId::from_raw(3);
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "origin".into() });
         let b = AppArg::Content(ContentArg::Detail { sid, rk: "later".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
         bridge::show_page(&mut pages, a);
@@ -1481,20 +1481,20 @@ mod library_publication_tests {
 
         reconcile_details(&mut pages, &mut rig, &[(other, "origin".into()), (sid, "elsewhere".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(detail_refresh_phase(&pages, a_entry), plx_screens::registry::DetailRefreshPhase::None,
+        assert_eq!(detail_refresh_phase(&pages, a_entry), ott_screens::registry::DetailRefreshPhase::None,
             "another server's row, and a row no page shows, owe nothing");
-        assert_eq!(detail_refresh_phase(&pages, b_entry), plx_screens::registry::DetailRefreshPhase::None);
+        assert_eq!(detail_refresh_phase(&pages, b_entry), ott_screens::registry::DetailRefreshPhase::None);
 
         reconcile_details(&mut pages, &mut rig, &[(sid, "origin".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(detail_refresh_phase(&pages, a_entry), plx_screens::registry::DetailRefreshPhase::Deferred,
+        assert_eq!(detail_refresh_phase(&pages, a_entry), ott_screens::registry::DetailRefreshPhase::Deferred,
             "the covered page that shows the row waits for its slot");
-        assert_eq!(detail_refresh_phase(&pages, b_entry), plx_screens::registry::DetailRefreshPhase::None,
+        assert_eq!(detail_refresh_phase(&pages, b_entry), ott_screens::registry::DetailRefreshPhase::None,
             "the page navigated to later is not retargeted");
 
         reconcile_details(&mut pages, &mut rig, &[(sid, "later".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(detail_refresh_phase(&pages, b_entry), plx_screens::registry::DetailRefreshPhase::Requested,
+        assert_eq!(detail_refresh_phase(&pages, b_entry), ott_screens::registry::DetailRefreshPhase::Requested,
             "the page on top is re-read at once");
         drain_detail_workers(&mut rig);
     }
@@ -1507,17 +1507,17 @@ mod library_publication_tests {
     /// covered page's own refresh at the limit.
     #[test]
     fn opening_a_detail_page_issues_exactly_one_detail_fetch() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
-        let before = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let before = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         bridge::show_page(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let after = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let after = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
 
         // Each `RequestDetail` admission bumps the generation exactly once (`begin_detail_request`),
         // whether or not it is later superseded — so the generation delta is a direct count of how
@@ -1528,8 +1528,8 @@ mod library_publication_tests {
              plus one per Enter");
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     /// A fresh open always refetches, exactly once, no matter what the store still remembers about
@@ -1544,10 +1544,10 @@ mod library_publication_tests {
     /// kept honest by seeding the slot with that same leftover by hand.
     #[test]
     fn reopening_the_same_detail_after_back_refetches_once() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -1557,11 +1557,11 @@ mod library_publication_tests {
         bridge::show_page(&mut pages, AppArg::Home);
         frame(&mut pages, &mut rig, &mut frame_no);
 
-        let before_open = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let before_open = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == a), "Detail A mounted");
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(gen_a - before_open, 1, "the fresh open issues exactly one fetch");
 
         // Back BEFORE A's own fetch has landed: teardown retires that fetch even though nothing
@@ -1572,7 +1572,7 @@ mod library_publication_tests {
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == AppArg::Home),
             "Back lands on Home");
         assert!(rig.metadata_mut().view().current().is_none());
-        let leftover = |watched| plx_data::metadata::Detail {
+        let leftover = |watched| ott_data::metadata::Detail {
             sid,
             rk: "detail-a".into(),
             title: "Detail A".into(),
@@ -1584,19 +1584,19 @@ mod library_publication_tests {
         assert!(rig.metadata_mut().view().current().is_none(), "nothing repopulates current() behind Home");
 
         // Whatever else leaves this item in the slot, a fresh open must still refetch.
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(leftover(true)));
-        let before_reopen = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(leftover(true)));
+        let before_reopen = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let after_reopen = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let after_reopen = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
 
         assert_eq!(after_reopen - before_reopen, 1,
             "reopening the same Detail page after Back must refetch exactly once, not reuse the \
              store's leftover for this item");
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     /// Server A's Detail, opened over the SAME item's copy on server B (the *Also available*
@@ -1618,15 +1618,15 @@ mod library_publication_tests {
     /// empty with nothing left to ask again (the photographed empty Detail page).
     #[test]
     fn dismissing_another_servers_presented_copy_before_it_lands_keeps_the_previous_servers_detail() {
-        let _guard = plx_base::testlock::serial();
-        let sa = plx_plex::plex::ServerId::from_raw(3);
-        let sb = plx_plex::plex::ServerId::from_raw(4);
+        let _guard = ott_base::testlock::serial();
+        let sa = ott_plex::plex::ServerId::from_raw(3);
+        let sb = ott_plex::plex::ServerId::from_raw(4);
         let a = AppArg::Content(ContentArg::Detail { sid: sa, rk: "42".into() });
         let b = AppArg::Content(ContentArg::Detail { sid: sb, rk: "42".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
-        let full = |sid, title: &str| plx_data::metadata::Detail {
+        let full = |sid, title: &str| ott_data::metadata::Detail {
             sid, rk: "42".into(), title: title.into(), summary: "synopsis".into(), ..Default::default()
         };
 
@@ -1634,13 +1634,13 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen_a, Some(full(sa, "on A"))));
-        pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+        pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
         pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
         // B's request is in flight and has NOT landed: A's item is still the loaded one.
-        let gen_b = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_b = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(rig.metadata_mut().view().detail_request_status(sb, "42"), Some(true));
         assert_eq!(rig.metadata_mut().view().current().map(|d| d.sid), Some(sa));
 
@@ -1655,8 +1655,8 @@ mod library_publication_tests {
             Some((sa, "on A".to_string())),
             "A's own detail is still loaded after BACK from a copy that never landed");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     /// The window the "before it lands" test above steps over: BACK dismisses the presented copy
@@ -1665,15 +1665,15 @@ mod library_publication_tests {
     /// fade replaced A's item in the single slot, and B's late `ClearItem` then emptied it:
     /// A sat with its hero art and nothing else, and nothing asked again.
     fn land_b_inside_the_fade_after_back(frames_after_back: usize) {
-        let _guard = plx_base::testlock::serial();
-        let sa = plx_plex::plex::ServerId::from_raw(3);
-        let sb = plx_plex::plex::ServerId::from_raw(4);
+        let _guard = ott_base::testlock::serial();
+        let sa = ott_plex::plex::ServerId::from_raw(3);
+        let sb = ott_plex::plex::ServerId::from_raw(4);
         let a = AppArg::Content(ContentArg::Detail { sid: sa, rk: "42".into() });
         let b = AppArg::Content(ContentArg::Detail { sid: sb, rk: "42".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
-        let full = |sid, title: &str| plx_data::metadata::Detail {
+        let full = |sid, title: &str| ott_data::metadata::Detail {
             sid, rk: "42".into(), title: title.into(), summary: "synopsis".into(), ..Default::default()
         };
 
@@ -1681,12 +1681,12 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen_a, Some(full(sa, "on A"))));
-        pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+        pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
         pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
-        let gen_b = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_b = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(rig.metadata_mut().view().detail_request_status(sb, "42"), Some(true));
         assert_eq!(rig.metadata_mut().view().current().map(|d| d.sid), Some(sa));
 
@@ -1704,7 +1704,7 @@ mod library_publication_tests {
             assert_eq!(rig.metadata_mut().view().detail_request_status(sa, "42"), Some(true),
                 "A is empty ({now:?}) after BACK from a copy that landed {frames_after_back} frames \
                  into the fade, and nothing asks for A's metadata again");
-            let gen = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+            let gen = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
             assert!(land_detail_for_test(&mut rig, sa, "42", gen, Some(full(sa, "on A"))));
         }
         assert_eq!(rig.metadata_mut().view().current().map(|d| (d.sid, d.title.clone())),
@@ -1712,8 +1712,8 @@ mod library_publication_tests {
         assert_ne!(rig.metadata_mut().view().detail_request_status(sa, "42"), Some(true),
             "A has no request left outstanding once its own item is loaded");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     #[test]
@@ -1743,15 +1743,15 @@ mod library_publication_tests {
     /// rides on it either).
     #[test]
     fn a_dismissed_copy_retires_its_request_at_once_and_the_page_under_it_asks_for_nothing() {
-        let _guard = plx_base::testlock::serial();
-        let sa = plx_plex::plex::ServerId::from_raw(3);
-        let sb = plx_plex::plex::ServerId::from_raw(4);
+        let _guard = ott_base::testlock::serial();
+        let sa = ott_plex::plex::ServerId::from_raw(3);
+        let sb = ott_plex::plex::ServerId::from_raw(4);
         let a = AppArg::Content(ContentArg::Detail { sid: sa, rk: "42".into() });
         let b = AppArg::Content(ContentArg::Detail { sid: sb, rk: "42".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
-        let full = |sid, title: &str| plx_data::metadata::Detail {
+        let full = |sid, title: &str| ott_data::metadata::Detail {
             sid, rk: "42".into(), title: title.into(), summary: "synopsis".into(), ..Default::default()
         };
 
@@ -1759,12 +1759,12 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen_a, Some(full(sa, "on A"))));
-        pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+        pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
         pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
-        let gen_b = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_b = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(rig.metadata_mut().view().detail_request_status(sb, "42"), Some(true));
 
         bridge::dismiss_surfaces(&mut pages);
@@ -1782,8 +1782,8 @@ mod library_publication_tests {
         }
         assert!(pages.nav.modals.surfaces.is_empty(), "B's surface has been pruned");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     /// The same window seen from the copy's side: B is dismissed and the SAME address is
@@ -1792,15 +1792,15 @@ mod library_publication_tests {
     /// request and leave that page empty with no request outstanding.
     #[test]
     fn reopening_the_same_presented_copy_inside_its_fade_is_not_left_empty() {
-        let _guard = plx_base::testlock::serial();
-        let sa = plx_plex::plex::ServerId::from_raw(3);
-        let sb = plx_plex::plex::ServerId::from_raw(4);
+        let _guard = ott_base::testlock::serial();
+        let sa = ott_plex::plex::ServerId::from_raw(3);
+        let sb = ott_plex::plex::ServerId::from_raw(4);
         let a = AppArg::Content(ContentArg::Detail { sid: sa, rk: "42".into() });
         let b = AppArg::Content(ContentArg::Detail { sid: sb, rk: "42".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
-        let full = |sid, title: &str| plx_data::metadata::Detail {
+        let full = |sid, title: &str| ott_data::metadata::Detail {
             sid, rk: "42".into(), title: title.into(), summary: "synopsis".into(), ..Default::default()
         };
 
@@ -1808,16 +1808,16 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen_a, Some(full(sa, "on A"))));
-        pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+        pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
         pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
         assert_eq!(rig.metadata_mut().view().detail_request_status(sb, "42"), Some(true));
 
         bridge::dismiss_surfaces(&mut pages);
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
-        pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+        pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
         pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         for _ in 0..60 { frame(&mut pages, &mut rig, &mut frame_no); }
 
@@ -1828,13 +1828,13 @@ mod library_publication_tests {
             assert_eq!(rig.metadata_mut().view().detail_request_status(sb, "42"), Some(true),
                 "the re-presented copy is empty and its request was retired by the first copy's \
                  late teardown");
-            let gen = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+            let gen = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
             assert!(land_detail_for_test(&mut rig, sb, "42", gen, Some(full(sb, "on B"))));
         }
         assert!(loaded(&mut rig), "the re-presented copy's detail is loaded");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     /// The Metadata slot is a shared MAILBOX: Detail A's own item menu (hold a Related or
@@ -1846,28 +1846,28 @@ mod library_publication_tests {
     /// for its own item again because "the slot is not showing mine" put A back into `current()`
     /// (and re-derived the now-playing descriptor from it) while X played.
     fn item_menu_play_from_a_detail_page(show: bool) {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("menu-play-detail", "127.0.0.1", 1, "t", "c-menu-play-detail");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("menu-play-detail", "127.0.0.1", 1, "t", "c-menu-play-detail");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
         struct Servers;
         impl Drop for Servers {
-            fn drop(&mut self) { plx_plex::plex::reset_servers_for_test(); }
+            fn drop(&mut self) { ott_plex::plex::reset_servers_for_test(); }
         }
         let _servers = Servers;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "movie-a".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
-        let mut ps = plx_media::route::PlaybackSession::default();
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
+        let mut ps = ott_media::route::PlaybackSession::default();
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
         let mut wait = None;
         let mut frame_no = 0;
         let gen = |rig: &mut bridge::Bridge|
-            plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+            ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         let x_rk = if show { "show-x" } else { "movie-x" };
         let x = || {
-            let mut d = plx_data::metadata::Detail {
+            let mut d = ott_data::metadata::Detail {
                 sid, rk: x_rk.into(), title: "X".into(), summary: "x".into(), kind: "movie".into(),
                 ..Default::default()
             };
@@ -1883,13 +1883,13 @@ mod library_publication_tests {
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
         let gen_a = gen(&mut rig);
-        assert!(land_detail_for_test(&mut rig, sid, "movie-a", gen_a, Some(plx_data::metadata::Detail {
+        assert!(land_detail_for_test(&mut rig, sid, "movie-a", gen_a, Some(ott_data::metadata::Detail {
             sid, rk: "movie-a".into(), title: "A".into(), summary: "a".into(), kind: "movie".into(),
             ..Default::default()
         })));
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
         let host = pages.nav.top_page().expect("A is the top page").id;
-        let card = plx_data::pms::PmsMovie {
+        let card = ott_data::pms::PmsMovie {
             sid, rk: x_rk.into(), title: "X".into(), kind: if show { 1 } else { 0 },
             part: "/library/parts/7/file.mkv".into(), vcodec: "h264".into(), acodec: "aac".into(),
             ..Default::default()
@@ -1914,7 +1914,7 @@ mod library_publication_tests {
         // Tick runs before the parked push to the player commits); a show's wait plays it there.
         assert!(land_detail_for_test(&mut rig, sid, x_rk, gen_x, Some(x())));
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             unsafe {
                 crate::app::input::menu_play_tick(&mut ps, &mut pa, &mut pages, &mut rig, &mut wait, frame_no * 16);
             }
@@ -1922,9 +1922,9 @@ mod library_publication_tests {
         for _ in 0..60 { frame(&mut pages, &mut rig, &mut frame_no); }
         // The play this test started is a crate-global resolve (`route::play_pending`): withdraw it
         // and wait its worker out, or the next test to read the player's state finds it Resolving.
-        plx_media::route::cancel_play(&mut ps);
-        let _ = plx_media::route::wait_resolve_workers_for_test(std::time::Duration::from_secs(10));
-        plx_media::player::stop_bufferfeed(&mut ps, &mut pa);
+        ott_media::route::cancel_play(&mut ps);
+        let _ = ott_media::route::wait_resolve_workers_for_test(std::time::Duration::from_secs(10));
+        ott_media::player::stop_bufferfeed(&mut ps, &mut pa);
         let played = rig.metadata_mut().view().now_playing()
             .map(|n| (n.title.clone(), n.ep_title.clone()));
 
@@ -1932,7 +1932,7 @@ mod library_publication_tests {
         let asked_for_a = rig.metadata_mut().view().detail_request_status(sid, "movie-a");
         if asked_for_a == Some(true) {
             let g = gen(&mut rig);
-            land_detail_for_test(&mut rig, sid, "movie-a", g, Some(plx_data::metadata::Detail {
+            land_detail_for_test(&mut rig, sid, "movie-a", g, Some(ott_data::metadata::Detail {
                 sid, rk: "movie-a".into(), title: "A".into(), kind: "movie".into(), ..Default::default()
             }));
         }
@@ -1944,8 +1944,8 @@ mod library_publication_tests {
         assert_eq!(asked_for_a, None,
             "Detail A asked for its own item while the menu's Play of X owned the slot");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     #[test]
@@ -1959,15 +1959,15 @@ mod library_publication_tests {
     }
 
     fn back_out_of_other_servers_copy(present: bool) {
-        let _guard = plx_base::testlock::serial();
-        let sa = plx_plex::plex::ServerId::from_raw(3);
-        let sb = plx_plex::plex::ServerId::from_raw(4);
+        let _guard = ott_base::testlock::serial();
+        let sa = ott_plex::plex::ServerId::from_raw(3);
+        let sb = ott_plex::plex::ServerId::from_raw(4);
         let a = AppArg::Content(ContentArg::Detail { sid: sa, rk: "42".into() });
         let b = AppArg::Content(ContentArg::Detail { sid: sb, rk: "42".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
-        let full = |sid, title: &str| plx_data::metadata::Detail {
+        let full = |sid, title: &str| ott_data::metadata::Detail {
             sid, rk: "42".into(), title: title.into(), summary: "synopsis".into(), ..Default::default()
         };
 
@@ -1975,16 +1975,16 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         bridge::nav_push(&mut pages, a.clone());
         frame(&mut pages, &mut rig, &mut frame_no);
-        let gen_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen_a, Some(full(sa, "on A"))));
         if present {
-            pages.nav.next_style = plx_ui::containers::modal::Style::Opaque { snapshot: true };
+            pages.nav.next_style = ott_ui::containers::modal::Style::Opaque { snapshot: true };
             pages.request(MachineId::Nav, NavOp::Present(b.clone()));
         } else {
             bridge::nav_push(&mut pages, b.clone());
         }
         for _ in 0..3 { frame(&mut pages, &mut rig, &mut frame_no); }
-        let gen_b = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen_b = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sb, "42", gen_b, Some(full(sb, "on B"))));
         assert_eq!(rig.metadata_mut().view().current().map(|d| d.sid), Some(sb));
 
@@ -1998,22 +1998,22 @@ mod library_publication_tests {
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == a), "BACK lands on A's Detail");
         assert_eq!(rig.metadata_mut().view().detail_request_status(sa, "42"), Some(true),
             "A asks its own server for its metadata again after BACK from B's copy");
-        let gen = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let gen = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(land_detail_for_test(&mut rig, sa, "42", gen, Some(full(sa, "on A"))));
         assert_eq!(rig.metadata_mut().view().current().map(|d| (d.sid, d.title.clone())),
             Some((sa, "on A".to_string())));
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
     }
 
     #[test]
     fn a_covered_detail_refresh_waits_until_its_page_owns_metadata_again() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
         let b = AppArg::Content(ContentArg::Detail { sid, rk: "detail-b".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -2028,14 +2028,14 @@ mod library_publication_tests {
         // Retire the constructors' real worker requests, then hold B in the same global metadata
         // slot the product uses while A's ViewState completion arrives.
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(plx_data::metadata::Detail {
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(ott_data::metadata::Detail {
             sid,
             rk: "detail-b".into(),
             title: "Visible B".into(),
             ..Default::default()
         }));
-        let b_request = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-b");
+        let b_request = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-b");
 
         reconcile_details(&mut pages, &mut rig, &[(sid, "detail-a".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
@@ -2047,18 +2047,18 @@ mod library_publication_tests {
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), None,
             "A's fetch stays deferred while B owns the shared slot");
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Deferred);
+            ott_screens::registry::DetailRefreshPhase::Deferred);
         assert_eq!(retained_return(&pages, a_entry), (Some(spot.clone()), Some(focus)),
             "covered A retains the addressed episode and focus spot: the reconcile moved neither");
 
         assert!(land_detail_for_test(&mut rig, sid, "detail-b", b_request,
-            Some(plx_data::metadata::Detail {
+            Some(ott_data::metadata::Detail {
                 sid,
                 rk: "detail-b".into(),
                 title: "Visible B".into(),
                 ..Default::default()
             })));
-        let generation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let generation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         let ret = pages.return_state();
         bridge::nav_pop_with_return(&mut pages, ret);
         frame(&mut pages, &mut rig, &mut frame_no);
@@ -2066,10 +2066,10 @@ mod library_publication_tests {
         assert!(pages.nav.top_page().is_some_and(|entry| entry.id == a_entry && entry.arg == a));
         assert!(rig.metadata_mut().view().detail_request_status(sid, "detail-a").is_some(),
             "A starts its deferred metadata refresh only after Back uncovers it");
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation + 2,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation + 2,
             "B closes its request and A starts exactly one replacement request");
         assert_eq!(detail_restore_target(&pages, a_entry),
-            Some((spot.clone(), None, plx_screens::registry::DetailRefreshPhase::Requested)),
+            Some((spot.clone(), None, ott_screens::registry::DetailRefreshPhase::Requested)),
             "Back restores the seeded spot (the episode is the focus key's, not the intent's), and the reconcile changed neither");
         // EVIDENCE, so nobody re-derives it: this assertion is NOT stale. It fails on unmodified
         // Stage C1 too — it was simply never reached there, because the `detail_generation_for_test`
@@ -2084,20 +2084,20 @@ mod library_publication_tests {
         // the key survived. See `DetailScreen::reconcile` for how it survives now.
         assert_eq!(pages.focus(), Some(focus),
             "the restored engine focus remains on the addressed episode row");
-        let generation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let generation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
             "the deferred refresh is consumed once");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         drain_detail_workers(&mut rig);
     }
 
     #[test]
     fn a_detail_covered_by_person_refreshes_even_when_its_metadata_is_still_loaded() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
         let person = AppArg::Content(ContentArg::Person {
             sid,
@@ -2106,7 +2106,7 @@ mod library_publication_tests {
             name: "Person".into(),
             thumb: String::new(),
         });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -2119,16 +2119,16 @@ mod library_publication_tests {
         let (spot, focus) = seed_detail_return(&mut pages, a_entry, sid, "episode-a");
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(plx_data::metadata::Detail {
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(ott_data::metadata::Detail {
             sid,
             rk: "detail-a".into(),
             title: "Covered A".into(),
             watched: true,
             ..Default::default()
         }));
-        let stale_request = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
-        let generation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let stale_request = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let generation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(generation, stale_request);
 
         reconcile_details(&mut pages, &mut rig, &[(sid, "detail-a".into())]);
@@ -2137,12 +2137,12 @@ mod library_publication_tests {
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == person));
         assert_eq!(rig.metadata_mut().view().current().map(|detail| detail.rk.as_str()), Some("detail-a"),
             "the covered Detail's stale-but-visible slot is not displaced under Person");
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
             "A must not refresh while Person owns the visible page");
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(true),
             "the pre-write A fetch remains in flight while its page is covered");
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Deferred);
+            ott_screens::registry::DetailRefreshPhase::Deferred);
         assert_eq!(retained_return(&pages, a_entry), (Some(spot.clone()), Some(focus)),
             "the reconcile of a covered page moved neither its spot nor its focus");
 
@@ -2151,11 +2151,11 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
 
         assert!(pages.nav.top_page().is_some_and(|entry| entry.id == a_entry && entry.arg == a));
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation + 1,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation + 1,
             "uncovered A supersedes the pre-write fetch with exactly one reconciliation");
-        let reconciliation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let reconciliation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(!land_detail_for_test(&mut rig, sid, "detail-a", stale_request,
-            Some(plx_data::metadata::Detail {
+            Some(ott_data::metadata::Detail {
                 sid,
                 rk: "detail-a".into(),
                 title: "Stale pre-write A".into(),
@@ -2165,19 +2165,19 @@ mod library_publication_tests {
         assert!(rig.metadata_mut().view().current().is_some_and(|detail|
             detail.rk == "detail-a" && detail.watched),
             "the stale landing cannot undo A's optimistic watched state");
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "rejecting the stale landing cannot replace the reconciliation generation");
         assert_eq!(detail_restore_target(&pages, a_entry),
-            Some((spot, None, plx_screens::registry::DetailRefreshPhase::Requested)),
+            Some((spot, None, ott_screens::registry::DetailRefreshPhase::Requested)),
             "Back restores the seeded spot, and neither the reconcile nor the stale landing changed it");
         assert_eq!(pages.focus(), Some(focus));
-        let generation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let generation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), generation,
             "the explicit pending refresh is consumed after one request");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         drain_detail_workers(&mut rig);
     }
 
@@ -2204,11 +2204,11 @@ mod library_publication_tests {
     }
 
     fn requested_refresh_after_child(navigate: bool, settled_before_refresh: bool) {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
         let b = AppArg::Content(ContentArg::Detail { sid, rk: "detail-b".into() });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -2217,25 +2217,25 @@ mod library_publication_tests {
         let a_entry = pages.nav.top_page().expect("Detail A mounted").id;
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
         let mut detail = detail_with_episode(sid, "detail-a", "Old A", true);
-        detail.related.push(plx_data::pms::PmsMovie {
+        detail.related.push(ott_data::pms::PmsMovie {
             sid, rk: "detail-b".into(), title: "Related B".into(), ..Default::default()
         });
-        detail.related.push(plx_data::pms::PmsMovie {
+        detail.related.push(ott_data::pms::PmsMovie {
             sid, rk: "detail-c".into(), title: "Related C".into(), ..Default::default()
         });
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail));
-        pages.store_changed(plx_data::stores::StoreId::Metadata.ord(), 1);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail));
+        pages.store_changed(ott_data::stores::StoreId::Metadata.ord(), 1);
         frame(&mut pages, &mut rig, &mut frame_no);
 
         let PageMemory::Detail(memory) = pages.return_state().memory else {
             panic!("Detail A publishes Detail memory");
         };
-        let focus = plx_machine::machine::FocusKey {
+        let focus = ott_machine::machine::FocusKey {
             entry: a_entry,
             elem: memory.keys.iter().find_map(|key| matches!(&key.identity,
-                plx_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
+                ott_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
                 if rk == "episode-a").then_some(key.elem))
                 .expect("the loaded episode text row has a stable key"),
         };
@@ -2244,13 +2244,13 @@ mod library_publication_tests {
         let spot = memory.spot;
         assert_eq!((spot.section, spot.col, spot.ep_text, spot.season), (2, 0, true, Some(2)));
 
-        let pre_refresh = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let pre_refresh = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
         if settled_before_refresh {
             let mut settled = detail_with_episode(sid, "detail-a", "Old A", true);
-            settled.related.push(plx_data::pms::PmsMovie {
+            settled.related.push(ott_data::pms::PmsMovie {
                 sid, rk: "detail-b".into(), title: "Related B".into(), ..Default::default()
             });
-            settled.related.push(plx_data::pms::PmsMovie {
+            settled.related.push(ott_data::pms::PmsMovie {
                 sid, rk: "detail-c".into(), title: "Related C".into(), ..Default::default()
             });
             assert!(land_detail_for_test(&mut rig, 
@@ -2258,8 +2258,8 @@ mod library_publication_tests {
             assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(false),
                 "the reviewer race begins from a normally settled page");
             let initial = crate::app::bootstrap::Initial::synthetic_home(1, 32498, None).unwrap();
-            plx_data::stores::tape::init(initial.person_credits(), true);
-            plx_data::stores::tape::begin([
+            ott_data::stores::tape::init(initial.person_credits(), true);
+            ott_data::stores::tape::begin([
                 serde_json::json!({
                     "content_resource": true,
                     "request": {
@@ -2273,14 +2273,14 @@ mod library_publication_tests {
         reconcile_details(&mut pages, &mut rig, &[(sid, "detail-a".into())]);
         if settled_before_refresh {
             struct AtomicStart {
-                sid: plx_plex::plex::ServerId,
+                sid: ott_plex::plex::ServerId,
                 saw_restore: bool,
                 checked_after_restore: bool,
                 // See `SettleDetailBeforeRestoredEnter::store` — same reason, same shape.
-                store: *mut plx_data::stores::metadata::MetadataStore,
+                store: *mut ott_data::stores::metadata::MetadataStore,
             }
-            impl plx_ui::dispatch::Tap<bridge::AppHost> for AtomicStart {
-                fn effect(&mut self, _: u64, stamped: &plx_machine::machine::Stamped<bridge::AppHost>) {
+            impl ott_ui::dispatch::Tap<bridge::AppHost> for AtomicStart {
+                fn effect(&mut self, _: u64, stamped: &ott_machine::machine::Stamped<bridge::AppHost>) {
                     if self.saw_restore && !self.checked_after_restore {
                         self.checked_after_restore = true;
                         // SAFETY: see `SettleDetailBeforeRestoredEnter::effect`.
@@ -2289,7 +2289,7 @@ mod library_publication_tests {
                             "Requested must not be visible before its reconciliation request exists");
                     }
                     if matches!(&stamped.fx, Fx::Deliver(_, Delivery::Screen(ScreenEvent::App(
-                        AppMsg::DetailReconcile { refresh: plx_screens::registry::DetailRefreshPhase::Requested })))) {
+                        AppMsg::DetailReconcile { refresh: ott_screens::registry::DetailRefreshPhase::Requested })))) {
                         self.saw_restore = true;
                     }
                 }
@@ -2298,31 +2298,31 @@ mod library_publication_tests {
             // the next effect boundary observes the state before either can consume a stale status.
             pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(
                 pages.nav.top_page().unwrap().inst.as_ref().unwrap().id),
-                Delivery::Screen(ScreenEvent::Tick(plx_machine::machine::Tick {
+                Delivery::Screen(ScreenEvent::Tick(ott_machine::machine::Tick {
                     ms: frame_no * 16, dt_us: 16_000,
                 }))));
-            pages.store_changed(plx_data::stores::StoreId::Metadata.ord(), pre_refresh);
+            pages.store_changed(ott_data::stores::StoreId::Metadata.ord(), pre_refresh);
             let mut tap = AtomicStart {
                 sid, saw_restore: false, checked_after_restore: false,
                 store: rig.metadata_mut() as *mut _,
             };
             let (_, report) = bridge::frame_with_tap(&mut pages, &mut rig,
-                plx_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut tap);
+                ott_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut tap);
             frame_no += 1;
             pages.prune(&report.unmounted);
             assert!(tap.saw_restore && tap.checked_after_restore);
-            let (requests, failure) = plx_data::stores::tape::finish();
+            let (requests, failure) = ott_data::stores::tape::finish();
             assert_eq!(failure, None);
             assert_eq!(requests.len(), 1,
                 "the synchronous start remains one recorder-visible resource admission");
-            plx_data::stores::tape::reset_for_test();
+            ott_data::stores::tape::reset_for_test();
         } else {
             frame(&mut pages, &mut rig, &mut frame_no);
         }
-        let stale_a = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let stale_a = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(true));
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Requested);
+            ott_screens::registry::DetailRefreshPhase::Requested);
         // …and the reconcile moved nothing on the page it re-reads: the same focus, the same spot,
         // and no restore intent seated (that is the Back path's alone)
         assert_eq!(pages.focus(), Some(focus), "the reconcile left the focus where it was");
@@ -2332,23 +2332,23 @@ mod library_publication_tests {
 
         let mut return_focus = focus;
         if navigate {
-            detail_key(&mut pages, &mut rig, &mut frame_no, plx_machine::machine::Key::Down,
-                plx_machine::machine::Edge::Down);
+            detail_key(&mut pages, &mut rig, &mut frame_no, ott_machine::machine::Key::Down,
+                ott_machine::machine::Edge::Down);
             let PageMemory::Detail(memory) = pages.return_state().memory else { unreachable!() };
             let related = memory.keys.iter().find(|key| matches!(&key.identity,
-                plx_screens::registry::DetailIdentity::Related { rk, .. } if rk == "detail-b"))
+                ott_screens::registry::DetailIdentity::Related { rk, .. } if rk == "detail-b"))
                 .expect("Related B is a real focus stop");
             return_focus.elem = related.elem;
             assert_eq!(pages.focus(), Some(return_focus), "DOWN walks from episode text to Related B");
             assert_eq!(detail_restore_target(&pages, a_entry), None,
                 "directional input cancels the episode/focus restore intent");
             assert_eq!(detail_refresh_phase(&pages, a_entry),
-                plx_screens::registry::DetailRefreshPhase::Requested,
+                ott_screens::registry::DetailRefreshPhase::Requested,
                 "directional input leaves the server obligation outstanding");
-            detail_key(&mut pages, &mut rig, &mut frame_no, plx_machine::machine::Key::Ok,
-                plx_machine::machine::Edge::Down);
-            detail_key(&mut pages, &mut rig, &mut frame_no, plx_machine::machine::Key::Ok,
-                plx_machine::machine::Edge::Up);
+            detail_key(&mut pages, &mut rig, &mut frame_no, ott_machine::machine::Key::Ok,
+                ott_machine::machine::Edge::Down);
+            detail_key(&mut pages, &mut rig, &mut frame_no, ott_machine::machine::Key::Ok,
+                ott_machine::machine::Edge::Up);
             for _ in 0..20 { frame(&mut pages, &mut rig, &mut frame_no); }
             let requests = rig.take_content_reqs();
             assert_eq!(requests.len(), 1, "the Related press emits exactly one activation");
@@ -2360,15 +2360,15 @@ mod library_publication_tests {
             bridge::nav_push(&mut pages, b.clone());
         }
         frame(&mut pages, &mut rig, &mut frame_no);
-        let stale_b = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let stale_b = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == b));
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), None,
             "opening B supersedes A's requested reconciliation");
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-b"), Some(true));
 
         if navigate {
-            detail_key(&mut pages, &mut rig, &mut frame_no, plx_machine::machine::Key::Back,
-                plx_machine::machine::Edge::Down);
+            detail_key(&mut pages, &mut rig, &mut frame_no, ott_machine::machine::Key::Back,
+                ott_machine::machine::Edge::Down);
             let requests = rig.take_content_reqs();
             assert_eq!(requests.len(), 1);
             let (_, request, ret) = requests.into_iter().next().unwrap();
@@ -2381,35 +2381,35 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
 
         assert!(pages.nav.top_page().is_some_and(|entry| entry.id == a_entry && entry.arg == a));
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), stale_b + 2,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), stale_b + 2,
             "Back starts one replacement for the requested reconciliation B superseded, and B's \
              own teardown retires B's in-flight fetch (one generation each)");
-        let reconciliation = plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
+        let reconciliation = ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref());
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(true));
         if !navigate {
             assert_eq!(detail_restore_target(&pages, a_entry),
-                Some((spot.clone(), None, plx_screens::registry::DetailRefreshPhase::Requested)),
+                Some((spot.clone(), None, ott_screens::registry::DetailRefreshPhase::Requested)),
                 "the retry preserves the page's spot");
         }
         assert_eq!(pages.focus(), Some(return_focus));
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Requested);
+            ott_screens::registry::DetailRefreshPhase::Requested);
 
         if navigate {
             // BACK may restore its own navigation snapshot. Cancel that too, while the retry
             // is outstanding, so its eventual landing must complete without ANY restore intent.
-            detail_key(&mut pages, &mut rig, &mut frame_no, plx_machine::machine::Key::Right,
-                plx_machine::machine::Edge::Down);
+            detail_key(&mut pages, &mut rig, &mut frame_no, ott_machine::machine::Key::Right,
+                ott_machine::machine::Edge::Down);
             let PageMemory::Detail(memory) = pages.return_state().memory else { unreachable!() };
             return_focus.elem = memory.keys.iter().find_map(|key| matches!(&key.identity,
-                plx_screens::registry::DetailIdentity::Related { rk, .. } if rk == "detail-c")
+                ott_screens::registry::DetailIdentity::Related { rk, .. } if rk == "detail-c")
                 .then_some(key.elem)).expect("Related C exists");
             assert_eq!(pages.focus(), Some(return_focus));
             assert_eq!(detail_restore_target(&pages, a_entry), None);
         }
 
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "the outstanding requested reconciliation is not duplicated");
 
         assert!(!land_detail_for_test(&mut rig, sid, "detail-a", stale_a,
@@ -2418,7 +2418,7 @@ mod library_publication_tests {
         assert!(!land_detail_for_test(&mut rig, sid, "detail-a", pre_refresh, None),
             "the pre-refresh request was superseded before its completion");
         assert!(!land_detail_for_test(&mut rig, sid, "detail-b", stale_b,
-            Some(plx_data::metadata::Detail {
+            Some(ott_data::metadata::Detail {
                 sid,
                 rk: "detail-b".into(),
                 title: "Stale B".into(),
@@ -2429,34 +2429,34 @@ mod library_publication_tests {
 
         drain_detail_workers(&mut rig);
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(false));
-        pages.store_changed(plx_data::stores::StoreId::Metadata.ord(), reconciliation);
+        pages.store_changed(ott_data::stores::StoreId::Metadata.ord(), reconciliation);
         frame(&mut pages, &mut rig, &mut frame_no);
         frame(&mut pages, &mut rig, &mut frame_no);
         assert_eq!(pages.focus(), Some(return_focus), "completion cannot yank focus back to the episode");
         assert_eq!(detail_restore_target(&pages, a_entry), None,
             "the settled reconciliation releases restoration");
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::None,
+            ott_screens::registry::DetailRefreshPhase::None,
             "reconciliation terminates independently of focus restoration");
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "settling restoration cannot start a duplicate request");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         drain_detail_workers(&mut rig);
     }
 
     fn detail_key(
-        pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+        pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
         rig: &mut bridge::Bridge,
         frame_no: &mut u32,
-        key: plx_machine::machine::Key,
-        edge: plx_machine::machine::Edge,
+        key: ott_machine::machine::Key,
+        edge: ott_machine::machine::Edge,
     ) {
-        let at = plx_machine::machine::Tick { ms: *frame_no * 16, dt_us: 16_000 };
-        let (_, report) = bridge::frame(pages, rig, at, vec![plx_machine::machine::InputEvent {
-            at, source: plx_machine::machine::Source::Script,
-            kind: plx_machine::machine::InputKind::Key { key, edge, sym: 0, wcode: 0, at_edge: false },
+        let at = ott_machine::machine::Tick { ms: *frame_no * 16, dt_us: 16_000 };
+        let (_, report) = bridge::frame(pages, rig, at, vec![ott_machine::machine::InputEvent {
+            at, source: ott_machine::machine::Source::Script,
+            kind: ott_machine::machine::InputKind::Key { key, edge, sym: 0, wcode: 0, at_edge: false },
         }]);
         *frame_no += 1;
         pages.prune(&report.unmounted);
@@ -2464,8 +2464,8 @@ mod library_publication_tests {
 
     #[test]
     fn a_requested_detail_refresh_that_settled_while_covered_is_not_retried() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
         let person = AppArg::Content(ContentArg::Person {
             sid,
@@ -2474,7 +2474,7 @@ mod library_publication_tests {
             name: "Person".into(),
             thumb: String::new(),
         });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -2483,32 +2483,32 @@ mod library_publication_tests {
         let a_entry = pages.nav.top_page().expect("Detail A mounted").id;
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail_with_episode(
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail_with_episode(
             sid, "detail-a", "Old A", true,
         )));
-        pages.store_changed(plx_data::stores::StoreId::Metadata.ord(), 1);
+        pages.store_changed(ott_data::stores::StoreId::Metadata.ord(), 1);
         frame(&mut pages, &mut rig, &mut frame_no);
 
         let PageMemory::Detail(memory) = pages.return_state().memory else {
             panic!("Detail A publishes Detail memory");
         };
-        let focus = plx_machine::machine::FocusKey {
+        let focus = ott_machine::machine::FocusKey {
             entry: a_entry,
             elem: memory.keys.iter().find_map(|key| matches!(&key.identity,
-                plx_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
+                ott_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
                 if rk == "episode-a").then_some(key.elem))
                 .expect("the loaded episode text row has a stable key"),
         };
         pages.set_focus(Some(focus));
 
-        let pre_refresh = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let pre_refresh = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
         reconcile_details(&mut pages, &mut rig, &[(sid, "detail-a".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
         assert!(!land_detail_for_test(&mut rig, sid, "detail-a", pre_refresh, None));
-        let reconciliation = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let reconciliation = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Requested);
+            ott_screens::registry::DetailRefreshPhase::Requested);
         assert_eq!(pages.focus(), Some(focus), "the reconcile left the focus on the addressed episode");
         assert_eq!(detail_restore_target(&pages, a_entry), None, "a reconcile seats no restore intent");
 
@@ -2518,7 +2518,7 @@ mod library_publication_tests {
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(true));
 
         pages.nav.tabs.stack.transition =
-            Box::new(plx_ui::containers::transition::Immediate);
+            Box::new(ott_ui::containers::transition::Immediate);
         let mut settle = SettleDetailBeforeRestoredEnter {
             sid,
             generation: reconciliation,
@@ -2530,13 +2530,13 @@ mod library_publication_tests {
         let ret = pages.return_state();
         bridge::nav_pop_with_return(&mut pages, ret);
         let (_, report) = bridge::frame_with_tap(&mut pages, &mut rig,
-            plx_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut settle);
+            ott_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut settle);
         frame_no += 1;
         pages.prune(&report.unmounted);
 
         assert!(settle.landed, "the reconciliation settles at the restored Enter boundary");
         assert!(pages.nav.top_page().is_some_and(|entry| entry.id == a_entry && entry.arg == a));
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "Enter must not duplicate the reconciliation that already settled");
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(false));
         frame(&mut pages, &mut rig, &mut frame_no);
@@ -2546,15 +2546,15 @@ mod library_publication_tests {
         assert_eq!(detail_return_waiting(&pages, a_entry), Some(false),
             "the return cannot remain waiting after the terminal reconciliation");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         drain_detail_workers(&mut rig);
     }
 
     #[test]
     fn a_failed_requested_refresh_with_no_cached_detail_is_not_retried_on_restore() {
-        let _guard = plx_base::testlock::serial();
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let _guard = ott_base::testlock::serial();
+        let sid = ott_plex::plex::ServerId::UNSET;
         let a = AppArg::Content(ContentArg::Detail { sid, rk: "detail-a".into() });
         let person = AppArg::Content(ContentArg::Person {
             sid,
@@ -2563,7 +2563,7 @@ mod library_publication_tests {
             name: "Person".into(),
             thumb: String::new(),
         });
-        let mut pages = plx_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
+        let mut pages = ott_ui::dispatch::Dispatcher::<bridge::AppHost>::new();
         let mut rig = bridge::Bridge::for_test(|| 0);
         let mut frame_no = 0;
 
@@ -2572,32 +2572,32 @@ mod library_publication_tests {
         let a_entry = pages.nav.top_page().expect("Detail A mounted").id;
 
         drain_detail_workers(&mut rig);
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail_with_episode(
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), Some(detail_with_episode(
             sid, "detail-a", "Old A", true,
         )));
-        pages.store_changed(plx_data::stores::StoreId::Metadata.ord(), 1);
+        pages.store_changed(ott_data::stores::StoreId::Metadata.ord(), 1);
         frame(&mut pages, &mut rig, &mut frame_no);
 
         let PageMemory::Detail(memory) = pages.return_state().memory else {
             panic!("Detail A publishes Detail memory");
         };
-        let focus = plx_machine::machine::FocusKey {
+        let focus = ott_machine::machine::FocusKey {
             entry: a_entry,
             elem: memory.keys.iter().find_map(|key| matches!(&key.identity,
-                plx_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
+                ott_screens::registry::DetailIdentity::Episode { rk, text: true, .. }
                 if rk == "episode-a").then_some(key.elem))
                 .expect("the loaded episode text row has a stable key"),
         };
         pages.set_focus(Some(focus));
 
-        let pre_refresh = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let pre_refresh = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
         reconcile_details(&mut pages, &mut rig, &[(sid, "detail-a".into())]);
         frame(&mut pages, &mut rig, &mut frame_no);
         assert!(!land_detail_for_test(&mut rig, sid, "detail-a", pre_refresh, None));
-        let reconciliation = plx_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
+        let reconciliation = ott_data::metadata::begin_detail_for_test(rig.metadata_mut().adapter_ref(), sid, "detail-a");
         assert_eq!(detail_refresh_phase(&pages, a_entry),
-            plx_screens::registry::DetailRefreshPhase::Requested);
+            ott_screens::registry::DetailRefreshPhase::Requested);
         assert_eq!(pages.focus(), Some(focus), "the reconcile left the focus on the addressed episode");
         assert_eq!(detail_restore_target(&pages, a_entry), None, "a reconcile seats no restore intent");
 
@@ -2605,12 +2605,12 @@ mod library_publication_tests {
         frame(&mut pages, &mut rig, &mut frame_no);
         assert!(pages.nav.top_page().is_some_and(|entry| entry.arg == person));
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(true));
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         assert!(rig.metadata_mut().view().current().is_none(),
             "the unsuccessful reconciliation has no cached Detail to fall back to");
 
         pages.nav.tabs.stack.transition =
-            Box::new(plx_ui::containers::transition::Immediate);
+            Box::new(ott_ui::containers::transition::Immediate);
         let mut settle = SettleDetailBeforeRestoredEnter {
             sid,
             generation: reconciliation,
@@ -2622,13 +2622,13 @@ mod library_publication_tests {
         let ret = pages.return_state();
         bridge::nav_pop_with_return(&mut pages, ret);
         let (_, report) = bridge::frame_with_tap(&mut pages, &mut rig,
-            plx_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut settle);
+            ott_machine::machine::Tick { ms: frame_no * 16, dt_us: 16_000 }, Vec::new(), &mut settle);
         frame_no += 1;
         pages.prune(&report.unmounted);
 
         assert!(settle.landed, "the failed reconciliation settles at restored Enter");
         assert!(pages.nav.top_page().is_some_and(|entry| entry.id == a_entry && entry.arg == a));
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "terminal failure must not be retried through the ordinary cold-body branch");
         assert_eq!(rig.metadata_mut().view().detail_request_status(sid, "detail-a"), Some(false));
 
@@ -2638,11 +2638,11 @@ mod library_publication_tests {
         assert_eq!(detail_return_waiting(&pages, a_entry), Some(false),
             "failed restoration cannot remain permanently waiting");
         frame(&mut pages, &mut rig, &mut frame_no);
-        assert_eq!(plx_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
+        assert_eq!(ott_data::metadata::detail_generation_for_test(rig.metadata_mut().adapter_ref()), reconciliation,
             "settled failure cannot start a delayed duplicate request");
 
-        rig.metadata_mut().run(plx_data::stores::metadata::MetadataCmd::Clear);
-        plx_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
+        rig.metadata_mut().run(ott_data::stores::metadata::MetadataCmd::Clear);
+        ott_data::metadata::set_current_for_test(rig.metadata_mut().state_mut(), None);
         drain_detail_workers(&mut rig);
     }
 }
@@ -2655,7 +2655,7 @@ fn home_menu_from_deck(ret: &ReturnState<u32, PageMemory>) -> bool {
 
 #[allow(clippy::too_many_arguments)]
 fn activate_home_item(app: &mut App, source: MachineId, entry: EntryId,
-    sid: plx_plex::plex::ServerId, rk: &str, resume_ns: Option<i64>, ret: ReturnState<u32, PageMemory>, now: u32) {
+    sid: ott_plex::plex::ServerId, rk: &str, resume_ns: Option<i64>, ret: ReturnState<u32, PageMemory>, now: u32) {
     let snapshot = app.bridge.hubs_snapshot();
     let Some(mut item) = home_item(snapshot.view(), sid, rk).cloned() else { return };
     if resume_ns.is_some() && matches!(item.kind, 0 | 3)
@@ -2699,7 +2699,7 @@ pub(crate) fn restore_played_entry(app: &mut App) {
     let episode = meta.playing().filter(|p| p.sid == *sid)
         .and_then(|_| meta.now_playing())
         .filter(|n| n.is_episode && n.detail_rk == *rk)
-        .map(|n| { spot.season = Some(n.season); plx_media::route::cur_rk(&app.player.session) });
+        .map(|n| { spot.season = Some(n.season); ott_media::route::cur_rk(&app.player.session) });
     if episode.is_some() {
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
             Delivery::Screen(ScreenEvent::App(AppMsg::DetailRestore {
@@ -2725,15 +2725,15 @@ pub(crate) fn restore_played_entry(app: &mut App) {
 /// from a page that covers it. Each arrives as the read-back of the item, after the server has
 /// committed, so the re-read cannot race the write it is meant to see.
 pub(crate) fn reconcile_details(
-    pages: &mut plx_ui::dispatch::Dispatcher<bridge::AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<bridge::AppHost>,
     bridge: &mut bridge::Bridge,
-    landed: &[(plx_plex::plex::ServerId, String)],
+    landed: &[(ott_plex::plex::ServerId, String)],
 ) {
     // Collected first: starting a request borrows the Bridge, emitting borrows the pages.
     let top = pages.nav.top_page().map(|top| top.id);
     let owed: Vec<_> = pages.nav.tabs.stack.entries.iter().filter_map(|entry| {
         let AppArg::Content(ContentArg::Detail { sid, rk }) = &entry.arg else { return None };
-        landed.iter().any(|(s, r)| plx_plex::plex::same_item((*s, r), (*sid, rk)))
+        landed.iter().any(|(s, r)| ott_plex::plex::same_item((*s, r), (*sid, rk)))
             .then_some(())?;
         let instance = entry.inst.as_ref()?.id;
         Some((instance, *sid, rk.clone(), Some(entry.id) == top))
@@ -2746,31 +2746,31 @@ pub(crate) fn reconcile_details(
         // `StoreChanged` already queued behind this effect reads the PREVIOUS reconciliation's
         // terminal `Some(false)` and `pump_restore` silently drops the obligation.
         if owns_metadata {
-            bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::RequestDetail { sid, rk });
+            bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::RequestDetail { sid, rk });
         }
         pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance),
             Delivery::Screen(ScreenEvent::App(AppMsg::DetailReconcile {
                 refresh: if owns_metadata {
-                    plx_screens::registry::DetailRefreshPhase::Requested
+                    ott_screens::registry::DetailRefreshPhase::Requested
                 } else {
-                    plx_screens::registry::DetailRefreshPhase::Deferred
+                    ott_screens::registry::DetailRefreshPhase::Deferred
                 },
             }))));
     }
 }
 
 /// Refuse privileged replay before any request reaches the live PlayerAdapter.
-fn remove_replayed_repairs(reqs: &mut Vec<plx_screens::registry::PlayerReq>, legacy: bool, controlled: bool) -> bool {
+fn remove_replayed_repairs(reqs: &mut Vec<ott_screens::registry::PlayerReq>, legacy: bool, controlled: bool) -> bool {
     if !legacy && !controlled { return false; }
     let before = reqs.len();
-    reqs.retain(|req| !matches!(req, plx_screens::registry::PlayerReq::RepairSandbox));
+    reqs.retain(|req| !matches!(req, ott_screens::registry::PlayerReq::RepairSandbox));
     before != reqs.len()
 }
 
 #[cfg(test)]
 mod repair_replay_tests {
     use super::*;
-    use plx_screens::registry::PlayerReq;
+    use ott_screens::registry::PlayerReq;
     #[test]
     fn both_replay_modes_remove_repair_before_resource_dispatch_but_keep_exit() {
         for (legacy, controlled) in [(true, false), (false, true), (true, true)] {

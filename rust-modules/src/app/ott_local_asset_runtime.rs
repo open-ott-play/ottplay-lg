@@ -3,10 +3,10 @@
 use super::*;
 use super::asset_selection;
 use super::super::ott_remote::media_tracks as wire;
-use plx_media::player::sidecar;
-use plx_media::route::{self, ExternalTracks, LocalSubtitleTarget, LocalSubtitleTrack};
-use plx_machine::machine::PosterKey;
-use plx_platform::storage::readonly::ReadError;
+use ott_media::player::sidecar;
+use ott_media::route::{self, ExternalTracks, LocalSubtitleTarget, LocalSubtitleTrack};
+use ott_machine::machine::PosterKey;
+use ott_platform::storage::readonly::ReadError;
 
 #[path = "ott_local_asset_worker.rs"]
 mod worker;
@@ -30,8 +30,8 @@ impl Context {
         { return false; }
         if let Some(identity) = &self.playback {
             route::has_url(&app.player.session)
-                && !matches!(plx_media::player::state(&app.player.session),
-                    plx_media::player::PlaybackState::Idle | plx_media::player::PlaybackState::Error)
+                && !matches!(ott_media::player::state(&app.player.session),
+                    ott_media::player::PlaybackState::Idle | ott_media::player::PlaybackState::Error)
                 && runtime.playing.as_ref().is_some_and(|playing|
                     playing.identity.as_ref() == Some(identity)
                         && playing.profile == self.profile
@@ -180,7 +180,7 @@ pub(super) struct State {
 }
 
 impl Work {
-    pub(in crate::app) fn failure(self, worker: &plx_base::task::OffFrame) -> Completion {
+    pub(in crate::app) fn failure(self, worker: &ott_base::task::OffFrame) -> Completion {
         let result = match self.kind {
             WorkKind::Read { request, .. } => Outcome::Read {
                 result: Err(request.read_failed(worker)), request,
@@ -210,8 +210,8 @@ fn playing_context(runtime: &Runtime, app: &App) -> Option<Context> {
     let playing = runtime.playing.as_ref()?;
     if !playing_matches(playing, app) || playing_superseded(playing, app)
         || !route::has_url(&app.player.session)
-        || matches!(plx_media::player::state(&app.player.session),
-            plx_media::player::PlaybackState::Idle | plx_media::player::PlaybackState::Error)
+        || matches!(ott_media::player::state(&app.player.session),
+            ott_media::player::PlaybackState::Idle | ott_media::player::PlaybackState::Error)
     { return None; }
     let selection = playing.local_selection.clone()
         .or_else(|| runtime.local_profile_selection(&playing.profile))?;
@@ -313,7 +313,7 @@ impl Runtime {
         self.metadata_local_selection = None;
         // Optional reads yield to initial playback. Browsing without a pending
         // or retained playback can still show local metadata before selection.
-        if !plx_media::player::seen_frame() && (self.play_target.is_some() || self.playing.is_some()) {
+        if !ott_media::player::seen_frame() && (self.play_target.is_some() || self.playing.is_some()) {
             self.metadata_refresh_ms = 1;
             return true;
         }
@@ -378,7 +378,7 @@ impl Runtime {
             }
             return;
         }
-        if !self.local_assets.purpose.is_preview() || !plx_media::player::seen_frame() { return; }
+        if !self.local_assets.purpose.is_preview() || !ott_media::player::seen_frame() { return; }
         let Some(native) = context.native.as_ref() else { return; };
         let inventory = native.inventory();
         let capacity = wire::MAX_TRACKS_PER_KIND.saturating_sub(inventory.subtitles.len())

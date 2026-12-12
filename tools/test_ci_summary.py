@@ -156,11 +156,11 @@ class SeriesTest(unittest.TestCase):
 
     def test_the_benchmark_rows_are_local_metrics_labelled_by_the_record(self):
         recs = [{"date": (NOW - timedelta(days=d)).strftime("%Y-%m-%d"), "at": stamp(NOW - timedelta(days=d)), "commit": f"c{d}",
-                 "rows": {"leaf": {"label": "plx_base", "median": 40.0 + (30 if d < 4 else 0)}, "noop": {"label": "No-op build", "median": 3.0}}}
+                 "rows": {"leaf": {"label": "ott_base", "median": 40.0 + (30 if d < 4 else 0)}, "noop": {"label": "No-op build", "median": 3.0}}}
                 for d in range(0, 16)]
         doc = s.summarize({}, {"records": recs}, NOW)
         leaf = metric(doc, "bench.leaf")
-        self.assertEqual((leaf["group"], leaf["label"], leaf["state"], leaf["now"]), ("local", "Rebuild after editing plx_base", "worse", 70.0))
+        self.assertEqual((leaf["group"], leaf["label"], leaf["state"], leaf["now"]), ("local", "Rebuild after editing ott_base", "worse", 70.0))
         self.assertEqual(metric(doc, "bench.noop")["state"], "flat")
         self.assertEqual(doc["regressions"][0]["id"], "bench.leaf")
         self.assertEqual(doc["slowest_local"][0]["id"], "bench.leaf")
@@ -188,7 +188,7 @@ class OrderTest(unittest.TestCase):
             hist["ci"].append(row(d, {"host checks": 4, "cross-build": 600, "tiny": 40, "small": 25 if d > 7 else 50}, sha=sha))
             hist["sim"].append(row(d, {"macOS simulator": 300}, sha=sha))
         bench = bench_records({"noop": ("No-op build", 0.7), "tests": ("Unit suite", 50.0), "app": ("app crate", 18.0),
-                               "screens": ("plx_screens", 30.0), "check": ("make check", 1000.0),
+                               "screens": ("ott_screens", 30.0), "check": ("make check", 1000.0),
                                "check.cargo": ("make check: cargo branch", 990.0), "check.python": ("make check: python branch", 900.0)})
         return s.summarize(hist, bench, NOW)
 
@@ -218,10 +218,10 @@ class OrderTest(unittest.TestCase):
         self.assertTrue(metric(s.summarize({}, bench, NOW), "bench.noop")["shown"])
 
     def test_a_benchmark_row_is_labelled_by_its_id_whatever_an_old_record_stored(self):
-        old = {"app": ("app crate", 18.0), "leaf": ("plx_base", 100.0), "check": ("make check", 900.0), "check.cargo": ("make check: cargo branch", 890.0)}
+        old = {"app": ("app crate", 18.0), "leaf": ("ott_base", 100.0), "check": ("make check", 900.0), "check.cargo": ("make check: cargo branch", 890.0)}
         by = {m["id"]: m["label"] for m in s.summarize({}, bench_records(old), NOW)["metrics"]}
         self.assertEqual(by["bench.app"], "Rebuild after editing the app crate")
-        self.assertEqual(by["bench.leaf"], "Rebuild after editing plx_base")
+        self.assertEqual(by["bench.leaf"], "Rebuild after editing ott_base")
         self.assertEqual(by["bench.check"], "make check, the whole gate")
         self.assertEqual(by["bench.check.cargo"], "make check: cargo branch")          # not listed: the record's own label
         self.assertEqual(s.summarize({}, bench_records({"zzz": ("Some new row", 5.0)}), NOW)["metrics"][0]["label"], "Some new row")
@@ -288,7 +288,7 @@ class DocumentTest(unittest.TestCase):
             self.assertEqual(json.loads(first)["metrics"][0]["state"], "worse")
 
 
-def flake(days_ago, test="plx_ui::a", job="host unit tests (default features)", run=None, hours=0):
+def flake(days_ago, test="ott_ui::a", job="host unit tests (default features)", run=None, hours=0):
     n = run or next(_ids)
     return {"run": n, "at": stamp(NOW - timedelta(days=days_ago, hours=-hours)), "sha": f"{n:09x}", "pr": None,
             "job": job, "test": test, "fail": [1], "pass": [2]}
@@ -304,18 +304,18 @@ class FlakyTest(unittest.TestCase):
         self.assertEqual(s.summarize({"ci": []}, None, NOW)["flaky"], [])
 
     def test_one_entry_per_job_and_test_with_first_last_and_the_number_of_runs(self):
-        a, b, c = flake(20), flake(5), flake(2, test="plx_ui::b")
+        a, b, c = flake(20), flake(5), flake(2, test="ott_ui::b")
         other_job = flake(1, job="host unit tests (hostsim)")
         out = self.listed([c, a, b, other_job])
         self.assertEqual([(f["test"], f["job"], f["count"]) for f in out],
-                         [("plx_ui::a", "host unit tests (hostsim)", 1), ("plx_ui::b", "host unit tests (default features)", 1),
-                          ("plx_ui::a", "host unit tests (default features)", 2)])
-        both = next(f for f in out if f["test"] == "plx_ui::a" and "default" in f["job"])
+                         [("ott_ui::a", "host unit tests (hostsim)", 1), ("ott_ui::b", "host unit tests (default features)", 1),
+                          ("ott_ui::a", "host unit tests (default features)", 2)])
+        both = next(f for f in out if f["test"] == "ott_ui::a" and "default" in f["job"])
         self.assertEqual((both["first_seen"], both["last_seen"], both["last"]["run"]), (a["at"], b["at"], b["run"]))
 
     def test_two_events_of_one_run_count_once(self):
         a = flake(3, run=77)
-        self.assertEqual(self.listed([a, {**a, "test": "plx_ui::a"}])[0]["count"], 1)
+        self.assertEqual(self.listed([a, {**a, "test": "ott_ui::a"}])[0]["count"], 1)
 
     def test_the_thirty_day_rule_and_quarantine(self):
         out = {f["test"]: f["status"] for f in self.listed(
@@ -334,9 +334,9 @@ class FlakyTest(unittest.TestCase):
     def test_the_quarantine_file_is_read_with_its_count_checked(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d, "flaky.txt")
-            path.write_text("# count: 2\n# comment\nplx_ui::a\t#12 timeout\n\nplx_base::b\t#13\n")
-            self.assertEqual(s.load_quarantine(str(path)), {"plx_ui::a", "plx_base::b"})
-            path.write_text("# count: 1\nplx_ui::a\tx\nplx_base::b\ty\n")
+            path.write_text("# count: 2\n# comment\nott_ui::a\t#12 timeout\n\nott_base::b\t#13\n")
+            self.assertEqual(s.load_quarantine(str(path)), {"ott_ui::a", "ott_base::b"})
+            path.write_text("# count: 1\nott_ui::a\tx\nott_base::b\ty\n")
             with self.assertRaises(ValueError):
                 s.load_quarantine(str(path))
             self.assertEqual(s.load_quarantine(str(Path(d, "missing.txt"))), set())
@@ -352,8 +352,8 @@ class FlakyTest(unittest.TestCase):
     def test_main_passes_the_quarantine_to_the_summary(self):
         with tempfile.TemporaryDirectory() as d:
             hist, quar, out = Path(d, "h.json"), Path(d, "q.txt"), Path(d, "o.json")
-            hist.write_text(json.dumps({"ci": [], "flaky": [flake(1, test="plx_ui::a")]}))
-            quar.write_text("# count: 1\nplx_ui::a\t#1\n")
+            hist.write_text(json.dumps({"ci": [], "flaky": [flake(1, test="ott_ui::a")]}))
+            quar.write_text("# count: 1\nott_ui::a\t#1\n")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(s.main(["--history", str(hist), "--quarantine", str(quar), "--out", str(out), "--now", stamp(NOW)]), 0)
             self.assertEqual([f["status"] for f in json.loads(out.read_text())["flaky"]], ["Quarantined"])

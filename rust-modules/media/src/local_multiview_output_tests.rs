@@ -1,13 +1,13 @@
 //! Explicit hosted output qualification, not App navigation or LG hardware acceptance.
 //! The nine rectangles below are a GPU fixture, not a second production scene layout.
 use super::*;
-use plx_base::task::MainThread;
-use plx_gfx::gfx::{
+use ott_base::task::MainThread;
+use ott_gfx::gfx::{
     self,
     video::{DrawBatch, Matrix, Range, Texture},
     Rect,
 };
-use plx_platform::local_audio::{OwnerToken, Sink};
+use ott_platform::local_audio::{OwnerToken, Sink};
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr};
 
 const WIDTH: usize = 384;
@@ -420,7 +420,7 @@ fn queue_real_audio(
         }
         if let Some(chunk) = pending.take() {
             let bytes = (chunk.samples.len() * 2) as u32;
-            if sink.queued_bytes(main) + bytes <= plx_platform::local_audio::MAX_QUEUED_BYTES {
+            if sink.queued_bytes(main) + bytes <= ott_platform::local_audio::MAX_QUEUED_BYTES {
                 sink.queue(main, token, &chunk.samples)
                     .expect("production SDL queue failed");
                 samples += chunk.samples.len();
@@ -429,7 +429,7 @@ fn queue_real_audio(
                 pending = Some(chunk);
             }
         }
-        assert!(sink.queued_bytes(main) <= plx_platform::local_audio::MAX_QUEUED_BYTES);
+        assert!(sink.queued_bytes(main) <= ott_platform::local_audio::MAX_QUEUED_BYTES);
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(samples >= minimum, "actual PCM did not reach SDL sink");
@@ -517,7 +517,7 @@ fn queue_captured(sink: &mut Sink, main: &MainThread, token: OwnerToken, pcm: &[
     let end = Instant::now() + Duration::from_secs(4);
     for chunk in pcm.chunks(2048) {
         let bytes = (chunk.len() * 2) as u32;
-        while sink.queued_bytes(main) + bytes > plx_platform::local_audio::MAX_QUEUED_BYTES {
+        while sink.queued_bytes(main) + bytes > ott_platform::local_audio::MAX_QUEUED_BYTES {
             assert!(
                 Instant::now() < end,
                 "bounded gain phase SDL backpressure timed out"
@@ -577,7 +577,7 @@ fn nine_real_yuv_textures_and_virtual_sdl_audio() {
         cfg!(target_os = "linux"),
         "hosted Linux-only virtual output qualification"
     );
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let proof = PathBuf::from(
         std::env::var_os("PLXNATIVE_LOCAL_VIDEO_PROOF_DIR")
             .expect("proof output directory required"),
@@ -603,7 +603,7 @@ fn nine_real_yuv_textures_and_virtual_sdl_audio() {
         "actual context differs from requested profile"
     );
     let texture_limits = Texture::probe(&main).expect("actual planar GPU capability unavailable");
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::ff::boot();
     assert!(available());
     let mut server = FixtureServer::open(root.clone());

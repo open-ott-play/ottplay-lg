@@ -146,7 +146,7 @@ fn cancellation_before_worker_parks_is_remembered_and_releases_resources() {
         let runtime = runtime.clone();
         let observed_idle = observed_idle.clone();
         let may_park = may_park.clone();
-        plx_base::task::spawn("ASS cancellation test", move || {
+        ott_base::task::spawn("ASS cancellation test", move || {
             runtime.worker.set(std::thread::current()).unwrap();
             let mut engine = Engine {
                 source: Some(source),
@@ -668,7 +668,7 @@ fn faces_script(lines: &str) -> String {
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_the_facade_is_abi_four() {
     assert!(native_ass::load(Some(asset_dir())).ok());
-    assert_eq!(unsafe { plx_ass_abi_version() }, 4);
+    assert_eq!(unsafe { ott_ass_abi_version() }, 4);
     assert_eq!(NATIVE_ABI, 4);
 }
 
@@ -722,10 +722,10 @@ fn native_line_spacing_changes_the_line_pitch_by_exactly_its_value() {
 fn native_cache_limits_are_validated() {
     let native = native_with(&[], &script_text("Dialogue: 0,0:00:00.00,0:00:02.00,Default,,0,0,0,,x\n"));
     unsafe {
-        assert_eq!(plx_ass_set_cache_limits(native.0, 400, 12), 0);
-        assert_eq!(plx_ass_set_cache_limits(native.0, 0, 12), -1);
-        assert_eq!(plx_ass_set_cache_limits(native.0, 400, 0), -1);
-        assert_eq!(plx_ass_set_cache_limits(std::ptr::null_mut(), 400, 12), -1);
+        assert_eq!(ott_ass_set_cache_limits(native.0, 400, 12), 0);
+        assert_eq!(ott_ass_set_cache_limits(native.0, 0, 12), -1);
+        assert_eq!(ott_ass_set_cache_limits(native.0, 400, 0), -1);
+        assert_eq!(ott_ass_set_cache_limits(std::ptr::null_mut(), 400, 12), -1);
     }
 }
 
@@ -910,7 +910,7 @@ fn native_fourteen_faces_of_one_family_all_render() {
 
 use crate::player::text_ass::{self, AlignClass};
 use crate::player::text_style::{self, TextStyle};
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
 
 /// A Text-origin embedded track with the synthesized header for `style` and the `(start, end,
 /// Style, text)` cues, as a Store holds one. A restyle keeps `id` and bumps `revision`.
@@ -1338,7 +1338,7 @@ fn an_authored_source_publishes_no_aligns() {
 #[test]
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_one_restyle_opens_no_new_renderer_and_renders_the_new_size_and_spacing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let one = [(0, 60_000, "Default", "HELLO")];
     let two = [(0, 60_000, "Default", "HELLO\\NHELLO")];
     let pick = |size, position| {
@@ -1405,7 +1405,7 @@ fn native_one_restyle_opens_no_new_renderer_and_renders_the_new_size_and_spacing
 #[test]
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_a_fresh_open_of_a_text_track_has_the_line_spacing_of_its_own_size() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let two = [(0, 60_000, "Default", "HELLO\\NHELLO")];
     let pitch_of = |engine: &mut Engine, picked: &TextStyle, built_for: &TextStyle| {
         crate::route::restore_subtitle_size(picked.size);
@@ -1435,7 +1435,7 @@ fn native_a_fresh_open_of_a_text_track_has_the_line_spacing_of_its_own_size() {
 #[test]
 #[ignore = "requires the pinned native host libass artifact and packaged fonts"]
 fn native_the_worker_publishes_aligns_beside_a_text_frame_and_none_for_authored() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let cues = [(0, 4000, "An8", "TOP"), (2000, 4000, "Default", "LOW")];
     let text = text_source(next_source_id(), 1, &no_cues_style(), &cues);
     // Ask until the worker has answered for `now`: the aligns it published for the frame it

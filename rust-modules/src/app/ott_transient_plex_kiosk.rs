@@ -3,7 +3,7 @@
 use super::*;
 use crate::app::ott_kiosk_stored::PinEntries;
 use crate::app::ott_runtime::kiosk_source::QueuePin;
-use plx_data::ott::favorites::ENTRY_COUNT;
+use ott_data::ott::favorites::ENTRY_COUNT;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum PlaybackProof {
@@ -24,7 +24,7 @@ fn owned<'a>(
         return Ok(None);
     };
     if runtime.transient.owns_playback()
-        || plx_media::route::play_pending()
+        || ott_media::route::play_pending()
         || runtime.play_target.as_ref().is_some_and(|request| {
             target != Some(request.id.as_str())
                 || request.transient_owner != Some(OwnerToken(s.queue.owner().0))
@@ -43,19 +43,19 @@ fn owned<'a>(
     {
         return Ok(None);
     }
-    let phase = plx_media::player::state(&app.player.session);
+    let phase = ott_media::player::state(&app.player.session);
     if s.queue.stopped()
         || !s.native_matches(playing, app)
         || (proof != PlaybackProof::Transition && s.queue.playback().is_none())
         || (proof != PlaybackProof::Transition
             && !(proof == PlaybackProof::Current
-                && phase == plx_media::player::PlaybackState::Error)
+                && phase == ott_media::player::PlaybackState::Error)
             && !matches!(
                 phase,
-                plx_media::player::PlaybackState::Playing
-                    | plx_media::player::PlaybackState::Paused
-                    | plx_media::player::PlaybackState::Buffering
-                    | plx_media::player::PlaybackState::Seeking
+                ott_media::player::PlaybackState::Playing
+                    | ott_media::player::PlaybackState::Paused
+                    | ott_media::player::PlaybackState::Buffering
+                    | ott_media::player::PlaybackState::Seeking
             ))
     {
         return Err("Queue is unavailable");
@@ -78,7 +78,7 @@ fn owned<'a>(
             })
             .count()
             != 1
-        || !plx_plex::plex::client_for(s.authority.server)
+        || !ott_plex::plex::client_for(s.authority.server)
             .is_some_and(|client| s.authority.matches(client))
     {
         return Err("Queue source is unavailable or ambiguous");
@@ -152,7 +152,7 @@ fn snapshot(
         .map_err(|_| "Queue contains incompatible sources")?;
         if entries
             .first()
-            .is_some_and(|first: &plx_data::ott::favorites::Favorite| first.origin != entry.origin)
+            .is_some_and(|first: &ott_data::ott::favorites::Favorite| first.origin != entry.origin)
         {
             return Err("Queue contains incompatible sources");
         }

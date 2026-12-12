@@ -3,7 +3,7 @@
 //! use the separate bounded VOD/PDT joiner. Encryption, byte ranges, fMP4 maps
 //! and unsupported group shapes are refused before a native Load is prepared.
 use super::*;
-use plx_base::checkpoint::{Checkpoint, Flow};
+use ott_base::checkpoint::{Checkpoint, Flow};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -134,14 +134,14 @@ enum Playlist {
 }
 
 pub(super) fn uri(base: &str, value: &str) -> Result<String, &'static str> {
-    let url = plx_data::ott::resolve_http_url(base, value).ok_or("Invalid HLS resource address")?;
+    let url = ott_data::ott::resolve_http_url(base, value).ok_or("Invalid HLS resource address")?;
     if base.starts_with("https:") && !url.starts_with("https:") {
         return Err("HLS resource would leave HTTPS");
     }
     Ok(url)
 }
 fn resource(url: &str) -> Result<crate::hls::Resource, &'static str> {
-    let split = plx_plex::plex::StreamUrl::parse(url);
+    let split = ott_plex::plex::StreamUrl::parse(url);
     crate::hls::Resource::new(split.origin, split.path).map_err(|_| "Invalid HLS resource")
 }
 pub(super) fn attrs(value: &str) -> Result<std::collections::BTreeMap<&str, &str>, &'static str> {
@@ -680,7 +680,7 @@ pub(super) fn inspect_opened(input: &str, mut source: Box<crate::curlio::CurlSou
     deadline: Instant, cancelled: Arc<AtomicBool>)
     -> Result<super::inspect::MediaInfo, &'static str>
 {
-    let source_url = plx_data::ott::http_url(input).ok_or("Invalid HLS address")?;
+    let source_url = ott_data::ott::http_url(input).ok_or("Invalid HLS address")?;
     let trace = FetchTrace { stage: PlaylistStage::Initial, depth: 0, started: Instant::now() };
     let (landed, text) = finish_playlist_response(&mut source, prefix, &mut Owner::Inspect(&cancelled), deadline, &trace)
         .map_err(FetchFailure::preparation_reason)?;
@@ -691,7 +691,7 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
     mut transport: Option<Box<crate::curlio::CurlSource>>)
     -> Result<super::inspect::MediaInfo, &'static str>
 {
-    let source_url = plx_data::ott::http_url(url).ok_or("Invalid HLS address")?;
+    let source_url = ott_data::ott::http_url(url).ok_or("Invalid HLS address")?;
     let mut url = source_url.clone();
     let mut subtitle_master = None;
     for depth in 0..4 {
@@ -803,7 +803,7 @@ fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
     io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
 {
     let deadline = deadline.min(io.now() + Duration::from_secs(15));
-    let mut url = plx_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
+    let mut url = ott_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
     for depth in 0..4 {
         if io.stopped() { return Err(HlsExit::Aborted); }
         if io.now() >= deadline {

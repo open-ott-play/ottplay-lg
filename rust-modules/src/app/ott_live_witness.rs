@@ -1,8 +1,8 @@
 //! Proof for one actual-playing live metadata request, without retaining guide data.
 //! Native route/current receiver admission remains the caller's responsibility.
 use super::*;
-use plx_data::ott::guide::{ChannelMetadata, Query};
-use plx_media::route::PlaybackIdentity;
+use ott_data::ott::guide::{ChannelMetadata, Query};
+use ott_media::route::PlaybackIdentity;
 
 #[derive(Clone)]
 pub(super) struct LiveWitness {
@@ -19,8 +19,8 @@ pub(super) struct LiveWitness {
 pub(super) fn live_source(profile: &ProviderProfile, entry: &CatalogEntry) -> bool {
     guide_ui::is_live(profile, entry)
         && (profile.kind != ProviderKind::M3u
-            || plx_data::ott::m3u_source_kind(&profile.source)
-                == Ok(plx_data::ott::M3uSourceKind::Playlist))
+            || ott_data::ott::m3u_source_kind(&profile.source)
+                == Ok(ott_data::ott::M3uSourceKind::Playlist))
 }
 
 impl LiveWitness {

@@ -103,8 +103,8 @@ pub(crate) fn ls2_pump() {
 }
 
 pub(crate) fn sys_grab_wayland(winp: *mut c_void) {
-    plx_telemetry::telemetry::window::record(plx_telemetry::telemetry::window::Observation::step(
-        plx_telemetry::telemetry::window::Stage::WmQuery, None));
+    ott_telemetry::telemetry::window::record(ott_telemetry::telemetry::window::Observation::step(
+        ott_telemetry::telemetry::window::Stage::WmQuery, None));
     unsafe {
         let mut wmbuf = [0u8; 512];
         // SDL_VERSION(&wm->version): major/minor/patch (u8) at offset 0.
@@ -181,7 +181,7 @@ pub(crate) fn sys_grab_wayland(winp: *mut c_void) {
     }
 }
 
-use plx_base::eventlog::log;
+use ott_base::eventlog::log;
 
 // ------------------------------------------------------------------------------------------
 // EXPERIMENT (`/tmp/plxnative-opaque`): declare the UI surface OPAQUE where nothing is behind it
@@ -253,7 +253,7 @@ struct RegistryListener {
 /// is already mapped; this only avoids naming these particular symbols in `DT_NEEDED`.
 #[cfg(not(feature = "hostsim"))]
 fn wl_sym(name: &str) -> Option<*mut c_void> {
-    plx_base::dynlib::Handle::self_handle()
+    ott_base::dynlib::Handle::self_handle()
         .sym(name)
         .filter(|p| !p.is_null())
 }
@@ -314,7 +314,7 @@ unsafe extern "C" fn on_global(
 /// armed; returns without touching the surface's current (NULL) region either way.
 #[cfg(not(feature = "hostsim"))]
 pub(crate) fn opaque_region_init() {
-    if !plx_base::devtrig::flag("opaque") {
+    if !ott_base::devtrig::flag("opaque") {
         return;
     }
     let (display, surface) = unsafe { (G_WL_DISPLAY, G_WL_SURFACE) };
@@ -382,7 +382,7 @@ pub(crate) fn opaque_region_init() {
     // Surface-local coordinates. `viewport()` is the rect the renderer actually draws into, which
     // is the whole drawable (1920x1080 unless a webOS 1-3 owner picked a smaller Interface resolution, or the debug drawable trigger asked for one)
     // and is the honest answer on a letterboxed one, where the bars are not ours to claim.
-    let (vx, vy, vw, vh) = plx_base::surface::viewport();
+    let (vx, vy, vw, vh) = ott_base::surface::viewport();
     let region = unsafe {
         let r = ctor(
             compositor,
@@ -487,7 +487,7 @@ pub(crate) fn opaque_route(_player: bool) {}
 // compiled only with `devtriggers` (and not in the simulator); the shipping build has the empty
 // stubs at the end of this section.
 #[cfg(all(not(feature = "hostsim"), feature = "devtriggers"))]
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// `/tmp/plxnative-framecb` — see the section comment above.
     pub(crate) fn frame_probe_armed = "framecb";
 );
@@ -779,12 +779,12 @@ unsafe fn update_wayland_info(ok: c_int, info: &[u8; 512]) {
             G_WL_SURFACE = surface;
         }
     }
-    use plx_telemetry::telemetry::window::{Observation, Stage};
+    use ott_telemetry::telemetry::window::{Observation, Stage};
     let stage = if ok == 0 { Stage::WmFailed }
         else if subsystem != 6 { Stage::WmWrongBackend }
         else if G_WL_SURFACE.is_null() { Stage::WmNoSurface }
         else { Stage::WmReady };
-    plx_telemetry::telemetry::window::record(Observation { stage, playing: None,
+    ott_telemetry::telemetry::window::record(Observation { stage, playing: None,
         version: Some([info[0], info[1], info[2]]),
         display: Some(display_present), surface: Some(surface_present) });
 }
@@ -795,7 +795,7 @@ mod wayland_tests {
 
     #[test]
     fn failed_refresh_cannot_reuse_a_previous_surface() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         unsafe {
             let mut display = 0u8;
             let mut surface = 0u8;
@@ -812,7 +812,7 @@ mod wayland_tests {
 
     #[test]
     fn background_release_and_foreground_refresh_replace_the_borrow() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         unsafe {
             let mut display = 0u8;
             let mut surface = 0u8;
@@ -847,7 +847,7 @@ mod wayland_tests {
 
     #[test]
     fn foreign_or_incomplete_wm_info_cannot_supply_wayland_handles() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         unsafe {
             for subsystem in [0i32, 4, 6] {
                 let mut info = [0u8; 512];

@@ -12,8 +12,8 @@ Two halves, both reading cargo's own `--message-format=json` records (only lines
 objects with a `reason` are looked at; `cargo test` also prints harness text on stdout):
 
 * `SecondBuildIsFreshTests` builds the real crate twice from `rust-modules/` and demands that the
-  second run recompiled nothing of the crate: every `plxnative_modules` (and `plx_platform`, the
-  layer crate whose own build script generates the catalog, and `plx_gfx`, whose build script
+  second run recompiled nothing of the crate: every `plxnative_modules` (and `ott_platform`, the
+  layer crate whose own build script generates the catalog, and `ott_gfx`, whose build script
   compiles the nanosvg object for its own test binary) compiler-artifact is `fresh`, and the
   crate's build script did not write its output again (cargo replays a
   `build-script-executed` record even for a fresh script, so the mtime of the script's output file
@@ -62,14 +62,14 @@ CRATE = "plxnative_modules"  # the lib target's name (underscored)
 PACKAGE = "plxnative-modules"  # the package's name, as it appears in a package_id
 # The layer crate that owns a build script of its own (catalog + install identities): it must not be
 # always-dirty either, or every crate above it would rebuild with it.
-PLATFORM_CRATE = "plx_platform"
-GFX_CRATE = "plx_gfx"
+PLATFORM_CRATE = "ott_platform"
+GFX_CRATE = "ott_gfx"
 NIGHTLY = pinned()  # the repo's one toolchain (historic name)
 
 
-# The invocation `make check`'s lab line runs (Makefile, "cargo check --lib --tests -p plxnative-modules -p plx_base -p plx_machine -p plx_platform -p plx_gfx -p plx_net -p plx_ui -p plx_plex -p plx_telemetry -p plx_data -p plx_session -p plx_media -p plx_appkit -p plx_screens --features
+# The invocation `make check`'s lab line runs (Makefile, "cargo check --lib --tests -p plxnative-modules -p ott_base -p ott_machine -p ott_platform -p ott_gfx -p ott_net -p ott_ui -p ott_plex -p ott_telemetry -p ott_data -p ott_session -p ott_media -p ott_appkit -p ott_screens --features
 # lab-diagnostics"); identical arguments and CARGO_INCREMENTAL make the first run here a reuse.
-LIB_ARGS = ["check", "--lib", "--tests", "-p", "plxnative-modules", "-p", "plx_base", "-p", "plx_machine", "-p", "plx_platform", "-p", "plx_gfx", "-p", "plx_net", "-p", "plx_ui", "-p", "plx_plex", "-p", "plx_telemetry", "-p", "plx_data", "-p", "plx_session", "-p", "plx_media", "-p", "plx_appkit", "-p", "plx_screens", "--features", "lab-diagnostics"]
+LIB_ARGS = ["check", "--lib", "--tests", "-p", "plxnative-modules", "-p", "ott_base", "-p", "ott_machine", "-p", "ott_platform", "-p", "ott_gfx", "-p", "ott_net", "-p", "ott_ui", "-p", "ott_plex", "-p", "ott_telemetry", "-p", "ott_data", "-p", "ott_session", "-p", "ott_media", "-p", "ott_appkit", "-p", "ott_screens", "--features", "lab-diagnostics"]
 
 
 def cargo_env():
@@ -242,7 +242,7 @@ def make_cargo_env():
 
 
 class MakeAndBareCargoShareAFingerprintTests(unittest.TestCase):
-    def test_make_exports_no_plx_variable_set_but_empty(self):
+    def test_make_exports_no_ott_variable_set_but_empty(self):
         empty = sorted(k for k, v in make_cargo_env().items() if v == "")
         self.assertEqual(empty, [], "make hands cargo these variables set-but-EMPTY, which cargo "
                          "fingerprints differently from unset; export them only when non-empty")

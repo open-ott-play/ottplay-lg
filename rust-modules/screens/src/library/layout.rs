@@ -1,31 +1,31 @@
 //! Pure geometry for the owned Library's single vertical document.
 
-use plx_ui::consts::{CARD_W, MARGIN_X, MARGIN_Y, SCR_H, SCR_W};
-use plx_ui::cards::RowStyle;
-use plx_ui::theme;
+use ott_ui::consts::{CARD_W, MARGIN_X, MARGIN_Y, SCR_H, SCR_W};
+use ott_ui::cards::RowStyle;
+use ott_ui::theme;
 
 pub(super) const COLS: usize = 6;
 const EPISODE_COLS: usize = 4;
 pub(super) const MAX_LIBRARY_PILLS: usize = 8;
-pub(super) use plx_ui::cards::{GridBand, MAX_GRID_BANDS};
+pub(super) use ott_ui::cards::{GridBand, MAX_GRID_BANDS};
 /// Where the page's header row stands (`PageHeader`'s top): the document starts here.
-pub(super) const HEADER_Y: f32 = plx_ui::page_header::TOP;
+pub(super) const HEADER_Y: f32 = ott_ui::page_header::TOP;
 /// A one-library page has no names, so its controls row sits this far lower than `HEADER_Y`: the
 /// board's "row centred at y 158" is the row's top (spec, "Structure").
 pub(super) const SINGLE_LIBRARY_DY: f32 = 10.0;
 pub(super) const CONTENT_TOP: f32 = HEADER_Y;
 /// The header block: the header row (56) and the air under it, so the grid's first tile top lands
 /// on [`LIBRARY_GRID_TOP`] (244), 96 under the row's top.
-pub(super) const HEADER_BLOCK_H: f32 = plx_ui::page_header::BLOCK_H;
+pub(super) const HEADER_BLOCK_H: f32 = ott_ui::page_header::BLOCK_H;
 pub(super) const LIBRARY_ROW_H: f32 = HEADER_BLOCK_H;
 /// Screen y of the first grid row's tile top at rest.
 #[cfg(test)]
 #[cfg(test)]
-pub(super) const LIBRARY_GRID_TOP: f32 = plx_ui::page_header::GRID_TOP;
+pub(super) const LIBRARY_GRID_TOP: f32 = ott_ui::page_header::GRID_TOP;
 #[cfg(test)]
-pub(super) const GRID_PITCH: f32 = plx_ui::consts::CARD_H
-    + plx_ui::cards::LABEL_BAND_COLLAPSED
-    + plx_ui::consts::UNDER_LABEL_AIR;
+pub(super) const GRID_PITCH: f32 = ott_ui::consts::CARD_H
+    + ott_ui::cards::LABEL_BAND_COLLAPSED
+    + ott_ui::consts::UNDER_LABEL_AIR;
 pub(super) const RAIL_TRACK_W: f32 = 44.0;
 /// The letter pitch of a short alphabet (the most a letter is given).
 pub(super) const RAIL_PITCH: f32 = 32.0;
@@ -60,7 +60,7 @@ pub(super) struct Layout {
 impl Layout {
     pub(super) const SHAPE: &'static str = "LibraryLayout{libraries:bool,rows:u32,status:bool,episodes:bool,grid_bands:[(row:u32,expansion:f32)]}";
 
-    pub(super) fn write(&self, c: &mut plx_machine::machine::Canon) {
+    pub(super) fn write(&self, c: &mut ott_machine::machine::Canon) {
         let Self { libraries, rows, status, episodes, grid_bands, band_h: _, sort_info: _ } = self;
         c.bool(*libraries).u32(*rows as u32).bool(*status).bool(*episodes);
         c.seq(grid_bands.iter().filter(|band| band.row != usize::MAX).count());
@@ -76,7 +76,7 @@ impl Layout {
             status: false,
             episodes: false,
             grid_bands: [GridBand::CLOSED; MAX_GRID_BANDS],
-            band_h: plx_ui::cards::LEGACY_BAND_H,
+            band_h: ott_ui::cards::LEGACY_BAND_H,
             sort_info: false,
         }
     }
@@ -100,7 +100,7 @@ impl Layout {
 
     pub(super) fn with_grid_focus(mut self, row: Option<usize>) -> Self {
         self.grid_bands = [GridBand::CLOSED; MAX_GRID_BANDS];
-        self.grid_bands[..1].copy_from_slice(&plx_ui::cards::grid_settled(row.filter(|&row| row < self.rows)));
+        self.grid_bands[..1].copy_from_slice(&ott_ui::cards::grid_settled(row.filter(|&row| row < self.rows)));
         self
     }
 
@@ -110,7 +110,7 @@ impl Layout {
     }
 
     fn band_growth_before(&self, row: usize) -> f32 {
-        if self.sort_info { 0.0 } else { plx_ui::cards::grid_growth_before_for(self.band_h, row.min(self.rows), &self.grid_bands) }
+        if self.sort_info { 0.0 } else { ott_ui::cards::grid_growth_before_for(self.band_h, row.min(self.rows), &self.grid_bands) }
     }
 
     fn row_top(&self, row: usize) -> f32 {
@@ -139,8 +139,8 @@ impl Layout {
     pub(super) fn card_h(&self) -> f32 { self.style().h }
 
     pub(super) fn grid_pitch(&self) -> f32 {
-        self.card_h() + if self.sort_info { plx_ui::cards::TileLabel::SORT_BAND_H }
-            else { plx_ui::cards::LABEL_BAND_COLLAPSED + plx_ui::consts::UNDER_LABEL_AIR }
+        self.card_h() + if self.sort_info { ott_ui::cards::TileLabel::SORT_BAND_H }
+            else { ott_ui::cards::LABEL_BAND_COLLAPSED + ott_ui::consts::UNDER_LABEL_AIR }
     }
 
     pub(super) fn cell_x(&self, col: usize) -> f32 {
@@ -173,7 +173,7 @@ impl Layout {
     /// it. Never below 0 and never past the end of the document: the last rows of a list settle
     /// lower. The Library's grid and the Collections page's are this one layout.
     pub(super) fn row_reveal(&self, row: usize) -> f32 {
-        plx_ui::cards::grid_rest_scroll(row, self.grid_pitch(), self.band_growth_before(row), self.max_scroll())
+        ott_ui::cards::grid_rest_scroll(row, self.grid_pitch(), self.band_growth_before(row), self.max_scroll())
     }
 
     pub(super) fn first(&self) -> Option<Block> {
@@ -254,7 +254,7 @@ pub(super) fn rail_scroll_target(scroll: f32, drive: usize, n: usize) -> f32 {
     let (_, _, height, max) = rail_geom(n);
     let pitch = rail_pitch(n);
     let drive = drive.min(n.saturating_sub(1)) as f32;
-    plx_ui::cards::reveal(scroll, (drive + 2.0) * pitch - height,
+    ott_ui::cards::reveal(scroll, (drive + 2.0) * pitch - height,
         (drive - 1.0) * pitch, max)
 }
 
@@ -266,15 +266,15 @@ mod tests {
     fn all_rows_without_focus_use_the_shared_collapsed_band() {
         for episodes in [false, true] {
             let layout = Layout::new(false, 10_000).with_episodes(episodes);
-            let pitch = layout.card_h() + plx_ui::cards::under_band(0.0)
-                + plx_ui::consts::UNDER_LABEL_AIR;
+            let pitch = layout.card_h() + ott_ui::cards::under_band(0.0)
+                + ott_ui::consts::UNDER_LABEL_AIR;
             assert!((layout.row_y(1, 0.0) - layout.row_y(0, 0.0) - pitch).abs() < 0.001);
         }
     }
 
     #[test]
     fn only_the_focused_all_row_reserves_its_caption_and_the_last_caption_fits() {
-        use plx_ui::cards::{BAND_OPEN, UNDER_LABEL_H};
+        use ott_ui::cards::{BAND_OPEN, UNDER_LABEL_H};
         for episodes in [false, true] {
             let compact = Layout::new(true, 40)
                 .with_episodes(episodes);
@@ -446,6 +446,6 @@ mod sort_information_layout_tests {
         for row in 0..17 { assert_eq!(layout.row_y(row, 0.0), plain.row_y(row, 0.0)); }
         assert_eq!(layout.card_h(), plain.card_h());
         assert!(layout.row_y(16, layout.max_scroll()) + layout.card_h()
-            + plx_ui::cards::TileLabel::SORT_BAND_H <= SCR_H - MARGIN_Y + 0.01);
+            + ott_ui::cards::TileLabel::SORT_BAND_H <= SCR_H - MARGIN_Y + 0.01);
     }
 }

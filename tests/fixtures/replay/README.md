@@ -501,7 +501,7 @@ the commit's two behaviour changes switched off individually. Gating focus stops
 walk alone (`DrawFrame::records_stops`) left the divergence unchanged; disabling it instead made
 `12-filmography-detail-return` diverge on a second frame, ruling it out. Reverting the held
 surface's text-recording path — `PopoverMotion::tick` no longer extending its hold while
-`plx_gfx::text::prewarm_pending()` is true, and the surface loop drawing every surface with
+`ott_gfx::text::prewarm_pending()` is true, and the surface loop drawing every surface with
 `Painter::root()` again — reproduced SAME with every counter at zero on both anchors. That is the
 cause: the new hold extension changes how many frames a held Settings/Filmography surface stays at
 appear 0 before ramping, which moves `PopoverMotion`'s own state on exactly the frame the anchor
@@ -688,14 +688,14 @@ headers by `tools/plxnative-rec rerecord`. All three anchors were refused on loa
 retained, and replayed in both modes by `tests/replay_fixtures.py` with `verdict=SAME` and every
 difference counter at zero.
 
-The chrome handoff (`plx_ui::scroll_chrome::Handoff`, the decided tucked state and the two drawn
+The chrome handoff (`ott_ui::scroll_chrome::Handoff`, the decided tucked state and the two drawn
 alphas the Library and the Watchlist page now own; the screen pin moves to `0xcbaf_3fdb_0c28_ad38`)
 moved the state shape from 16328958095966704900 to 4058586095815036115, read from the old and the new
 recorder headers by `tools/plxnative-rec rerecord`. Two changes after it moved what the pages draw
-without moving the shape: one duration and one release phrase (`plx_ui::fmt::duration`,
+without moving the shape: one duration and one release phrase (`ott_ui::fmt::duration`,
 `fmt::coming_on`), so Detail's Run Time and hero facts read "2h 24m" where they read "2 hr 24 min"
 (`12-filmography-detail-return`); and one label for the Play control
-(`plx_appkit::hero_layout::play_label`, shared by Home, Detail and the card menu), so Home's hero
+(`ott_appkit::hero_layout::play_label`, shared by Home, Detail and the card menu), so Home's hero
 measures "Resume" where it measured "Continue" (all three). The committed recordings of all three anchors are one re-record of
 the merged tree: the closed alphabet's `Continue` literal became `Resume` and its runtime literal
 `2h 24m` (`plxnative-rec check` refused the committed `12-filmography-detail-return` for the old
@@ -734,7 +734,7 @@ the year and the length). The fresh recording (`tests/focusfp.sh --rec --only 1`
 equals the new recorder's header, so it stands byte for byte. `make check-replay` replays all three
 with `verdict=SAME` in Targets and Resolve and every difference counter at zero.
 
-A card the focus has left now lands exactly on rest (`plx_ui::Spring::land`, called by
+A card the focus has left now lands exactly on rest (`ott_ui::Spring::land`, called by
 `CardRow::update` for every cell that does not hold focus): the spring used to park one ulp above
 1.0 with a velocity of ~1e-6, which the canon hashes bit for bit (`CardRow::write_motion`). The
 shape did not move. `1-boot-home-chip-grid` diverged on exactly 13 frames (381-393, the tail of the
@@ -752,7 +752,7 @@ code. The anchor was therefore re-recorded once on the merged tree (`tests/focus
 --only 1`), only `1-boot-home-chip-grid/rec-0000.jsonl` was replaced, and `make check-replay`
 replays all three with `verdict=SAME` in Targets and Resolve and every difference counter at zero.
 
-The grid let-go canon (`plx_ui::poster_grid::GridPop::write` writes the pop, then the let-gos in
+The grid let-go canon (`ott_ui::poster_grid::GridPop::write` writes the pop, then the let-gos in
 flight as a counted sequence, where it wrote one slot per let-go with no count; `LibraryGrid`'s
 declared `shrink` slot became `let_gos:[(index:u32,sp:..)]`, pin `0x0803_2f8d_c828_6d70`) moved the
 state shape from 4058586095815036115 to 15892566164571969361, read from the old and the new recorder
@@ -765,7 +765,7 @@ recorded frame hashes a let-go, and the bump moves the fingerprint alone. The an
 recorded afresh on the committed tree (`tests/focusfp.sh --rec --only 1,6,12`), passed
 `plxnative-rec check`, and were installed with `tools/plxnative-rec rerecord`, anchors retained.
 
-The grid bands slot (`plx_ui::poster_grid::GridBands::write` has written each open band's card after
+The grid bands slot (`ott_ui::poster_grid::GridBands::write` has written each open band's card after
 its row and spring since #843; `LibraryGrid`'s declared `slots:[(row:u32,sp:..)]` became
 `slots:[(row:u32,sp:..,card:Option<u32>)]`, pin `0x6b71_df9e_04db_2b76`) moved the state shape from
 15892566164571969361 to 2896094977091175041, read from the old and the new recorder headers by

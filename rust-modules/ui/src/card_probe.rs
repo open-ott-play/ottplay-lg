@@ -75,7 +75,7 @@ fn note(seen: &mut HashMap<u64, Seen>, id: u64, now: u64, ready: bool) -> Draw {
     }
 }
 
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// `/tmp/plxnative-focusx`, resolved once: a per-card `stat` is not affordable.
     fn trigger_armed = "focusx";
 );

@@ -1,7 +1,7 @@
 //! Real More row requests; existing inert engine/source fixtures, no worker IO.
 use super::*;
-use plx_appkit::more_menu::PlaybackMenuAction as Action;
-use plx_screens::registry::{PlayerMenuRequest, PlayerReq};
+use ott_appkit::more_menu::PlaybackMenuAction as Action;
+use ott_screens::registry::{PlayerMenuRequest, PlayerReq};
 
 fn app() -> App {
     let (mut app, _) = native_catalog_app();
@@ -50,10 +50,10 @@ fn perform(app: &mut App, request: PlayerMenuRequest) -> Result<Option<PlayerReq
 fn install_leaf(app: &mut App, kind: &str, show: &str, chapters: bool) {
     let mut leaf = app.bridge.metadata_view().playing().unwrap().clone();
     leaf.kind = kind.into(); leaf.show_rk = show.into();
-    leaf.chapters = if chapters { vec![plx_data::metadata::Chapter {
+    leaf.chapters = if chapters { vec![ott_data::metadata::Chapter {
         index: 1, start_ms: 3000, title: "Chapter one".into(), thumb: String::new(),
     }] } else { vec![] };
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
     publish(app);
 }
 fn bind_current_catalogue(app: &mut App) {
@@ -84,7 +84,7 @@ fn retained(app: &App) {
 
 #[test]
 fn chapters_use_installed_leaf_and_existing_overlay_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -102,7 +102,7 @@ fn chapters_use_installed_leaf_and_existing_overlay_request() {
 
 #[test]
 fn from_beginning_uses_existing_info_executor_without_adopting_native_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -124,7 +124,7 @@ fn from_beginning_uses_existing_info_executor_without_adopting_native_playback()
 
 #[test]
 fn detail_target_comes_from_exact_installed_movie_or_episode_not_current_browse() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for (kind, show, expected) in [("movie", "", "42"), ("episode", "show-42", "show-42")] {
@@ -135,7 +135,7 @@ fn detail_target_comes_from_exact_installed_movie_or_episode_not_current_browse(
         land_plex_detail(&mut app, sid, "unrelated", "movie", "Unrelated browsing");
         let req = request(&mut app, Action::GoToDetail);
         assert!(matches!(perform(&mut app, req), Ok(Some(PlayerReq::Info(
-            plx_appkit::info_panel::InfoAction::GoToDetail(rk)))) if rk == expected));
+            ott_appkit::info_panel::InfoAction::GoToDetail(rk)))) if rk == expected));
         assert_eq!(route::cur_sid(&app.player.session), sid);
         assert!(app.ott.as_ref().unwrap().catalog_next.is_none());
     }
@@ -143,7 +143,7 @@ fn detail_target_comes_from_exact_installed_movie_or_episode_not_current_browse(
 
 #[test]
 fn detail_target_refuses_protected_unknown_and_ambiguous_source_membership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for case in ["protected", "unknown", "ambiguous"] {
@@ -166,7 +166,7 @@ fn detail_target_refuses_protected_unknown_and_ambiguous_source_membership() {
 
 #[test]
 fn accessibility_capabilities_refuse_missing_metadata_live_unknown_duration_and_modern() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();
@@ -174,24 +174,24 @@ fn accessibility_capabilities_refuse_missing_metadata_live_unknown_duration_and_
     assert!(!app.bridge.playback_menu_offer().unwrap().actions.go_to_detail);
     let mut foreign = app.bridge.metadata_view().playing().unwrap().clone();
     foreign.rk = "foreign".into();
-    foreign.chapters = vec![plx_data::metadata::Chapter {
+    foreign.chapters = vec![ott_data::metadata::Chapter {
         index: 1, start_ms: 0, title: "Foreign".into(), thumb: String::new(),
     }];
-    app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(foreign)));
+    app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(foreign)));
     publish(&mut app);
     let caps = app.bridge.playback_menu_offer().unwrap().actions;
     assert!(!caps.chapters && !caps.go_to_detail);
     player::SHARED.duration_ns.store(0, Ordering::Release);
     publish(&mut app);
     assert!(!app.bridge.playback_menu_offer().unwrap().actions.from_beginning);
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Modern);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern);
     publish(&mut app);
     assert!(app.bridge.playback_menu_offer().is_none());
 
     let mut app = catalog_app();
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.settings.insert("interfaceMode".into(), json!(0));
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     let mut profile = runtime.playing.as_ref().unwrap().profile.clone();
     profile.kind = ProviderKind::M3u;
     profile.source = "https://media.invalid/live.m3u".into();
@@ -200,7 +200,7 @@ fn accessibility_capabilities_refuse_missing_metadata_live_unknown_duration_and_
     runtime.provider = profile.kind;
     for entry in &mut runtime.catalog.entries {
         entry.duration_ms = None;
-        entry.live = Some(plx_data::ott::guide::ChannelMetadata::default());
+        entry.live = Some(ott_data::ott::guide::ChannelMetadata::default());
     }
     let playing = runtime.playing.as_mut().unwrap();
     playing.profile = profile;
@@ -213,14 +213,14 @@ fn accessibility_capabilities_refuse_missing_metadata_live_unknown_duration_and_
 
 #[test]
 fn accessibility_rechecks_current_source_owner_and_pending_surface_before_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for case in 0..3 {
         let mut app = app();
         let mut req = request(&mut app, Action::FromBeginning);
         match case {
-            0 => req.owner = plx_machine::machine::InstanceId(req.owner.0 + 1000),
+            0 => req.owner = ott_machine::machine::InstanceId(req.owner.0 + 1000),
             1 => bridge::open_settings(&mut app.pages),
             _ => {
                 let sid = route::cur_sid(&app.player.session);
@@ -236,7 +236,7 @@ fn accessibility_rechecks_current_source_owner_and_pending_surface_before_effect
 
 #[test]
 fn protected_detail_does_not_borrow_unrelated_saved_profile_or_load_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();

@@ -2,10 +2,10 @@
 //! and the fit of every string in every shipped language.
 use super::*;
 use super::super::test_support::*;
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_plex::plex::session::{UnderPosters, UnderPostersDetails};
-use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-use plx_machine::present::Present;
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_plex::plex::session::{UnderPosters, UnderPostersDetails};
+use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+use ott_machine::present::Present;
 
 /// Every value the page can show: both title states over every details line.
 fn every_value() -> Vec<UnderPosters> {
@@ -22,13 +22,13 @@ fn every_value() -> Vec<UnderPosters> {
 struct Live;
 impl Live {
     fn set(value: UnderPosters) -> Self {
-        plx_media::route::restore_under_posters(value);
+        ott_media::route::restore_under_posters(value);
         Live
     }
 }
 impl Drop for Live {
     fn drop(&mut self) {
-        plx_media::route::restore_under_posters(UnderPosters::DEFAULT);
+        ott_media::route::restore_under_posters(UnderPosters::DEFAULT);
     }
 }
 
@@ -44,7 +44,7 @@ fn write_request(effects: Vec<Stamped<InnerHost>>) -> Option<(UnderPosters, std:
     let mut found = None;
     for event in effects {
         if let Fx::App(AppFx::Preferences(crate::registry::PreferenceCmd::Choose(
-            plx_media::route::Choice::UnderPosters(v), reply))) = event.fx {
+            ott_media::route::Choice::UnderPosters(v), reply))) = event.fx {
             assert!(found.is_none(), "one activation submits one write");
             found = Some((v, reply));
         }
@@ -78,12 +78,12 @@ fn polled(page: &mut DetailsPage) -> (bool, Vec<Stamped<InnerHost>>) {
 }
 
 fn pops(effects: &[Stamped<InnerHost>]) -> bool {
-    effects.iter().any(|e| matches!(e.fx, Fx::Nav(plx_machine::machine::NavOp::Pop)))
+    effects.iter().any(|e| matches!(e.fx, Fx::Nav(ott_machine::machine::NavOp::Pop)))
 }
 
 #[test]
 fn the_page_has_a_title_switch_a_details_row_and_reset_with_distinct_keys() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let page = UnderPostersPage::new(EntryId(0));
     let keys = [UpId::Title.key().0, UpId::Details.key().0, UpId::SortInfo.key().0, UpId::Reset.key().0];
@@ -98,22 +98,22 @@ fn the_page_has_a_title_switch_a_details_row_and_reset_with_distinct_keys() {
 
 #[test]
 fn the_details_row_reads_the_current_line_and_opens_the_picker() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = UnderPostersPage::new(EntryId(0));
     let i = page.form.index_of_key(UpId::Details.key()).unwrap();
     let value = page.form.table.sections.iter().flat_map(|s| s.rows.iter()).nth(i).and_then(|r| r.value.clone());
     assert_eq!(value.as_deref(), Some("Year \u{b7} Length"));
-    assert_eq!(page.form.activate(i), Some(plx_ui::form::Activation::Push(SettingsPage::UnderPostersDetails)));
+    assert_eq!(page.form.activate(i), Some(ott_ui::form::Activation::Push(SettingsPage::UnderPostersDetails)));
     let out = activate(&mut page, UpId::Details);
-    assert!(out.iter().any(|e| matches!(e.fx, Fx::Nav(plx_machine::machine::NavOp::Push(SettingsPage::UnderPostersDetails)))));
+    assert!(out.iter().any(|e| matches!(e.fx, Fx::Nav(ott_machine::machine::NavOp::Push(SettingsPage::UnderPostersDetails)))));
     assert!(write_request(out).is_none(), "opening the picker writes nothing");
 }
 
 #[test]
 fn the_title_switch_asks_the_write_door_and_waits_for_the_receipt() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = UnderPostersPage::new(EntryId(0));
     let before = page.state.hash();
@@ -123,7 +123,7 @@ fn the_title_switch_asks_the_write_door_and_waits_for_the_receipt() {
     assert_ne!(page.state.hash(), before, "a pending write belongs to replay state");
     assert!(!page.poll(), "waiting never blocks the frame");
     // The app persists, publishes, then replies.
-    plx_media::route::restore_under_posters(asked);
+    ott_media::route::restore_under_posters(asked);
     reply.send(true).unwrap();
     assert!(page.poll());
     assert!(!page.state.busy && page.state.value == asked);
@@ -131,7 +131,7 @@ fn the_title_switch_asks_the_write_door_and_waits_for_the_receipt() {
 
 #[test]
 fn a_dropped_receipt_is_a_refusal() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = UnderPostersPage::new(EntryId(0));
     let request = write_request(activate(&mut page, UpId::Title)).unwrap();
@@ -142,8 +142,8 @@ fn a_dropped_receipt_is_a_refusal() {
 
 #[test]
 fn the_picker_lists_nothing_first_each_line_with_its_sample_and_checks_the_current() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters::DEFAULT);
     let page = DetailsPage::new(EntryId(0));
     let rows: Vec<(String, Option<String>)> = page.form.table.sections.iter().flat_map(|s| s.rows.iter())
@@ -165,14 +165,14 @@ fn the_picker_lists_nothing_first_each_line_with_its_sample_and_checks_the_curre
 /// tile says instead (its identity line), the same words the preview draws.
 #[test]
 fn the_pickers_samples_are_worded_from_the_previews_middle_poster() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut middle = poster("Bravo", 2022, "Western");
     middle.rating = "PG".into();
     middle.dur_ns = 6 * 60_000_000_000;
     let items = vec![poster("Alpha", 1999, "Noir"), middle, poster("Charlie", 2011, "Comedy")];
-    let snapshot = plx_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(items);
+    let snapshot = ott_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(items);
     let c = cx_with(None, snapshot.view());
     let mut page = DetailsPage::new(EntryId(0));
     let mut out = Vec::new();
@@ -199,7 +199,7 @@ fn the_pickers_samples_are_worded_from_the_previews_middle_poster() {
 
 #[test]
 fn a_pick_keeps_the_title_writes_once_and_pops_when_the_receipt_is_durable() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::Video, show_sort_info: false });
     let mut page = DetailsPage::new(EntryId(0));
     let effects = pick(&mut page, UnderPostersDetails::Genre);
@@ -208,7 +208,7 @@ fn a_pick_keeps_the_title_writes_once_and_pops_when_the_receipt_is_durable() {
     assert_eq!(asked, UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false });
     assert_eq!(checked(&page), vec![UnderPostersDetails::Genre], "the row shows the pick at once");
     assert!(!polled(&mut page).0, "waiting never blocks the frame");
-    plx_media::route::restore_under_posters(asked);
+    ott_media::route::restore_under_posters(asked);
     reply.send(true).unwrap();
     let (settled, out) = polled(&mut page);
     assert!(settled && pops(&out), "a durable write pops the picker");
@@ -216,7 +216,7 @@ fn a_pick_keeps_the_title_writes_once_and_pops_when_the_receipt_is_durable() {
 
 #[test]
 fn a_refused_pick_puts_the_checkmark_back_and_stays() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = DetailsPage::new(EntryId(0));
     let (_, reply) = write_request(pick(&mut page, UnderPostersDetails::Genre)).unwrap();
@@ -229,7 +229,7 @@ fn a_refused_pick_puts_the_checkmark_back_and_stays() {
 
 #[test]
 fn choosing_the_checked_line_pops_without_a_write() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters { title: false, details: UnderPostersDetails::Video, show_sort_info: false });
     let mut page = DetailsPage::new(EntryId(0));
     let effects = pick(&mut page, UnderPostersDetails::Video);
@@ -239,7 +239,7 @@ fn choosing_the_checked_line_pops_without_a_write() {
 
 #[test]
 fn the_pickers_preview_follows_the_focused_choice() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = DetailsPage::new(EntryId(0));
     assert_eq!(page.state.focused(), UnderPostersDetails::YearLength);
@@ -262,17 +262,17 @@ fn captioned_posters() -> Vec<PmsMovie> {
 /// The lines the page's preview captions wear, read off the label blocks of one draw of the page:
 /// the page's own rows are not label blocks, so a row's sample cannot stand for the preview.
 fn previewed_lines<S: Screen<InnerHost>>(page: &mut S) -> Vec<String> {
-    let snapshot = plx_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(captioned_posters());
+    let snapshot = ott_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(captioned_posters());
     let c = cx_with(None, snapshot.view());
-    let mut f = DrawFrame::new(&c, plx_ui::Painter::recording());
-    let runs = plx_ui::draw_census::capture_runs(|| page.draw(&mut f));
-    plx_ui::draw_census::label_lines(&runs)
+    let mut f = DrawFrame::new(&c, ott_ui::Painter::recording());
+    let runs = ott_ui::draw_census::capture_runs(|| page.draw(&mut f));
+    ott_ui::draw_census::label_lines(&runs)
 }
 
 #[test]
 fn the_pickers_preview_follows_the_focused_choice_with_sort_information_on() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::YearLength, show_sort_info: true });
     let mut page = DetailsPage::new(EntryId(0));
     page.state.sel = DetailsId(UnderPostersDetails::Genre).key();
@@ -287,8 +287,8 @@ fn the_pickers_preview_follows_the_focused_choice_with_sort_information_on() {
 
 #[test]
 fn the_pages_preview_shows_the_sort_caption_only_while_the_sort_row_has_focus() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: true });
     let mut page = UnderPostersPage::new(EntryId(0));
     for row in [UpId::Title, UpId::Details, UpId::Reset] {
@@ -305,8 +305,8 @@ fn the_pages_preview_shows_the_sort_caption_only_while_the_sort_row_has_focus() 
 
 #[test]
 fn a_sort_row_with_the_switch_off_previews_the_title_and_details_caption() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false });
     let mut page = UnderPostersPage::new(EntryId(0));
     page.state.sel = UpId::SortInfo.key();
@@ -317,7 +317,7 @@ fn a_sort_row_with_the_switch_off_previews_the_title_and_details_caption() {
 
 #[test]
 fn reset_restores_the_default_and_is_inert_at_the_default() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     {
         let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false });
         let mut page = UnderPostersPage::new(EntryId(0));
@@ -332,7 +332,7 @@ fn reset_restores_the_default_and_is_inert_at_the_default() {
 
 #[test]
 fn the_picker_opens_on_the_stored_value() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::AgeRatingScore, show_sort_info: false });
     let page = DetailsPage::new(EntryId(0));
     assert_eq!(checked(&page), vec![UnderPostersDetails::AgeRatingScore]);
@@ -368,8 +368,8 @@ fn the_band_follows_the_pick() {
 
 #[test]
 fn the_preview_is_captioned_by_the_same_policy() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let none = UnderPostersDetails::None;
     assert_eq!(preview_lines(UnderPosters { title: false, details: none, show_sort_info: false }, None), [None, None]);
     let default = preview_lines(UnderPosters::DEFAULT, None);
@@ -385,12 +385,12 @@ fn the_preview_is_captioned_by_the_same_policy() {
 
 #[test]
 fn the_root_row_opens_the_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut form = FormTable::<RootId, Action, SettingsPage>::new(crate::registry::BAND);
     form.table.compact = false;
     form.set(root_form(&text_fit_inputs()), None);
     let i = form.index_of_key(RootId::UnderPosters.key()).expect("the row is on a signed-in root");
-    assert_eq!(form.activate(i), Some(plx_ui::form::Activation::Push(SettingsPage::UnderPosters)));
+    assert_eq!(form.activate(i), Some(ott_ui::form::Activation::Push(SettingsPage::UnderPosters)));
     let mut signed_out = FormTable::<RootId, Action, SettingsPage>::new(crate::registry::BAND);
     signed_out.set(root_form(&RootInputs { signed_in: false, ..text_fit_inputs() }), None);
     assert!(signed_out.index_of_key(RootId::UnderPosters.key()).is_none(), "Libraries is a signed-in section");
@@ -400,8 +400,8 @@ fn text_fit_inputs() -> RootInputs {
     RootInputs {
         signed_in: true, multi_user: false, library_count: 0,
         auto_sign_in: false, trailer_autoplay: true, resolution: UiResolution::Auto, resolution_offered: false,
-        language: plx_platform::i18n::Preference::System,
-        under_posters: plx_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
+        language: ott_platform::i18n::Preference::System,
+        under_posters: ott_plex::plex::session::UnderPosters::DEFAULT, plaintext: Vec::new(),
     }
 }
 
@@ -422,8 +422,8 @@ fn root_row_text(inputs: &RootInputs) -> (Option<String>, String) {
 /// title is all there is (never "Nothing" beside a poster that wears its name).
 #[test]
 fn the_root_row_reads_the_setting_and_names_the_poster_it_governs() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let read = |title, details| root_row_text(&RootInputs { under_posters: UnderPosters { title, details, show_sort_info: false }, ..text_fit_inputs() });
     let (value, sub) = read(false, UnderPostersDetails::YearLength);
     assert_eq!(value.as_deref(), Some("Year \u{b7} Length"), "the default reads its details line");
@@ -444,9 +444,9 @@ fn the_root_row_reads_the_setting_and_names_the_poster_it_governs() {
 /// from the picker) shows the pick: the root page reads the live cell, not a copy of the default.
 #[test]
 fn the_root_page_reads_the_stored_setting_into_its_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _sess = seated_scratch_session("root-reads-under-posters");
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let _live = Live::set(UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false });
     let page = RootPage::new(EntryId(0), test_support::cx(None).views.directory);
     assert_eq!(page.state.under_posters, UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false });
@@ -456,8 +456,8 @@ fn the_root_page_reads_the_stored_setting_into_its_row() {
 /// value it can read, and the preview's frame clear of the copy above it on each page.
 #[test]
 fn every_under_posters_string_fits_in_every_language() {
-    use plx_ui::text_view::TextView;
-    let _guard = plx_base::testlock::serial();
+    use ott_ui::text_view::TextView;
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let layout = RouteLayout::screen();
     let mut out = Vec::new();
@@ -480,8 +480,8 @@ fn every_under_posters_string_fits_in_every_language() {
         }
         // each page's narrative copy ends above the preview frame
         for (title, copy) in [
-            (plx_platform::i18n::msg::under_posters_title(), plx_platform::i18n::msg::under_posters_copy()),
-            (plx_platform::i18n::msg::under_posters_details_row(), plx_platform::i18n::msg::under_posters_details_copy()),
+            (ott_platform::i18n::msg::under_posters_title(), ott_platform::i18n::msg::under_posters_copy()),
+            (ott_platform::i18n::msg::under_posters_details_row(), ott_platform::i18n::msg::under_posters_details_copy()),
         ] {
             let frame = layout.narrative_copy_frame(true, title, layout.action.y, &ShippedMeasure);
             let copy_h = TextView::new(copy, theme::size::LABEL, theme::TEXT_READING)
@@ -494,7 +494,7 @@ fn every_under_posters_string_fits_in_every_language() {
             }
         }
     }
-    plx_ui::table::assert_no_fit_failures(&out);
+    ott_ui::table::assert_no_fit_failures(&out);
 }
 
 fn poster(title: &str, year: i32, genre: &str) -> PmsMovie {
@@ -515,16 +515,16 @@ fn the_preview_is_a_row_of_three_tiles_inside_the_frame_with_the_caption_band_cl
     }
     assert!(row.y + row.h + PREVIEW_UNDER <= frame.y + frame.h, "the tallest caption stays inside the frame");
     // the Library's proportions, not a private set
-    assert!((PREVIEW_TILE_W / PREVIEW_TILE_H - plx_ui::consts::CARD_W / plx_ui::consts::CARD_H).abs() < 1e-3);
+    assert!((PREVIEW_TILE_W / PREVIEW_TILE_H - ott_ui::consts::CARD_W / ott_ui::consts::CARD_H).abs() < 1e-3);
 }
 
 #[test]
 fn the_preview_captions_only_the_lifted_tile_from_its_own_poster() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let (a, b, c) = (poster("Alpha", 1999, "Noir"), poster("Bravo", 2004, "Western"), poster("Charlie", 2011, "Comedy"));
-    let runs = plx_ui::draw_census::capture_runs(|| {
-        draw_preview(plx_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false },
+    let runs = ott_ui::draw_census::capture_runs(|| {
+        draw_preview(ott_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false },
             &[&a, &b, &c], &ShippedMeasure);
     });
     let words: Vec<&str> = runs.iter().filter(|r| r.ink[3] > 0.5).map(|r| r.text.as_str()).collect();
@@ -533,8 +533,8 @@ fn the_preview_captions_only_the_lifted_tile_from_its_own_poster() {
     let caption = runs.iter().rfind(|r| r.text == "Western").unwrap();
     assert!(caption.at.y > lifted.y + lifted.h - 1.0, "the caption stands under the tile: {:?}", caption.at);
     // fewer posters than tiles: the lifted tile is the last real one, the rest are blank faces
-    let two = plx_ui::draw_census::capture_runs(|| {
-        draw_preview(plx_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::None, show_sort_info: false }, &[&a], &ShippedMeasure);
+    let two = ott_ui::draw_census::capture_runs(|| {
+        draw_preview(ott_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::None, show_sort_info: false }, &[&a], &ShippedMeasure);
     });
     assert_eq!(two.iter().filter(|r| r.ink[3] > 0.5).map(|r| r.text.as_str()).collect::<Vec<_>>(), vec!["Alpha"]);
     assert_eq!(lifted_tile(0), PREVIEW_LIFTED, "no posters: the middle tile");
@@ -543,9 +543,9 @@ fn the_preview_captions_only_the_lifted_tile_from_its_own_poster() {
 
 #[test]
 fn the_pages_preview_reads_the_first_cached_posters_of_the_current_library() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let items: Vec<PmsMovie> = ["Alpha", "Bravo", "Charlie", "Delta"].into_iter().map(|t| poster(t, 2000, "Noir")).collect();
-    let snapshot = plx_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(items);
+    let snapshot = ott_data::stores::browse::DirectorySnapshot::fixture(0, 0, Vec::new()).with_sample(items);
     let c = cx_with(None, snapshot.view());
     let titles: Vec<&str> = preview_posters(&c).iter().map(|m| m.title.as_str()).collect();
     assert_eq!(titles, vec!["Alpha", "Bravo", "Charlie"], "the first three, no more");
@@ -554,26 +554,26 @@ fn the_pages_preview_reads_the_first_cached_posters_of_the_current_library() {
 
 #[test]
 fn a_blank_face_carries_no_word() {
-    let _guard = plx_base::testlock::serial();
-    let _en = language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
-    let runs = plx_ui::draw_census::capture_runs(|| {
-        draw_preview(plx_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false }, &[], &ShippedMeasure);
+    let _guard = ott_base::testlock::serial();
+    let _en = language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
+    let runs = ott_ui::draw_census::capture_runs(|| {
+        draw_preview(ott_ui::Painter::recording(), UnderPosters { title: true, details: UnderPostersDetails::Genre, show_sort_info: false }, &[], &ShippedMeasure);
     });
     let words: Vec<&str> = runs.iter().filter(|r| r.ink[3] > 0.5).map(|r| r.text.as_str()).collect();
     assert_eq!(words.iter().filter(|w| **w == "Movie").count(), 1, "the title is the caption alone, never also a word on a blank face: {words:?}");
-    let off = plx_ui::draw_census::capture_runs(|| {
-        draw_preview(plx_ui::Painter::recording(), UnderPosters { title: false, details: UnderPostersDetails::None, show_sort_info: false }, &[], &ShippedMeasure);
+    let off = ott_ui::draw_census::capture_runs(|| {
+        draw_preview(ott_ui::Painter::recording(), UnderPosters { title: false, details: UnderPostersDetails::None, show_sort_info: false }, &[], &ShippedMeasure);
     });
     assert!(off.iter().all(|r| r.ink[3] <= 0.5), "with no caption chosen the preview is faces only: {:?}", off.iter().map(|r| &r.text).collect::<Vec<_>>());
 }
 
 #[test]
 fn both_pages_draw_for_every_value_without_a_painter() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for value in every_value() {
         let _live = Live::set(value);
         let c = cx(None);
-        let mut f = DrawFrame::new(&c, plx_ui::Painter::recording());
+        let mut f = DrawFrame::new(&c, ott_ui::Painter::recording());
         <UnderPostersPage as Screen<InnerHost>>::draw(&mut UnderPostersPage::new(EntryId(0)), &mut f);
         <DetailsPage as Screen<InnerHost>>::draw(&mut DetailsPage::new(EntryId(0)), &mut f);
     }
@@ -581,7 +581,7 @@ fn both_pages_draw_for_every_value_without_a_painter() {
 
 #[test]
 fn the_page_has_its_own_screen_name_and_probe() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let page = UnderPostersPage::new(EntryId(0));
     assert_eq!(<UnderPostersPage as Screen<InnerHost>>::name(&page), "under-posters");
@@ -599,7 +599,7 @@ fn the_page_has_its_own_screen_name_and_probe() {
 
 #[test]
 fn sort_information_switch_uses_the_existing_confirmed_profile_write_and_reset() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _live = Live::set(UnderPosters::DEFAULT);
     let mut page = UnderPostersPage::new(EntryId(0));
     let (asked, reply) = write_request(activate(&mut page, UpId::SortInfo)).unwrap();
@@ -607,7 +607,7 @@ fn sort_information_switch_uses_the_existing_confirmed_profile_write_and_reset()
     assert_eq!((asked.title, asked.details), (false, UnderPostersDetails::YearLength));
     reply.send(false).unwrap(); page.poll();
     assert_eq!(page.state.value, UnderPosters::DEFAULT, "a refused save must not enable it");
-    plx_media::route::restore_under_posters(asked);
+    ott_media::route::restore_under_posters(asked);
     page.poll();
     let (reset, _) = write_request(activate(&mut page, UpId::Reset)).unwrap();
     assert_eq!(reset, UnderPosters::DEFAULT);

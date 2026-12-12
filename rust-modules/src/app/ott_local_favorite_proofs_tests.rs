@@ -1,6 +1,6 @@
 use super::*;
 use crate::app::ott_local_session::{AuthorityRef, BoundSource, SourceKind};
-use plx_data::ott::{MediaLocator, ProviderProfiles};
+use ott_data::ott::{MediaLocator, ProviderProfiles};
 
 fn root() -> BoundSource {
     BoundSource { id: "receiving-root".into(), name: "Movies".into(), kind: SourceKind::Folder,
@@ -24,7 +24,7 @@ fn row(path: &str) -> CatalogEntry {
         media: MediaLocator::Local { relative_path: path.into() } }
 }
 fn imported(root: &BoundSource, path: &str) -> (Favorite, Document) {
-    let favorite = Favorite { title: "Clip".into(), origin: plx_data::ott::favorites::Origin {
+    let favorite = Favorite { title: "Clip".into(), origin: ott_data::ott::favorites::Origin {
         provider: "local".into(), profile: "Local videos".into(), subprofile: None,
         source_alias: root.name.clone() }, locator: Locator::Local {
             root_alias: root.name.clone(), relative_path: path.into() } };

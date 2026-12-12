@@ -1,7 +1,7 @@
 use super::*;
 use crate::app::ott_local_root::LocalSource;
-use plx_base::task::OffFrame;
-use plx_platform::tv::removable::MountCandidate;
+use ott_base::task::OffFrame;
+use ott_platform::tv::removable::MountCandidate;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicU64;
@@ -130,12 +130,12 @@ fn mark_current(runtime: &mut Runtime, target: Target) {
 
 #[test]
 fn queued_navigation_cancellation_releases_usb_ui_without_new_worker() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let app = app();
     let mut r = runtime();
     // Starting a manual USB scan also dispatches navigation, so sample first.
     r.clock_sample = Some(
-        plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("USB navigation fixture clock"),
     );
     let target = r.usb_target().unwrap();
@@ -154,12 +154,12 @@ fn queued_navigation_cancellation_releases_usb_ui_without_new_worker() {
 
 #[test]
 fn late_navigation_completion_cannot_publish_or_leave_refresh_disabled() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut r = runtime();
     // Starting a manual USB scan also dispatches navigation, so sample first.
     r.clock_sample = Some(
-        plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("USB navigation fixture clock"),
     );
     let target = r.usb_target().unwrap();
@@ -181,7 +181,7 @@ fn late_navigation_completion_cannot_publish_or_leave_refresh_disabled() {
 
 #[test]
 fn late_old_generation_observation_cannot_revoke_current_root() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let f = Directory::new();
     let mut r = runtime();
@@ -208,7 +208,7 @@ fn late_old_generation_observation_cannot_revoke_current_root() {
 
 #[test]
 fn synchronous_save_refusal_preserves_old_root_saved_and_checkpoint() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let old = Directory::new();
     let next = Directory::new();
@@ -237,7 +237,7 @@ fn synchronous_save_refusal_preserves_old_root_saved_and_checkpoint() {
 
 #[test]
 fn failed_async_save_discards_proposal_without_withdrawing_current_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let old = Directory::new();
     let next = Directory::new();
     let mut r = runtime();
@@ -259,7 +259,7 @@ fn failed_async_save_discards_proposal_without_withdrawing_current_source() {
 
 #[test]
 fn verified_reselection_preserves_ids_relative_bookmark_category_and_favorites() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let next = Directory::new();
     let mut r = runtime();
     configure(&mut r);
@@ -292,7 +292,7 @@ fn verified_reselection_preserves_ids_relative_bookmark_category_and_favorites()
 
 #[test]
 fn navigation_before_saved_does_not_install_selected_root() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let next = Directory::new();
     let app = app();
     let mut r = runtime();
@@ -304,7 +304,7 @@ fn navigation_before_saved_does_not_install_selected_root() {
         .unwrap();
     // Direct navigation dispatch supplies the frame runner's clock input.
     r.clock_sample = Some(
-        plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("USB navigation fixture clock"),
     );
     r.accepted_navigation(false);
@@ -316,7 +316,7 @@ fn navigation_before_saved_does_not_install_selected_root() {
 
 #[test]
 fn cold_boot_remembered_usb_path_cannot_start_catalogue_io() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = runtime();
     configure(&mut r);
     r.catalog_next = Some(profile());
@@ -329,7 +329,7 @@ fn cold_boot_remembered_usb_path_cannot_start_catalogue_io() {
 
 #[test]
 fn source_id_search_includes_deleted_profiles_retained_roots() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = runtime();
     let folders = RememberedFolders::default()
         .with_connected(FolderDescriptor {

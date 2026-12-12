@@ -22,7 +22,7 @@ pub enum HAlign {
     Center,
     Right,
     /// The edge the run's OWN reading direction begins at: the left for a Latin line, the right for
-    /// an Arabic or Hebrew one ([`plx_gfx::text::is_rtl_paragraph`]). [`Label`] settles it against
+    /// an Arabic or Hebrew one ([`ott_gfx::text::is_rtl_paragraph`]). [`Label`] settles it against
     /// its text, [`TextView`](crate::text_view::TextView) reads its `Left` as this, and a screen
     /// that draws a line itself asks [`HAlign::resolve`]; a placement with no text to read takes it
     /// as `Left`.
@@ -34,7 +34,7 @@ impl HAlign {
     /// `Left`. `Left`, `Center` and `Right` are positions in the layout and come back unchanged.
     pub fn resolve(self, text: &str) -> HAlign {
         match self {
-            HAlign::Start if plx_gfx::text::is_rtl_paragraph(text) => HAlign::Right,
+            HAlign::Start if ott_gfx::text::is_rtl_paragraph(text) => HAlign::Right,
             HAlign::Start => HAlign::Left,
             at => at,
         }
@@ -113,7 +113,7 @@ impl Label {
             at => at,
         };
         let (x, code) = h.anchor(frame);
-        let (cap_top, baseline) = plx_gfx::text::text_cap_band(p.font_scale().pixels(self.sz), self.bold);
+        let (cap_top, baseline) = ott_gfx::text::text_cap_band(p.font_scale().pixels(self.sz), self.bold);
         let y = match self.v {
             VAlign::Middle => frame.y + frame.h * 0.5 - (cap_top + baseline) * 0.5,
             VAlign::CapTop => frame.y - cap_top,
@@ -150,7 +150,7 @@ mod tests {
     /// left for Latin. A plain `Left` label stays left whatever it says.
     #[test]
     fn a_start_label_is_drawn_flush_with_its_start_edge() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let frame = Rect::new(30.0, 10.0, 120.0, 20.0);
         for (text, at, want) in [
             (c"عرض جديد", HAlign::Start, (2, frame.x + frame.w)),

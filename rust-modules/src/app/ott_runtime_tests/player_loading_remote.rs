@@ -1,10 +1,10 @@
 //! Real Player catalogue modal ownership while its selected source is resolving.
 use super::*;
 use super::player_remote::{forty_channels, open_fullscreen_catalog};
-use plx_machine::machine::UiMode;
-use plx_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
+use ott_machine::machine::UiMode;
+use ott_screens::registry::{OttPlayerAction as Action, OttPlayerRequest};
 
-fn loading_catalog() -> (App, plx_machine::machine::InstanceId) {
+fn loading_catalog() -> (App, ott_machine::machine::InstanceId) {
     let mut app = forty_channels(UiMode::Classic);
     let panel = open_fullscreen_catalog(&mut app);
     key(&mut app, Key::Down);
@@ -16,15 +16,15 @@ fn loading_catalog() -> (App, plx_machine::machine::InstanceId) {
     (app, panel)
 }
 
-fn panel_snapshot_revision(app: &App, panel: plx_machine::machine::InstanceId) -> u64 {
+fn panel_snapshot_revision(app: &App, panel: ott_machine::machine::InstanceId) -> u64 {
     app.pages.nav.instance(panel).unwrap().screen.as_any().unwrap()
-        .downcast_ref::<plx_screens::ott::OttScreen>().unwrap()
+        .downcast_ref::<ott_screens::ott::OttScreen>().unwrap()
         .guide_presentation_diagnostics()["revision"].as_u64().unwrap()
 }
 
 #[test]
 fn loading_catalog_modal_rocker_replaces_latest_target_and_rejects_late_completion() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, panel) = loading_catalog();
     crate::app::ott_runtime::publish_remote_player_offer(&mut app);
@@ -71,7 +71,7 @@ fn loading_catalog_modal_rocker_replaces_latest_target_and_rejects_late_completi
 
 #[test]
 fn loading_catalog_pending_capability_is_step_only_and_requires_its_exact_modal_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let (mut app, panel) = loading_catalog();
     crate::app::ott_runtime::publish_remote_player_offer(&mut app);
@@ -110,7 +110,7 @@ fn awaiting_native_load() -> App {
 
 #[test]
 fn installed_channel_awaiting_native_load_accepts_only_a_current_ticket_bound_step() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = awaiting_native_load();
     let source = app.bridge.ott_player_offer().expect("loading source has CH-only authority").source.clone();
@@ -129,7 +129,7 @@ fn installed_channel_awaiting_native_load_accepts_only_a_current_ticket_bound_st
 
 #[test]
 fn installed_loading_step_refuses_cancelled_ticket_background_and_changed_identity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for change in ["ticket", "identity", "standby", "parked"] {
         let mut app = awaiting_native_load();

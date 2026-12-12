@@ -20,7 +20,7 @@ fn changed_selection(app: &mut App) -> String {
 
 #[test]
 fn new_selection_checkpoints_inside_position_interval_and_cold_reload_restores_non_first() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     let key = changed_selection(&mut app);
@@ -48,7 +48,7 @@ fn new_selection_checkpoints_inside_position_interval_and_cold_reload_restores_n
 
 #[test]
 fn same_source_playhead_updates_keep_the_ten_second_write_interval() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     let key = changed_selection(&mut app);
@@ -64,7 +64,7 @@ fn same_source_playhead_updates_keep_the_ten_second_write_interval() {
 
 #[test]
 fn changed_source_checkpoint_does_not_wait_for_position_interval() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     let key = changed_selection(&mut app);
@@ -82,23 +82,23 @@ fn changed_source_checkpoint_does_not_wait_for_position_interval() {
 #[derive(Default)]
 struct LiveEdgeResources { resume_ns: Option<i64> }
 impl playback::PlaybackResources for LiveEdgeResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external live only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external live only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external live only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, resume_ns: i64) -> bool {
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external live only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external live only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external live only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, resume_ns: i64) -> bool {
         self.resume_ns = Some(resume_ns); true
     }
 }
 
 #[test]
 fn historical_m3u_non_first_resume_admits_live_edge_and_checkpoints_zero_offset() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     let mut runtime = runtime_fixture();
@@ -107,7 +107,7 @@ fn historical_m3u_non_first_resume_admits_live_edge_and_checkpoints_zero_offset(
     let profile = ProviderProfile { id: "m3u-resume".into(), name: "Live".into(),
         kind: ProviderKind::M3u, source: "https://resume.invalid/list.m3u".into(),
         source_alias: String::new(), enabled: true };
-    let source = plx_media::ff::ExternalSource::Http("https://resume.invalid/channel".into());
+    let source = ott_media::ff::ExternalSource::Http("https://resume.invalid/channel".into());
     let mut channel = local_entry("saved-second");
     channel.media = MediaLocator::Http { url: "https://resume.invalid/channel".into() };
     channel.duration_ms = None;
@@ -148,7 +148,7 @@ fn historical_m3u_non_first_resume_admits_live_edge_and_checkpoints_zero_offset(
 
 #[test]
 fn synchronous_live_restore_refusal_never_attempts_a_different_channel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let app = ready_app_fixture();
     for live in [true, false] {
@@ -188,7 +188,7 @@ fn synchronous_live_restore_refusal_never_attempts_a_different_channel() {
 
 #[test]
 fn rejected_checkpoint_writer_backs_off_same_selection_but_new_choice_bypasses() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     changed_selection(&mut app);
@@ -209,7 +209,7 @@ fn rejected_checkpoint_writer_backs_off_same_selection_but_new_choice_bypasses()
 
 #[test]
 fn selection_arriving_while_writer_busy_keeps_its_immediate_attempt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     changed_selection(&mut app);
@@ -231,7 +231,7 @@ fn selection_arriving_while_writer_busy_keeps_its_immediate_attempt() {
 
 #[test]
 fn synchronously_refused_checkpoint_write_also_backs_off_same_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     changed_selection(&mut app);

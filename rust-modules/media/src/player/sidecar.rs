@@ -53,7 +53,7 @@ use super::text_ass;
 use super::text_style::TextStyle;
 use crate::route::{LocalSubtitleTarget, PlaybackIdentity};
 use crate::ff::hls_presentation::HlsSubtitleId;
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 
 /// Why nothing is being drawn for a selected sidecar — said ON SCREEN for a few seconds, in the
 /// caption's own place, because a picked subtitle that silently shows nothing is
@@ -67,8 +67,8 @@ enum Failure {
 impl Failure {
     fn message(self) -> &'static str {
         match self {
-            Failure::Fetch => plx_platform::i18n::msg::widgets_sidecar_fetch_failed(),
-            Failure::Empty => plx_platform::i18n::msg::widgets_sidecar_empty(),
+            Failure::Fetch => ott_platform::i18n::msg::widgets_sidecar_fetch_failed(),
+            Failure::Empty => ott_platform::i18n::msg::widgets_sidecar_empty(),
         }
     }
 }
@@ -77,7 +77,7 @@ impl Failure {
 /// A server stream keeps its server/key identity; neither kind can alias the other.
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Selection {
-    Plex { server: plx_plex::plex::ServerId, stream_id: i64, key: String, codec: String },
+    Plex { server: ott_plex::plex::ServerId, stream_id: i64, key: String, codec: String },
     Local { playback: PlaybackIdentity, target: LocalSubtitleTarget, format: SidecarFormat },
     Hls { playback: PlaybackIdentity, id: HlsSubtitleId },
 }
@@ -95,7 +95,7 @@ impl SidecarFormat {
 }
 
 /// The existing decoder's raw-byte limit. No second Local budget is introduced.
-pub fn owned_byte_limit() -> usize { plx_plex::plex::SIDECAR_MAX_BYTES }
+pub fn owned_byte_limit() -> usize { ott_plex::plex::SIDECAR_MAX_BYTES }
 
 /// A selected Local read, not filesystem authority. The app must validate its
 /// current source/volume binding before taking, reading and publishing this request.
@@ -349,9 +349,9 @@ fn state() -> std::sync::MutexGuard<'static, State> {
 
 /// Select the sidecar `stream_id`, fetching `key` from `server` unless that file is already
 /// loaded. MAIN THREAD.
-pub fn select(server: plx_plex::plex::ServerId, stream_id: i64, key: String, codec: String, style: TextStyle) {
+pub fn select(server: ott_plex::plex::ServerId, stream_id: i64, key: String, codec: String, style: TextStyle) {
     select_with_fetch(server, stream_id, key, codec, style, |server, key, codec| {
-        let Some(client) = plx_plex::plex::client_for(server) else {
+        let Some(client) = ott_plex::plex::client_for(server) else {
             super::log("sidecar: no client for the playing server");
             return None;
         };
@@ -362,9 +362,9 @@ pub fn select(server: plx_plex::plex::ServerId, stream_id: i64, key: String, cod
 }
 
 fn select_with_fetch(
-    server: plx_plex::plex::ServerId, stream_id: i64, key: String, codec: String,
+    server: ott_plex::plex::ServerId, stream_id: i64, key: String, codec: String,
     style: TextStyle,
-    fetch: impl Fn(plx_plex::plex::ServerId, &str, &str) -> Option<Vec<u8>> + Send + 'static,
+    fetch: impl Fn(ott_plex::plex::ServerId, &str, &str) -> Option<Vec<u8>> + Send + 'static,
 ) {
     if stream_id <= 0 || key.is_empty() {
         deselect();
@@ -385,7 +385,7 @@ fn select_with_fetch(
         if st.running { return; }
         st.running = true;
     }
-    let spawned = plx_base::task::spawn_small("sidecar", move || loop {
+    let spawned = ott_base::task::spawn_small("sidecar", move || loop {
         let (gen, selection, style) = {
             let mut st = state();
             // A Local request belongs to the app's existing metadata worker. Do
@@ -422,7 +422,7 @@ fn select_with_fetch(
                 st.failed = Some((selection, why, Some(Instant::now())));
             }
         }
-        plx_machine::present::wake_from_worker();
+        ott_machine::present::wake_from_worker();
     });
     if !spawned {
         let mut st = state();
@@ -541,7 +541,7 @@ pub fn select_without_fetch_for_test(stream_id: i64) {
     advance_generation(&mut st);
     st.pending = None;
     st.want = Some(Selection::Plex {
-        server: plx_plex::plex::ServerId::UNSET, stream_id, key: String::new(), codec: String::new(),
+        server: ott_plex::plex::ServerId::UNSET, stream_id, key: String::new(), codec: String::new(),
     });
     st.failed = None;
 }
@@ -578,11 +578,11 @@ pub fn reset() {
 /// (`Stream::sidecar_renderable`) or it is ignored. Direct play, or a plain remux start (the
 /// caller's gate): a start that burns keeps subtitles off, as before.
 pub fn restore_selection(
-    server: plx_plex::plex::ServerId, meta: plx_data::metadata::MetadataView<'_>, remembered: Option<i64>,
+    server: ott_plex::plex::ServerId, meta: ott_data::metadata::MetadataView<'_>, remembered: Option<i64>,
     style: TextStyle,
 ) -> Option<i64> {
     let item = meta.playing()?;
-    let (s, whose) = match plx_data::metadata::server_selected_sidecar(item) {
+    let (s, whose) = match ott_data::metadata::server_selected_sidecar(item) {
         Some(s) => (s, "server-selected"),
         None => {
             let id = remembered?;
@@ -648,7 +648,7 @@ fn ass_source_styled(burned: bool, style: TextStyle) -> Option<Arc<super::ass::S
     if restyled {
         // The new script is built off this thread (it is the whole file again, megabytes for a long
         // one) and published under this lock when ready; until then the old look stays up.
-        plx_base::diag::spans::span("restyle", || start_restyle(content, style));
+        ott_base::diag::spans::span("restyle", || start_restyle(content, style));
     }
     if content.font_generation != Some(generation) {
         let super::ass::Content::Script { bytes, .. } = &content.source.content else { return None; };
@@ -670,7 +670,7 @@ fn start_restyle(content: &mut Content, style: TextStyle) {
     let super::ass::Content::Script { bytes, .. } = &content.source.content else { return };
     let (id, base_generation, header_len, bytes) = (content.source.id, hold.style_generation, hold.header_len, bytes.clone());
     hold.restyling = true;
-    let started = plx_base::task::spawn_small("sidecar restyle", move || {
+    let started = ott_base::task::spawn_small("sidecar restyle", move || {
         let header = text_ass::header(&style);
         let script = joined(header.as_bytes(), &bytes[header_len..]);
         drop(bytes);
@@ -680,7 +680,7 @@ fn start_restyle(content: &mut Content, style: TextStyle) {
         }
         SETTLED.notify_all();
         drop(st);
-        plx_machine::present::wake_from_worker();
+        ott_machine::present::wake_from_worker();
     });
     if !started {
         super::log("sidecar: restyle worker refused");
@@ -731,7 +731,7 @@ fn is_webvtt(text: &str, codec: &str) -> bool {
 }
 
 fn decode(bytes: Vec<u8>, codec: &str, style: TextStyle) -> Result<Content, Failure> {
-    if bytes.len() > plx_plex::plex::SIDECAR_MAX_BYTES { return Err(Failure::Empty); }
+    if bytes.len() > ott_plex::plex::SIDECAR_MAX_BYTES { return Err(Failure::Empty); }
     // The check's lossy copy (a whole file when it is not UTF-8) is gone before anything else is built.
     let authored = { let text = String::from_utf8_lossy(&bytes); is_ass_script(&text) };
     if authored {
@@ -789,7 +789,7 @@ mod tests {
     use super::*;
     use super::super::ass::{self, Origin};
     use super::super::ass_script::{ScriptIndex, WINDOW_BYTES, WINDOW_EVENTS};
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
     use std::sync::atomic::Ordering::Relaxed;
 
     /// A backstop against a hung worker only: the waits below end on the worker's own signal, so a
@@ -847,10 +847,10 @@ mod tests {
 
     #[test]
     fn styled_sidecar_source_survives_seek_and_off_on_but_not_new_items() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
-        let server = plx_plex::plex::ServerId::from_raw(0);
+        let server = ott_plex::plex::ServerId::from_raw(0);
         select_with_fetch(server, 42, "/library/streams/42".into(), "ass".into(), crate::player::text_style::TextStyle::current(Default::default()),
             |_, _, _| Some(STYLED_SCRIPT.to_vec()));
         finish_download();
@@ -873,11 +873,11 @@ mod tests {
 
     #[test]
     fn styled_sidecar_adopts_font_attachments_that_arrive_after_its_download() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         super::super::ass_source::reset();
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 42,
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 42,
             "/library/streams/42".into(), "ass".into(), crate::player::text_style::TextStyle::current(Default::default()), |_, _, _| Some(STYLED_SCRIPT.to_vec()));
         finish_download();
         let before = ass_source(false, crate::player::text_style::TextStyle::current(Default::default())).unwrap();
@@ -901,12 +901,12 @@ mod tests {
 
     #[test]
     fn identical_stream_ids_on_different_servers_do_not_reuse_the_sidecar() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         let key = "/library/streams/42";
         for server in [0, 1] {
-            select_with_fetch(plx_plex::plex::ServerId::from_raw(server), 42, key.into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
+            select_with_fetch(ott_plex::plex::ServerId::from_raw(server), 42, key.into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
                 move |_, _, _| Some(format!("00:00:01 --> 00:00:03\nserver {server}\n").into_bytes()));
             finish_download();
             let source = ass_source(false, crate::player::text_style::TextStyle::current(Default::default())).expect("the converted file");
@@ -920,7 +920,7 @@ mod tests {
 
     #[test]
     fn sidecar_picks_share_one_worker_and_drop_abandoned_answers() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         // A prior route test may have left its now-abandoned worker finishing a no-client
         // result. Let that worker retire before installing this test's controlled transport.
@@ -931,14 +931,14 @@ mod tests {
         let release_rx = std::sync::Arc::new(Mutex::new(release_rx));
         let fetch = {
             let calls = calls.clone();
-            move |_: plx_plex::plex::ServerId, key: &str, _: &str| {
+            move |_: ott_plex::plex::ServerId, key: &str, _: &str| {
                 let n = calls.fetch_add(1, Relaxed);
                 started_tx.send(()).unwrap();
                 if n == 0 { release_rx.lock().unwrap().recv().unwrap(); }
                 Some(format!("00:00:01 --> 00:00:03\n{key}\n").into_bytes())
             }
         };
-        let sid = plx_plex::plex::ServerId::from_raw(0);
+        let sid = ott_plex::plex::ServerId::from_raw(0);
         select_with_fetch(sid, 1, "old".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()), fetch.clone());
         started_rx.recv_timeout(Duration::from_secs(2)).unwrap();
         reset();
@@ -1053,7 +1053,7 @@ mod tests {
             out.extend_from_slice(b"\r\n\r\n");
             out
         };
-        let limit = plx_plex::plex::SIDECAR_MAX_BYTES;
+        let limit = ott_plex::plex::SIDECAR_MAX_BYTES;
         for (name, repeats) in [("many small cues", 2), ("few enormous cues", 10_000)] {
             let mut file = Vec::new();
             let mut k = 0;
@@ -1175,13 +1175,13 @@ mod tests {
     /// elsewhere), and the new one arrives with the events untouched and the revision bumped once.
     #[test]
     fn a_pick_change_returns_the_held_source_at_once_and_publishes_the_restyle_later() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         let body: String = (0..20_000).map(|i| format!(
             "{n}\n00:{m:02}:{s:02},000 --> 00:{m:02}:{e:02},000\nA cue of some length number {n}\n\n",
             n = i + 1, m = (i / 30) % 60, s = (i % 30) * 2 % 60, e = ((i % 30) * 2 + 1) % 60)).collect();
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 8, "/library/streams/8".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 8, "/library/streams/8".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
             move |_, _, _| Some(body.clone().into_bytes()));
         finish_download();
         let current = TextStyle::current(Default::default());
@@ -1220,14 +1220,14 @@ mod tests {
     /// the caption's own place (the caller silences it where the server burns the selection).
     #[test]
     fn the_failure_notice_is_shown_for_six_seconds() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         assert_eq!((notice(), notice_shown()), (None, false), "nothing selected");
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 9, "/library/streams/9".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 9, "/library/streams/9".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
             |_, _, _| Some(b"<html>not a subtitle</html>".to_vec()));
         finish_download();
-        let message = plx_platform::i18n::msg::widgets_sidecar_empty();
+        let message = ott_platform::i18n::msg::widgets_sidecar_empty();
         assert_eq!(notice(), Some(message));
         assert!(notice_shown());
         assert!(ass_source(false, crate::player::text_style::TextStyle::current(Default::default())).is_none(), "and no script");
@@ -1239,10 +1239,10 @@ mod tests {
         }
         assert_eq!((notice(), notice_shown()), (None, false));
         // a fetch failure says its own thing
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 10, "/library/streams/10".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 10, "/library/streams/10".into(), "srt".into(), crate::player::text_style::TextStyle::current(Default::default()),
             |_, _, _| None);
         finish_download();
-        assert_eq!(notice(), Some(plx_platform::i18n::msg::widgets_sidecar_fetch_failed()));
+        assert_eq!(notice(), Some(ott_platform::i18n::msg::widgets_sidecar_fetch_failed()));
         deselect();
         assert_eq!(notice(), None, "off clears it");
         reset();
@@ -1255,8 +1255,8 @@ mod tests {
     /// keyless one, a bitmap one and a selected EMBEDDED track are all nothing to both.
     #[test]
     fn restore_uses_shared_server_selected_sidecar() {
-        let _guard = plx_base::testlock::serial();
-        let sidecar = |id: i64, codec: &str, key: &str, selected: bool, external: bool| plx_data::metadata::Stream {
+        let _guard = ott_base::testlock::serial();
+        let sidecar = |id: i64, codec: &str, key: &str, selected: bool, external: bool| ott_data::metadata::Stream {
             id,
             codec: codec.into(),
             key: key.into(),
@@ -1264,7 +1264,7 @@ mod tests {
             external,
             ..Default::default()
         };
-        let cases: [(Vec<plx_data::metadata::Stream>, Option<i64>); 5] = [
+        let cases: [(Vec<ott_data::metadata::Stream>, Option<i64>); 5] = [
             (vec![sidecar(1, "srt", "/library/streams/1", false, true), sidecar(2, "srt", "/library/streams/2", true, true)], Some(2)),
             (vec![sidecar(3, "srt", "/library/streams/3", false, true)], None),
             (vec![sidecar(4, "srt", "", true, true)], None),
@@ -1273,11 +1273,11 @@ mod tests {
         ];
         for (subs, want) in cases {
             let ids: Vec<i64> = subs.iter().map(|s| s.id).collect();
-            let item = plx_data::metadata::PlayingItem::with_subs(subs);
-            assert_eq!(plx_data::metadata::server_selected_sidecar(&item).map(|s| s.id), want, "{ids:?}");
-            let mut store = plx_data::stores::metadata::MetadataStore::default();
-            assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
-            assert_eq!(restore_selection(plx_plex::plex::ServerId::UNSET, store.view(), None, crate::player::text_style::TextStyle::current(Default::default())), want, "{ids:?}");
+            let item = ott_data::metadata::PlayingItem::with_subs(subs);
+            assert_eq!(ott_data::metadata::server_selected_sidecar(&item).map(|s| s.id), want, "{ids:?}");
+            let mut store = ott_data::stores::metadata::MetadataStore::default();
+            assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(item))));
+            assert_eq!(restore_selection(ott_plex::plex::ServerId::UNSET, store.view(), None, crate::player::text_style::TextStyle::current(Default::default())), want, "{ids:?}");
             finish_download();
             deselect();
         }
@@ -1285,7 +1285,7 @@ mod tests {
 
     #[test]
     fn queued_sidecar_conversion_uses_the_captured_appearance() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         reset();
         finish_download();
         use crate::player::text_style::{TextAppearance, TextBackground, TextColor, TextFont, TextOutline};
@@ -1296,7 +1296,7 @@ mod tests {
             },
             ..TextStyle::default()
         };
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 17,
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 17,
             "/library/streams/17".into(), "srt".into(), style,
             |_, _, _| Some(b"1\n00:00:01,000 --> 00:00:02,000\nSynthetic caption\n".to_vec()));
         finish_download();
@@ -1321,21 +1321,21 @@ mod tests {
         crate::route::reset_player_control_for_test(&ps);
         crate::route::request_external_source(&mut ps, &info,
             crate::ff::ExternalSource::Local("/synthetic/movie.mkv".into()),
-            "Synthetic", "Local", plx_platform::devcaps::assumed_shared()).unwrap();
+            "Synthetic", "Local", ott_platform::devcaps::assumed_shared()).unwrap();
         crate::route::reset_player_control_for_test(&ps);
         crate::route::playback_identity(&ps).unwrap()
     }
 
     #[test]
     fn held_plex_worker_never_takes_or_publishes_over_pending_local_read() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         let identity = local_identity();
         let (entered_tx, entered_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let release_rx = Mutex::new(release_rx);
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 42,
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 42,
             "/library/streams/42".into(), "ass".into(), TextStyle::current(Default::default()),
             move |_, _, _| {
                 entered_tx.send(()).unwrap();
@@ -1364,13 +1364,13 @@ mod tests {
 
     #[test]
     fn local_reset_does_not_retire_plex_selection_or_held_download() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         reset();
         finish_download();
         let (entered_tx, entered_rx) = std::sync::mpsc::channel();
         let (release_tx, release_rx) = std::sync::mpsc::channel();
         let release_rx = Mutex::new(release_rx);
-        select_with_fetch(plx_plex::plex::ServerId::from_raw(0), 42,
+        select_with_fetch(ott_plex::plex::ServerId::from_raw(0), 42,
             "/library/streams/42".into(), "ass".into(), TextStyle::current(Default::default()),
             move |_, _, _| {
                 entered_tx.send(()).unwrap();

@@ -4,7 +4,7 @@
 //! No verifier HTTP request, protected-state write or native playback is started.
 use super::*;
 use crate::app::ott_import;
-use plx_plex::plex::session::SourceRef;
+use ott_plex::plex::session::SourceRef;
 
 const SERVER: &str = "http://127.0.0.1:32401";
 const NEW_SERVER: &str = "http://127.0.0.1:32402";
@@ -15,14 +15,14 @@ struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
         let _ = ott_import::set_authorized_sources(&[]);
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
 fn source(settings: &Value) -> SourceRef {
     let address = settings["server"].as_str().unwrap_or(SERVER);
-    let origin = plx_plex::plex::Origin::parse(address).unwrap();
+    let origin = ott_plex::plex::Origin::parse(address).unwrap();
     SourceRef {
         machine_id: "field-ack-fixture".into(),
         name: "Field acknowledgement fixture".into(),
@@ -35,8 +35,8 @@ fn source(settings: &Value) -> SourceRef {
 }
 
 fn setup() -> (Reset, App) {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
     ott_import::set_authorized_sources(&[]).unwrap();
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
@@ -215,7 +215,7 @@ fn no_secrets(value: &Value) {
 }
 
 fn confirmed_fields(settings: Value, expected: Value) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_reset, mut app) = setup();
     let request = invocation(&mut app, settings.clone());
     let (candidate, job) = verified_write(&mut app, &request);
@@ -231,21 +231,21 @@ fn confirmed_fields(settings: Value, expected: Value) {
     let stored = candidate.plex_sources().unwrap();
     let verified_source = &stored[0];
     let origin = verified_source.origin().unwrap();
-    assert!(plx_plex::plex::grant::allow_imported_local(
-        plx_plex::plex::grant::scope(),
+    assert!(ott_plex::plex::grant::allow_imported_local(
+        ott_plex::plex::grant::scope(),
         &origin,
         &verified_source.machine_id,
         &verified_source.machine_id,
     ));
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         &verified_source.machine_id,
         &origin,
         &verified_source.token,
         None,
         "field-ack-fixture-client",
-        plx_plex::plex::ConnectionFacts::default(),
+        ott_plex::plex::ConnectionFacts::default(),
     );
-    let client = plx_plex::plex::client_for(sid).expect("compatible fixture source");
+    let client = ott_plex::plex::client_for(sid).expect("compatible fixture source");
     assert!(client.origin() == &origin);
     assert!(client.uses_token(&verified_source.token));
 
@@ -299,7 +299,7 @@ fn two_field_verified_save_ack_lists_both_submitted_fields() {
 
 #[test]
 fn verification_failure_does_not_claim_saved_or_echo_credentials() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_reset, mut app) = setup();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let request = invocation(&mut app, json!({"token":NEW_TOKEN}));
@@ -323,7 +323,7 @@ fn verification_failure_does_not_claim_saved_or_echo_credentials() {
 
 #[test]
 fn actual_refused_write_does_not_send_the_prepared_success_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_reset, mut app) = setup();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     let request = invocation(&mut app, json!({"token":NEW_TOKEN}));
@@ -341,7 +341,7 @@ fn actual_refused_write_does_not_send_the_prepared_success_ack() {
 
 #[test]
 fn unknown_write_outcome_keeps_success_ack_unpublished() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_reset, mut app) = setup();
     let request = invocation(&mut app, json!({"server":NEW_SERVER}));
     let (_, job) = verified_write(&mut app, &request);

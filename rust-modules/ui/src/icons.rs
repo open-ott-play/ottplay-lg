@@ -1,7 +1,7 @@
 //! Vector icon assets (SVG) rasterized at runtime into tinted GL textures — the iOS-style
 //! "ship the vector, render at runtime" approach. Each icon lives as an SVG file under
 //! assets/icons/ (authored as a white #ffffff mask), embedded via include_str!. On first use
-//! at a given pixel size we rasterize it (plx_gfx::svg → nanosvg), upload it once as a GL texture
+//! at a given pixel size we rasterize it (ott_gfx::svg → nanosvg), upload it once as a GL texture
 //! (cached), and draw it through the Painter with a per-state tint. Main/GL-thread only.
 //!
 //! ## Authoring contract (what an asset may contain)
@@ -75,7 +75,7 @@ pub enum Icon {
     Pause,
     /// The transport pair — two filled triangles, pointing back and forward. Worn by ONE surface:
     /// the player HUD's transport state read-out beside the elapsed clock
-    /// (`player_hud::classic::draw_hud`, via `plx_appkit::player_hud::transport_mark`), where
+    /// (`player_hud::classic::draw_hud`, via `ott_appkit::player_hud::transport_mark`), where
     /// `Rewind` marks the playhead travelling
     /// BACKWARDS and `FastForward` marks it travelling forwards — a scrub, a chapter/marker hop and
     /// a rapid-seek burst alike. They are a read-out, never a control: there is no rewind BUTTON in
@@ -412,9 +412,9 @@ fn tex_for(id: Icon, px: i32) -> c_uint {
     }
     // `render_scale` is the simulator's supersampling (1 on a television): the mask is
     // rasterised at physical size and still drawn into the same logical rect.
-    let target = raster_px * plx_base::surface::render_scale();
+    let target = raster_px * ott_base::surface::render_scale();
     let hi = target * SS;
-    let tex = match plx_gfx::svg::rasterize(src(id), hi, hi) {
+    let tex = match ott_gfx::svg::rasterize(src(id), hi, hi) {
         Some(rgba) => {
             let small = downsample_alpha(&rgba, hi, SS);
             upload(target, &small)
@@ -436,7 +436,7 @@ fn tex_for(id: Icon, px: i32) -> c_uint {
 fn upload(side: i32, px: &[u8]) -> c_uint {
     #[cfg(not(any(test, feature = "test-support")))]
     {
-        plx_gfx::gfx::upload_rgba(0, side, side, px.as_ptr())
+        ott_gfx::gfx::upload_rgba(0, side, side, px.as_ptr())
     }
     #[cfg(any(test, feature = "test-support"))]
     {
@@ -446,7 +446,7 @@ fn upload(side: i32, px: &[u8]) -> c_uint {
         const STAND_IN_BASE: u32 = 0x4943_0000;
         static NEXT: AtomicU32 = AtomicU32::new(STAND_IN_BASE);
         let tex = NEXT.fetch_add(1, Ordering::Relaxed);
-        plx_gfx::gfx::tex_ledger::specified(tex, side, side);
+        ott_gfx::gfx::tex_ledger::specified(tex, side, side);
         tex
     }
 }
@@ -501,8 +501,8 @@ pub fn draw_raster(p: Painter, id: Icon, r: Rect, raster_px: i32, tint: [f32; 4]
         // 1:1 mask — snap the COMPOSITED origin (fold the painter translate, snap, unfold),
         // same contract as text; see gfx::snap.
         let r = Rect::new(
-            plx_gfx::gfx::snap(r.x + p.dx) - p.dx,
-            plx_gfx::gfx::snap(r.y + p.dy) - p.dy,
+            ott_gfx::gfx::snap(r.x + p.dx) - p.dx,
+            ott_gfx::gfx::snap(r.y + p.dy) - p.dy,
             r.w,
             r.h,
         );
@@ -590,7 +590,7 @@ mod ink_tests {
 
     /// Every one of the twelve read-out marks (spec "1A") rasterizes at the size
     /// `StatusOverlay::page`'s glyph actually draws them at (112px, this family's only draw
-    /// size) — `plx_gfx::svg::rasterize` returns `Some`, reaches full opacity somewhere inside the
+    /// size) — `ott_gfx::svg::rasterize` returns `Some`, reaches full opacity somewhere inside the
     /// mask (nanosvg did not silently fail to fill the shape), and leaves the outermost ring of
     /// pixels untouched (no ink on the border), the same two checks the module doc's own
     /// authoring contract asks a human to grade by eye.
@@ -617,7 +617,7 @@ mod ink_tests {
             Icon::ServerBadgeXmark,
             Icon::WifiSlash,
         ] {
-            let rgba = plx_gfx::svg::rasterize(src(id), px, px)
+            let rgba = ott_gfx::svg::rasterize(src(id), px, px)
                 .unwrap_or_else(|| panic!("{id:?} failed to rasterize at {px}px"));
             assert_eq!(rgba.len(), (px * px * 4) as usize, "{id:?} wrong buffer size");
             let alpha = |x: i32, y: i32| rgba[((y * px + x) * 4 + 3) as usize];
@@ -640,7 +640,7 @@ mod ink_tests {
     #[test]
     fn the_collection_mark_rasterizes_clean_at_its_tile_sizes() {
         for px in [64, 72, 76, 80, 84] {
-            let rgba = plx_gfx::svg::rasterize(src(Icon::Collection), px, px)
+            let rgba = ott_gfx::svg::rasterize(src(Icon::Collection), px, px)
                 .unwrap_or_else(|| panic!("Collection failed to rasterize at {px}px"));
             let alpha = |x: i32, y: i32| rgba[((y * px + x) * 4 + 3) as usize];
             let max_alpha = (0..px).flat_map(|y| (0..px).map(move |x| alpha(x, y))).max().unwrap();
@@ -668,7 +668,7 @@ mod ink_tests {
                 size,
                 "size {size}px (inside the glyph's shrink range) was clamped — MAX_ICON_PX must cover it"
             );
-            let rgba = plx_gfx::svg::rasterize(src(Icon::WifiSlash), size, size)
+            let rgba = ott_gfx::svg::rasterize(src(Icon::WifiSlash), size, size)
                 .unwrap_or_else(|| panic!("WifiSlash failed to rasterize at {size}px"));
             let alpha = |x: i32, y: i32| rgba[((y * size + x) * 4 + 3) as usize];
             let max_alpha = (0..size).flat_map(|y| (0..size).map(move |x| alpha(x, y))).max().unwrap();
@@ -698,7 +698,7 @@ mod ink_tests {
         for id in [Icon::Bookmark, Icon::BookmarkFill, Icon::Clock, Icon::ServerSlash, Icon::CircleSlash] {
             for px in [28, 112] {
                 let px = icon_raster_px(px);
-                let rgba = plx_gfx::svg::rasterize(src(id), px, px)
+                let rgba = ott_gfx::svg::rasterize(src(id), px, px)
                     .unwrap_or_else(|| panic!("{id:?} failed to rasterize at {px}px"));
                 assert_eq!(rgba.len(), (px * px * 4) as usize, "{id:?} wrong buffer size");
                 let alpha = |x: i32, y: i32| rgba[((y * px + x) * 4 + 3) as usize];

@@ -1,5 +1,5 @@
 //! **The sign-in screen, as an owned `Screen`** (restructure spec §13, phase 6 — `ui/login.rs`
-//! moved). Plex's own server-rendered QR PNG (fetched by [`plx_session::auth`], decoded + tinted here)
+//! moved). Plex's own server-rendered QR PNG (fetched by [`ott_session::auth`], decoded + tinted here)
 //! plus the typed short-code fallback, driven by the flow's phase. Scanning the QR on a phone
 //! opens plex.tv pre-filled with the pin; the flow's background poll then advances us onward.
 //!
@@ -22,12 +22,12 @@
 //!
 //! **Details is a card, never an expansion** (owner, 2026-09-19: "3 buttons and labels. Looks like
 //! a mess."). The read-out itself never grows: *Details* opens the same [`DecisionAlert`] the
-//! question uses, titled plx_platform::i18n::msg::settings_login_details(), whose body is the Report ID (once there is one) and the
+//! question uses, titled ott_platform::i18n::msg::settings_login_details(), whose body is the Report ID (once there is one) and the
 //! support line, and whose answers are *Close* and — only while a report can still be sent —
 //! *Send report*, which starts focused when it is there on open. While the card stays open its
 //! content follows the incident, retaining valid focus as receipts and answers change. BACK or *Close* puts focus back on
 //! *Details*; *Send report* closes the card too. Ordinary failure read-outs then show
-//! plx_platform::i18n::msg::settings_login_report_sending() beside its spinner; helper save warnings keep their storage stage visible. The QR screen's *Details* opens the same card.
+//! ott_platform::i18n::msg::settings_login_report_sending() beside its spinner; helper save warnings keep their storage stage visible. The QR screen's *Details* opens the same card.
 //!
 //! **The calm default.** Until somebody acts (or a standing Yes sends one), the failure is the
 //! design system's `StatusOverlay` failed and nothing else: verdict, reason, *Try again* /
@@ -35,7 +35,7 @@
 //! sign-in, since another discovery with the same token cannot end differently). A report adds at most ONE short status line under the row ([`report_status`]); a
 //! helper save warning uses that line for its photographable storage stage. The
 //! Report ID lives only inside the Details card. A report still on its way carries the shared inline
-//! spinner beside plx_platform::i18n::msg::settings_login_report_sending() wherever that line is drawn — the QR screen's stall line keeps
+//! spinner beside ott_platform::i18n::msg::settings_login_report_sending() wherever that line is drawn — the QR screen's stall line keeps
 //! its own spinner too.
 //!
 //! The constructor and each `Tick` consume one immutable [`auth::SessionRead`] publication through
@@ -50,25 +50,25 @@ use std::ffi::{CStr, CString};
 use std::os::raw::c_int;
 use std::sync::Arc;
 
-use plx_session::auth::{self, Phase};
-use plx_ui::frame::Budget;
-use plx_ui::label::HAlign;
-use plx_machine::machine::{
+use ott_session::auth::{self, Phase};
+use ott_ui::frame::Budget;
+use ott_ui::label::HAlign;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, Fx, GroupId, Handled, InputEvent, InputKind, Key,
     LogicalState, Machine, Measure, Tick,
 };
-use plx_ui::route_screen::{RouteGround, RouteLayout};
-use plx_ui::screen::{
+use ott_ui::route_screen::{RouteGround, RouteLayout};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusSource, FocusTarget,
     Focusable, GroupKind, GroupSpec, HitSource, Hover, Placed, RenderStrategy, Screen, ScreenEvent,
     Seat, Step, Stop,
 };
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::text_view::TextView;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::decision_alert::{Choice, DecisionAlert, Tone};
-use plx_ui::widgets::{Button, CtlPop, Spinner, StatusKind, StatusOverlay};
-use plx_ui::{theme, Env, Painter, Rect, View};
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::text_view::TextView;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::decision_alert::{Choice, DecisionAlert, Tone};
+use ott_ui::widgets::{Button, CtlPop, Spinner, StatusKind, StatusOverlay};
+use ott_ui::{theme, Env, Painter, Rect, View};
 
 use super::plaintext_question::{self, PlaintextQuestion, connect};
 use super::registry::{word, AppFx, AppLike, AppMsg, AuthLike};
@@ -251,13 +251,13 @@ fn qr_cache_stale(cached: u64, live: u64, phase: Phase) -> bool {
 fn deleted_readout(leftovers: usize) -> (&'static CStr, &'static CStr) {
     if leftovers == 0 {
         (
-            plx_platform::i18n::msg::browse_login_deleted_c(),
-            plx_platform::i18n::msg::browse_login_deleted_detail_c(),
+            ott_platform::i18n::msg::browse_login_deleted_c(),
+            ott_platform::i18n::msg::browse_login_deleted_detail_c(),
         )
     } else {
         (
-            plx_platform::i18n::msg::browse_login_partial_c(),
-            plx_platform::i18n::msg::browse_login_partial_detail_c(),
+            ott_platform::i18n::msg::browse_login_partial_c(),
+            ott_platform::i18n::msg::browse_login_partial_detail_c(),
         )
     }
 }
@@ -277,13 +277,13 @@ fn deleted_readout(leftovers: usize) -> (&'static CStr, &'static CStr) {
 /// thing to say is where the fault most likely is.
 fn waiting_status(code_replaced: bool, stalled: bool, unreachable: bool) -> &'static CStr {
     if unreachable {
-        plx_platform::i18n::msg::settings_login_unreachable_c()
+        ott_platform::i18n::msg::settings_login_unreachable_c()
     } else if stalled {
-        plx_platform::i18n::msg::browse_login_stalled_c()
+        ott_platform::i18n::msg::browse_login_stalled_c()
     } else if code_replaced {
-        plx_platform::i18n::msg::browse_login_expired_c()
+        ott_platform::i18n::msg::browse_login_expired_c()
     } else {
-        plx_platform::i18n::msg::browse_login_waiting_c()
+        ott_platform::i18n::msg::browse_login_waiting_c()
     }
 }
 
@@ -334,9 +334,9 @@ fn signed_in_reason(account: &str, measure: &dyn Measure) -> Option<String> {
         return None;
     }
     let sz = theme::size::BODY;
-    let message = |name: &str| plx_platform::i18n::msg::browse_auth_no_servers_signed_in_as(name);
+    let message = |name: &str| ott_platform::i18n::msg::browse_auth_no_servers_signed_in_as(name);
     let first_line_w = |text: &str| measure.width_str(text.lines().next().unwrap_or(""), sz, false);
-    let column = StatusOverlay::REASON_W * plx_ui::fit::HEADROOM;
+    let column = StatusOverlay::REASON_W * ott_ui::fit::HEADROOM;
     let full = message(&account);
     if first_line_w(&full) <= column {
         return Some(full);
@@ -349,7 +349,7 @@ fn signed_in_reason(account: &str, measure: &dyn Measure) -> Option<String> {
         if room <= 0.0 {
             return None;
         }
-        let name = plx_gfx::text::elide_middle_by(&account, room, |t| measure.width_str(t, sz, false));
+        let name = ott_gfx::text::elide_middle_by(&account, room, |t| measure.width_str(t, sz, false));
         let out = message(&name);
         if first_line_w(&out) <= column {
             return Some(out);
@@ -445,7 +445,7 @@ fn readout_overlay<'a>(
     reason: Option<&'a CStr>,
     labels: [Option<&'a CStr>; 2],
     note: Option<&'a Note>,
-    glyph: plx_ui::icons::Icon,
+    glyph: ott_ui::icons::Icon,
 ) -> StatusOverlay<'a> {
     let mut o = StatusOverlay::new(Rect::FULL, caption, kind).page(glyph);
     if let Some(r) = reason {
@@ -463,9 +463,9 @@ fn readout_overlay<'a>(
 /// The icon a failed sign-in's mark draws as. Telemetry decides WHICH mark a cause earns
 /// (`IncidentContext::readout_glyph`, from the same evidence as the caption); this screen decides
 /// what each mark looks like. One arm per mark and no wildcard, so a new mark cannot draw nothing.
-fn incident_icon(glyph: plx_telemetry::telemetry::incident::ReadoutGlyph) -> plx_ui::icons::Icon {
-    use plx_telemetry::telemetry::incident::ReadoutGlyph as G;
-    use plx_ui::icons::Icon;
+fn incident_icon(glyph: ott_telemetry::telemetry::incident::ReadoutGlyph) -> ott_ui::icons::Icon {
+    use ott_telemetry::telemetry::incident::ReadoutGlyph as G;
+    use ott_ui::icons::Icon;
     match glyph {
         G::ClockBadgeAlert => Icon::ClockBadgeAlert,
         G::CloudBadgeAlert => Icon::CloudBadgeAlert,
@@ -494,7 +494,7 @@ fn status_row_rects(
     has_reason: bool,
 ) -> [Option<Rect>; 2] {
     // Geometry only — the glyph never moves the row, so any `Icon` measures identically.
-    readout_overlay(c"", kind, has_reason.then_some(c""), labels, None, plx_ui::icons::Icon::ClockBadgeAlert)
+    readout_overlay(c"", kind, has_reason.then_some(c""), labels, None, ott_ui::icons::Icon::ClockBadgeAlert)
         .action_frames_measured(measure)
 }
 
@@ -549,16 +549,16 @@ enum ControlKind {
 
 fn label_for(kind: ControlKind) -> &'static CStr {
     match kind {
-        ControlKind::RestartWait | ControlKind::Retry => plx_platform::i18n::msg::browse_action_retry_c(),
-        ControlKind::StartLogin => plx_platform::i18n::msg::browse_action_sign_in_c(),
-        ControlKind::ContinueUnsaved => plx_platform::i18n::msg::settings_login_continue_unsaved_c(),
+        ControlKind::RestartWait | ControlKind::Retry => ott_platform::i18n::msg::browse_action_retry_c(),
+        ControlKind::StartLogin => ott_platform::i18n::msg::browse_action_sign_in_c(),
+        ControlKind::ContinueUnsaved => ott_platform::i18n::msg::settings_login_continue_unsaved_c(),
         ControlKind::ConnectPlaintext => connect(),
-        ControlKind::UseAnotherAccount => plx_platform::i18n::msg::browse_action_use_another_account_c(),
+        ControlKind::UseAnotherAccount => ott_platform::i18n::msg::browse_action_use_another_account_c(),
     }
 }
 
 /// Every branch but the two SETTLED read-outs (`Failed`/`Deleted`) draws the spinner — the one
-/// thing on this screen that animates from a raw clock (`spin_ms`) rather than a spring `plx_machine::idle`
+/// thing on this screen that animates from a raw clock (`spin_ms`) rather than a spring `ott_machine::idle`
 /// can see on its own. `Spinner::draw`'s own module note is the standing warning that this class of
 /// animator ships FROZEN if it forgets to report every frame it is on screen.
 fn control_has_spinner(phase: Phase, warning_showing: bool) -> bool {
@@ -728,7 +728,7 @@ struct Report {
 enum Sheet {
     Question,
     Details,
-    /// plx_platform::i18n::msg::settings_plaintext_question() — *Not now* / *Connect*, asked from the read-out's primary.
+    /// ott_platform::i18n::msg::settings_plaintext_question() — *Not now* / *Connect*, asked from the read-out's primary.
     Plaintext,
 }
 
@@ -802,10 +802,10 @@ impl Report {
 fn report_status(state: &auth::owner::IncidentState) -> Option<(&'static CStr, bool)> {
     use auth::owner::IncidentState as S;
     Some(match state {
-        S::Sending | S::AutoSending | S::Queued { .. } => (plx_platform::i18n::msg::settings_login_report_sending_c(), true),
-        S::Delivered { .. } => (plx_platform::i18n::msg::settings_login_report_sent_c(), false),
-        S::Saved { .. } => (plx_platform::i18n::msg::settings_login_report_saved_c(), false),
-        S::Failed => (plx_platform::i18n::msg::settings_login_report_failed_c(), false),
+        S::Sending | S::AutoSending | S::Queued { .. } => (ott_platform::i18n::msg::settings_login_report_sending_c(), true),
+        S::Delivered { .. } => (ott_platform::i18n::msg::settings_login_report_sent_c(), false),
+        S::Saved { .. } => (ott_platform::i18n::msg::settings_login_report_saved_c(), false),
+        S::Failed => (ott_platform::i18n::msg::settings_login_report_failed_c(), false),
         S::Pending | S::Offered { .. } | S::OnRequest { .. } | S::NotNow | S::Dropped => return None,
     })
 }
@@ -828,7 +828,7 @@ fn group_report_id(receipt: &str) -> String {
 
 /// The Details card's line that carries the Report ID — labelled, its own paragraph.
 fn report_id_line(receipt: &str) -> String {
-    plx_platform::i18n::msg::settings_login_report_id(&group_report_id(receipt))
+    ott_platform::i18n::msg::settings_login_report_id(&group_report_id(receipt))
 }
 
 /// The report's one status line, and whether a spinner turns beside it.
@@ -840,22 +840,22 @@ struct Note {
 
 /// The support line a person reads out or photographs: what is running, on which firmware and
 /// set, and which failure — codes only, never an address or an account. The trailing segment is
-/// [`plx_telemetry::telemetry::incident::storage_evidence_line`] — the persistence class, key-manager
+/// [`ott_telemetry::telemetry::incident::storage_evidence_line`] — the persistence class, key-manager
 /// stage and service error code, read from the offer's current read-out facts. Those facts advance
 /// on a deduplicated retry even when the report's already-resolved context and receipt stay put.
 fn support_line(offer: &auth::owner::IncidentOffer) -> String {
-    use plx_telemetry::telemetry::incident::LinkClass;
-    let set = plx_platform::tv::device::device().set_line();
-    let set = if set.is_empty() { plx_platform::i18n::msg::settings_login_unknown_device().to_string() } else { set };
+    use ott_telemetry::telemetry::incident::LinkClass;
+    let set = ott_platform::tv::device::device().set_line();
+    let set = if set.is_empty() { ott_platform::i18n::msg::settings_login_unknown_device().to_string() } else { set };
     let code = match offer.key.link {
         LinkClass::Unknown => offer.key.kind.code().to_string(),
         link => format!("{}.{}", offer.key.kind.code(), link.code()),
     };
-    let storage = plx_telemetry::telemetry::incident::storage_evidence_line(offer.readout_context());
+    let storage = ott_telemetry::telemetry::incident::storage_evidence_line(offer.readout_context());
     let discovery = offer.readout_context().and_then(|ctx| ctx.discovery.map(|e| {
         let target = e.target.map_or("discovery", |target| match target {
-            plx_telemetry::telemetry::incident::DiscoveryTarget::PlexTv => "plex.tv",
-            plx_telemetry::telemetry::incident::DiscoveryTarget::Servers => plx_platform::i18n::msg::settings_login_your_servers(),
+            ott_telemetry::telemetry::incident::DiscoveryTarget::PlexTv => "plex.tv",
+            ott_telemetry::telemetry::incident::DiscoveryTarget::Servers => ott_platform::i18n::msg::settings_login_your_servers(),
         });
         let attempts = ctx.discovery_attempts
             .map_or(String::new(), |n| format!(" attempts:{n}"));
@@ -864,9 +864,9 @@ fn support_line(offer: &auth::owner::IncidentOffer) -> String {
     let discovery = discovery.map_or(String::new(), |line| format!(" \u{b7} {line}"));
     format!(
         "{} {} \u{b7} {} \u{b7} {} \u{b7} {}{} \u{b7} {}",
-        plx_plex::plex::identity::PRODUCT,
-        plx_plex::plex::identity::version(),
-        plx_platform::i18n::webos_release_line(plx_platform::tv::device::info()),
+        ott_plex::plex::identity::PRODUCT,
+        ott_plex::plex::identity::version(),
+        ott_platform::i18n::webos_release_line(ott_platform::tv::device::info()),
         set,
         code,
         discovery,
@@ -917,11 +917,11 @@ pub struct LoginScreen {
     phase_ms: f32,
     /// The underlying clocks for [`spin_ms`](Self::spin_ms)/[`phase_ms`](Self::phase_ms)
     /// (`motion::Phase` — spec phase 12 D4): an UNBOUNDED clock-driven animator reports `Motion`
-    /// from inside its own `advance`, the way [`motion::Ramp`](plx_machine::motion::Ramp) does for a
+    /// from inside its own `advance`, the way [`motion::Ramp`](ott_machine::motion::Ramp) does for a
     /// bounded one, rather than the raw `+= dt` these two fields used to accumulate with
     /// `fx.note(Motion)` called separately, out of band, below.
-    spin_phase: plx_machine::motion::Phase,
-    phase_clock: plx_machine::motion::Phase,
+    spin_phase: ott_machine::motion::Phase,
+    phase_clock: ott_machine::motion::Phase,
     wait: Wait,
     /// The uploaded GL texture of Plex's QR PNG (0 until decoded+uploaded) and which generation it
     /// describes. Render resources only — built and freed in [`Screen::prepare`], never in `step`,
@@ -973,8 +973,8 @@ impl LoginScreen {
             entry,
             spin_ms: 0.0,
             phase_ms: 0.0,
-            spin_phase: plx_machine::motion::Phase::default(),
-            phase_clock: plx_machine::motion::Phase::default(),
+            spin_phase: ott_machine::motion::Phase::default(),
+            phase_clock: ott_machine::motion::Phase::default(),
             wait: (Phase::Idle, 0),
             qr_tex: 0,
             qr_tex_gen: 0,
@@ -1028,7 +1028,7 @@ impl LoginScreen {
     /// to know what changed — `tick`'s own wait-restart clock — reads the exact values this method
     /// cached instead of asking for a second publication. `tick` used to do exactly that: it
     /// computed `let live: Wait = (auth::phase(), auth::qr_generation());` several lines before
-    /// calling `resync`, which then read the identical pair out of `plx_session::auth` again on its own.
+    /// calling `resync`, which then read the identical pair out of `ott_session::auth` again on its own.
     /// That is precisely the "read it twice" bug the module doc calls out by name — a retry (or a
     /// pin running out and being replaced) landing in the gap between the two independent reads
     /// could hand the wait-restart clock a phase that disagreed with the one this method cached,
@@ -1090,7 +1090,7 @@ impl LoginScreen {
         let had_control = self.has_control();
         let alert_was_open = self.report.alert.is_open();
 
-        // ONE sample of `plx_session::auth` feeds both the wait-restart clock below and every cached
+        // ONE sample of `ott_session::auth` feeds both the wait-restart clock below and every cached
         // field `resync` publishes — see `resync`'s own doc, and the module doc's "read it twice
         // is an observable bug" rule. This used to read `(auth::phase(), auth::qr_generation())`
         // again independently right here, a few lines before calling `resync`, which read the
@@ -1153,7 +1153,7 @@ impl LoginScreen {
         self.sync_state();
     }
 
-    fn enter_elem<H: AppLike>(fx: &mut Effects<'_, H>, key: plx_machine::machine::FocusKey<u32>) {
+    fn enter_elem<H: AppLike>(fx: &mut Effects<'_, H>, key: ott_machine::machine::FocusKey<u32>) {
         let me = fx.from();
         fx.push(Fx::Deliver(
             me,
@@ -1194,7 +1194,7 @@ impl LoginScreen {
             // the decision can change while the failure is on screen (a withdrawal elsewhere),
             // and an offer made under an older decision is resolved again. A harness-driven boot
             // never stops on the question, so it never asks for one.
-            let revision = plx_telemetry::telemetry::consent::revision();
+            let revision = ott_telemetry::telemetry::consent::revision();
             let stale = match o.state {
                 S::Pending => true,
                 S::Offered { revision: at } | S::OnRequest { revision: at } => at != revision,
@@ -1205,8 +1205,8 @@ impl LoginScreen {
                 && self.report.last_resolve != Some((o.id, revision))
             {
                 self.report.last_resolve = Some((o.id, revision));
-                let permission = plx_telemetry::telemetry::consent::report_permission_now(
-                    plx_telemetry::telemetry::consent::ONBOARDING_REPORT_SCOPE,
+                let permission = ott_telemetry::telemetry::consent::report_permission_now(
+                    ott_telemetry::telemetry::consent::ONBOARDING_REPORT_SCOPE,
                 );
                 fx.push(Fx::App(AppFx::Session(auth::SessionCmd::ResolveIncident {
                     id: o.id,
@@ -1223,7 +1223,7 @@ impl LoginScreen {
             {
                 self.report.alert_for = Some(o.id);
                 self.report.sheet = Sheet::Question;
-                self.report.alert.open_with_body(plx_platform::i18n::msg::settings_login_report_question_c(), plx_platform::i18n::msg::settings_login_report_body());
+                self.report.alert.open_with_body(ott_platform::i18n::msg::settings_login_report_question_c(), ott_platform::i18n::msg::settings_login_report_body());
                 Self::enter_group(fx, ALERT_GROUP);
             }
         }
@@ -1240,10 +1240,10 @@ impl LoginScreen {
             self.question.withdraw(&mut self.report.alert);
         }
         if self.report.alert.is_open() && self.report.sheet == Sheet::Details {
-            use plx_ui::decision_alert::Answers;
+            use ott_ui::decision_alert::Answers;
             let body = self.report.details_body();
             let answers = if self.report.sendable() { Answers::Two } else { Answers::One };
-            self.report.alert.reconcile_card(plx_platform::i18n::msg::settings_login_details_c(), body, answers);
+            self.report.alert.reconcile_card(ott_platform::i18n::msg::settings_login_details_c(), body, answers);
         }
         self.report.alert.update(t.dt());
         let focused = cx
@@ -1276,8 +1276,8 @@ impl LoginScreen {
     /// nothing on it, so a retry with the same token cannot end differently.
     fn no_servers(&self) -> bool {
         self.phase == Phase::Error && self.report.offer.as_ref().is_some_and(|o| o.key.kind ==
-            plx_telemetry::telemetry::incident::IncidentKind::Discovery(
-                plx_telemetry::telemetry::incident::DiscoveryClass::NoServers))
+            ott_telemetry::telemetry::incident::IncidentKind::Discovery(
+                ott_telemetry::telemetry::incident::DiscoveryClass::NoServers))
     }
 
     /// Whether the failure on screen is an eligible plaintext-only server — answered or not. Such
@@ -1292,7 +1292,7 @@ impl LoginScreen {
         self.phase == Phase::Error && plaintext_question::asks(self.plaintext.as_ref())
     }
 
-    /// Ask plx_platform::i18n::msg::settings_plaintext_question() — the shared question on this screen's alert.
+    /// Ask ott_platform::i18n::msg::settings_plaintext_question() — the shared question on this screen's alert.
     fn open_plaintext<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
         let Some(v) = self.plaintext.as_ref().filter(|_| self.plaintext_asks()) else {
             return;
@@ -1313,12 +1313,12 @@ impl LoginScreen {
     fn details_offered(&self) -> bool {
         if let Some(warning) = self.persistence_warning {
             return warning.helper.is_some() && self.report.offer.as_ref().is_some_and(|o|
-                o.key.kind == plx_telemetry::telemetry::incident::IncidentKind::SaveFailed);
+                o.key.kind == ott_telemetry::telemetry::incident::IncidentKind::SaveFailed);
         }
         match (&self.report.offer, self.phase) {
             (Some(_), Phase::Error) => true,
             (Some(o), Phase::Waiting) => {
-                o.key.kind == plx_telemetry::telemetry::incident::IncidentKind::LinkStalled
+                o.key.kind == ott_telemetry::telemetry::incident::IncidentKind::LinkStalled
             }
             _ => false,
         }
@@ -1375,13 +1375,13 @@ impl LoginScreen {
         if self.report.offer.is_none() {
             return;
         }
-        use plx_ui::decision_alert::Answers;
+        use ott_ui::decision_alert::Answers;
         let sendable = self.report.sendable();
         let body = self.report.details_body();
         self.report.sheet = Sheet::Details;
         self.report
             .alert
-            .open_card(plx_platform::i18n::msg::settings_login_details_c(), body, if sendable { Answers::Two } else { Answers::One });
+            .open_card(ott_platform::i18n::msg::settings_login_details_c(), body, if sendable { Answers::Two } else { Answers::One });
         if sendable {
             self.report.alert.set_choice(Choice::Destructive);
         }
@@ -1393,13 +1393,13 @@ impl LoginScreen {
         if !self.details_offered() {
             return None;
         }
-        let w = Button::pill_w_measured(plx_platform::i18n::msg::settings_login_details_c(), theme::size::BODY, false, None, measure);
+        let w = Button::pill_w_measured(ott_platform::i18n::msg::settings_login_details_c(), theme::size::BODY, false, None, measure);
         let cancel_w = self.cancellable_origin().map(|_| Self::cancel_width(measure)).unwrap_or(0.0);
         Some(RouteLayout::screen().action_pair(w, cancel_w).0)
     }
 
     fn cancel_width(measure: &dyn Measure) -> f32 {
-        Button::pill_w_measured(plx_platform::i18n::msg::settings_cancel_c(), theme::size::BODY, false, None, measure)
+        Button::pill_w_measured(ott_platform::i18n::msg::settings_cancel_c(), theme::size::BODY, false, None, measure)
     }
 
     fn cancel_rect(&self, measure: &dyn Measure) -> Option<Rect> {
@@ -1407,7 +1407,7 @@ impl LoginScreen {
         let w = Self::cancel_width(measure);
         let layout = RouteLayout::screen();
         if self.phase == Phase::Waiting && self.details_offered() {
-            let details_w = Button::pill_w_measured(plx_platform::i18n::msg::settings_login_details_c(),
+            let details_w = Button::pill_w_measured(ott_platform::i18n::msg::settings_login_details_c(),
                 theme::size::BODY, false, None, measure);
             Some(layout.action_pair(details_w, w).1)
         } else {
@@ -1430,7 +1430,7 @@ impl LoginScreen {
             ControlKind::ConnectPlaintext => true, // `auth::insecure_only_copy` always states one
             ControlKind::UseAnotherAccount => true, // the no-server reason is always stated
         };
-        let details = self.details_offered().then_some(plx_platform::i18n::msg::settings_login_details_c());
+        let details = self.details_offered().then_some(ott_platform::i18n::msg::settings_login_details_c());
         ([Some(label_for(kind)), details], has_reason)
     }
 
@@ -1461,16 +1461,16 @@ impl LoginScreen {
     /// Meaningless while `readout_kind()` is not `Failed` (a `Working`/`Empty` read-out draws no
     /// glyph) — callers that share this screen's builder for those kinds still pass it through,
     /// since `StatusOverlay::page` is what actually decides whether it is ever drawn.
-    fn readout_glyph(&self) -> plx_ui::icons::Icon {
+    fn readout_glyph(&self) -> ott_ui::icons::Icon {
         if self.persistence_warning.is_some() {
-            return plx_ui::icons::Icon::KeyBadgeAlert;
+            return ott_ui::icons::Icon::KeyBadgeAlert;
         }
         match self.report.offer.as_ref().and_then(|o| o.readout_context()) {
             Some(ctx) => incident_icon(ctx.readout_glyph()),
             // No incident context to read (should not happen alongside `Phase::Error`, which
             // `auth::output_failed` always pairs with one) — the wait's own clock is the closest
             // honest reading of "something about time or connectivity went wrong".
-            None => plx_ui::icons::Icon::ClockBadgeAlert,
+            None => ott_ui::icons::Icon::ClockBadgeAlert,
         }
     }
 
@@ -1496,7 +1496,7 @@ impl LoginScreen {
     /// The control, pressed. Every action is a typed Session command. Restart additionally records
     /// its addressed correlation and leaves the elapsed clock untouched until acceptance returns.
     fn allocate_reply<H: AppLike>(&mut self, fx: &Effects<'_, H>) -> Option<auth::owner::ReplyTo> {
-        let plx_machine::machine::MachineId::Instance(instance) = fx.from() else {
+        let ott_machine::machine::MachineId::Instance(instance) = fx.from() else {
             return None;
         };
         let correlation = self.next_correlation?;
@@ -1562,7 +1562,7 @@ impl LoginScreen {
         self.report.alert.dismiss();
         if self.report.sheet == Sheet::Details {
             if let Some(o) = self.report.offer.as_ref().filter(|o| self.report.available && send && o.sendable()) {
-                plx_base::eventlog::log("login: user sent a sign-in report from Details");
+                ott_base::eventlog::log("login: user sent a sign-in report from Details");
                 fx.push(Fx::App(AppFx::Session(auth::SessionCmd::ReportIncident { id: o.id })));
             }
             if self.row().position(DETAILS).is_some() {
@@ -1608,7 +1608,7 @@ impl LoginScreen {
                 // between this screen's last `Tick` and this key), and the event log is the one
                 // place that failure is read from — a claim it did something is exactly the wrong
                 // thing to have written there.
-                plx_base::eventlog::log("login: user requested a restart of a stalled sign-in");
+                ott_base::eventlog::log("login: user requested a restart of a stalled sign-in");
                 if self.pending_restart.is_none() {
                     if let Some(reply) = self.allocate_reply(fx) {
                         self.pending_restart = Some(PendingRestart {
@@ -1641,7 +1641,7 @@ impl LoginScreen {
         self.pending_restart = None;
         if accepted {
             self.phase_ms = 0.0;
-            self.phase_clock = plx_machine::motion::Phase::default();
+            self.phase_clock = ott_machine::motion::Phase::default();
         }
         self.sync_state();
     }
@@ -1679,7 +1679,7 @@ impl LoginScreen {
     /// The failed sign-in's read-out: the verdict, the phase's reason and its controls.
     fn failed_readout<'a>(&self, reason: &'a CStr, note: Option<&'a Note>) -> StatusOverlay<'a> {
         self.readout(
-            plx_platform::i18n::msg::browse_login_failed_c(),
+            ott_platform::i18n::msg::browse_login_failed_c(),
             StatusKind::Failed,
             (!reason.is_empty()).then_some(reason),
             note,
@@ -1719,7 +1719,7 @@ impl LoginScreen {
         f.stop(
             p,
             Stop {
-                key: plx_machine::machine::FocusKey {
+                key: ott_machine::machine::FocusKey {
                     entry: self.entry,
                     elem,
                 },
@@ -1754,7 +1754,7 @@ impl LoginScreen {
             StatusKind::Working,
             // The reason arrives WITH the control, and only then: it exists to explain why a
             // button just appeared under a spinner that was doing fine a moment ago.
-            discovery_trouble.as_deref().or_else(|| stuck.then_some(plx_platform::i18n::msg::browse_login_slow_c())),
+            discovery_trouble.as_deref().or_else(|| stuck.then_some(ott_platform::i18n::msg::browse_login_slow_c())),
             focus,
         );
     }
@@ -1772,9 +1772,9 @@ impl LoginScreen {
             f,
             p,
             env,
-            plx_platform::i18n::msg::settings_login_save_failed_title_c(),
+            ott_platform::i18n::msg::settings_login_save_failed_title_c(),
             StatusKind::Failed,
-            Some(plx_platform::i18n::msg::settings_login_save_failed_body_c()),
+            Some(ott_platform::i18n::msg::settings_login_save_failed_body_c()),
             focus,
         );
     }
@@ -1834,8 +1834,8 @@ impl LoginScreen {
         layout.draw_narrative(
             p,
             None,
-            plx_platform::i18n::msg::browse_login_title(),
-            plx_platform::i18n::msg::browse_login_instructions(),
+            ott_platform::i18n::msg::browse_login_title(),
+            ott_platform::i18n::msg::browse_login_instructions(),
             theme::size::LABEL,
             f.measure,
         );
@@ -1864,7 +1864,7 @@ impl LoginScreen {
             // black-on-white QR.
             p.tex(self.qr_tex, inner, 0.0, theme::scrim_black(1.0));
         } else {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "login-qr");
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "login-qr");
             Spinner::new(card.x + card.w * 0.5, card.y + card.h * 0.5, 22.0)
                 .phase(self.spin_ms as u32)
                 .tint(theme::scrim_black(0.5))
@@ -1887,7 +1887,7 @@ impl LoginScreen {
         }
 
         let escaping = qr_escape_offered(self.phase_ms);
-        plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "login-status");
+        ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "login-status");
         Spinner::new(right.status_spinner.cx(), right.status_spinner.cy(), STATUS_SPINNER_R)
             .phase(self.spin_ms as u32)
             .tint(theme::TEXT_SECONDARY)
@@ -1896,7 +1896,7 @@ impl LoginScreen {
 
         let details = self.waiting_details(f.measure);
         if let Some(rect) = details {
-            Button::new(plx_platform::i18n::msg::settings_login_details_c().as_ptr(), theme::size::BODY, rect)
+            Button::new(ott_platform::i18n::msg::settings_login_details_c().as_ptr(), theme::size::BODY, rect)
                 .focused(focus == Some(DETAILS))
                 .scale(self.report.pop.scale_with(1, f.press.scale))
                 .draw(&Env::inert(), p);
@@ -1916,7 +1916,7 @@ impl LoginScreen {
 
     /// The QR screen's report status — [`Self::report_note`], the failed read-out's own line — as
     /// fine print sitting on the action band, in the narrative column *Details* stands in.
-    fn draw_disclosure(&self, p: Painter, layout: RouteLayout, measure: &dyn plx_machine::machine::Measure) {
+    fn draw_disclosure(&self, p: Painter, layout: RouteLayout, measure: &dyn ott_machine::machine::Measure) {
         let bottom = layout.action.y - theme::space::MD;
         if let Some(note) = self.report_note() {
             // A report on its way: the shared inline spinner in a leading gutter, on the first
@@ -1942,7 +1942,7 @@ impl LoginScreen {
     /// Existing route action-band button; its geometry also serves focus and hit testing.
     fn draw_cancel<H: AppLike>(&self, f: &mut DrawFrame<'_, '_, H>, p: Painter, focus: Option<u32>) {
         let Some(rect) = self.cancel_rect(f.measure) else { return; };
-        Button::new(plx_platform::i18n::msg::settings_cancel_c().as_ptr(), theme::size::BODY, rect)
+        Button::new(ott_platform::i18n::msg::settings_cancel_c().as_ptr(), theme::size::BODY, rect)
             .focused(focus == Some(CANCEL))
             .scale(self.report.pop.scale_with(2, f.press.scale))
             .draw(&Env::inert(), p);
@@ -1957,8 +1957,8 @@ impl LoginScreen {
         }
         self.report.alert.draw_scrim();
         let (cancel, affirm) = match self.report.sheet {
-            Sheet::Question => (plx_platform::i18n::msg::settings_plaintext_not_now_c(), plx_platform::i18n::msg::settings_login_send_report_c()),
-            Sheet::Details => (plx_platform::i18n::msg::settings_login_close_c(), plx_platform::i18n::msg::settings_login_send_report_c()),
+            Sheet::Question => (ott_platform::i18n::msg::settings_plaintext_not_now_c(), ott_platform::i18n::msg::settings_login_send_report_c()),
+            Sheet::Details => (ott_platform::i18n::msg::settings_login_close_c(), ott_platform::i18n::msg::settings_login_send_report_c()),
             Sheet::Plaintext => PlaintextQuestion::verbs(),
         };
         self.report.alert.draw(cancel, affirm, f.measure);
@@ -1969,7 +1969,7 @@ impl LoginScreen {
                 f.stop(
                     Painter::root(),
                     Stop {
-                        key: plx_machine::machine::FocusKey { entry: self.entry, elem },
+                        key: ott_machine::machine::FocusKey { entry: self.entry, elem },
                         rect,
                         rest_rect: rect,
                         clip: Rect::FULL,
@@ -1996,16 +1996,16 @@ impl LoginScreen {
             return;
         }
         let (mut w, mut h): (c_int, c_int) = (0, 0);
-        let px = plx_gfx::img::img_decode_rgba(png.as_ptr(), png.len() as c_int, &mut w, &mut h);
+        let px = ott_gfx::img::img_decode_rgba(png.as_ptr(), png.len() as c_int, &mut w, &mut h);
         if !px.is_null() {
-            self.qr_tex = plx_gfx::img::img_upload_rgba(px, w, h);
+            self.qr_tex = ott_gfx::img::img_upload_rgba(px, w, h);
             self.qr_px = if self.qr_tex != 0 {
                 (w.max(0) as u32, h.max(0) as u32)
             } else {
                 (0, 0)
             };
             self.qr_tex_gen = gen;
-            plx_gfx::img::img_free(px);
+            ott_gfx::img::img_free(px);
         }
     }
 
@@ -2013,7 +2013,7 @@ impl LoginScreen {
         if !qr_cache_stale(self.qr_tex_gen, live, self.phase) {
             return;
         }
-        plx_gfx::gfx::delete_tex(self.qr_tex);
+        ott_gfx::gfx::delete_tex(self.qr_tex);
         self.qr_tex = 0;
         self.qr_px = (0, 0);
         self.qr_tex_gen = live;
@@ -2034,8 +2034,8 @@ fn harness_driven() -> bool {
     if cfg!(any(test, feature = "test-support")) { return false; }
     static DRIVEN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *DRIVEN.get_or_init(|| {
-        plx_base::devtrig::read("token").is_some_and(|t| !t.is_empty())
-            || plx_base::devtrig::read("pickuser").is_some()
+        ott_base::devtrig::read("token").is_some_and(|t| !t.is_empty())
+            || ott_base::devtrig::read("pickuser").is_some()
             || recorder_armed()
     })
 }
@@ -2046,7 +2046,7 @@ fn harness_driven() -> bool {
 /// where `ci/check-package.py` grades them.
 #[cfg(feature = "devtriggers")]
 fn recorder_armed() -> bool {
-    matches!(plx_ui::rec::mode_value(&plx_base::devtrig::path("rec")), Ok(Some(_)))
+    matches!(ott_ui::rec::mode_value(&ott_base::devtrig::path("rec")), Ok(Some(_)))
 }
 #[cfg(not(feature = "devtriggers"))]
 fn recorder_armed() -> bool {
@@ -2060,16 +2060,16 @@ impl LoginScreen {
         if elem == ALERT_SEND { send } else { cancel }
     }
 
-    fn key(&self, elem: u32) -> plx_machine::machine::FocusKey<u32> {
-        plx_machine::machine::FocusKey { entry: self.entry, elem }
+    fn key(&self, elem: u32) -> ott_machine::machine::FocusKey<u32> {
+        ott_machine::machine::FocusKey { entry: self.entry, elem }
     }
 
     /// The open alert's answers: both, or — a Details card with nothing left to send — *Close*
     /// alone.
     fn alert_elems(&self) -> &'static [u32] {
         match self.report.alert.answers() {
-            plx_ui::decision_alert::Answers::Two => &[ALERT_CANCEL, ALERT_SEND],
-            plx_ui::decision_alert::Answers::One => &[ALERT_CANCEL],
+            ott_ui::decision_alert::Answers::Two => &[ALERT_CANCEL, ALERT_SEND],
+            ott_ui::decision_alert::Answers::One => &[ALERT_CANCEL],
         }
     }
 }
@@ -2128,7 +2128,7 @@ impl<H: AppLike> Focusable<H> for LoginScreen {
     }
     fn neighbour(
         &self,
-        key: plx_machine::machine::FocusKey<u32>,
+        key: ott_machine::machine::FocusKey<u32>,
         dir: Dir,
         _cx: &Cx<'_, H>,
     ) -> Step<u32> {
@@ -2179,9 +2179,9 @@ impl<H: AppLike> Focusable<H> for LoginScreen {
     /// the head of the group.
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
+        want: ott_machine::machine::FocusKey<u32>,
         cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         if self.group_of(&want.elem, cx).is_some() {
             return want;
         }
@@ -2205,7 +2205,7 @@ impl<H: AppLike> Focusable<H> for LoginScreen {
         g: GroupId,
         _from: Placed,
         _cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         if g == ALERT_GROUP {
             // The Details card opens on *Send report* while there is one; the question on *Not now*.
             let send = self.report.sheet == Sheet::Details && self.alert_elems().contains(&ALERT_SEND);
@@ -2251,7 +2251,7 @@ impl<H: AuthLike> Machine<H> for LoginScreen {
                     if !self.report.alert.is_open() {
                         return Handled::Yes;
                     }
-                    use plx_ui::consts;
+                    use ott_ui::consts;
                     return match input.kind {
                         InputKind::Key { key, sym, wcode, edge, .. } => match consts::classify_input(key, sym, wcode) {
                             direction @ (consts::Key::Up | consts::Key::Down) if edge != Edge::Up => {
@@ -2284,11 +2284,11 @@ impl<H: AuthLike> Machine<H> for LoginScreen {
             }
             ScreenEvent::Activate(elem) => {
                 self.activate_elem(*elem, fx);
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
                 Handled::Yes
             }
             ScreenEvent::Async(
-                plx_machine::machine::RequestId(request),
+                ott_machine::machine::RequestId(request),
                 AppMsg::RestartReply {
                     correlation,
                     accepted,
@@ -2298,7 +2298,7 @@ impl<H: AuthLike> Machine<H> for LoginScreen {
                 Handled::Yes
             }
             ScreenEvent::Async(
-                plx_machine::machine::RequestId(request),
+                ott_machine::machine::RequestId(request),
                 AppMsg::BackReply { correlation, .. },
             ) if request == correlation => Handled::Yes,
             // BACK asks Session for its addressed root decision; Session/core owns stored-session
@@ -2335,7 +2335,7 @@ impl<H: AuthLike> Machine<H> for LoginScreen {
             // on 0, so a screen that never uploaded a texture (never reached `Phase::Waiting`, or
             // reached it with no QR PNG yet) frees nothing.
             ScreenEvent::Unmount => {
-                plx_gfx::gfx::delete_tex(self.qr_tex);
+                ott_gfx::gfx::delete_tex(self.qr_tex);
                 self.qr_tex = 0;
                 self.qr_px = (0, 0);
                 Handled::Yes
@@ -2386,9 +2386,9 @@ impl<H: AuthLike> Screen<H> for LoginScreen {
                 Phase::Error => self.draw_failed(f, p, &env, focus),
                 Phase::Deleted => self.draw_deleted(f, p, &env, focus),
                 Phase::Discovering => {
-                    self.draw_working(f, p, &env, plx_platform::i18n::msg::browse_login_finding(), focus)
+                    self.draw_working(f, p, &env, ott_platform::i18n::msg::browse_login_finding(), focus)
                 }
-                _ => self.draw_working(f, p, &env, plx_platform::i18n::msg::browse_login_connecting(), focus),
+                _ => self.draw_working(f, p, &env, ott_platform::i18n::msg::browse_login_connecting(), focus),
             }
         }
         self.draw_cancel(f, p, focus);
@@ -2401,11 +2401,11 @@ impl<H: AuthLike> Screen<H> for LoginScreen {
     /// [`Self::prepare_qr_tex`], its own `delete_tex` on `Unmount`. Everything else here is drawn
     /// immediate-mode or comes from a shared cache. The size is whatever plex.tv's PNG decoded to,
     /// which is why it is recorded rather than assumed.
-    fn render_report(&self) -> plx_ui::frame::RenderReport {
+    fn render_report(&self) -> ott_ui::frame::RenderReport {
         if self.qr_tex == 0 {
-            return plx_ui::frame::RenderReport::NONE;
+            return ott_ui::frame::RenderReport::NONE;
         }
-        plx_ui::frame::RenderReport::one(self.qr_px.0, self.qr_px.1)
+        ott_ui::frame::RenderReport::one(self.qr_px.0, self.qr_px.1)
     }
     fn focus_source(&self) -> FocusSource {
         FocusSource::Engine
@@ -2413,7 +2413,7 @@ impl<H: AuthLike> Screen<H> for LoginScreen {
     // **A click only lands inside a visible control's own rect, never anywhere else on the screen —
     // a deliberate departure from the pre-phase-6 behaviour, not an oversight.** The legacy loop's
     // `Route::Login` click arm (`app/run.rs`, before 957bdc4d) fired
-    // `plx_ui::login::key(SDLK_RETURN, 0)` on ANY click anywhere on this route, because that
+    // `ott_ui::login::key(SDLK_RETURN, 0)` on ANY click anywhere on this route, because that
     // screen predates real per-widget hit testing and "one actionable thing on the login screen"
     // was reason enough to skip building it; `key()` itself still gated on whether a control was
     // actually offered, so the only visible effect was that a tap on the QR image, the URL, or
@@ -2431,7 +2431,7 @@ impl<H: AuthLike> Screen<H> for LoginScreen {
 #[cfg(test)]
 mod incident_icon_tests {
     use super::incident_icon;
-    use plx_telemetry::telemetry::incident::ReadoutGlyph;
+    use ott_telemetry::telemetry::incident::ReadoutGlyph;
 
     /// Telemetry's marks and the icon family share names, and the mapping between them is written
     /// out by hand: a mark that drew a neighbour's icon would put the wrong badge above a verdict
@@ -2464,11 +2464,11 @@ mod tests {
     }
     use std::sync::{Arc, LazyLock};
 
-    use plx_ui::consts::inside_safe;
-    use plx_machine::machine::{
+    use ott_ui::consts::inside_safe;
+    use ott_machine::machine::{
         FocusRead, Host, InputOwner, InstanceId, MachineId, PressRead, Source, Stamped,
     };
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
 
     struct SessionHost<const REPORTS: bool = true>;
 
@@ -2526,7 +2526,7 @@ mod tests {
     #[test]
     fn uncertain_db8_reply_appears_on_the_login_warning_stage_line() {
         for reconcile in [false, true] {
-            let outcome = plx_plex::plex::session::persistence::uncertain_helper_reply_for_test(reconcile);
+            let outcome = ott_plex::plex::session::persistence::uncertain_helper_reply_for_test(reconcile);
             let mut screen = bare_screen(Phase::Ready, 0.0);
             screen.persistence_warning = Some(auth::owner::PersistenceWarning::from_outcome(
                 auth::owner::PersistenceWarningKey { epoch: 1, req: 1 },
@@ -2538,7 +2538,7 @@ mod tests {
 
     #[test]
     fn helper_failure_warning_line_is_only_for_helper_failures() {
-        use plx_platform::storage::wire::failure::{HelperFailure, Stage};
+        use ott_platform::storage::wire::failure::{HelperFailure, Stage};
         let mut screen = bare_screen(Phase::Ready, 0.0);
         assert!(screen.report_note().is_none());
         screen.persistence_warning = Some(auth::owner::PersistenceWarning {
@@ -2645,7 +2645,7 @@ mod tests {
             misses: 1,
             elapsed_ms: 0,
         });
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let mut screen = LoginScreen::new(EntryId(0), waiting.read());
 
         step_ev_with(&mut screen, &tick_ev(100), &waiting, InstanceId(0), &m);
@@ -2771,7 +2771,7 @@ mod tests {
     #[test]
     fn the_code_and_status_hang_one_lg_and_one_md_below_the_card() {
         let route = RouteLayout::screen();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let q = qr_layout(route, waiting_status(false, false, false), &measure);
         let code_h = theme::size::DISPLAY as f32 + theme::space::XS;
         assert_eq!(q.code.y - (q.card.y + q.card.h), theme::space::LG);
@@ -2783,7 +2783,7 @@ mod tests {
     #[test]
     fn qr_is_vertically_centred_and_the_whole_link_stack_stays_in_the_right_column() {
         let route = RouteLayout::screen();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let q = qr_layout(route, waiting_status(false, false, false), &measure);
         assert_eq!(q.card.cy(), Rect::FULL.cy());
         for r in [q.url, q.card, q.code, q.status] {
@@ -2798,7 +2798,7 @@ mod tests {
     /// the 1920px canvas. The old 44px hit box also could not contain two BODY lines.
     #[test]
     fn translated_waiting_status_wraps_completely_inside_the_qr_column() {
-        use plx_platform::i18n::{LocaleContext, Preference};
+        use ott_platform::i18n::{LocaleContext, Preference};
         struct UnicodeMeasure;
         impl Measure for UnicodeMeasure {
             fn width(&self, text: &CStr, size: i32, _bold: bool) -> f32 {
@@ -2807,25 +2807,25 @@ mod tests {
             fn cap_h(&self, size: i32) -> f32 { size as f32 * 0.7 }
             fn line_h(&self, size: i32) -> f32 { size as f32 * 1.2 }
         }
-        let _guard = plx_base::testlock::serial();
-        let _no_live_font = plx_ui::text_view::ForbidLive::enter();
+        let _guard = ott_base::testlock::serial();
+        let _no_live_font = ott_ui::text_view::ForbidLive::enter();
         let measure = UnicodeMeasure;
         let route = RouteLayout::screen();
         let belarusian = LocaleContext::resolve(Preference::Be, None, None, None, None);
-        let old_text_w = measure.width(plx_platform::i18n::msg::settings_login_unreachable_c_in(&belarusian), theme::size::BODY, false);
+        let old_text_w = measure.width(ott_platform::i18n::msg::settings_login_unreachable_c_in(&belarusian), theme::size::BODY, false);
         let old_row_w = old_text_w + 30.0 + theme::space::SM;
         assert!(route.content.cx() + old_row_w * 0.5 > Rect::FULL.w,
             "the actual translated sentence reproduces the former off-canvas row");
-        for locale in plx_platform::i18n::SHIPPED
+        for locale in ott_platform::i18n::SHIPPED
             .into_iter()
             .map(|p| LocaleContext::resolve(p, None, None, None, None))
             .chain([LocaleContext::pseudo_for_test()])
         {
             for message in [
-                plx_platform::i18n::msg::settings_login_unreachable_c_in(&locale),
-                plx_platform::i18n::msg::browse_login_stalled_c_in(&locale),
-                plx_platform::i18n::msg::browse_login_expired_c_in(&locale),
-                plx_platform::i18n::msg::browse_login_waiting_c_in(&locale),
+                ott_platform::i18n::msg::settings_login_unreachable_c_in(&locale),
+                ott_platform::i18n::msg::browse_login_stalled_c_in(&locale),
+                ott_platform::i18n::msg::browse_login_expired_c_in(&locale),
+                ott_platform::i18n::msg::browse_login_waiting_c_in(&locale),
             ] {
                 let q = qr_layout(route, message, &measure);
                 assert_eq!(q.card.cy(), Rect::FULL.cy(), "the QR anchor must not move");
@@ -2854,7 +2854,7 @@ mod tests {
             "the complete wrapped instruction must share its draw/focus/hit geometry");
     }
 
-    /// A bare screen, built with NO read of `plx_session::auth` at all — for testing [`ControlKind`]'s
+    /// A bare screen, built with NO read of `ott_session::auth` at all — for testing [`ControlKind`]'s
     /// decision and the `Focusable` geometry without consulting even the local test host's
     /// Session publication.
     fn bare_screen(phase: Phase, phase_ms: f32) -> LoginScreen {
@@ -2864,8 +2864,8 @@ mod tests {
             entry: EntryId(0),
             spin_ms: 0.0,
             phase_ms,
-            spin_phase: plx_machine::motion::Phase::default(),
-            phase_clock: plx_machine::motion::Phase::default(),
+            spin_phase: ott_machine::motion::Phase::default(),
+            phase_clock: ott_machine::motion::Phase::default(),
             wait: (phase, 0),
             qr_tex: 0,
             qr_tex_gen: 0,
@@ -2962,12 +2962,12 @@ mod tests {
     }
 
     fn cx_with<'a>(
-        m: &'a plx_ui::fixture::FixtureMeasure,
+        m: &'a ott_ui::fixture::FixtureMeasure,
         snapshot: &'a auth::owner::SessionSnapshot,
     ) -> Cx<'a, SessionHost> {
         Cx {
             views: snapshot.read(),
-            tick: plx_machine::machine::Tick::default(),
+            tick: ott_machine::machine::Tick::default(),
             measure: m,
             press: PressRead::default(),
             focus: FocusRead {
@@ -2978,7 +2978,7 @@ mod tests {
         }
     }
 
-    fn test_cx<'a>(m: &'a plx_ui::fixture::FixtureMeasure) -> Cx<'a, SessionHost> {
+    fn test_cx<'a>(m: &'a ott_ui::fixture::FixtureMeasure) -> Cx<'a, SessionHost> {
         cx_with(m, &EMPTY_SNAPSHOT)
     }
 
@@ -2987,7 +2987,7 @@ mod tests {
     /// like every read-out action in this family, never a `Control`/`Card`.
     #[test]
     fn the_control_group_exists_only_while_a_control_is_offered() {
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let cx = test_cx(&m);
 
         let quiet = bare_screen(Phase::Waiting, 0.0);
@@ -3031,9 +3031,9 @@ mod tests {
     /// [`status_action_rect_matches_the_widget_it_is_reproducing`] below is that test.
     #[test]
     fn a_stalled_working_readout_sits_its_action_pill_lower_than_a_settled_one() {
-        let m = plx_ui::fixture::FixtureMeasure;
-        let working = status_action_rect(&m, plx_platform::i18n::msg::browse_action_retry_c(), StatusKind::Working, true);
-        let settled = status_action_rect(&m, plx_platform::i18n::msg::browse_action_retry_c(), StatusKind::Empty, true);
+        let m = ott_ui::fixture::FixtureMeasure;
+        let working = status_action_rect(&m, ott_platform::i18n::msg::browse_action_retry_c(), StatusKind::Working, true);
+        let settled = status_action_rect(&m, ott_platform::i18n::msg::browse_action_retry_c(), StatusKind::Empty, true);
         assert!(
             working.y > settled.y,
             "Working straddles the centre with the spinner above it; a settled read-out centres \
@@ -3046,10 +3046,10 @@ mod tests {
     /// row always stacks under the copy.
     #[test]
     fn a_reason_line_pushes_the_action_pill_down_further() {
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         for kind in [StatusKind::Working, StatusKind::Empty, StatusKind::Failed] {
-            let with_reason = status_action_rect(&m, plx_platform::i18n::msg::browse_action_retry_c(), kind, true);
-            let without = status_action_rect(&m, plx_platform::i18n::msg::browse_action_retry_c(), kind, false);
+            let with_reason = status_action_rect(&m, ott_platform::i18n::msg::browse_action_retry_c(), kind, true);
+            let without = status_action_rect(&m, ott_platform::i18n::msg::browse_action_retry_c(), kind, false);
             assert!(with_reason.y > without.y, "{kind:?}");
         }
     }
@@ -3061,8 +3061,8 @@ mod tests {
     #[test]
     fn the_failed_readout_stands_on_the_page_lines_and_never_grows() {
         use auth::owner::IncidentState as S;
-        let m = plx_ui::fixture::FixtureMeasure;
-        let pin = plx_telemetry::telemetry::incident::IncidentKind::PinCreate;
+        let m = ott_ui::fixture::FixtureMeasure;
+        let pin = ott_telemetry::telemetry::incident::IncidentKind::PinCreate;
         let rows = |s: &LoginScreen| {
             let (labels, has_reason) = s.readout_labels();
             status_row_rects(&m, labels, s.readout_kind(), has_reason)
@@ -3086,11 +3086,11 @@ mod tests {
         }
     }
 
-    /// A [`Measure`] that forwards straight to `plx_gfx::text`'s own raw, no-font-loaded fallbacks —
+    /// A [`Measure`] that forwards straight to `ott_gfx::text`'s own raw, no-font-loaded fallbacks —
     /// the exact numbers `StatusOverlay::bands`/`action_frame` themselves fall back to when nothing
     /// has called `init_text`, which is true of every host test. It exists ONLY for the test below,
     /// and neither of the two `Measure`s already in this file can stand in for it:
-    /// [`plx_ui::fixture::FixtureMeasure`]'s `line_h` is `sz * 1.2`, a deliberately rough
+    /// [`ott_ui::fixture::FixtureMeasure`]'s `line_h` is `sz * 1.2`, a deliberately rough
     /// stand-in for real font metrics (see its own doc) rather than the widget's actual fallback —
     /// `text_height`'s is `sz` exactly, factor 1.0, no font needed — so a `FixtureMeasure`-based
     /// comparison against the real widget could never agree numerically even when the two formulas
@@ -3103,13 +3103,13 @@ mod tests {
     struct RawTextMeasure;
     impl Measure for RawTextMeasure {
         fn width(&self, s: &CStr, sz: i32, bold: bool) -> f32 {
-            plx_gfx::text::text_width(s.as_ptr(), sz, bold as c_int)
+            ott_gfx::text::text_width(s.as_ptr(), sz, bold as c_int)
         }
         fn cap_h(&self, sz: i32) -> f32 {
-            plx_gfx::text::cap_h(sz, 0)
+            ott_gfx::text::cap_h(sz, 0)
         }
         fn line_h(&self, sz: i32) -> f32 {
-            plx_ui::typography::text_height(sz, 0)
+            ott_ui::typography::text_height(sz, 0)
         }
     }
 
@@ -3129,12 +3129,12 @@ mod tests {
             for has_reason in [false, true] {
                 // Geometry only — the glyph never moves the action row, so any `Icon` measures identically.
                 let mut o = StatusOverlay::new(Rect::FULL, c"caption", kind)
-                    .page(plx_ui::icons::Icon::ClockBadgeAlert).action(plx_platform::i18n::msg::browse_action_retry_c());
+                    .page(ott_ui::icons::Icon::ClockBadgeAlert).action(ott_platform::i18n::msg::browse_action_retry_c());
                 if has_reason {
-                    o = o.reason(plx_platform::i18n::msg::browse_login_slow_c());
+                    o = o.reason(ott_platform::i18n::msg::browse_login_slow_c());
                 }
                 let want = o.action_frame().expect("an action was set above");
-                let got = status_action_rect(&RawTextMeasure, plx_platform::i18n::msg::browse_action_retry_c(), kind, has_reason);
+                let got = status_action_rect(&RawTextMeasure, ott_platform::i18n::msg::browse_action_retry_c(), kind, has_reason);
                 assert_eq!(
                     (got.x, got.y, got.w, got.h),
                     (want.x, want.y, want.w, want.h),
@@ -3156,7 +3156,7 @@ mod tests {
     #[test]
     fn the_spinner_phase_reports_motion_on_every_tick_while_a_control_has_one() {
         let mut s = LoginScreen::new(EntryId(0), EMPTY_SNAPSHOT.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let cx = test_cx(&m);
         let mut present = Present::new();
         let _ = present.take(0);
@@ -3176,7 +3176,7 @@ mod tests {
         s: &mut LoginScreen,
         ev: &ScreenEvent<SessionHost>,
     ) -> (Handled, Vec<Stamped<SessionHost>>) {
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(s, ev, &EMPTY_SNAPSHOT, InstanceId(0), &m)
     }
 
@@ -3185,9 +3185,9 @@ mod tests {
         ev: &ScreenEvent<SessionHost>,
         snapshot: &auth::owner::SessionSnapshot,
         instance: InstanceId,
-        m: &plx_ui::fixture::FixtureMeasure,
+        m: &ott_ui::fixture::FixtureMeasure,
     ) -> (Handled, Vec<Stamped<SessionHost>>) {
-        let _frame_scope = plx_base::task::FrameScope::enter();
+        let _frame_scope = ott_base::task::FrameScope::enter();
         let cx = cx_with(m, snapshot);
         let mut present = Present::new();
         let mut buf: Vec<Stamped<SessionHost>> = Vec::new();
@@ -3200,14 +3200,14 @@ mod tests {
 
     fn key_back_down() -> ScreenEvent<SessionHost> {
         ScreenEvent::Input(InputEvent {
-            at: plx_machine::machine::Tick::default(),
+            at: ott_machine::machine::Tick::default(),
             source: Source::Script,
             kind: InputKind::Key {
                 key: Key::Back,
                 // the remote's own BACK code, so the alert trap (which classifies the raw press
                 // to tell BACK from Stop and Exit) reads it too
                 sym: 0,
-                wcode: plx_ui::consts::WCODE_BACK,
+                wcode: ott_ui::consts::WCODE_BACK,
                 edge: Edge::Down,
                 at_edge: false,
             },
@@ -3237,7 +3237,7 @@ mod tests {
         );
 
         let replacement = snapshot(Phase::Waiting, 100, "CCCC");
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(
             &mut second,
             &ScreenEvent::Tick(Tick {
@@ -3264,7 +3264,7 @@ mod tests {
     /// Every other discovery verdict keeps `Try again`.
     #[test]
     fn no_servers_readout_offers_a_fresh_sign_in_and_other_discovery_errors_keep_retry() {
-        use plx_telemetry::telemetry::incident::{DiscoveryClass, IncidentKind};
+        use ott_telemetry::telemetry::incident::{DiscoveryClass, IncidentKind};
         let state = auth::owner::IncidentState::NotNow;
         let mut none = screen_with(Phase::Error, state.clone(), IncidentKind::Discovery(DiscoveryClass::NoServers));
         assert_eq!(none.control_kind(), Some(ControlKind::UseAnotherAccount));
@@ -3295,7 +3295,7 @@ mod tests {
         let mut restart = bare_screen(Phase::Waiting, QR_ESCAPE_AFTER_MS);
         restart.wait = (Phase::Waiting, 7);
         restart.qr_gen = 7;
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let published = snapshot(Phase::Waiting, 7, "AAAA");
         let (_, restart_fx) = step_ev_with(
             &mut restart,
@@ -3376,7 +3376,7 @@ mod tests {
         screen.wait = (Phase::Waiting, 7);
         screen.qr_gen = 7;
         let published = snapshot(Phase::Waiting, 7, "AAAA");
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(
             &mut screen,
             &ScreenEvent::Activate(CONTROL),
@@ -3389,7 +3389,7 @@ mod tests {
         step_ev_with(
             &mut screen,
             &ScreenEvent::Async(
-                plx_machine::machine::RequestId(1),
+                ott_machine::machine::RequestId(1),
                 AppMsg::RestartReply {
                     correlation: 1,
                     accepted: false,
@@ -3416,7 +3416,7 @@ mod tests {
         step_ev_with(
             &mut screen,
             &ScreenEvent::Async(
-                plx_machine::machine::RequestId(99),
+                ott_machine::machine::RequestId(99),
                 AppMsg::RestartReply {
                     correlation: 2,
                     accepted: true,
@@ -3435,7 +3435,7 @@ mod tests {
         step_ev_with(
             &mut screen,
             &ScreenEvent::Async(
-                plx_machine::machine::RequestId(2),
+                ott_machine::machine::RequestId(2),
                 AppMsg::RestartReply {
                     correlation: 2,
                     accepted: true,
@@ -3452,7 +3452,7 @@ mod tests {
         step_ev_with(
             &mut screen,
             &ScreenEvent::Async(
-                plx_machine::machine::RequestId(2),
+                ott_machine::machine::RequestId(2),
                 AppMsg::RestartReply {
                     correlation: 2,
                     accepted: true,
@@ -3472,7 +3472,7 @@ mod tests {
     fn phase_progress_retires_a_carried_restart_reply_and_exhaustion_emits_nothing() {
         let waiting = snapshot(Phase::Waiting, 7, "AAAA");
         let progressed = snapshot(Phase::Discovering, 7, "");
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let mut screen = bare_screen(Phase::Waiting, QR_ESCAPE_AFTER_MS);
         screen.wait = (Phase::Waiting, 7);
         screen.qr_gen = 7;
@@ -3498,7 +3498,7 @@ mod tests {
         step_ev_with(
             &mut screen,
             &ScreenEvent::Async(
-                plx_machine::machine::RequestId(1),
+                ott_machine::machine::RequestId(1),
                 AppMsg::RestartReply {
                     correlation: 1,
                     accepted: true,
@@ -3553,7 +3553,7 @@ mod tests {
     fn back_during_switching_is_still_the_owned_logins_root_press() {
         let switching = snapshot(Phase::Switching, 17, "");
         let mut s = LoginScreen::new(EntryId(9), switching.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (handled, effects) = step_ev_with(&mut s, &key_back_down(), &switching,
             InstanceId(44), &m);
         assert_eq!(handled, Handled::Yes);
@@ -3596,7 +3596,7 @@ mod tests {
     /// reason `unmount_frees_the_qr_texture` uses it: a host test uploads nothing.
     #[test]
     fn the_qr_bitmap_is_reported_as_this_screens_own_render() {
-        use plx_ui::frame::RenderReport;
+        use ott_ui::frame::RenderReport;
         let mut s = bare_screen(Phase::Waiting, 0.0);
         assert_eq!(
             Screen::<SessionHost>::render_report(&s),
@@ -3612,9 +3612,9 @@ mod tests {
         );
     }
 
-    fn incident(state: auth::owner::IncidentState, kind: plx_telemetry::telemetry::incident::IncidentKind)
+    fn incident(state: auth::owner::IncidentState, kind: ott_telemetry::telemetry::incident::IncidentKind)
         -> auth::owner::IncidentOffer {
-        let mut context = plx_session::auth::synthetic_incident();
+        let mut context = ott_session::auth::synthetic_incident();
         context.kind = kind;
         auth::owner::IncidentOffer {
             id: 7,
@@ -3644,13 +3644,13 @@ mod tests {
     /// that shows it, against the permission and revision it reads now — once, not every frame.
     #[test]
     fn a_pending_incident_is_resolved_once_by_the_screen_that_shows_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut failed = snapshot(Phase::Error, 0, "");
         failed.error = Arc::from("Can’t reach Plex");
         failed.incident = Some(incident(auth::owner::IncidentState::Pending,
-            plx_telemetry::telemetry::incident::IncidentKind::PinCreate));
+            ott_telemetry::telemetry::incident::IncidentKind::PinCreate));
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (_, first) = step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         let resolves = |fx: &[Stamped<SessionHost>]| fx.iter().filter(|st| matches!(st.fx,
             Fx::App(AppFx::Session(auth::SessionCmd::ResolveIncident { id: 7, .. })))).count();
@@ -3662,13 +3662,13 @@ mod tests {
     /// (b) An offered incident puts the question on screen, with focus on its answers.
     #[test]
     fn an_offered_incident_opens_the_report_alert_with_focus_on_its_answers() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut failed = snapshot(Phase::Error, 0, "");
         failed.incident = Some(incident(
-            auth::owner::IncidentState::Offered { revision: plx_telemetry::telemetry::consent::revision() },
-            plx_telemetry::telemetry::incident::IncidentKind::PinCreate));
+            auth::owner::IncidentState::Offered { revision: ott_telemetry::telemetry::consent::revision() },
+            ott_telemetry::telemetry::incident::IncidentKind::PinCreate));
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (_, fx) = step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         assert!(enters_group(&fx, GroupId(1)), "focus is sent to the alert's answers");
         let (_, again) = step_ev_with(&mut s, &tick_ev(32), &failed, InstanceId(0), &m);
@@ -3682,9 +3682,9 @@ mod tests {
         snapshot: &auth::owner::SessionSnapshot,
         elem: u32,
     ) -> Vec<Stamped<SessionHost>> {
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let mut cx = cx_with(&m, snapshot);
-        cx.focus.current = Some(plx_machine::machine::FocusKey { entry: EntryId(0), elem });
+        cx.focus.current = Some(ott_machine::machine::FocusKey { entry: EntryId(0), elem });
         let mut present = Present::new();
         let mut buf: Vec<Stamped<SessionHost>> = Vec::new();
         {
@@ -3701,7 +3701,7 @@ mod tests {
     fn failed_with(state: auth::owner::IncidentState) -> auth::owner::SessionSnapshot {
         let mut failed = snapshot(Phase::Error, 0, "");
         failed.error = Arc::from("Can’t reach Plex");
-        failed.incident = Some(incident(state, plx_telemetry::telemetry::incident::IncidentKind::PinCreate));
+        failed.incident = Some(incident(state, ott_telemetry::telemetry::incident::IncidentKind::PinCreate));
         failed
     }
 
@@ -3711,15 +3711,15 @@ mod tests {
         event: ScreenEvent<SessionHost<false>>,
         focus: Option<u32>,
     ) -> Vec<Stamped<SessionHost<false>>> {
-        let _frame_scope = plx_base::task::FrameScope::enter();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _frame_scope = ott_base::task::FrameScope::enter();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = Cx {
             views: snapshot.read(),
             tick: Tick::default(),
             measure: &measure,
             press: PressRead::default(),
             focus: FocusRead {
-                current: focus.map(|elem| plx_machine::machine::FocusKey { entry: EntryId(0), elem }),
+                current: focus.map(|elem| ott_machine::machine::FocusKey { entry: EntryId(0), elem }),
                 ..Default::default()
             },
             owner: InputOwner::Entry(EntryId(0)),
@@ -3735,7 +3735,7 @@ mod tests {
     #[test]
     fn unavailable_reporting_never_resolves_or_opens_incident_question() {
         use auth::owner::IncidentState as S;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for state in [S::Pending, S::Offered { revision: 0 }, S::OnRequest { revision: 0 }] {
             let failed = failed_with(state.clone());
             let mut screen = LoginScreen::new(EntryId(0), failed.read());
@@ -3753,8 +3753,8 @@ mod tests {
     #[test]
     fn unavailable_reporting_keeps_details_without_send_or_stale_submit() {
         use auth::owner::IncidentState as S;
-        use plx_ui::decision_alert::Answers;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::decision_alert::Answers;
+        let _serial = ott_base::testlock::serial();
         for state in [S::Pending, S::NotNow, S::Failed, S::Dropped] {
             let failed = failed_with(state.clone());
             let mut screen = LoginScreen::new(EntryId(0), failed.read());
@@ -3766,7 +3766,7 @@ mod tests {
             assert!(!screen.alert_elems().contains(&ALERT_SEND));
             assert!(!screen.report.details_body().is_empty(), "{state:?}: preserve local support facts");
             let effects = step_without_reporting(&mut screen, &failed,
-                ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), Some(ALERT_SEND));
+                ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), Some(ALERT_SEND));
             assert!(!effects.iter().any(|effect| matches!(effect.fx,
                 Fx::App(AppFx::Session(auth::SessionCmd::ReportIncident { .. })))),
                 "{state:?}: stale Send focus must not submit");
@@ -3776,18 +3776,18 @@ mod tests {
     #[test]
     fn unavailable_reporting_rejects_a_stale_visible_send_answer() {
         use auth::owner::IncidentState as S;
-        let _serial = plx_base::testlock::serial();
-        for state in [S::Offered { revision: plx_telemetry::telemetry::consent::revision() }, S::NotNow] {
+        let _serial = ott_base::testlock::serial();
+        for state in [S::Offered { revision: ott_telemetry::telemetry::consent::revision() }, S::NotNow] {
             let failed = failed_with(state.clone());
             let mut screen = LoginScreen::new(EntryId(0), failed.read());
-            let measure = plx_ui::fixture::FixtureMeasure;
+            let measure = ott_ui::fixture::FixtureMeasure;
             step_ev_with(&mut screen, &tick_ev(16), &failed, InstanceId(0), &measure);
             if matches!(state, S::NotNow) {
                 step_ev_with(&mut screen, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &measure);
             }
             assert!(screen.report.alert.is_open() && screen.alert_elems().contains(&ALERT_SEND));
             let effects = step_without_reporting(&mut screen, &failed,
-                ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), Some(ALERT_SEND));
+                ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), Some(ALERT_SEND));
             assert!(!effects.iter().any(|effect| matches!(effect.fx,
                 Fx::App(AppFx::Session(auth::SessionCmd::ReportIncident { .. }
                     | auth::SessionCmd::DeclineIncident { .. })))),
@@ -3800,10 +3800,10 @@ mod tests {
     /// answers — and the read-out itself gains nothing: the row stays *Try again* / *Details*.
     #[test]
     fn details_opens_the_details_card() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let failed = failed_with(auth::owner::IncidentState::NotNow);
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (_, fx) = step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         assert!(!enters_group(&fx, ALERT_GROUP), "an answered offer is not asked again");
         let (_, fx) = step_ev_with(&mut s, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &m);
@@ -3816,11 +3816,11 @@ mod tests {
     #[test]
     fn open_details_card_reconciles_delivery_failure_without_reopening() {
         use auth::owner::IncidentState as S;
-        use plx_ui::decision_alert::Answers;
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::decision_alert::Answers;
+        let _serial = ott_base::testlock::serial();
         let mut failed = failed_with(S::Queued { receipt: "old-receipt".into() });
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         step_ev_with(&mut s, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &m);
         assert_eq!(s.report.alert.answers(), Answers::One);
@@ -3836,10 +3836,10 @@ mod tests {
     #[test]
     fn open_details_card_reconciles_a_receipt_arriving_while_open() {
         use auth::owner::IncidentState as S;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut failed = failed_with(S::Sending);
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         step_ev_with(&mut s, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &m);
         assert!(!s.report.alert.body_for_test().iter().any(|p| p.starts_with("Report ID:")));
@@ -3859,10 +3859,10 @@ mod tests {
     #[test]
     fn open_details_card_reconciles_focus_when_send_is_removed() {
         use auth::owner::IncidentState as S;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut failed = failed_with(S::NotNow);
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         step_ev_with(&mut s, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &m);
         assert_eq!(s.report.alert.choice(), Choice::Destructive);
@@ -3881,11 +3881,11 @@ mod tests {
     #[test]
     fn the_details_card_offers_send_report_iff_sendable() {
         use auth::owner::IncidentState as S;
-        use plx_ui::decision_alert::Answers;
-        let _serial = plx_base::testlock::serial();
-        let m = plx_ui::fixture::FixtureMeasure;
+        use ott_ui::decision_alert::Answers;
+        let _serial = ott_base::testlock::serial();
+        let m = ott_ui::fixture::FixtureMeasure;
         let cx = test_cx(&m);
-        let pin = plx_telemetry::telemetry::incident::IncidentKind::PinCreate;
+        let pin = ott_telemetry::telemetry::incident::IncidentKind::PinCreate;
         let receipt = "41de4cd388e4041654de38f2787c3922".to_string();
         for state in [S::NotNow, S::Failed, S::OnRequest { revision: 0 }, S::Sending,
             S::Delivered { receipt: receipt.clone() }, S::Saved { receipt: receipt.clone() }]
@@ -3922,9 +3922,9 @@ mod tests {
     /// anything or leaves the screen; with the card closed, BACK is the root press it always was.
     #[test]
     fn back_or_close_returns_focus_to_details() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let failed = failed_with(auth::owner::IncidentState::NotNow);
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         for via_back in [true, false] {
             let mut s = LoginScreen::new(EntryId(0), failed.read());
             step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
@@ -3933,7 +3933,7 @@ mod tests {
             let fx = if via_back {
                 step_ev_with(&mut s, &key_back_down(), &failed, InstanceId(0), &m).1
             } else {
-                step_focused(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &failed, ALERT_CANCEL)
+                step_focused(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &failed, ALERT_CANCEL)
             };
             assert!(!s.report.alert.is_open(), "via_back={via_back}: the card closes");
             assert!(enters_elem(&fx, DETAILS), "via_back={via_back}: focus returns to Details");
@@ -3950,15 +3950,15 @@ mod tests {
     /// Details, where the status line then reports it.
     #[test]
     fn send_report_on_the_card_sends_the_report() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let failed = failed_with(auth::owner::IncidentState::NotNow);
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let mut s = LoginScreen::new(EntryId(0), failed.read());
         step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         let (_, early) = step_ev_with(&mut s, &ScreenEvent::Activate(ALERT_SEND), &failed, InstanceId(0), &m);
         assert!(!sends(&early), "no answer is live before the card is open");
         step_ev_with(&mut s, &ScreenEvent::Activate(DETAILS), &failed, InstanceId(0), &m);
-        let fx = step_focused(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &failed, ALERT_SEND);
+        let fx = step_focused(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &failed, ALERT_SEND);
         assert!(sends(&fx), "Send report sends the held offer");
         assert!(!s.report.alert.is_open(), "…and closes the card");
         assert!(enters_elem(&fx, DETAILS), "…handing focus back to Details");
@@ -3966,22 +3966,22 @@ mod tests {
 
     // ---- PLX-NATIVE-10: the consent question ----
 
-    fn plaintext_verdict(eligibility: plx_plex::plex::probe::PlaintextEligibility)
+    fn plaintext_verdict(eligibility: ott_plex::plex::probe::PlaintextEligibility)
         -> auth::PlaintextVerdict {
         auth::PlaintextVerdict {
             machine_id: "lan-machine".into(),
             name: "Home".into(),
             shared_by: String::new(),
             eligibility,
-            choice: plx_plex::plex::session::PlaintextChoice::Undecided,
+            choice: ott_plex::plex::session::PlaintextChoice::Undecided,
         }
     }
 
     /// An offered report on an insecure-only failure, with `eligibility`'s verdict.
-    fn insecure_failure(eligibility: plx_plex::plex::probe::PlaintextEligibility)
+    fn insecure_failure(eligibility: ott_plex::plex::probe::PlaintextEligibility)
         -> auth::owner::SessionSnapshot {
         let mut failed = failed_with(auth::owner::IncidentState::Offered {
-            revision: plx_telemetry::telemetry::consent::revision(),
+            revision: ott_telemetry::telemetry::consent::revision(),
         });
         let verdict = plaintext_verdict(eligibility);
         failed.error = Arc::from(auth::insecure_only_copy(Some(&verdict)).as_ref());
@@ -3992,7 +3992,7 @@ mod tests {
     fn answers(effects: &[Stamped<SessionHost>]) -> Vec<bool> {
         effects.iter().filter_map(|st| match &st.fx {
             Fx::App(AppFx::Session(auth::SessionCmd::AnswerPlaintext { machine_id, choice, sid: None }))
-                if machine_id == "lan-machine" => Some(*choice == plx_plex::plex::session::PlaintextChoice::Allowed),
+                if machine_id == "lan-machine" => Some(*choice == ott_plex::plex::session::PlaintextChoice::Allowed),
             _ => None,
         }).collect()
     }
@@ -4002,15 +4002,15 @@ mod tests {
     /// on its own; the report stays behind *Details*.
     #[test]
     fn an_eligible_plaintext_failure_offers_connect_and_does_not_raise_the_report_question() {
-        let _serial = plx_base::testlock::serial();
-        let failed = insecure_failure(plx_plex::plex::probe::PlaintextEligibility::Eligible);
+        let _serial = ott_base::testlock::serial();
+        let failed = insecure_failure(ott_plex::plex::probe::PlaintextEligibility::Eligible);
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (_, fx) = step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         assert!(!enters_group(&fx, ALERT_GROUP), "the report question is not raised");
         assert!(!s.report.alert.is_open());
         assert_eq!(s.control_kind(), Some(ControlKind::ConnectPlaintext));
-        assert_eq!(s.readout_labels().0, [Some(connect()), Some(plx_platform::i18n::msg::settings_login_details_c())]);
+        assert_eq!(s.readout_labels().0, [Some(connect()), Some(ott_platform::i18n::msg::settings_login_details_c())]);
         assert_eq!(s.row().as_slice(), [CONTROL, DETAILS]);
         assert_eq!(s.state.plaintext, Some(false));
         assert!(answers(&fx).is_empty(), "nothing is answered for the person");
@@ -4023,12 +4023,12 @@ mod tests {
     /// draws *Connect*; once answered (*Not now*) it draws *Try again*, which is what it does.
     #[test]
     fn the_failed_readout_draws_the_label_its_press_acts_on() {
-        use plx_plex::plex::session::PlaintextChoice;
-        let _serial = plx_base::testlock::serial();
-        let m = plx_ui::fixture::FixtureMeasure;
-        let mut failed = insecure_failure(plx_plex::plex::probe::PlaintextEligibility::Eligible);
-        for (choice, want) in [(PlaintextChoice::Undecided, connect()), (PlaintextChoice::Declined, plx_platform::i18n::msg::browse_action_retry_c()),
-            (PlaintextChoice::Revoked, plx_platform::i18n::msg::browse_action_retry_c()), (PlaintextChoice::Allowed, plx_platform::i18n::msg::browse_action_retry_c())] {
+        use ott_plex::plex::session::PlaintextChoice;
+        let _serial = ott_base::testlock::serial();
+        let m = ott_ui::fixture::FixtureMeasure;
+        let mut failed = insecure_failure(ott_plex::plex::probe::PlaintextEligibility::Eligible);
+        for (choice, want) in [(PlaintextChoice::Undecided, connect()), (PlaintextChoice::Declined, ott_platform::i18n::msg::browse_action_retry_c()),
+            (PlaintextChoice::Revoked, ott_platform::i18n::msg::browse_action_retry_c()), (PlaintextChoice::Allowed, ott_platform::i18n::msg::browse_action_retry_c())] {
             if let Some(v) = failed.plaintext.as_mut() {
                 v.choice = choice;
             }
@@ -4046,9 +4046,9 @@ mod tests {
     /// back to the read-out.
     #[test]
     fn connect_asks_the_question_and_only_its_answer_reaches_session() {
-        let _serial = plx_base::testlock::serial();
-        let failed = insecure_failure(plx_plex::plex::probe::PlaintextEligibility::Eligible);
-        let m = plx_ui::fixture::FixtureMeasure;
+        let _serial = ott_base::testlock::serial();
+        let failed = insecure_failure(ott_plex::plex::probe::PlaintextEligibility::Eligible);
+        let m = ott_ui::fixture::FixtureMeasure;
         for (how, allow) in [("connect", true), ("not now", false), ("back", false)] {
             let mut s = LoginScreen::new(EntryId(0), failed.read());
             step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
@@ -4057,13 +4057,13 @@ mod tests {
             assert!(s.report.alert.is_open() && s.report.sheet == Sheet::Plaintext, "{how}");
             assert!(enters_group(&opened, ALERT_GROUP), "{how}");
             assert_eq!(s.state.plaintext, Some(true));
-            let cx_m = plx_ui::fixture::FixtureMeasure;
+            let cx_m = ott_ui::fixture::FixtureMeasure;
             let cx = cx_with(&cx_m, &failed);
             assert_eq!(Focusable::<SessionHost>::seat(&s, ALERT_GROUP, Placed { rect: Rect::FULL, rest_rect: Rect::FULL, clip: Rect::FULL, index: None }, &cx).elem,
                 ALERT_CANCEL, "{how}: seated on Not now");
             let fx = match how {
-                "connect" => step_focused(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &failed, ALERT_SEND),
-                "not now" => step_focused(&mut s, &ScreenEvent::PressCommit(plx_machine::machine::PressId(1)), &failed, ALERT_CANCEL),
+                "connect" => step_focused(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &failed, ALERT_SEND),
+                "not now" => step_focused(&mut s, &ScreenEvent::PressCommit(ott_machine::machine::PressId(1)), &failed, ALERT_CANCEL),
                 _ => step_ev_with(&mut s, &key_back_down(), &failed, InstanceId(0), &m).1,
             };
             assert_eq!(answers(&fx), [allow], "{how}");
@@ -4078,10 +4078,10 @@ mod tests {
     /// the report question raised as for any failure.
     #[test]
     fn an_ineligible_plaintext_failure_keeps_try_again_and_the_report_question() {
-        let _serial = plx_base::testlock::serial();
-        let failed = insecure_failure(plx_plex::plex::probe::PlaintextEligibility::NotLocal);
+        let _serial = ott_base::testlock::serial();
+        let failed = insecure_failure(ott_plex::plex::probe::PlaintextEligibility::NotLocal);
         let mut s = LoginScreen::new(EntryId(0), failed.read());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let (_, fx) = step_ev_with(&mut s, &tick_ev(16), &failed, InstanceId(0), &m);
         assert_eq!(s.control_kind(), Some(ControlKind::Retry));
         assert!(enters_group(&fx, ALERT_GROUP), "the report question is asked");
@@ -4112,12 +4112,12 @@ mod tests {
         let r = || "0123abcd".to_string();
         let line = |state: S| report_status(&state).map(|(t, busy)| (t.to_str().unwrap().to_string(), busy));
         let expect = |text: &str, busy: bool| Some((text.to_string(), busy));
-        assert_eq!(line(S::Sending), expect(plx_platform::i18n::msg::settings_login_report_sending(), true));
-        assert_eq!(line(S::AutoSending), expect(plx_platform::i18n::msg::settings_login_report_sending(), true));
-        assert_eq!(line(S::Queued { receipt: r() }), expect(plx_platform::i18n::msg::settings_login_report_sending(), true));
-        assert_eq!(line(S::Saved { receipt: r() }), expect(plx_platform::i18n::msg::settings_login_report_saved(), false));
-        assert_eq!(line(S::Delivered { receipt: r() }), expect(plx_platform::i18n::msg::settings_login_report_sent(), false));
-        assert_eq!(line(S::Failed), expect(plx_platform::i18n::msg::settings_login_report_failed(), false));
+        assert_eq!(line(S::Sending), expect(ott_platform::i18n::msg::settings_login_report_sending(), true));
+        assert_eq!(line(S::AutoSending), expect(ott_platform::i18n::msg::settings_login_report_sending(), true));
+        assert_eq!(line(S::Queued { receipt: r() }), expect(ott_platform::i18n::msg::settings_login_report_sending(), true));
+        assert_eq!(line(S::Saved { receipt: r() }), expect(ott_platform::i18n::msg::settings_login_report_saved(), false));
+        assert_eq!(line(S::Delivered { receipt: r() }), expect(ott_platform::i18n::msg::settings_login_report_sent(), false));
+        assert_eq!(line(S::Failed), expect(ott_platform::i18n::msg::settings_login_report_failed(), false));
         for quiet in [S::Pending, S::NotNow, S::Dropped, S::Offered { revision: 0 }, S::OnRequest { revision: 0 }] {
             assert_eq!(line(quiet.clone()), None, "{quiet:?}");
         }
@@ -4145,7 +4145,7 @@ mod tests {
     fn support_line_carries_the_current_readout_storage_evidence() {
         let plain = incident(
             auth::owner::IncidentState::NotNow,
-            plx_telemetry::telemetry::incident::IncidentKind::PinCreate,
+            ott_telemetry::telemetry::incident::IncidentKind::PinCreate,
         );
         assert!(
             support_line(&plain).ends_with("persistence:unknown keymgr:unknown svc:unknown"),
@@ -4154,10 +4154,10 @@ mod tests {
         );
 
         let mut with_evidence = plain.clone();
-        let mut ctx = plx_session::auth::synthetic_incident();
-        ctx.kind = plx_telemetry::telemetry::incident::IncidentKind::SaveFailed;
-        ctx.persistence = Some(plx_telemetry::telemetry::incident::PersistenceFailure::WriteFailed);
-        ctx.keymanager_stage = Some(plx_platform::storage::wire::KeymanagerStage::Begin);
+        let mut ctx = ott_session::auth::synthetic_incident();
+        ctx.kind = ott_telemetry::telemetry::incident::IncidentKind::SaveFailed;
+        ctx.persistence = Some(ott_telemetry::telemetry::incident::PersistenceFailure::WriteFailed);
+        ctx.keymanager_stage = Some(ott_platform::storage::wire::KeymanagerStage::Begin);
         ctx.service_error_code = Some(-17);
         with_evidence.key.kind = ctx.kind;
         with_evidence.context = Some(ctx);
@@ -4180,33 +4180,33 @@ mod tests {
     #[test]
     fn discovery_support_uses_exact_attempts_and_omits_an_uncollected_count() {
         let mut offer = incident(auth::owner::IncidentState::NotNow,
-            plx_telemetry::telemetry::incident::IncidentKind::Discovery(
-                plx_telemetry::telemetry::incident::DiscoveryClass::Silent));
-        let discovery = plx_telemetry::telemetry::incident::DiscoveryEvidence {
-            trigger: plx_telemetry::telemetry::incident::DiscoveryTrigger::Login,
-            target: Some(plx_telemetry::telemetry::incident::DiscoveryTarget::PlexTv),
+            ott_telemetry::telemetry::incident::IncidentKind::Discovery(
+                ott_telemetry::telemetry::incident::DiscoveryClass::Silent));
+        let discovery = ott_telemetry::telemetry::incident::DiscoveryEvidence {
+            trigger: ott_telemetry::telemetry::incident::DiscoveryTrigger::Login,
+            target: Some(ott_telemetry::telemetry::incident::DiscoveryTarget::PlexTv),
         };
-        offer.context = Some(plx_session::auth::synthetic_incident()
+        offer.context = Some(ott_session::auth::synthetic_incident()
             .with_discovery(discovery)
             .with_retry_run(2, std::time::Duration::from_secs(3)));
-        offer.readout_context = Some(plx_session::auth::synthetic_incident()
+        offer.readout_context = Some(ott_session::auth::synthetic_incident()
             .with_discovery(discovery)
             .with_retry_run(3, std::time::Duration::from_secs(7)));
         assert!(support_line(&offer).contains("attempts:3"), "{}", support_line(&offer));
         assert!(!support_line(&offer).contains("attempts:2"),
             "Details must not show the deduplicated report's older run: {}", support_line(&offer));
 
-        offer.context = Some(plx_session::auth::synthetic_incident().with_discovery(
-            plx_telemetry::telemetry::incident::DiscoveryEvidence {
-                trigger: plx_telemetry::telemetry::incident::DiscoveryTrigger::Rediscover,
-                target: Some(plx_telemetry::telemetry::incident::DiscoveryTarget::Servers),
+        offer.context = Some(ott_session::auth::synthetic_incident().with_discovery(
+            ott_telemetry::telemetry::incident::DiscoveryEvidence {
+                trigger: ott_telemetry::telemetry::incident::DiscoveryTrigger::Rediscover,
+                target: Some(ott_telemetry::telemetry::incident::DiscoveryTarget::Servers),
             }));
         offer.readout_context = offer.context;
         assert!(!support_line(&offer).contains("attempts:"), "{}", support_line(&offer));
     }
 
     fn screen_with(phase: Phase, state: auth::owner::IncidentState,
-        kind: plx_telemetry::telemetry::incident::IncidentKind) -> LoginScreen {
+        kind: ott_telemetry::telemetry::incident::IncidentKind) -> LoginScreen {
         let mut s = bare_screen(phase, 0.0);
         s.error = Arc::from("Can’t reach Plex");
         s.report.offer = Some(incident(state, kind));
@@ -4224,14 +4224,14 @@ mod tests {
     #[test]
     fn a_failure_with_no_report_draws_no_status_line() {
         use auth::owner::IncidentState as S;
-        let pin = plx_telemetry::telemetry::incident::IncidentKind::PinCreate;
+        let pin = ott_telemetry::telemetry::incident::IncidentKind::PinCreate;
         for state in [S::Pending, S::Offered { revision: 0 }, S::NotNow, S::Dropped, S::OnRequest { revision: 0 }] {
             let s = screen_with(Phase::Error, state.clone(), pin);
             assert_eq!(text(s.report_note()), None, "{state:?}");
         }
         let delivered = S::Delivered { receipt: "41de4cd388e4041654de38f2787c3922".into() };
         let s = screen_with(Phase::Error, delivered, pin);
-        assert_eq!(text(s.report_note()).as_deref(), Some(plx_platform::i18n::msg::settings_login_report_sent()));
+        assert_eq!(text(s.report_note()).as_deref(), Some(ott_platform::i18n::msg::settings_login_report_sent()));
     }
 
     /// **(e) A report on its way keeps the inline spinner turning over a settled read-out** — the
@@ -4239,11 +4239,11 @@ mod tests {
     /// and stop once the report has settled.
     #[test]
     fn a_report_on_its_way_turns_the_spinner_on_a_failed_readout() {
-        let _serial = plx_base::testlock::serial();
-        let m = plx_ui::fixture::FixtureMeasure;
+        let _serial = ott_base::testlock::serial();
+        let m = ott_ui::fixture::FixtureMeasure;
         let spin_after_ticks = |state: auth::owner::IncidentState| {
             let mut failed = snapshot(Phase::Error, 0, "");
-            failed.incident = Some(incident(state, plx_telemetry::telemetry::incident::IncidentKind::PinCreate));
+            failed.incident = Some(incident(state, ott_telemetry::telemetry::incident::IncidentKind::PinCreate));
             let mut s = LoginScreen::new(EntryId(0), failed.read());
             for ms in [16, 32, 48] {
                 step_ev_with(&mut s, &tick_ev(ms), &failed, InstanceId(0), &m);
@@ -4264,7 +4264,7 @@ mod status_row_tests {
     /// to well under a hundredth of a pixel (the stack adds the same terms in another order).
     #[test]
     fn the_status_row_stands_the_spinner_one_sm_before_the_text() {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let route = RouteLayout::screen();
         let q = qr_layout(route, waiting_status(false, false, false), &measure);
         let ext = STATUS_SPINNER_R + Spinner::dot_r(STATUS_SPINNER_R);

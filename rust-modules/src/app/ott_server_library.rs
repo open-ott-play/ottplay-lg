@@ -1,7 +1,7 @@
 //! Read-only client for the existing OTTserver /offline-media catalogue protocol.
 //! Snapshot GETs reuse the server's ongoing scan; this client never imports or refreshes files.
-use plx_base::task::{time::Budget, OffFrame};
-use plx_data::ott::{self, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
+use ott_base::task::{time::Budget, OffFrame};
+use ott_data::ott::{self, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};

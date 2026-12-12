@@ -1,8 +1,8 @@
 //! Presentation facts for native provider/profile/category cards. No IO, source
 //! selection, persistence or playback requests are owned by this projection.
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_platform::i18n::msg;
+use ott_machine::machine::UiMode;
+use ott_platform::i18n::msg;
 use std::collections::HashMap;
 
 const ART_VISITS: usize = 256;
@@ -17,7 +17,7 @@ pub(super) fn context(runtime: &Runtime) -> Option<String> {
     if !eligible(runtime) { return None; }
     // This digest only retires presentation memory. It is not PreviewAt or
     // playback authority, and it never exposes the serialized source values.
-    Some(plx_data::ott::favorites_wire::hash(json!([
+    Some(ott_data::ott::favorites_wire::hash(json!([
         runtime.remote.runtime(), runtime.generation, runtime.page, runtime.provider,
         runtime.effective_profile(), runtime.saved.profiles,
         runtime.local_inventory.generation(), runtime.m3u_attachments.context_revision(),
@@ -89,7 +89,7 @@ fn categories(runtime: &Runtime) -> HashMap<String, Summary> {
     out
 }
 
-pub(super) fn decorate(runtime: &Runtime, rows: &mut [plx_screens::ott::OttRow]) {
+pub(super) fn decorate(runtime: &Runtime, rows: &mut [ott_screens::ott::OttRow]) {
     if !eligible(runtime) { return; }
     let mut summaries = (runtime.page == "categories").then(|| categories(runtime));
     for item in rows {

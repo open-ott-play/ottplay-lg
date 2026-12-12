@@ -63,7 +63,7 @@ fn declared_pad_holes_match_the_keys_and_edges() {
 
 #[test]
 fn down_from_the_roster_reaches_the_footer_and_holds_there() {
-    use plx_ui::focus::{FocusEngine, Outcome};
+    use ott_ui::focus::{FocusEngine, Outcome};
     let s = bare(Pad::new());
     let view = ProfilesView { screen: &s, n: 4 };
     let mut engine = FocusEngine::new();
@@ -75,7 +75,7 @@ fn down_from_the_roster_reaches_the_footer_and_holds_there() {
             elem: 2,
         },
         Some(ROSTER_GROUP),
-        plx_ui::screen::By::Restore,
+        ott_ui::screen::By::Restore,
     );
     assert!(
         matches!(engine.move_dir(owner, &view, &[], Dir::Down, &cx(None)),
@@ -95,7 +95,7 @@ fn down_from_the_roster_reaches_the_footer_and_holds_there() {
 fn the_footer_is_reachable_with_no_roster_at_all() {
     let s = bare(Pad::new());
     let view = ProfilesView { screen: &s, n: 0 };
-    let mut engine = plx_ui::focus::FocusEngine::new();
+    let mut engine = ott_ui::focus::FocusEngine::new();
     let owner = InputOwner::Entry(s.entry);
     engine.enter(
         owner,
@@ -543,7 +543,7 @@ fn reconcile_reseats_a_foreign_key_on_the_first_avatar_and_a_stale_index_on_the_
     let c = cx_with(None, &snap);
     let want = |elem| FocusKey { entry: EntryId(0), elem };
     let at = |elem| Focusable::<SessionHost>::reconcile(&s, want(elem), &c).elem;
-    for foreign in [plx_ui::dispatch::STRIP_BASE + 4, READOUT_BACK, pad_elem(1, 1)] {
+    for foreign in [ott_ui::dispatch::STRIP_BASE + 4, READOUT_BACK, pad_elem(1, 1)] {
         assert_eq!(at(foreign), 0, "{foreign:#x}");
     }
     assert_eq!(at(9), 3, "a roster that shrank under the cursor clamps to the last avatar");
@@ -555,7 +555,7 @@ fn reconcile_reseats_a_foreign_key_on_the_first_avatar_and_a_stale_index_on_the_
 /// keypad (the air split evenly), and the keypad stands PAD_TITLE_GRID under the title's bottom.
 #[test]
 fn pin_unit_centres_the_dot_row_in_the_air_above_the_keypad() {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let (title_y, dots_y, grid_y) = pad_geom(&measure);
     let title_h = measure.line_h(theme::size::TITLE);
     assert!((dots_y - (title_y + title_h) - PAD_DOT_GAP).abs() < 0.01);

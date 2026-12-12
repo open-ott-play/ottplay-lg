@@ -52,13 +52,13 @@ class References(unittest.TestCase):
                      'theme::CARD_ABSENT', 'theme::white(SKEL_BAR_A)', 'COOL_850',
                      'widgets::Spinner::new(1.0, 2.0, 3.0)', 'Spinner::leading(x, y)',
                      'let s = Spinner { r: 1.0, ..d };',
-                     'plx_platform::i18n::msg::browse_home_loading_c()', 'msg::settings_audio_loading()',
+                     'ott_platform::i18n::msg::browse_home_loading_c()', 'msg::settings_audio_loading()',
                      'pub fn skeleton_bar(p: Painter) {', 'fn skeleton_sheet(p: Painter) {'):
             with self.subTest(line=line):
                 self.assertEqual(only({'ui/src/a.rs': f'fn f() {{ {line} }}\n'}), 'UNACCOUNTED')
 
     def test_a_counter_beside_it_in_the_same_function_passes(self):
-        src = fn('    plx_ui::placeholder::note(p, Reason::DetailSpinner, "");\n    Spinner::new(1.0, 2.0, 3.0).draw(e, p);')
+        src = fn('    ott_ui::placeholder::note(p, Reason::DetailSpinner, "");\n    Spinner::new(1.0, 2.0, 3.0).draw(e, p);')
         self.assertEqual(only({'screens/src/a.rs': src}), 'counted')
 
     def test_the_counter_may_come_after_the_reference(self):

@@ -1,6 +1,6 @@
 //! Authenticated classic MAG requests; called only from the provider worker.
 use super::{ProviderHttp, Request};
-use plx_data::ott::{
+use ott_data::ott::{
     self,
     stalker::{self, Config, Folder, Pages},
     CatalogEntry, MediaLocator, ProviderProfile,
@@ -490,7 +490,7 @@ pub(super) fn guide(
 mod tests {
     use super::super::Response;
     use super::*;
-    use plx_data::ott::ProviderKind;
+    use ott_data::ott::ProviderKind;
     use std::cell::Cell;
     use std::rc::Rc;
 

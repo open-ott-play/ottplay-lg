@@ -52,12 +52,12 @@ pub(super) fn pending(app: &App) -> bool {
         if runtime.play_cancel.load(Ordering::Acquire)
             || !runtime
                 .play_ticket
-                .is_some_and(plx_media::route::play_request_is_current)
+                .is_some_and(ott_media::route::play_request_is_current)
             || !runtime.pending_attachment_current()
             || !transient::target_current(runtime)
             || !profile_current(runtime, profile, Some(request))
             || request.continuation.as_ref().is_some_and(|identity| {
-                !plx_media::route::playback_identity_matches(&app.player.session, identity)
+                !ott_media::route::playback_identity_matches(&app.player.session, identity)
             })
         {
             return false;
@@ -104,7 +104,7 @@ pub(super) fn display_stamp(app: &App) -> Option<(u64, u64, u64, bool)> {
 pub(super) fn pending_ordinal(runtime: &Runtime) -> Option<u32> {
     if !runtime.loaded || runtime.persistence_uncertain || !runtime.play_work_allowed()
         || runtime.cancel.load(Ordering::Acquire) || runtime.play_cancel.load(Ordering::Acquire)
-        || !runtime.play_ticket.is_some_and(plx_media::route::play_request_is_current)
+        || !runtime.play_ticket.is_some_and(ott_media::route::play_request_is_current)
         || !runtime.pending_attachment_current() || !transient::target_current(runtime) {
         return None;
     }
@@ -127,7 +127,7 @@ pub(super) fn pending_ordinal(runtime: &Runtime) -> Option<u32> {
         })
 }
 
-pub(super) fn display(app: &App) -> Option<plx_data::metadata::NowPlaying> {
+pub(super) fn display(app: &App) -> Option<ott_data::metadata::NowPlaying> {
     display_stamp(app)?;
     let runtime = app.ott.as_ref()?;
     let retry = playback_step::pending_live_retry_display(runtime, app);
@@ -148,17 +148,17 @@ pub(super) fn display(app: &App) -> Option<plx_data::metadata::NowPlaying> {
         runtime.selected_row_guide(&request.id, Some(&entry)).or_else(|| {
             if runtime.effective_profile() != Some(&profile) { return None; }
             let programme = runtime.current_row_programme(&entry)?;
-            Some(plx_data::metadata::OttNowNext { now_s,
-                current: Some(plx_data::metadata::OttGuideProgramme { title: programme.title,
+            Some(ott_data::metadata::OttNowNext { now_s,
+                current: Some(ott_data::metadata::OttGuideProgramme { title: programme.title,
                     description: String::new(), start_s: programme.start_s, end_s: programme.end_s }),
                 next: None })
         }));
     let summary = guide.as_ref().and_then(|guide| guide.at(guide.now_s).0)
         .map_or_else(String::new, |programme| programme.description.clone());
     let title = entry.title.clone();
-    Some(plx_data::metadata::NowPlaying {
-        ott: Some(plx_data::metadata::OttNowPlaying {
-            live: Some(plx_data::metadata::OttLivePlaying { channel_title: title.clone(), ordinal, guide }),
+    Some(ott_data::metadata::NowPlaying {
+        ott: Some(ott_data::metadata::OttNowPlaying {
+            live: Some(ott_data::metadata::OttLivePlaying { channel_title: title.clone(), ordinal, guide }),
             archive: None, collection_label: title.clone(), confirmed_start_unix_ms: None,
             next: None, art: entry_poster(&entry),
         }), title, summary, is_episode: false, is_real_episode: false,

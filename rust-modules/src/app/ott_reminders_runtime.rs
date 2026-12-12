@@ -5,7 +5,7 @@
 //! belong to the shared UI owner; accepting one yields an intent that still has
 //! to pass the ordinary UI/playback admission path.
 use super::Saved;
-use plx_data::ott::reminders::{
+use ott_data::ott::reminders::{
     Book, Candidate, CommitOutcome, CommitToken, Context, Error, Fx, Key, PromptToken, Record,
     LEAD_SECONDS_LIMIT,
 };

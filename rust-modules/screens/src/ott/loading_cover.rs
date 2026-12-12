@@ -1,7 +1,7 @@
 //! Opaque, paint-only startup/target cover. The runtime owns restoration and
 //! source admission; an outlined footer here does not create a Player session.
 use super::*;
-use plx_data::metadata::{NowPlaying, OttLivePlaying, OttNowPlaying};
+use ott_data::metadata::{NowPlaying, OttLivePlaying, OttNowPlaying};
 
 impl OttScreen {
     pub(super) fn loading_cover(&self) -> bool {
@@ -41,16 +41,16 @@ impl OttScreen {
     }
 
     pub(super) fn draw_loading_cover<H: AppLike>(&mut self, frame: &mut DrawFrame<'_, '_, H>) {
-        use plx_ui::View;
+        use ott_ui::View;
         if let Some(playing) = self.loading_playing() {
             let now = self.wall_now_s.or_else(|| playing.ott.as_ref()
                 .and_then(|ott| ott.live.as_ref()).and_then(|live| live.guide.as_ref()).map(|guide| guide.now_s));
             self.pending_footer.draw(frame.painter, &playing, now, self.snapshot.osd_opacity,
-                if self.classic_mode { plx_machine::machine::UiMode::Classic }
-                else { plx_machine::machine::UiMode::Modern }, frame.measure);
+                if self.classic_mode { ott_machine::machine::UiMode::Classic }
+                else { ott_machine::machine::UiMode::Modern }, frame.measure);
         }
-        plx_ui::placeholder::note(frame.painter, plx_ui::placeholder::Reason::WorkingReadout, msg::browse_library_loading());
-        plx_ui::widgets::Spinner::ott_playback()
-            .phase(frame.cx.tick.ms).draw(&plx_ui::Env::inert(), frame.painter);
+        ott_ui::placeholder::note(frame.painter, ott_ui::placeholder::Reason::WorkingReadout, msg::browse_library_loading());
+        ott_ui::widgets::Spinner::ott_playback()
+            .phase(frame.cx.tick.ms).draw(&ott_ui::Env::inert(), frame.painter);
     }
 }

@@ -1,8 +1,8 @@
 //! Profile onboarding crosses the real OTT screen, dispatcher and runner.
 //! No protected-store, network, decoder or device operation is started.
 use super::*;
-use plx_machine::machine::Key;
-use plx_screens::ott::{OttAction, OttOut};
+use ott_machine::machine::Key;
+use ott_screens::ott::{OttAction, OttOut};
 
 fn mount_setup(app: &mut App) {
     app.ott.as_mut().unwrap().loaded = true;
@@ -37,9 +37,9 @@ pub(super) fn open_body_row(app: &mut App, action: &OttAction) {
     let view = app.ott.as_ref().unwrap().view();
     let target = view.rows.iter().position(|row| row.enabled && &row.action == action)
         .expect("current published view exposes the requested enabled body action");
-    let container = |row: &plx_screens::ott::OttRow| matches!(&row.action,
+    let container = |row: &ott_screens::ott::OttRow| matches!(&row.action,
         OttAction::SelectProvider(_) | OttAction::SelectProfile(_) | OttAction::SelectManagedPlex { .. });
-    let cards = app.bridge.ui_mode() == plx_machine::machine::UiMode::Modern
+    let cards = app.bridge.ui_mode() == ott_machine::machine::UiMode::Modern
         && matches!(view.page_id.split(':').next(), Some("providers" | "profiles"))
         && view.rows.iter().any(|row| row.enabled && container(row));
     if cards {
@@ -54,7 +54,7 @@ pub(super) fn open_body_row(app: &mut App, action: &OttAction) {
         for _ in 0..4 { browse_key(app, Key::Left); }
         browse_key(app, Key::Ok);
         let screen = app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-            .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>().unwrap();
+            .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>().unwrap();
         assert_eq!(screen.guide_presentation_diagnostics()["browse"], true,
             "management must be entered through the visible Browse control");
         // Browse starts at this page's global navigation row: Providers=0,
@@ -85,7 +85,7 @@ fn setup_action(app: &mut App, action: OttAction) {
 
 #[test]
 fn add_profile_draft_uses_first_unused_id_without_overwriting_saved_profiles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     for (ids, expected) in [
         (vec!["m3u-2"], "m3u-1"),
@@ -130,7 +130,7 @@ fn add_profile_draft_uses_first_unused_id_without_overwriting_saved_profiles() {
 
 #[test]
 fn providers_first_ok_opens_current_provider_profiles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount_setup(&mut app);
     setup_key(&mut app, Key::Ok);
@@ -144,7 +144,7 @@ fn providers_first_ok_opens_current_provider_profiles() {
 
 #[test]
 fn empty_m3u_profiles_first_ok_opens_source_editor_without_bouncing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     mount_setup(&mut app);
     setup_action(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -169,7 +169,7 @@ fn empty_m3u_profiles_first_ok_opens_source_editor_without_bouncing() {
 
 #[test]
 fn profile_page_and_editing_use_chosen_provider_instead_of_playing_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     let playing = ProviderProfile {
         id: "m3u-playing".into(),
@@ -223,7 +223,7 @@ fn profile_page_and_editing_use_chosen_provider_instead_of_playing_provider() {
 }
 #[test]
 fn saved_source_catalog_play_back_and_restart_keep_the_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = app_fixture();
     app.ott.as_mut().unwrap().write_permit.revoke();
     mount_setup(&mut app);

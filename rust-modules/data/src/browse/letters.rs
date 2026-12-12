@@ -201,7 +201,7 @@ impl BrowseState {
     #[track_caller]
     pub(super) fn land_letters_owned(
         &mut self,
-        gate: &plx_machine::landgate::Gate,
+        gate: &ott_machine::landgate::Gate,
         fetch: &crate::stores::Fetch<DirectoryResult<(String, i64)>>,
     ) -> bool {
         self.land_directory_owned_with_gate(gate, fetch, |state, list, ok, asked| {
@@ -221,6 +221,6 @@ impl BrowseState {
         &mut self,
         fetch: &crate::stores::Fetch<DirectoryResult<(String, i64)>>,
     ) -> bool {
-        self.land_letters_owned(plx_machine::landgate::fixture_gate(), fetch)
+        self.land_letters_owned(ott_machine::landgate::fixture_gate(), fetch)
     }
 }

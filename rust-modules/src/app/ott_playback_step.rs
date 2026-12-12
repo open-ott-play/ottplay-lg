@@ -22,17 +22,17 @@ struct List {
     organization: Option<Arc<catalog_organization::Projection>>,
 }
 struct AdmittedList {
-    identity: plx_media::route::PlaybackIdentity,
+    identity: ott_media::route::PlaybackIdentity,
     selection: String,
     list: Arc<List>,
 }
 pub(super) struct FailureContinuation { list: Option<Arc<List>>, anchor: Option<Anchor> }
 impl List {
     fn fingerprint(entry: &CatalogEntry) -> Option<String> {
-        Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(&(&entry.id, &entry.media, &entry.live)).ok()?))
+        Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(&(&entry.id, &entry.media, &entry.live)).ok()?))
     }
     fn favorite_fingerprint(runtime: &Runtime) -> Option<String> {
-        Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(runtime.saved.favorites.entries()).ok()?))
+        Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(runtime.saved.favorites.entries()).ok()?))
     }
     fn capture(runtime: &Runtime, id: &str) -> Option<Arc<Self>> {
         let ids = commands::selected_ids(runtime);
@@ -92,10 +92,10 @@ impl List {
     }
 }
 struct Chain {
-    origin: plx_screens::registry::OttPlayerSource,
-    latest: plx_screens::registry::OttPlayerSource,
+    origin: ott_screens::registry::OttPlayerSource,
+    latest: ott_screens::registry::OttPlayerSource,
     frame: u32,
-    owner: plx_machine::machine::InstanceId,
+    owner: ott_machine::machine::InstanceId,
 }
 #[derive(Clone)]
 struct Anchor {
@@ -103,9 +103,9 @@ struct Anchor {
     profile: ProviderProfile,
     entry: Option<CatalogEntry>,
     favorite: Option<Favorite>,
-    outgoing: Option<plx_media::route::PlaybackIdentity>,
+    outgoing: Option<ott_media::route::PlaybackIdentity>,
     outgoing_id: Option<String>,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     generation: u64,
     catalog_revision: u64,
     navigation_epoch: u64,
@@ -160,7 +160,7 @@ impl Anchor {
             || runtime.navigation_epoch != self.navigation_epoch || runtime.playback_epoch != self.playback_epoch
             || runtime.play_generation != self.play_generation
             || !runtime.loaded || runtime.persistence_uncertain || !playback_allowed(app)
-            || !plx_media::route::play_request_is_current(self.ticket)
+            || !ott_media::route::play_request_is_current(self.ticket)
             || match (&self.outgoing, &self.outgoing_id) {
                 (Some(outgoing), Some(id)) => !runtime.playing.as_ref().is_some_and(|playing|
                     playing.selection_id == *id && playing.identity.as_ref() == Some(outgoing)
@@ -224,7 +224,7 @@ fn continuation_list(runtime: &Runtime) -> Result<Option<Arc<List>>, ()> {
         if let Some(anchor) = runtime.explicit_step.anchor.as_ref() {
             if &anchor.request != request || anchor.play_generation != runtime.play_generation
                 || anchor.navigation_epoch != runtime.navigation_epoch || anchor.playback_epoch != runtime.playback_epoch
-                || !plx_media::route::play_request_is_current(anchor.ticket)
+                || !ott_media::route::play_request_is_current(anchor.ticket)
                 || runtime.play_cancel.load(Ordering::Acquire)
             { return Err(()); }
             return anchor.list.as_ref().map(|list| list.refreshed(runtime).ok_or(())).transpose();
@@ -350,7 +350,7 @@ pub(super) fn with_failure_continuation(runtime: &mut Runtime, proof: Option<Fai
             && candidate.play_generation == runtime.play_generation
             && candidate.navigation_epoch == runtime.navigation_epoch
             && candidate.playback_epoch == runtime.playback_epoch
-            && plx_media::route::play_request_is_current(candidate.ticket)
+            && ott_media::route::play_request_is_current(candidate.ticket)
             && candidate.binding_current(runtime)
             && candidate.list.as_ref().is_some_and(|list| list.refreshed(runtime).is_some())
             && runtime.continuity.active_selection(runtime.generation) == Some(candidate.request.id.as_str())
@@ -420,8 +420,8 @@ pub(super) fn continuation_complete(runtime: &Runtime) -> Option<bool> {
 /// An accepted explicit category choice lands on its playing occurrence when
 /// that exact source is visible there. Ordinary list browsing stays separate.
 pub(super) fn focus_category_current(runtime: &mut Runtime, app: &App) {
-    if runtime.interface_mode() != plx_machine::machine::UiMode::Classic
-        || app.bridge.ui_mode() != plx_machine::machine::UiMode::Classic
+    if runtime.interface_mode() != ott_machine::machine::UiMode::Classic
+        || app.bridge.ui_mode() != ott_machine::machine::UiMode::Classic
         || runtime.play_target.is_some() || runtime.pending_play.is_some()
     { return; }
     let Some(playing) = runtime.playing.as_ref().filter(|playing| playing_matches(playing, app)) else { return; };
@@ -442,13 +442,13 @@ pub(super) fn focus_category_current(runtime: &mut Runtime, app: &App) {
 
 /// The snapshot is only an input capability; the app revalidates the private
 /// source/list receipt and page owner when consuming each physical rocker press.
-pub(super) fn pending_source(runtime: &Runtime) -> Option<plx_screens::registry::OttPlayerSource> {
+pub(super) fn pending_source(runtime: &Runtime) -> Option<ott_screens::registry::OttPlayerSource> {
     let anchor = runtime.explicit_step.anchor.as_ref()?;
     if anchor.failed || runtime.play_target.as_ref() != Some(&anchor.request)
         || runtime.play_cancel.load(Ordering::Acquire)
         || runtime.play_generation != anchor.play_generation
-        || !plx_media::route::play_request_is_current(anchor.ticket) { return None; }
-    Some(plx_screens::registry::OttPlayerSource::Pending {
+        || !ott_media::route::play_request_is_current(anchor.ticket) { return None; }
+    Some(ott_screens::registry::OttPlayerSource::Pending {
         generation: anchor.generation, play_generation: anchor.play_generation, ticket: anchor.ticket })
 }
 
@@ -468,14 +468,14 @@ pub(super) fn pending_id<'a>(runtime: &'a Runtime, app: &App) -> Option<&'a str>
 /// may continue its own latest selection. A later frame or unrelated request
 /// cannot replay the old source token into this lineage.
 pub(super) fn chained(runtime: &Runtime, app: &App,
-    request: &plx_screens::registry::OttPlayerRequest) -> bool {
+    request: &ott_screens::registry::OttPlayerRequest) -> bool {
     runtime.explicit_step.chain.as_ref().is_some_and(|chain|
         chain.frame == app.loop_t && chain.owner == request.owner && chain.origin == request.source
             && pending_source(runtime).as_ref() == Some(&chain.latest)
             && pending_id(runtime, app).is_some())
 }
 pub(super) fn note_chain(runtime: &mut Runtime, app: &App,
-    request: &plx_screens::registry::OttPlayerRequest) {
+    request: &ott_screens::registry::OttPlayerRequest) {
     runtime.explicit_step.chain = pending_source(runtime).map(|latest| Chain {
         origin: request.source.clone(), latest, frame: app.loop_t, owner: request.owner });
 }
@@ -589,9 +589,9 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, offset: i64)
     if runtime.play_target.is_some() && runtime.playing.as_ref().is_some_and(|playing|
         playing.selection_id == id && playing_matches(playing, app))
         && app.adapters.player.is_live()
-        && matches!(plx_media::player::state(&app.player.session),
-            plx_media::player::PlaybackState::Playing | plx_media::player::PlaybackState::Paused
-                | plx_media::player::PlaybackState::Buffering | plx_media::player::PlaybackState::Seeking)
+        && matches!(ott_media::player::state(&app.player.session),
+            ott_media::player::PlaybackState::Playing | ott_media::player::PlaybackState::Paused
+                | ott_media::player::PlaybackState::Buffering | ott_media::player::PlaybackState::Seeking)
     {
         runtime.cancel_play_request();
         runtime.selected = Some(id.clone());

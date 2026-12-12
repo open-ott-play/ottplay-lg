@@ -32,10 +32,10 @@ fn kicked(o: &Owner, s: &mut Src) -> HubRequest {
 
 #[test]
 fn a_launch_raises_the_claim_and_the_take_of_its_landing_releases_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("owed-hub", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("owed-hub", "127.0.0.1", 9, "synthetic", "cid");
     let mut s = Src::new(sid, String::new(), &registry_keys_for_test());
     assert!(!owed(&o.adapter), "nothing spawned, nothing owed");
     let request = kicked(&o, &mut s);
@@ -48,15 +48,15 @@ fn a_launch_raises_the_claim_and_the_take_of_its_landing_releases_it() {
     assert_eq!(landed.len(), 1);
     assert!(!owed(&o.adapter), "the take that moved the landing out released the claim ...");
     assert!(s.fetching, "... while the source's own single-flight flag clears only on APPLY, after it");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_refused_launch_gives_the_claim_back() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("owed-refused", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("owed-refused", "127.0.0.1", 9, "synthetic", "cid");
     let mut s = Src::new(sid, String::new(), &registry_keys_for_test());
     let request = kicked(&o, &mut s);
     let (addr, client) = (hubs_addr(request.seq), request.client_for_test());
@@ -70,30 +70,30 @@ fn a_refused_launch_gives_the_claim_back() {
     let settled = step_landings(&mut o.state, &o.adapter, None, Vec::new);
     assert_eq!(settled.iter().map(|r| r.sid).collect::<Vec<_>>(), [sid], "a refused launch is an endpoint failure");
     assert!(!o.state.srcs[0].fetching && !owed(&o.adapter));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_request_nobody_launched_is_never_counted() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("owed-held", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("owed-held", "127.0.0.1", 9, "synthetic", "cid");
     let mut s = Src::new(sid, String::new(), &registry_keys_for_test());
     let held = kicked(&o, &mut s);
     assert!(s.fetching);
     assert!(!owed(&o.adapter), "a request nobody launched is not this mailbox's debt (replay drops it unanswered)");
     drop(held);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn exactly_one_landing_answers_each_launched_request_and_the_claim_counts_them_down() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
-    let a = plx_plex::plex::register_for_test("owed-a", "127.0.0.1", 9, "synthetic", "cid");
-    let b = plx_plex::plex::register_for_test("owed-b", "127.0.0.1", 10, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let a = ott_plex::plex::register_for_test("owed-a", "127.0.0.1", 9, "synthetic", "cid");
+    let b = ott_plex::plex::register_for_test("owed-b", "127.0.0.1", 10, "synthetic", "cid");
     let (mut sa, mut sb) = (Src::new(a, String::new(), &registry_keys_for_test()), Src::new(b, String::new(), &registry_keys_for_test()));
     for s in [&mut sa, &mut sb] {
         let request = kicked(&o, s);
@@ -104,12 +104,12 @@ fn exactly_one_landing_answers_each_launched_request_and_the_claim_counts_them_d
     assert_eq!(landed.len(), 2, "one landing per launched request, failures included");
     assert!(!owed(&o.adapter));
     assert!(take_landings(&o.adapter).is_empty(), "and no third");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_queued_landing_without_a_launch_cannot_underflow_the_claim() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     seed(&mut o.state, vec![src(0, "", HubState::Ready, Some(build_test(2)))]);
@@ -122,10 +122,10 @@ fn a_queued_landing_without_a_launch_cannot_underflow_the_claim() {
 
 #[test]
 fn a_refusal_for_a_request_no_source_has_in_flight_is_dropped() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("owed-stale-refusal", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("owed-stale-refusal", "127.0.0.1", 9, "synthetic", "cid");
     let mut s = Src::new(sid, String::new(), &registry_keys_for_test());
     let request = kicked(&o, &mut s);
     let addr = hubs_addr(request.seq);
@@ -137,5 +137,5 @@ fn a_refusal_for_a_request_no_source_has_in_flight_is_dropped() {
     assert_eq!(settled.iter().count(), 0, "a superseded request's refusal blames no source");
     assert_eq!(o.state.srcs[0].state, HubState::Ready);
     assert!(o.adapter.refused.lock().unwrap().is_empty(), "and is not kept for a later step");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

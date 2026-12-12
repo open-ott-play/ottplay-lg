@@ -1,24 +1,24 @@
 //! Real held-Bridge/Dispatcher address lifecycle, without playback/network admission.
 use super::*;
 use super::super::test_support::{frame, tick};
-use plx_screens::registry::PlayerReq;
-use plx_machine::machine::{Addr, RequestId};
+use ott_screens::registry::PlayerReq;
+use ott_machine::machine::{Addr, RequestId};
 
 fn emit(rig: &mut Bridge, from: MachineId, value: AppFx) {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     rig.app_effect(from, value, &mut Effects::new(&mut out, from, &mut present));
 }
 
 fn open_and_request(d: &mut Dispatcher<AppHost>, rig: &mut Bridge) -> TrackCommitRequest {
     frame(d, rig, AppArg::Player, tick(0), vec![]);
-    super::super::open_player_overlay(plx_media::route::idle_session_for_test(),
-        plx_data::stores::metadata::MetadataStore::default().view(), d,
-        plx_screens::player::overlay::OverlayKind::Timing);
+    super::super::open_player_overlay(ott_media::route::idle_session_for_test(),
+        ott_data::stores::metadata::MetadataStore::default().view(), d,
+        ott_screens::player::overlay::OverlayKind::Timing);
     super::super::frame(d, rig, tick(1), vec![]);
     let instance = d.nav.modals.surfaces.last().unwrap().entry.inst.as_ref().unwrap().id;
     d.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(instance), Delivery::Screen(ScreenEvent::Input(InputEvent {
-        kind: InputKind::Key { key: Key::Right, sym: plx_ui::consts::SDLK_RIGHT, wcode: 0, edge: Edge::Down, at_edge: false },
+        kind: InputKind::Key { key: Key::Right, sym: ott_ui::consts::SDLK_RIGHT, wcode: 0, edge: Edge::Down, at_edge: false },
         at: tick(2), source: Source::Sdl,
     }))));
     super::super::frame(d, rig, tick(2), vec![]);
@@ -28,12 +28,12 @@ fn open_and_request(d: &mut Dispatcher<AppHost>, rig: &mut Bridge) -> TrackCommi
 }
 #[test]
 fn bridge_preserves_origin_and_refuses_forged_or_non_instance_envelopes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = Bridge::for_test(|| 0);
     let request = TrackCommitRequest {
         reply: Addr { to: MachineId::Instance(InstanceId(70)), req: RequestId(1) },
-        source: plx_appkit::track_menu::TrackCommitSource::Inactive,
-        commit: plx_appkit::track_menu::TrackCommit::SubtitleOffset(100),
+        source: ott_appkit::track_menu::TrackCommitSource::Inactive,
+        commit: ott_appkit::track_menu::TrackCommit::SubtitleOffset(100),
     };
     emit(&mut rig, MachineId::Instance(InstanceId(71)), AppFx::Player(PlayerReq::CommitTrackAddressed(request.clone())));
     emit(&mut rig, MachineId::Player, AppFx::Player(PlayerReq::CommitTrackAddressed(request.clone())));
@@ -43,14 +43,14 @@ fn bridge_preserves_origin_and_refuses_forged_or_non_instance_envelopes() {
 }
 #[test]
 fn stale_live_request_registers_once_and_duplicate_cannot_cancel_its_reply() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let request = open_and_request(&mut d, &mut rig);
-    assert_eq!(begin_track_commit(&mut d, plx_media::route::idle_session_for_test(), &request),
+    assert_eq!(begin_track_commit(&mut d, ott_media::route::idle_session_for_test(), &request),
         TrackCommitAdmission::Reject(TrackCommitFailure::StalePlayback));
     assert!(d.nav.is_deliverable(&request.reply));
-    assert_eq!(begin_track_commit(&mut d, plx_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
+    assert_eq!(begin_track_commit(&mut d, ott_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
     assert!(d.nav.is_deliverable(&request.reply));
     finish_track_commit(&mut d, &request, TrackCommitOutcome::Rejected(TrackCommitFailure::Busy));
     assert!(!d.nav.is_deliverable(&request.reply));
@@ -60,13 +60,13 @@ fn stale_live_request_registers_once_and_duplicate_cannot_cancel_its_reply() {
 }
 #[test]
 fn a_queued_request_from_retired_overlay_never_reaches_source_classification() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let request = open_and_request(&mut d, &mut rig);
     super::super::dismiss_player_overlays(&mut d);
     super::super::frame(&mut d, &mut rig, tick(3), vec![]);
-    assert_eq!(begin_track_commit(&mut d, plx_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
+    assert_eq!(begin_track_commit(&mut d, ott_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
     assert!(!d.nav.is_deliverable(&request.reply));
 }
 
@@ -81,7 +81,7 @@ fn uncover(d: &mut Dispatcher<AppHost>, rig: &mut Bridge) {
 }
 #[test]
 fn registered_result_delivers_while_covered_and_uncovered_instance_accepts_next_edit() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new(); let mut rig = Bridge::for_test(|| 0);
     let request = open_and_request(&mut d, &mut rig);
     let MachineId::Instance(instance) = request.reply.to else { panic!("instance") };
@@ -90,14 +90,14 @@ fn registered_result_delivers_while_covered_and_uncovered_instance_accepts_next_
     cover(&mut d, &mut rig);
     assert!(!exact_track_overlay(&d, &request));
     assert!(exact_track_overlay_in(&d, &request, true));
-    assert_eq!(begin_track_commit(&mut d, plx_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
+    assert_eq!(begin_track_commit(&mut d, ott_media::route::idle_session_for_test(), &request), TrackCommitAdmission::Ignore);
     finish_track_commit(&mut d, &request, TrackCommitOutcome::Admitted);
     super::super::frame(&mut d, &mut rig, tick(4), vec![]);
     assert!(!d.nav.is_deliverable(&request.reply));
     uncover(&mut d, &mut rig);
     assert!(d.nav.modals.surfaces.iter().any(|s| s.entry.inst.as_ref().is_some_and(|i| i.id == instance)));
     d.emit(MachineId::Nav, Fx::Deliver(request.reply.to, Delivery::Screen(ScreenEvent::Input(InputEvent {
-        kind: InputKind::Key { key: Key::Right, sym: plx_ui::consts::SDLK_RIGHT, wcode: 0, edge: Edge::Down, at_edge: false },
+        kind: InputKind::Key { key: Key::Right, sym: ott_ui::consts::SDLK_RIGHT, wcode: 0, edge: Edge::Down, at_edge: false },
         at: tick(6), source: Source::Sdl,
     }))));
     super::super::frame(&mut d, &mut rig, tick(6), vec![]);
@@ -106,11 +106,11 @@ fn registered_result_delivers_while_covered_and_uncovered_instance_accepts_next_
 }
 #[test]
 fn queued_request_drained_after_cover_gets_rejection_instead_of_becoming_stuck() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new(); let mut rig = Bridge::for_test(|| 0);
     let request = open_and_request(&mut d, &mut rig);
     cover(&mut d, &mut rig);
-    assert_eq!(begin_track_commit(&mut d, plx_media::route::idle_session_for_test(), &request),
+    assert_eq!(begin_track_commit(&mut d, ott_media::route::idle_session_for_test(), &request),
         TrackCommitAdmission::Reject(TrackCommitFailure::StalePlayback));
     finish_track_commit(&mut d, &request, TrackCommitOutcome::Rejected(TrackCommitFailure::StalePlayback));
     super::super::frame(&mut d, &mut rig, tick(4), vec![]);
@@ -121,8 +121,8 @@ fn queued_request_drained_after_cover_gets_rejection_instead_of_becoming_stuck()
 
 #[test]
 fn pending_track_authority_survives_cover_but_ends_on_actual_back() {
-    let _guard = plx_base::testlock::serial();
-    let _globals = plx_media::route::HlsTrackRequest::test_globals_guard();
+    let _guard = ott_base::testlock::serial();
+    let _globals = ott_media::route::HlsTrackRequest::test_globals_guard();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let request = open_and_request(&mut d, &mut rig);

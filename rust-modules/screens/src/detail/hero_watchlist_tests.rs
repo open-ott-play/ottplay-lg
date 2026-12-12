@@ -2,7 +2,7 @@
 //! press asks for. Pure values only — the paint and the effect push are `DetailScreen`'s.
 
 use super::*;
-use plx_data::catalog::Membership;
+use ott_data::catalog::Membership;
 
 const HEX: &str = "5d776b1d96b655001f2a9c3e";
 const GUID: &str = "plex://movie/5d776b1d96b655001f2a9c3e";
@@ -104,7 +104,7 @@ fn the_disc_has_no_label_and_never_widens() {
 #[test]
 fn the_press_table() {
     use crate::registry::ItemMenuAction as Action;
-    let hex = plx_data::watchlist::decode_hex(HEX).unwrap();
+    let hex = ott_data::watchlist::decode_hex(HEX).unwrap();
     assert_eq!(guid_hex(GUID), Some(hex));
     assert_eq!(press(GUID, Membership::Off), Some(Action::WatchlistAdd { hex }));
     assert_eq!(press(GUID, Membership::Unknown), Some(Action::WatchlistAdd { hex }));

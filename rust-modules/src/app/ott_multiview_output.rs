@@ -7,12 +7,12 @@
 use super::multiview_connection::{Launcher, NativeClient, NativeLauncher, Retirement};
 use super::multiview_service::{Capabilities, NativeExpected, SessionState, StatusResponse};
 use super::*;
-use plx_base::task::{time::Deadline, OffFrame};
-use plx_media::{
+use ott_base::task::{time::Deadline, OffFrame};
+use ott_media::{
     ff::{inspect::MediaInfo, ExternalSource},
     route,
 };
-use plx_screens::player::input::HudStart;
+use ott_screens::player::input::HudStart;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 /// No Debug/Serialize: status has an output HMAC path. The driver produces this
@@ -133,7 +133,7 @@ impl Inspector for NativeInspector {
         // Existing inspector has bounded per-leg IO and observes this token.
         // Owner tick cancels at the ORIGINAL lease deadline, including queue time;
         // this adapter never claims the inspector accepts a per-read lease hook.
-        let result = plx_media::ff::inspect::source(source, Arc::clone(&cancelled));
+        let result = ott_media::ff::inspect::source(source, Arc::clone(&cancelled));
         if cancelled.load(Ordering::Acquire) || deadline.expired(worker) {
             return Err("Composite output inspection expired");
         }
@@ -714,11 +714,11 @@ fn admit(
     // Retire the old Plex leaf's tracks/chapters/markers. Generic composite
     // metadata is published only once the real owned route receipt is installed.
     app.bridge
-        .metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+        .metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
             None,
         ));
     app.bridge
-        .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
+        .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(None));
     subtitles.apply(app, true);
     if !playback::start_playback(
         &mut app.player.session,
@@ -821,9 +821,9 @@ pub(super) fn publish_metadata(runtime: &mut Runtime, app: &mut App) -> bool {
     });
     if !unchanged {
         app.bridge
-            .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
-                Some(plx_data::metadata::NowPlaying {
-                    ott: Some(plx_data::metadata::OttNowPlaying {
+            .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
+                Some(ott_data::metadata::NowPlaying {
+                    ott: Some(ott_data::metadata::OttNowPlaying {
                         live: None,
                         archive: None,
                         collection_label: "Multiview".into(),

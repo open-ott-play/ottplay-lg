@@ -5,7 +5,7 @@ use crate::app::ott_runtime::work_lifecycle::RestoreStartError;
 
 #[test]
 fn failed_preparation_retains_addressed_receipt_and_observes_real_worker_occupancy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "wanted");
@@ -63,7 +63,7 @@ fn failed_preparation_retains_addressed_receipt_and_observes_real_worker_occupan
 
 #[test]
 fn expired_preparation_has_a_terminal_failure_receipt_despite_its_cancelled_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "wanted");
@@ -97,7 +97,7 @@ fn expired_preparation_has_a_terminal_failure_receipt_despite_its_cancelled_work
 
 #[test]
 fn explicit_cancel_retires_the_receipt_instead_of_scheduling_a_failure_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "wanted");
@@ -117,7 +117,7 @@ fn explicit_cancel_retires_the_receipt_instead_of_scheduling_a_failure_retry() {
 
 #[test]
 fn resume_policy_uses_current_strictness_without_requiring_foreground_or_reviving_changed_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "wanted");
@@ -160,7 +160,7 @@ fn resume_policy_uses_current_strictness_without_requiring_foreground_or_revivin
 
 #[test]
 fn staged_native_binding_is_exact_and_does_not_publish_the_candidate_catalog() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -209,7 +209,7 @@ fn staged_native_binding_is_exact_and_does_not_publish_the_candidate_catalog() {
 
 #[test]
 fn invalid_native_fence_cannot_refresh_a_failed_preparation_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -230,7 +230,7 @@ fn invalid_native_fence_cannot_refresh_a_failed_preparation_receipt() {
             },
         )),
     );
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let invalid = crate::app::ott_runtime::NativeStartReceipt {
         generation: runtime.play_generation.wrapping_add(1),
         before: ticket,
@@ -248,7 +248,7 @@ fn invalid_native_fence_cannot_refresh_a_failed_preparation_receipt() {
 
 #[test]
 fn addressed_native_failure_refreshes_the_same_attempt_for_lifecycle_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -270,7 +270,7 @@ fn addressed_native_failure_refreshes_the_same_attempt_for_lifecycle_retry() {
             },
         )),
     );
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let native = crate::app::ott_runtime::NativeStartReceipt {
         generation: runtime.play_generation,
         before: ticket,
@@ -289,7 +289,7 @@ fn addressed_native_failure_refreshes_the_same_attempt_for_lifecycle_retry() {
 
 #[test]
 fn due_pending_preparation_times_out_without_releasing_the_real_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     register_source(&mut app, "wanted");
@@ -319,7 +319,7 @@ fn due_pending_preparation_times_out_without_releasing_the_real_worker() {
 
 #[test]
 fn negotiated_next_and_previous_keep_v2_through_deferred_native_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "large");
@@ -344,7 +344,7 @@ fn negotiated_next_and_previous_keep_v2_through_deferred_native_completion() {
 
 #[test]
 fn negotiated_step_native_error_keeps_v2_and_previous_cursor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "large");
@@ -373,7 +373,7 @@ fn negotiated_step_native_error_keeps_v2_and_previous_cursor() {
 
 #[test]
 fn ordinary_runtime_stop_is_independent_of_legacy_queue_state_limit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "large");
@@ -389,7 +389,7 @@ fn ordinary_runtime_stop_is_independent_of_legacy_queue_state_limit() {
 
 #[test]
 fn native_accepted_receipt_remains_current_and_waits_for_real_worker_occupancy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");
@@ -424,7 +424,7 @@ fn native_accepted_receipt_remains_current_and_waits_for_real_worker_occupancy()
         kiosk_selection: None,
         transient_owner: Some(owner),
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         selection_id: entry.id.clone(),
         entry,
@@ -435,7 +435,7 @@ fn native_accepted_receipt_remains_current_and_waits_for_real_worker_occupancy()
     let native = crate::app::ott_runtime::NativeStartReceipt {
         generation: runtime.play_generation,
         before,
-        after: plx_media::route::play_request_ticket(),
+        after: ott_media::route::play_request_ticket(),
     };
     transient::plex_remote::finish_native(&mut runtime, &mut app, Ok(()), Some(&native));
     let receipt = runtime.kiosk_preparation_receipt_for_test().unwrap();
@@ -483,7 +483,7 @@ fn independent_item_marker(entry: Favorite) -> kiosk_source::PinnedSelection {
 
 #[test]
 fn staged_plex_binding_rejects_each_foreign_initial_request_field() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_root_dir, mut app, _) = super::super::local_integration::setup();
     let local = match app
@@ -503,7 +503,7 @@ fn staged_plex_binding_rejects_each_foreign_initial_request_field() {
     let sid = register_source(&mut app, "wanted");
     let marker = independent_item_marker(kiosk_entries(&app, "wanted", &["43"])[0].clone());
     install_native_identity(&mut app, sid, "41");
-    let identity = plx_media::route::playback_identity(&app.player.session).unwrap();
+    let identity = ott_media::route::playback_identity(&app.player.session).unwrap();
     let (owner, id) = begin_plex(&mut app, "plex_queue", json!({"op":"play","ids":["42"]}));
     let mut runtime = app.ott.take().unwrap();
     transient::plex_remote::prepared(
@@ -553,7 +553,7 @@ fn staged_plex_binding_rejects_each_foreign_initial_request_field() {
 
 #[test]
 fn kiosk_restore_resume_rejects_a_foreign_item_marker_on_its_first_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let sid = register_source(&mut app, "wanted");

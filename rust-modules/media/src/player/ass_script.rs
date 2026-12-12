@@ -4,7 +4,7 @@
 //! library's own event guard (20 000 per track) is never approached however long the script is, and
 //! what libass holds stays one window of lines, within [`WINDOW_BYTES`] as well.
 //!
-//! The script is still read by libass itself (`plx_ass_load` with `script = 1`), so its grammar,
+//! The script is still read by libass itself (`ott_ass_load` with `script = 1`), so its grammar,
 //! Format orders and timestamp rules are libass's; this module only decides WHICH `Dialogue:` lines
 //! go in with the header. The lines are kept in file order, which libass uses to stack overlapping
 //! events of one layer.

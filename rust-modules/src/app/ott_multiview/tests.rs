@@ -1,7 +1,7 @@
 use super::*;
-use plx_data::ott::favorites::{Favorite, Locator, Origin};
-use plx_data::ott::multiview::{AdmissionOutcome, Layout};
-use plx_data::ott::{CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
+use ott_data::ott::favorites::{Favorite, Locator, Origin};
+use ott_data::ott::multiview::{AdmissionOutcome, Layout};
+use ott_data::ott::{CatalogEntry, MediaLocator, ProviderKind, ProviderProfile};
 
 fn fixture() -> (App, Runtime) {
     let mut app = crate::app::run::lifecycle_regression_tests::app();
@@ -115,7 +115,7 @@ fn process_minted_scene_and_ui_serials_are_distinct_and_never_reused() {
 
 #[test]
 fn actual_coordinator_publishes_snapshot_sources_and_ui_focus_is_not_playback_activation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, runtime) = fixture();
     let mut coordinator = Coordinator::new();
     let activated = coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -142,7 +142,7 @@ fn actual_coordinator_publishes_snapshot_sources_and_ui_focus_is_not_playback_ac
         .accept_ui_event(
             &runtime,
             &app,
-            plx_appkit::multiview_chrome::Event::FocusSlot {
+            ott_appkit::multiview_chrome::Event::FocusSlot {
                 revision: offer.ui_serial,
                 slot: 1,
             },
@@ -157,7 +157,7 @@ fn actual_coordinator_publishes_snapshot_sources_and_ui_focus_is_not_playback_ac
         .accept_ui_event(
             &runtime,
             &app,
-            plx_appkit::multiview_chrome::Event::ActivateSlot {
+            ott_appkit::multiview_chrome::Event::ActivateSlot {
                 revision: offer.ui_serial,
                 slot: 1,
             },
@@ -181,7 +181,7 @@ fn actual_coordinator_publishes_snapshot_sources_and_ui_focus_is_not_playback_ac
 
 #[test]
 fn layout_focus_and_audio_policy_emit_exact_revisioned_backend_intents() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, runtime) = fixture();
     let mut coordinator = Coordinator::new();
     let created = coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -272,7 +272,7 @@ fn layout_focus_and_audio_policy_emit_exact_revisioned_backend_intents() {
 
 #[test]
 fn close_scene_cancels_resolvers_and_waits_for_each_pipeline_stop_ack() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -331,7 +331,7 @@ fn close_scene_cancels_resolvers_and_waits_for_each_pipeline_stop_ack() {
 
 #[test]
 fn resolver_cancellation_is_slot_local_and_late_completion_is_rejected() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -378,7 +378,7 @@ fn resolver_cancellation_is_slot_local_and_late_completion_is_rejected() {
 
 #[test]
 fn a_new_same_source_attempt_rotates_slot_receipt_but_not_source_revision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -425,7 +425,7 @@ fn a_new_same_source_attempt_rotates_slot_receipt_but_not_source_revision() {
 
 #[test]
 fn active_owner_validation_rejects_a_retired_profile_snapshot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -439,7 +439,7 @@ fn active_owner_validation_rejects_a_retired_profile_snapshot() {
 
 #[test]
 fn backend_admission_is_observed_and_close_waits_for_stop_acknowledgement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -472,7 +472,7 @@ fn backend_admission_is_observed_and_close_waits_for_stop_acknowledgement() {
 
 #[test]
 fn rejected_backend_slot_isolated_from_successful_sibling() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let mut coordinator = Coordinator::new();
     coordinator.activate(&runtime, &app, Layout::Grid4).unwrap();
@@ -519,7 +519,7 @@ fn rejected_backend_slot_isolated_from_successful_sibling() {
 
 #[test]
 fn strict_kiosk_fails_closed_before_scene_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let origin = runtime.saved.favorites.entries()[0].origin.clone();
     let stored = crate::app::ott_kiosk_stored::Stored::armed(origin, true).unwrap();
@@ -541,7 +541,7 @@ fn strict_kiosk_fails_closed_before_scene_admission() {
 
 #[test]
 fn stopped_application_fails_closed_before_scene_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, runtime) = fixture();
     app.running = false;
     let mut coordinator = Coordinator::new();
@@ -635,7 +635,7 @@ fn stop_preview_fixture() -> (Coordinator, App, Runtime, ResolveTicket) {
 
 #[test]
 fn stop_preview_requires_pending_ticket_and_matches_exact_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut coordinator, _app, runtime, ticket) = stop_preview_fixture();
     assert!(coordinator
         .preview_stop_completion(&runtime, ticket)
@@ -684,7 +684,7 @@ fn stop_preview_requires_pending_ticket_and_matches_exact_completion() {
 
 #[test]
 fn stop_preview_refuses_wrong_pending_scene_closing_and_retired_source_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for invalidation in 0..5 {
         let (mut coordinator, _app, mut runtime, ticket) = stop_preview_fixture();
         coordinator.close_slot(slot(1)).unwrap();
@@ -712,7 +712,7 @@ fn stop_preview_refuses_wrong_pending_scene_closing_and_retired_source_owner() {
 
 #[test]
 fn stop_preview_captures_sibling_revision_changes_without_mutating_either_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut coordinator, _app, runtime, ticket) = stop_preview_fixture();
     coordinator.close_slot(slot(1)).unwrap();
     let before = coordinator

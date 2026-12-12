@@ -102,13 +102,13 @@ fn a_plan_round_trips_the_server_the_request_captured() {
     let _g = fresh_registry(&mut ps);
     let sid = unregistered_sid();
 
-    let env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-7");
+    let env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-7");
     assert_eq!(
         env.sid, sid,
         "the snapshot carries the id the request was made with"
     );
 
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-7", "/library/parts/5/1/f.mkv", "h264", "ac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-7", "/library/parts/5/1/f.mkv", "h264", "ac3", &env);
     assert_eq!(
         plan.sid, sid,
         "a plan that could not resolve still names its server"
@@ -142,9 +142,9 @@ fn a_plan_that_never_resolved_makes_no_claim_about_the_source() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let sid = unregistered_sid();
-    let env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-7");
+    let env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-7");
 
-    let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-7", "/library/parts/5/1/f.mkv", "h264", "ac3", &env);
+    let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-7", "/library/parts/5/1/f.mkv", "h264", "ac3", &env);
     assert!(
         plan.url.is_empty(),
         "the test needs the exit that precedes the codec gate"
@@ -169,13 +169,13 @@ fn a_plan_that_never_resolved_makes_no_claim_about_the_source() {
 fn a_new_request_ends_the_standing_error_of_a_released_engine() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let mut meta = plx_data::stores::metadata::MetadataStore::default();
+    let mut meta = ott_data::stores::metadata::MetadataStore::default();
     note_engine_failure(&mut ps, crate::player::RuntimeFailure::PlaybackInterrupted, 60_000_000_000);
     assert_eq!(crate::player::state(&ps), crate::player::PlaybackState::Error, "the read-out stands with no Engine");
     assert_eq!(unpresented_resume_ns(&ps), 60_000_000_000, "and a retry resumes from the playhead");
 
     assert!(request_play(
-        &mut ps, &mut meta, plx_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
+        &mut ps, &mut meta, ott_platform::devcaps::caps(), ServerId::from_raw(0), "film", "/library/parts/2/file.mkv", "h264", "aac", "Film", "", None,
     ));
     assert!(engine_failure(&ps).is_none(), "the new attempt ends the standing error");
     assert_ne!(crate::player::state(&ps), crate::player::PlaybackState::Error);
@@ -205,14 +205,14 @@ fn apply_plan_installs_contract_outcome_audio() {
         sample_rate: 0,
         bit_depth: 0,
     };
-    let audio = plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false };
+    let audio = ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false };
     apply_plan(
         &mut ps,
         Plan {
             url: "https://example.invalid/start.mkv".into(),
             acodec: "ac3".into(),
             src_acodec: "truehd".into(),
-            contract: plx_plex::plex::EncodeContract { audio, ..Default::default() },
+            contract: ott_plex::plex::EncodeContract { audio, ..Default::default() },
             enhancement: EnhancementOutcome::Applied,
             audio: Some(carried.clone()),
             ..Default::default()
@@ -234,7 +234,7 @@ fn apply_plan_installs_contract_outcome_audio() {
         },
         "rk-plain",
     );
-    assert_eq!(ps.cur_contract.audio, plx_plex::plex::AudioEnhancements::NONE);
+    assert_eq!(ps.cur_contract.audio, ott_plex::plex::AudioEnhancements::NONE);
     assert_eq!(ps.cur_enhancement, EnhancementOutcome::Off);
     assert_eq!(ps.cur_audio, None, "no fabricated track from the flat codec fields");
 }
@@ -244,23 +244,23 @@ fn apply_plan_installs_contract_outcome_audio() {
 fn remux_review_probe_installs_effective_selection_before_decision_and_start() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init() && crate::curlio::available());
+    assert!(ott_net::net::global_init() && crate::curlio::available());
     restore_quality(Quality::Auto);
     // Cold client-rendered subtitles stay off server-side; an explicit burn remains a burn.
     for burn in [0, 9] {
         let (port, done, server) = selection_probe_pms(false, burn);
-        let sid = plx_plex::plex::register_for_test("selection-probe", "127.0.0.1", port, "token", "selection-probe-client");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Remote);
-        let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        let sid = ott_plex::plex::register_for_test("selection-probe", "127.0.0.1", port, "token", "selection-probe-client");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Remote);
+        let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
         env.audio_sid = 1;
         env.sub_sid = burn;
         let mut item = fourk_item_with_subs(sid, vec![
-            plx_data::metadata::Stream { id: 1, index: 0, lang_code: "eng".into(), codec: "truehd".into(), channels: 8, default: true, selected: true, ..Default::default() },
-            plx_data::metadata::Stream { id: 2, index: 1, lang_code: "eng".into(), codec: "ac3".into(), channels: 6, ..Default::default() },
+            ott_data::metadata::Stream { id: 1, index: 0, lang_code: "eng".into(), codec: "truehd".into(), channels: 8, default: true, selected: true, ..Default::default() },
+            ott_data::metadata::Stream { id: 2, index: 1, lang_code: "eng".into(), codec: "ac3".into(), channels: 6, ..Default::default() },
         ], vec![selected_sub(9, "srt")]);
         item.bitrate = 320;
         env.cached_item = Some(item);
-        let plan = build_stream(&plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "truehd", &env);
+        let plan = build_stream(&ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "truehd", &env);
         done.send(()).unwrap();
         let requests = server.join().unwrap();
         let decision = requests.iter().position(|(r, _)| r.contains("/decision?") && !r.contains("hasMDE=1")).expect("probe decision");
@@ -279,7 +279,7 @@ fn remux_review_probe_installs_effective_selection_before_decision_and_start() {
         assert!(plan.contract.remux && plan.url.contains("start.mkv"), "state-dependent sample must admit remux: {}", plan.url);
     }
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -287,17 +287,17 @@ fn remux_review_probe_installs_effective_selection_before_decision_and_start() {
 fn remux_review_http_200_refusal_never_gets_media() {
     let mut ps = PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init() && crate::curlio::available());
+    assert!(ott_net::net::global_init() && crate::curlio::available());
     let (port, done, server) = selection_probe_pms(true, 0);
-    let sid = plx_plex::plex::register_for_test("refused-probe", "127.0.0.1", port, "token", "refused-probe-client");
-    let sample = measure_remote_remux(&plx_base::task::OffFrame::for_test(), plx_plex::plex::client_for(sid).unwrap(), &plx_platform::devcaps::caps(), "rk", 0, "refused-session", 2, 0, false, 320, plx_plex::plex::AudioEnhancements::NONE).sample;
+    let sid = ott_plex::plex::register_for_test("refused-probe", "127.0.0.1", port, "token", "refused-probe-client");
+    let sample = measure_remote_remux(&ott_base::task::OffFrame::for_test(), ott_plex::plex::client_for(sid).unwrap(), &ott_platform::devcaps::caps(), "rk", 0, "refused-session", 2, 0, false, 320, ott_plex::plex::AudioEnhancements::NONE).sample;
     done.send(()).unwrap();
     let requests = server.join().unwrap();
     assert!(sample.is_none());
     assert!(requests.iter().any(|(r, _)| r.contains("/decision?")));
     assert!(!requests.iter().any(|(r, _)| r.contains("start.mkv")), "refusal must prevent media GET: {requests:?}");
     assert!(!requests.iter().any(|(r, _)| r.contains("closeResourceSession=1")));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// PMS 1.43 503s a Part GET whose session has no MDE decision. A 4K HEVC+EAC3 title used
@@ -310,17 +310,17 @@ fn original_hevc_eac3_registers_mde_before_returning_the_part() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-dp-test",
         "127.0.0.1",
         port,
         "token",
         "mde-dp-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -359,7 +359,7 @@ fn original_hevc_eac3_registers_mde_before_returning_the_part() {
         "MDE said directplay, so this is not a transcode: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Smart-DP used to skip MDE so a TrueHD default would not veto the AC3 sibling. The
@@ -372,18 +372,18 @@ fn smart_dp_names_the_ac3_sibling_on_mde() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-smart-dp",
         "127.0.0.1",
         port,
         "token",
         "mde-smart-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 1,
                 index: 0,
                 lang_code: "eng".into(),
@@ -393,7 +393,7 @@ fn smart_dp_names_the_ac3_sibling_on_mde() {
                 selected: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2,
                 index: 1,
                 lang_code: "eng".into(),
@@ -404,7 +404,7 @@ fn smart_dp_names_the_ac3_sibling_on_mde() {
         ],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -430,7 +430,7 @@ fn smart_dp_names_the_ac3_sibling_on_mde() {
         "{decision}"
     );
     assert!(plan.url.contains("/library/parts/36013/"), "{}", plan.url);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// OpenAPI: a Part GET whose decision is a transcode is HTTP 503. Honour MDE rather than
@@ -443,17 +443,17 @@ fn mde_transcode_does_not_return_the_part_url() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(4, MDE_TRANSCODE);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-tc-test",
         "127.0.0.1",
         port,
         "token",
         "mde-tc-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -486,7 +486,7 @@ fn mde_transcode_does_not_return_the_part_url() {
         "Part.decision=transcode with no Stream[] cannot claim a video re-encode: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// HEVC+TrueHD with no AAC/AC3/EAC3 sibling: MDE transcodes the part (TrueHD is not in the
@@ -499,17 +499,17 @@ fn mde_transcode_for_truehd_only_still_remuxes() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(4, MDE_TRANSCODE_COPY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-truehd",
         "127.0.0.1",
         port,
         "token",
         "mde-truehd-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(
         sid,
-        vec![plx_data::metadata::Stream {
+        vec![ott_data::metadata::Stream {
             id: 36014,
             index: 1,
             lang_code: "eng".into(),
@@ -521,7 +521,7 @@ fn mde_transcode_for_truehd_only_still_remuxes() {
         }],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -549,7 +549,7 @@ fn mde_transcode_for_truehd_only_still_remuxes() {
         "TrueHD-only must codec-copy remux, not re-encode 4K: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A video-stream `transcode` (bit depth past the profile, …) is the copy veto. Remux here
@@ -561,17 +561,17 @@ fn mde_video_stream_transcode_forbids_remux() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(4, MDE_TRANSCODE_VIDEO);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-vid-tc",
         "127.0.0.1",
         port,
         "token",
         "mde-vid-tc-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -598,7 +598,7 @@ fn mde_video_stream_transcode_forbids_remux() {
         !plan.contract.remux,
         "video-stream transcode forbids a codec-copy remux"
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A declared Profile 5 can direct-play, but a remux copy carries no `DolbyHdrInfo`. MDE's
@@ -610,20 +610,20 @@ fn mde_transcode_copy_still_refuses_a_profile_5_remux() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(4, MDE_TRANSCODE_COPY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-p5-copy",
         "127.0.0.1",
         port,
         "token",
         "mde-p5-copy-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
-    env.dv_capability = Some(plx_platform::devcaps::dv::DvCapability::Supported);
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    env.dv_capability = Some(ott_platform::devcaps::dv::DvCapability::Supported);
     let mut item = fourk_item(sid, vec![eac3_track()]);
     item.dovi = p5();
     env.cached_item = Some(item);
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -650,7 +650,7 @@ fn mde_transcode_copy_still_refuses_a_profile_5_remux() {
         plan.contract.no_video_copy,
         "the copy permission has to be withdrawn or PMS copies anyway"
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
@@ -659,17 +659,17 @@ fn unconfirmed_profile_5_forbids_copy_before_mde() {
     use std::time::Duration;
 
     for capability in [
-        plx_platform::devcaps::dv::DvCapability::Unknown,
-        plx_platform::devcaps::dv::DvCapability::Unsupported,
+        ott_platform::devcaps::dv::DvCapability::Unknown,
+        ott_platform::devcaps::dv::DvCapability::Unsupported,
     ] {
         let mut ps = crate::route::PlaybackSession::IDLE;
         let _g = fresh_registry(&mut ps);
         // Three requests, not four: the PlayQueue POST, the part-selection PUT and the
         // `/decision` GET. The mock waits for `n` of them or an 8 s deadline, so a count that is
         // one too high made this test sit out the whole deadline once per capability (16 s) while
-        // holding the serial lock every other `plx_media` test queues on.
+        // holding the serial lock every other `ott_media` test queues on.
         let (port, rx, server) = plan_pms(3, MDE_TRANSCODE_COPY);
-        let sid = plx_plex::plex::register_for_test(
+        let sid = ott_plex::plex::register_for_test(
             "mde-p5-no-copy",
             "127.0.0.1",
             port,
@@ -678,7 +678,7 @@ fn unconfirmed_profile_5_forbids_copy_before_mde() {
         );
         let mut env = ResolveEnv::snapshot(
             &ps,
-            plx_data::stores::metadata::MetadataStore::default().view(),
+            ott_data::stores::metadata::MetadataStore::default().view(),
             sid,
             "rk-4k",
         );
@@ -687,7 +687,7 @@ fn unconfirmed_profile_5_forbids_copy_before_mde() {
         item.dovi = p5();
         env.cached_item = Some(item);
         let plan = build_stream(
-            &plx_base::task::OffFrame::for_test(),
+            &ott_base::task::OffFrame::for_test(),
             "rk-4k",
             "/library/parts/36013/1/file.mkv",
             "hevc",
@@ -705,13 +705,13 @@ fn unconfirmed_profile_5_forbids_copy_before_mde() {
             .unwrap_or_else(|| panic!("decision missing: {requests:?}"));
         assert!(decision.contains("directStream=0"), "{capability:?}: {decision}");
         assert!(!plan.contract.remux, "{capability:?}");
-        assert_eq!(plan.dovi, plx_data::metadata::Dovi::NONE);
+        assert_eq!(plan.dovi, ott_data::metadata::Dovi::NONE);
         assert_eq!(
             plan.dv_decision.presentation,
-            plx_data::metadata::DvPresentation::NotDv,
+            ott_data::metadata::DvPresentation::NotDv,
         );
         assert!(plan.dv_decision.presentation.declared().is_none());
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -724,7 +724,7 @@ fn remote_auto_truehd_remux_probes_start_mkv_not_the_part() {
     use std::time::Duration;
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     restore_quality(Quality::Auto);
@@ -732,20 +732,20 @@ fn remote_auto_truehd_remux_probes_start_mkv_not_the_part() {
         .expect("tiny source still has a probe object")
         .target_bytes;
     let (port, rx, server) = plan_pms_with_start_mkv(6, MDE_TRANSCODE_COPY, probe_bytes);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-remote-truehd",
         "127.0.0.1",
         port,
         "token",
         "mde-remote-truehd-client",
     );
-    plx_plex::plex::client_for(sid)
+    ott_plex::plex::client_for(sid)
         .expect("registered")
-        .set_link(plx_plex::plex::probe::Location::Remote);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        .set_link(ott_plex::plex::probe::Location::Remote);
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     let mut item = fourk_item(
         sid,
-        vec![plx_data::metadata::Stream {
+        vec![ott_data::metadata::Stream {
             id: 36014,
             index: 1,
             lang_code: "eng".into(),
@@ -759,7 +759,7 @@ fn remote_auto_truehd_remux_probes_start_mkv_not_the_part() {
     item.bitrate = 320;
     env.cached_item = Some(item);
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -802,7 +802,7 @@ fn remote_auto_truehd_remux_probes_start_mkv_not_the_part() {
         "a successful remux Original leaves the session for the play-path decision: {requests:?}"
     );
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// TrueHD default `id=1` is what `env.audio_sid` still carries at resolve start.
@@ -814,7 +814,7 @@ fn remote_auto_truehd_remux_probe_names_the_ac3_sibling_not_env_audio_sid() {
     use std::time::Duration;
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     restore_quality(Quality::Auto);
@@ -822,22 +822,22 @@ fn remote_auto_truehd_remux_probe_names_the_ac3_sibling_not_env_audio_sid() {
         .expect("tiny source still has a probe object")
         .target_bytes;
     let (port, rx, server) = plan_pms_with_start_mkv(6, MDE_TRANSCODE_COPY, probe_bytes);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-remote-truehd-ids",
         "127.0.0.1",
         port,
         "token",
         "mde-remote-truehd-ids-client",
     );
-    plx_plex::plex::client_for(sid)
+    ott_plex::plex::client_for(sid)
         .expect("registered")
-        .set_link(plx_plex::plex::probe::Location::Remote);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        .set_link(ott_plex::plex::probe::Location::Remote);
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.audio_sid = 1;
     let mut item = fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 1,
                 index: 0,
                 lang_code: "eng".into(),
@@ -847,7 +847,7 @@ fn remote_auto_truehd_remux_probe_names_the_ac3_sibling_not_env_audio_sid() {
                 selected: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2,
                 index: 1,
                 lang_code: "eng".into(),
@@ -860,7 +860,7 @@ fn remote_auto_truehd_remux_probe_names_the_ac3_sibling_not_env_audio_sid() {
     item.bitrate = 320;
     env.cached_item = Some(item);
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -916,7 +916,7 @@ fn remote_auto_truehd_remux_probe_names_the_ac3_sibling_not_env_audio_sid() {
         plan.url
     );
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// 720p denies remux, so the encoder can transcode the selected DTS. Putting the smart-DP
@@ -929,21 +929,21 @@ fn a_720p_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::P720);
     let (port, rx, server) = plan_pms(3, EMPTY_MC);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "reencode-selected-dts",
         "127.0.0.1",
         port,
         "token",
         "reencode-selected-dts-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.quality = Quality::P720;
     env.src_kbps = 48_000;
     env.audio_sid = 0;
     env.cached_item = Some(fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2663,
                 index: 0,
                 lang_code: "rus".into(),
@@ -952,7 +952,7 @@ fn a_720p_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
                 default: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2669,
                 index: 1,
                 lang_code: "eng".into(),
@@ -964,7 +964,7 @@ fn a_720p_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
         ],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1003,7 +1003,7 @@ fn a_720p_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
     );
     assert_eq!(plan.audio.as_ref().map_or(0, |a| a.sid), 2669);
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// #202 end to end on the re-encode path: a French file whose default (echoed back as
@@ -1017,21 +1017,21 @@ fn a_720p_reencode_keeps_the_files_default_language_over_english() {
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::P720);
     let (port, rx, server) = plan_pms(3, EMPTY_MC);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "reencode-default-echo",
         "127.0.0.1",
         port,
         "token",
         "reencode-default-echo-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.quality = Quality::P720;
     env.src_kbps = 48_000;
     env.audio_sid = 0;
     env.cached_item = Some(fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 10975,
                 index: 0,
                 lang_code: "fre".into(),
@@ -1041,7 +1041,7 @@ fn a_720p_reencode_keeps_the_files_default_language_over_english() {
                 selected: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 10976,
                 index: 1,
                 lang_code: "eng".into(),
@@ -1052,7 +1052,7 @@ fn a_720p_reencode_keeps_the_files_default_language_over_english() {
         ],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1091,7 +1091,7 @@ fn a_720p_reencode_keeps_the_files_default_language_over_english() {
     );
     assert_eq!(plan.audio.as_ref().map_or(0, |a| a.sid), 10975);
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// 720p with no language preference keeps the file's direct-playable default (Russian AC3)
@@ -1105,21 +1105,21 @@ fn a_720p_reencode_keeps_the_default_ac3_over_an_unselected_english_dts() {
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::P720);
     let (port, rx, server) = plan_pms(3, EMPTY_MC);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "reencode-pref-lang-dts",
         "127.0.0.1",
         port,
         "token",
         "reencode-pref-lang-dts-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.quality = Quality::P720;
     env.src_kbps = 48_000;
     env.audio_sid = 0;
     env.cached_item = Some(fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2663,
                 index: 0,
                 lang_code: "rus".into(),
@@ -1129,7 +1129,7 @@ fn a_720p_reencode_keeps_the_default_ac3_over_an_unselected_english_dts() {
                 selected: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2669,
                 index: 1,
                 lang_code: "eng".into(),
@@ -1140,7 +1140,7 @@ fn a_720p_reencode_keeps_the_default_ac3_over_an_unselected_english_dts() {
         ],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1179,7 +1179,7 @@ fn a_720p_reencode_keeps_the_default_ac3_over_an_unselected_english_dts() {
     );
     assert_eq!(plan.audio.as_ref().map_or(0, |a| a.sid), 2663);
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Relay Auto cannot Original, so bootstrap installs HLS. The play-path PUT and start.m3u8
@@ -1192,24 +1192,24 @@ fn a_auto_hls_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
     let _g = fresh_registry(&mut ps);
     restore_quality(Quality::Auto);
     let (port, rx, server) = plan_pms(3, EMPTY_MC);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "reencode-auto-hls-dts",
         "127.0.0.1",
         port,
         "token",
         "reencode-auto-hls-dts-client",
     );
-    plx_plex::plex::client_for(sid)
+    ott_plex::plex::client_for(sid)
         .expect("registered")
-        .set_link(plx_plex::plex::probe::Location::Relay);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        .set_link(ott_plex::plex::probe::Location::Relay);
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.quality = Quality::Auto;
     env.src_kbps = 48_000;
     env.audio_sid = 0;
     env.cached_item = Some(fourk_item(
         sid,
         vec![
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2663,
                 index: 0,
                 lang_code: "rus".into(),
@@ -1218,7 +1218,7 @@ fn a_auto_hls_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
                 default: true,
                 ..Default::default()
             },
-            plx_data::metadata::Stream {
+            ott_data::metadata::Stream {
                 id: 2669,
                 index: 1,
                 lang_code: "eng".into(),
@@ -1230,7 +1230,7 @@ fn a_auto_hls_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
         ],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1269,7 +1269,7 @@ fn a_auto_hls_reencode_puts_the_selected_dts_not_the_ac3_sibling() {
     );
     assert_eq!(plan.audio.as_ref().map_or(0, |a| a.sid), 2669);
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A remux probe that registers `/decision` and then gets no `start.mkv` body must
@@ -1281,25 +1281,25 @@ fn remote_auto_failed_remux_sample_physical_stops_before_hls() {
     use std::time::Duration;
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    if !plx_net::net::global_init() || !crate::curlio::available() {
+    if !ott_net::net::global_init() || !crate::curlio::available() {
         return;
     }
     restore_quality(Quality::Auto);
     let (port, rx, server) = plan_pms_with_start_mkv(8, MDE_TRANSCODE_COPY, 0);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-remote-truehd-stop",
         "127.0.0.1",
         port,
         "token",
         "mde-remote-truehd-stop-client",
     );
-    plx_plex::plex::client_for(sid)
+    ott_plex::plex::client_for(sid)
         .expect("registered")
-        .set_link(plx_plex::plex::probe::Location::Remote);
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        .set_link(ott_plex::plex::probe::Location::Remote);
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     let mut item = fourk_item(
         sid,
-        vec![plx_data::metadata::Stream {
+        vec![ott_data::metadata::Stream {
             id: 36014,
             index: 1,
             lang_code: "eng".into(),
@@ -1313,7 +1313,7 @@ fn remote_auto_failed_remux_sample_physical_stops_before_hls() {
     item.bitrate = 320;
     env.cached_item = Some(item);
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1351,7 +1351,7 @@ fn remote_auto_failed_remux_sample_physical_stops_before_hls() {
         plan.url
     );
     restore_quality(Quality::Original);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// An empty / unusable MDE body must not fall back to Original — that Part GET 503s on 1.43.
@@ -1363,17 +1363,17 @@ fn unreachable_mde_does_not_return_the_part_url() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(4, EMPTY_MC);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-empty",
         "127.0.0.1",
         port,
         "token",
         "mde-empty-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item(sid, vec![eac3_track()]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1406,7 +1406,7 @@ fn unreachable_mde_does_not_return_the_part_url() {
         "HEVC+EAC3 with unreachable MDE still codec-copy remuxes: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Selected embedded SRT is client-rendered on Original. MDE must name that stream id
@@ -1420,21 +1420,21 @@ fn selected_embedded_srt_names_id_and_client_rendered_mode_on_mde() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-srt",
         "127.0.0.1",
         port,
         "token",
         "mde-srt-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item_with_subs(
         sid,
         vec![eac3_track()],
         vec![selected_sub(55001, "srt")],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1465,7 +1465,7 @@ fn selected_embedded_srt_names_id_and_client_rendered_mode_on_mde() {
         "selected SRT must stay Original, not remux: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Selected PGS is client-rendered on Original; MDE must see that stream id (and the profile
@@ -1478,15 +1478,15 @@ fn selected_pgs_names_subtitle_stream_id_on_mde() {
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
     let sid =
-        plx_plex::plex::register_for_test("mde-pgs", "127.0.0.1", port, "token", "mde-pgs-client");
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        ott_plex::plex::register_for_test("mde-pgs", "127.0.0.1", port, "token", "mde-pgs-client");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item_with_subs(
         sid,
         vec![eac3_track()],
         vec![selected_sub(99001, "pgs")],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1517,7 +1517,7 @@ fn selected_pgs_names_subtitle_stream_id_on_mde() {
         "PGS + EAC3 stays Original when MDE allows: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A selected external sidecar is not in the container. MDE must see subtitleStreamID=0
@@ -1529,14 +1529,14 @@ fn external_selected_sub_sends_subtitle_stream_id_zero_on_mde() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-ext-sub",
         "127.0.0.1",
         port,
         "token",
         "mde-ext-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item_with_subs(
         sid,
         vec![eac3_track()],
@@ -1547,7 +1547,7 @@ fn external_selected_sub_sends_subtitle_stream_id_zero_on_mde() {
         }],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1578,7 +1578,7 @@ fn external_selected_sub_sends_subtitle_stream_id_zero_on_mde() {
         "MDE with subs off stays Original: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Selected embedded `mov_text` (iTunes MP4) is client-rendered; the profile lists it so
@@ -1590,21 +1590,21 @@ fn selected_mov_text_names_subtitle_stream_id_on_mde() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-mov-text",
         "127.0.0.1",
         port,
         "token",
         "mde-mov-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item_with_subs(
         sid,
         vec![eac3_track()],
         vec![selected_sub(77001, "mov_text")],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1630,7 +1630,7 @@ fn selected_mov_text_names_subtitle_stream_id_on_mde() {
         "mov_text + EAC3 stays Original when MDE allows: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// PMS reports DVD bitmaps as `dvd_subtitle`; listing only `dvd` would MDE-transcode and
@@ -1642,21 +1642,21 @@ fn selected_dvd_subtitle_names_subtitle_stream_id_on_mde() {
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
     let (port, rx, server) = plan_pms(2, MDE_DIRECTPLAY);
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "mde-dvd-sub",
         "127.0.0.1",
         port,
         "token",
         "mde-dvd-client",
     );
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
     env.cached_item = Some(fourk_item_with_subs(
         sid,
         vec![eac3_track()],
         vec![selected_sub(66001, "dvd_subtitle")],
     ));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         "rk-4k",
         "/library/parts/36013/1/file.mkv",
         "hevc",
@@ -1682,7 +1682,7 @@ fn selected_dvd_subtitle_names_subtitle_stream_id_on_mde() {
         "dvd_subtitle + EAC3 stays Original when MDE allows: {}",
         plan.url
     );
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// #584: a file whose only audio is DTS-HD MA must never direct-play on a television whose codec
@@ -1698,12 +1698,12 @@ fn an_undecodable_dts_only_file_does_not_direct_play_when_mde_says_it_may() {
     for (codec, with_tracks) in [("dca", true), ("dts", true), ("dca", false), ("dts", false)] {
         let mut ps = crate::route::PlaybackSession::IDLE;
         let _g = fresh_registry(&mut ps);
-        assert!(plx_net::net::global_init());
+        assert!(ott_net::net::global_init());
         let (port, rx, server) = plan_pms_within(3, MDE_DIRECTPLAY, Duration::from_secs(3), false);
-        let sid = plx_plex::plex::register_for_test("dts-only", "127.0.0.1", port, "token", "dts-only-client");
-        let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+        let sid = ott_plex::plex::register_for_test("dts-only", "127.0.0.1", port, "token", "dts-only-client");
+        let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
         let tracks = if with_tracks {
-            vec![plx_data::metadata::Stream {
+            vec![ott_data::metadata::Stream {
                 id: 29381,
                 index: 1,
                 lang_code: "eng".into(),
@@ -1719,7 +1719,7 @@ fn an_undecodable_dts_only_file_does_not_direct_play_when_mde_says_it_may() {
         };
         env.cached_item = Some(fourk_item(sid, tracks));
         let plan = build_stream(
-            &plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", codec, &env,
+            &ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", codec, &env,
         );
         let requests = rx.recv_timeout(Duration::from_secs(15)).expect("PMS never saw the resolve");
         server.join().unwrap();
@@ -1728,17 +1728,17 @@ fn an_undecodable_dts_only_file_does_not_direct_play_when_mde_says_it_may() {
             "{codec} (tracks loaded: {with_tracks}) must not direct-play: {} / {requests:?}",
             plan.url
         );
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// The dev set's table shape for DTS: the decoder is listed with a 6-channel ceiling.
 #[cfg(feature = "devtriggers")]
-fn dts_row_caps() -> plx_platform::devcaps::Caps {
-    plx_platform::devcaps::Caps {
+fn dts_row_caps() -> ott_platform::devcaps::Caps {
+    ott_platform::devcaps::Caps {
         audio: "aac,ac3,eac3,dts".into(),
         audio_channels: [("dts".into(), 6)].into(),
-        ..plx_platform::devcaps::Caps::assumed()
+        ..ott_platform::devcaps::Caps::assumed()
     }
 }
 
@@ -1756,11 +1756,11 @@ fn a_dca_track_direct_plays_on_a_set_with_a_dts_row() {
     // capability value the play start derived, and the resolve below plans and profiles from that
     // value alone. This set's table lists a DTS row, so that value is handed in, not installed.
     ps.begin_attempt(std::sync::Arc::new(dts_row_caps()));
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let (port, rx, server) = plan_pms_within(3, MDE_DIRECTPLAY, Duration::from_secs(3), false);
-    let sid = plx_plex::plex::register_for_test("dca-row", "127.0.0.1", port, "token", "dca-row-client");
-    let mut env = ResolveEnv::snapshot(&ps, plx_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
-    env.cached_item = Some(fourk_item(sid, vec![plx_data::metadata::Stream {
+    let sid = ott_plex::plex::register_for_test("dca-row", "127.0.0.1", port, "token", "dca-row-client");
+    let mut env = ResolveEnv::snapshot(&ps, ott_data::stores::metadata::MetadataStore::default().view(), sid, "rk-4k");
+    env.cached_item = Some(fourk_item(sid, vec![ott_data::metadata::Stream {
         id: 29381,
         index: 1,
         lang_code: "eng".into(),
@@ -1771,41 +1771,41 @@ fn a_dca_track_direct_plays_on_a_set_with_a_dts_row() {
         ..Default::default()
     }]));
     let plan = build_stream(
-        &plx_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "dca", &env,
+        &ott_base::task::OffFrame::for_test(), "rk-4k", "/library/parts/36013/1/file.mkv", "hevc", "dca", &env,
     );
     let requests = rx.recv_timeout(Duration::from_secs(15)).expect("PMS never saw the resolve");
     server.join().unwrap();
     assert!(plan.url.contains("/library/parts/"), "dca on a DTS-row set must direct-play: {} / {requests:?}", plan.url);
     let decision = requests.iter().find(|l| l.contains("/decision?")).expect("MDE was asked");
     assert!(decision.contains("dca") && !decision.contains("dts"), "the profile names DTS as PMS does: {decision}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 
 /// **The profile PMS reads is built from the attempt's own capability value.** Two attempts in one
-/// process, one with a DTS row (`a`) and one narrowed by [`plx_platform::devcaps::Caps::without`]
+/// process, one with a DTS row (`a`) and one narrowed by [`ott_platform::devcaps::Caps::without`]
 /// (`b`): the ProgressiveMkv transcode URL of `a` carries the `dca` copy lane and the one of `b`
 /// does not, from the `caps` each [`TranscodeSpec`] holds. No global is installed or read; before
 /// the attempt carried its value, both URLs came from the one process-wide answer.
 #[test]
 #[cfg(feature = "devtriggers")]
 fn a_transcode_profile_names_the_codecs_of_the_attempts_own_caps() {
-    use plx_platform::devcaps::{Caps, Facet};
+    use ott_platform::devcaps::{Caps, Facet};
     let a = dts_row_caps();
     let b = a.without(&Facet::Audio { codec: "dts".into(), channels: 2 });
     let mut ps = crate::route::PlaybackSession::IDLE;
     let _g = fresh_registry(&mut ps);
-    let sid = plx_plex::plex::register_for_test("attempt-caps", "127.0.0.1", 1, "token", "attempt-caps-client");
-    let client = plx_plex::plex::client_for(sid).expect("the registered server");
+    let sid = ott_plex::plex::register_for_test("attempt-caps", "127.0.0.1", 1, "token", "attempt-caps-client");
+    let client = ott_plex::plex::client_for(sid).expect("the registered server");
     let url = |caps: &Caps| {
-        let contract = plx_plex::plex::EncodeContract::original(false, plx_plex::plex::AudioEnhancements::NONE);
-        assert_eq!(contract.delivery, plx_plex::plex::TranscodeDelivery::ProgressiveMkv);
-        let spec = crate::route::plan::transcode_spec(caps, "5", 0, "s", "s", plx_plex::plex::TranscodeOffset::Fresh, 0, 0, contract);
+        let contract = ott_plex::plex::EncodeContract::original(false, ott_plex::plex::AudioEnhancements::NONE);
+        assert_eq!(contract.delivery, ott_plex::plex::TranscodeDelivery::ProgressiveMkv);
+        let spec = crate::route::plan::transcode_spec(caps, "5", 0, "s", "s", ott_plex::plex::TranscodeOffset::Fresh, 0, 0, contract);
         client.transcode_start_url(&spec).to_url()
     };
     let (with_dts, without_dts) = (url(&a), url(&b));
     assert!(with_dts.contains("dca"), "the DTS row lists the copy lane: {with_dts}");
     assert!(!without_dts.contains("dca"), "the narrowed attempt must not ask PMS to copy DTS: {without_dts}");
     assert!(without_dts.contains("ac3"), "the rest of the profile is unchanged: {without_dts}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build and run only the lib tests of the crate(s) you touched: `make test-crate C=plx_ui`.
+"""Build and run only the lib tests of the crate(s) you touched: `make test-crate C=ott_ui`.
 
-    tools/test-crate.py --suite 'plxnative-modules plx_base ...' [--cargo 'cargo +<pinned>']
+    tools/test-crate.py --suite 'plxnative-modules ott_base ...' [--cargo 'cargo +<pinned>']
                         [--deps] [--filter NAME] [--dry-run] CRATE [CRATE ...]
 
 An edit in a low crate makes `cargo test --lib -p <all 14>` rebuild and relink every dependent
@@ -12,12 +12,12 @@ alone (plus, with `--deps`, the workspace crates that DIRECTLY depend on it, rea
 **The feature set is the part that has to be exactly right.** The application crate's default
 features (`devtriggers`, `devtools`, `threadcheck`) are what turn on the dev surface in every
 layer crate, and cargo only unifies features across the packages it was ASKED to build. A bare
-`cargo test -p plx_plex` therefore builds a different `plx_plex` (458 tests instead of 466 on
-2026-10-05: the `devtriggers` ones are missing) and a different `plx_base` under it, which
+`cargo test -p ott_plex` therefore builds a different `ott_plex` (458 tests instead of 466 on
+2026-10-05: the `devtriggers` ones are missing) and a different `ott_base` under it, which
 neither grades the same code nor shares a single compiled artifact with `make test-fast`. So the
 full suite's resolution is read first (`--unit-graph` on the whole `--suite`: nothing is
 compiled; nightly-only, so that one query runs with RUSTC_BOOTSTRAP=1 on the stable pin), and for every workspace crate the selected packages depend on, each feature the full
-build enables on it is requested explicitly (`-p plx_ui --features plx_base/devtriggers,...`).
+build enables on it is requested explicitly (`-p ott_ui --features ott_base/devtriggers,...`).
 That reproduces the full build's per-crate feature sets, so the fingerprints are the ones
 `make test-fast` already wrote: a warm `make test-fast` tree answers `make test-crate` without
 recompiling a crate, and the reverse. `ci/test_test_crate.py` pins the command this prints for a
@@ -45,7 +45,7 @@ def run_json(argv: list[str], what: str, env: dict[str, str] | None = None):
 
 
 def pkg_name(pkg_id: str) -> str:
-    """`path+file:///…/rust-modules/base#plx_base@0.0.0` -> plx_base (also the older format)."""
+    """`path+file:///…/rust-modules/base#ott_base@0.0.0` -> ott_base (also the older format)."""
     if "#" in pkg_id:
         tail = pkg_id.rsplit("#", 1)[1]
         return tail.rsplit("@", 1)[0] if "@" in tail else tail
@@ -55,7 +55,7 @@ def pkg_name(pkg_id: str) -> str:
 def resolve(name: str, suite: list[str]) -> str:
     if name in APP_ALIASES and APP in suite:
         return APP
-    for cand in (name, "plx_" + name, name.replace("-", "_")):
+    for cand in (name, "ott_" + name, name.replace("-", "_")):
         if cand in suite:
             return cand
     raise SystemExit(f"test-crate: no crate `{name}` in the unit suite; crates: {', '.join(sorted(suite))}"

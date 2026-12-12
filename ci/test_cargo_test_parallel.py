@@ -41,7 +41,7 @@ import json, os, sys
 args = sys.argv[1:]
 home = os.environ["FAKE_HOME"]
 if os.environ.get("FAKE_BUILD_EXIT"):
-    print("error: could not compile `plx_base`", file=sys.stderr)
+    print("error: could not compile `ott_base`", file=sys.stderr)
     sys.exit(int(os.environ["FAKE_BUILD_EXIT"]))
 skip = set(os.environ.get("FAKE_NO_EXECUTABLE", "").split())
 print("   Compiling something v0.0.0", file=sys.stderr)
@@ -140,7 +140,7 @@ class Fixture:
 class RunnerGate(unittest.TestCase):
     def test_every_binary_runs_and_its_result_line_is_printed(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "plx_b", "plx_c"])
+            out = f.run(["ott_a", "ott_b", "ott_c"])
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertEqual(out.stdout.count("test result: ok. 1 passed"), 3)
             self.assertEqual(len(f.started()), 3)
@@ -148,7 +148,7 @@ class RunnerGate(unittest.TestCase):
 
     def test_a_failing_binary_fails_the_run_but_the_others_still_run(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "fail_b", "plx_c"], "--jobs", "1")
+            out = f.run(["ott_a", "fail_b", "ott_c"], "--jobs", "1")
             self.assertEqual(out.returncode, 101, out.stdout + out.stderr)
             self.assertEqual(len(f.started()), 3, "a failure must not hide the binaries after it")
             self.assertIn("test result: FAILED. 0 passed; 1 failed", out.stdout)
@@ -157,13 +157,13 @@ class RunnerGate(unittest.TestCase):
 
     def test_a_binary_killed_by_a_signal_fails_the_run(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "kill_b"])
+            out = f.run(["ott_a", "kill_b"])
             self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertIn("FAILED kill_b", out.stdout)
 
     def test_a_hung_binary_times_out_with_partial_output_and_later_packages_run(self):
         with Fixture() as f:
-            out = f.run(["hang_a", "plx_b"], "--jobs", "1", "--timeout-seconds", "0.2")
+            out = f.run(["hang_a", "ott_b"], "--jobs", "1", "--timeout-seconds", "0.2")
             self.assertEqual(out.returncode, 101, out.stdout + out.stderr)
             self.assertIn("partial output before timeout", out.stdout)
             self.assertIn("TIMED OUT hang_a after 0.2s", out.stdout)
@@ -176,7 +176,7 @@ class RunnerGate(unittest.TestCase):
     def test_a_term_ignoring_binary_is_killed_after_the_grace_period(self):
         with Fixture() as f:
             started = time.monotonic()
-            out = f.run(["ignoreterm_a", "plx_b"], "--jobs", "1", "--timeout-seconds", "0.2")
+            out = f.run(["ignoreterm_a", "ott_b"], "--jobs", "1", "--timeout-seconds", "0.2")
             elapsed = time.monotonic() - started
             self.assertEqual(out.returncode, 101, out.stdout + out.stderr)
             self.assertIn("partial output before timeout", out.stdout)
@@ -188,7 +188,7 @@ class RunnerGate(unittest.TestCase):
 
     def test_a_term_exiting_parent_cannot_leave_a_redirected_child_running(self):
         with Fixture() as f:
-            out = f.run(["termexitchild_a", "plx_b"], "--jobs", "1", "--timeout-seconds", "1")
+            out = f.run(["termexitchild_a", "ott_b"], "--jobs", "1", "--timeout-seconds", "1")
             child_started = f.home / "child-started"
             heartbeat = f.home / "heartbeat"
             child_identity = tuple(map(int, child_started.read_text().split(":"))) if child_started.exists() else None
@@ -218,42 +218,42 @@ class RunnerGate(unittest.TestCase):
     def test_timeout_must_be_positive_and_finite(self):
         for value in ("0", "-1", "nan", "inf"):
             with self.subTest(value=value), Fixture() as f:
-                out = f.run(["plx_a"], "--timeout-seconds", value)
+                out = f.run(["ott_a"], "--timeout-seconds", value)
                 self.assertEqual(out.returncode, 2, out.stdout + out.stderr)
                 self.assertIn("positive finite number", out.stderr)
                 self.assertEqual(f.started(), [], "invalid timeout values must not run test binaries")
 
     def test_a_package_without_a_test_executable_is_not_a_pass(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "plx_b"], env={"FAKE_NO_EXECUTABLE": "plx_b"})
+            out = f.run(["ott_a", "ott_b"], env={"FAKE_NO_EXECUTABLE": "ott_b"})
             self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
             self.assertIn("asked for 2 packages", out.stderr)
             self.assertEqual(f.started(), [], "nothing runs once the gate is known to be short")
 
     def test_no_executable_at_all_is_not_a_pass(self):
         with Fixture() as f:
-            out = f.run(["plx_a"], env={"FAKE_NO_EXECUTABLE": "plx_a"})
+            out = f.run(["ott_a"], env={"FAKE_NO_EXECUTABLE": "ott_a"})
             self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
             self.assertIn("no test executable", out.stderr)
 
     def test_a_failed_build_returns_cargos_status_and_runs_nothing(self):
         with Fixture() as f:
-            out = f.run(["plx_a"], env={"FAKE_BUILD_EXIT": "101"})
+            out = f.run(["ott_a"], env={"FAKE_BUILD_EXIT": "101"})
             self.assertEqual(out.returncode, 101)
             self.assertIn("could not compile", out.stderr)
             self.assertEqual(f.started(), [])
-            out = f.run(["plx_a"], env={"FAKE_BUILD_EXIT": "7"})
+            out = f.run(["ott_a"], env={"FAKE_BUILD_EXIT": "7"})
             self.assertEqual(out.returncode, 7)
 
     def test_compiler_progress_reaches_the_terminal_untouched(self):
         with Fixture() as f:
-            out = f.run(["plx_a"])
+            out = f.run(["ott_a"])
             self.assertIn("Compiling something v0.0.0", out.stderr)
 
     def test_the_command_is_not_allowed_to_set_its_own_no_run(self):
         with Fixture() as f:
-            f.binary("plx_a")
-            cmd = [sys.executable, str(RUNNER), "--", f.cargo, "test", "--lib", "-p", "plx_a", "--no-run"]
+            f.binary("ott_a")
+            cmd = [sys.executable, str(RUNNER), "--", f.cargo, "test", "--lib", "-p", "ott_a", "--no-run"]
             out = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, FAKE_HOME=str(f.home)))
             self.assertNotEqual(out.returncode, 0)
 
@@ -261,20 +261,20 @@ class RunnerGate(unittest.TestCase):
 class RunnerEnvironment(unittest.TestCase):
     def test_each_binary_gets_its_own_runtime_dir_under_the_callers(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "plx_b"])
+            out = f.run(["ott_a", "ott_b"])
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             runtimes = {}
             for line in f.started():
                 fields = dict(part.split("=", 1) for part in line.split(" ") if "=" in part)
                 runtimes[fields["bin"]] = fields["runtime"]
-            self.assertEqual(set(runtimes), {"plx_a", "plx_b"})
+            self.assertEqual(set(runtimes), {"ott_a", "ott_b"})
             self.assertEqual(len(set(runtimes.values())), 2, "two binaries must not share a runtime root")
             for name, path in runtimes.items():
                 self.assertEqual(path, str(f.home / "runtime" / name))
 
     def test_each_binary_gets_its_own_empty_tmpdir_and_a_clean_one_passes(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "plx_b"])
+            out = f.run(["ott_a", "ott_b"])
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             tmpdirs = {}
             for line in f.started():
@@ -286,24 +286,24 @@ class RunnerEnvironment(unittest.TestCase):
 
     def test_a_binary_that_leaves_scratch_in_its_tmpdir_fails_the_run_and_it_is_removed(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "leak_b"])
+            out = f.run(["ott_a", "leak_b"])
             self.assertNotEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertIn("FAILED leak_b", out.stdout)
             self.assertIn("plxnative-fixture-", out.stdout)
-            self.assertNotIn("FAILED plx_a", out.stdout)
+            self.assertNotIn("FAILED ott_a", out.stdout)
             self.assertEqual(list((f.home / "runtime" / "leak_b" / "tmp").iterdir()), [],
                              "the sweep must remove what it reports, read-only subdirectories included")
 
     def test_binaries_run_in_their_package_directory(self):
         with Fixture() as f:
-            f.run(["plx_a"])
+            f.run(["ott_a"])
             (line,) = f.started()
             cwd = dict(part.split("=", 1) for part in line.split(" ") if "=" in part)["cwd"]
-            self.assertEqual(os.path.realpath(cwd), os.path.realpath(f.home / "pkgs" / "plx_a"))
+            self.assertEqual(os.path.realpath(cwd), os.path.realpath(f.home / "pkgs" / "ott_a"))
 
     def test_the_filter_reaches_every_binary_and_only_there(self):
         with Fixture() as f:
-            out = f.run(["plx_a", "plx_b"], "--filter", "route::")
+            out = f.run(["ott_a", "ott_b"], "--filter", "route::")
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertTrue(all(line.endswith("args=route::") for line in f.started()), f.started())
 
@@ -314,17 +314,17 @@ class RunnerEnvironment(unittest.TestCase):
         # and redirect tests failed with CURLE_SSL_CONNECT_ERROR (35) for a reason that has nothing
         # to do with the code. The TV has no proxy, so the suite grades the TV's environment.
         with Fixture() as f:
-            out = f.run(["plx_a"], env={"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
+            out = f.run(["ott_a"], env={"HTTPS_PROXY": "http://127.0.0.1:9", "https_proxy": "http://127.0.0.1:9",
                                         "NO_PROXY": "localhost", "no_proxy": "localhost"})
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             self.assertEqual((f.home / "proxy.log").read_text().splitlines(), ["noproxy=*,*"])
 
     def test_no_runtime_dir_from_the_caller_gets_a_private_one_that_is_removed(self):
         with Fixture() as f:
-            f.binary("plx_a")
+            f.binary("ott_a")
             env = {k: v for k, v in os.environ.items() if k != "PLXNATIVE_RUNTIME_DIR"}
             env["FAKE_HOME"] = str(f.home)
-            cmd = [sys.executable, str(RUNNER), "--", f.cargo, "test", "--lib", "-p", "plx_a"]
+            cmd = [sys.executable, str(RUNNER), "--", f.cargo, "test", "--lib", "-p", "ott_a"]
             out = subprocess.run(cmd, capture_output=True, text=True, env=env)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             (line,) = f.started()
@@ -354,7 +354,7 @@ class RequireMatch(unittest.TestCase):
 
     def test_one_binary_that_ran_something_is_enough(self):
         with Fixture() as f:
-            out = f.run(["nomatch_a", "plx_b"], "--filter", "route::", "--require-match")
+            out = f.run(["nomatch_a", "ott_b"], "--filter", "route::", "--require-match")
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
     def test_without_the_flag_a_filter_that_matches_nothing_is_still_a_pass(self):

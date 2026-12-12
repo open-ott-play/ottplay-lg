@@ -346,14 +346,14 @@ pub struct Scope { source: String, variant: String, worker: u64, discontinuity: 
 impl Scope {
     pub fn new(source: &str, variant: &str, worker: u64, discontinuity: u64) -> Result<Self,&'static str> {
         if source.len()>64*1024 || variant.len()>64*1024 { return Err("HLS observation source exceeds size limit"); }
-        Ok(Self { source: plx_data::ott::http_url(source).ok_or("Invalid HLS observation source")?,
-            variant: plx_data::ott::http_url(variant).ok_or("Invalid HLS observation variant")?, worker,discontinuity,playback:None })
+        Ok(Self { source: ott_data::ott::http_url(source).ok_or("Invalid HLS observation source")?,
+            variant: ott_data::ott::http_url(variant).ok_or("Invalid HLS observation variant")?, worker,discontinuity,playback:None })
     }
     pub fn with_playback(mut self, playback:crate::route::PlaybackIdentity)->Self { self.playback=Some(playback); self }
     pub fn playback(&self)->Option<&crate::route::PlaybackIdentity> { self.playback.as_ref() }
     pub fn worker(&self) -> u64 { self.worker }
     pub fn discontinuity(&self) -> u64 { self.discontinuity }
-    pub fn matches_source(&self, source: &str) -> bool { plx_data::ott::http_url(source).is_some_and(|source| source==self.source) }
+    pub fn matches_source(&self, source: &str) -> bool { ott_data::ott::http_url(source).is_some_and(|source| source==self.source) }
     pub fn same_session(&self, other: &Self) -> bool { self.source==other.source && self.variant==other.variant && self.worker==other.worker && self.playback==other.playback }
 }
 impl std::fmt::Debug for Scope {
@@ -583,7 +583,7 @@ pub fn clear_subtitle_selection() {
 }
 pub fn subtitle_request(playback:&crate::route::PlaybackIdentity,source:&str)->Option<SubtitleRequest> {
     let request=SUBTITLE.lock().unwrap_or_else(|e| e.into_inner()).1.clone()?;
-    (request.playback==*playback && plx_data::ott::http_url(source).is_some_and(|source| source==request.source)).then_some(request)
+    (request.playback==*playback && ott_data::ott::http_url(source).is_some_and(|source| source==request.source)).then_some(request)
 }
 pub fn subtitle_request_is_current(request:&SubtitleRequest)->bool {
     SUBTITLE.lock().unwrap_or_else(|e| e.into_inner()).1.as_ref().is_some_and(|current|

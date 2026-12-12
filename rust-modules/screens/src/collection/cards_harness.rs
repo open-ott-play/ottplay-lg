@@ -1,10 +1,10 @@
 //! The Tier 2 card-conformance harness for the Collection page (`cards_conformance_tests.rs`). A
 //! child module of `collection` so it reads the private geometry the screen's own tests read.
 use super::*;
-use plx_machine::machine::{FocusKey, FocusRead, Host, InputOwner, PressRead};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::screen::{Placed, Step};
+use ott_machine::machine::{FocusKey, FocusRead, Host, InputOwner, PressRead};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::screen::{Placed, Step};
 
 struct CollectionHost;
 impl Host for CollectionHost {
@@ -12,23 +12,23 @@ impl Host for CollectionHost {
     type Fx = AppFx;
     type Msg = super::super::registry::AppMsg;
     type Elem = u32;
-    type Views<'a> = plx_data::collection::CollectionView<'a>;
+    type Views<'a> = ott_data::collection::CollectionView<'a>;
     type Init = super::super::family::NoInit;
     type Memory = PageMemory;
 }
 impl CollectionLike for CollectionHost {
-    fn collection<'a>(cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> { cx.views }
+    fn collection<'a>(cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> { cx.views }
 }
 
 const ENTRY: EntryId = EntryId(9);
 
 fn item(rk: &str) -> PmsMovie { PmsMovie { rk: rk.into(), title: rk.into(), ..Default::default() } }
 fn set() -> CollectionRef {
-    CollectionRef { sid: plx_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 7, name: "Set".into() }
+    CollectionRef { sid: ott_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 7, name: "Set".into() }
 }
 
 pub(crate) struct Harness {
-    store: plx_data::stores::collection::CollectionStore,
+    store: ott_data::stores::collection::CollectionStore,
     screen: CollectionScreen,
     focus: Option<FocusKey<u32>>,
     press: f32,
@@ -40,8 +40,8 @@ pub(crate) fn mount(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new(n)
 
 impl Harness {
     fn new(n: usize) -> Self {
-        let mut store = plx_data::stores::collection::CollectionStore::default();
-        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &plx_plex::plex::ClientKeys::default());
+        let mut store = ott_data::stores::collection::CollectionStore::default();
+        store.run(CollectionCmd::Open { target: CollectionTarget { id: set(), want: PAGE_SIZE } }, &ott_plex::plex::ClientKeys::default());
         store.install_for_test((0..n).map(|i| item(&format!("m{i}"))).collect(), CollectionStatus::Ready);
         let mut screen = CollectionScreen::new(ENTRY, set());
         screen.page.sync(store.view().current().unwrap(), &FixtureMeasure);
@@ -60,14 +60,14 @@ impl Harness {
 
     /// Step one event; true when the step reported page motion.
     fn step(&mut self, ev: ScreenEvent<CollectionHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = Cx { views: self.store.view(), tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
                 press: PressRead { scale: self.press, owner: self.focus, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
             let mut fx = Effects::new(&mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(9)), &mut present);
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(9)), &mut present);
             Machine::<CollectionHost>::step(&mut self.screen, &ev, &cx, &mut fx);
         });
         moving || present.page_moving()
@@ -115,22 +115,22 @@ impl CardHarness for Harness {
     /// a host test does not have).
     fn drawn_rect(&self, elem: u32, press: f32) -> Option<Rect> {
         let cx = Cx { press: PressRead { scale: press, owner: self.focus, ..Default::default() }, ..self.cx() };
-        let painter = plx_ui::Painter::root();
-        let mut f = plx_ui::screen::DrawFrame::new(&cx, painter);
+        let painter = ott_ui::Painter::root();
+        let mut f = ott_ui::screen::DrawFrame::new(&cx, painter);
         self.screen.stack.view(&self.screen.page).record_stops(&mut f);
         f.stops().iter().find(|stop| stop.key.elem == elem).map(|stop| stop.rect)
     }
     fn scale(&self, elem: u32) -> Option<f32> {
         self.screen.stack.view(&self.screen.page).scale_of(&self.cx(), &elem)
     }
-    fn focus_scale(&self) -> f32 { plx_ui::cards::GRID_STYLE.focus_scale }
+    fn focus_scale(&self) -> f32 { ott_ui::cards::GRID_STYLE.focus_scale }
     fn canon(&self) -> u64 { LogicalState::hash(&self.screen) }
     fn identity(&self, elem: u32) -> String {
         let c = self.store.view().current().unwrap();
         self.index(elem).map(|i| c.item(i).map(|m| m.rk.clone()).unwrap_or_default()).unwrap_or_default()
     }
     fn scroll(&self) -> Option<f32> { Some(self.screen.stack.scroll()) }
-    fn columns(&self) -> Option<usize> { Some(plx_ui::cards::GRID_COLS) }
+    fn columns(&self) -> Option<usize> { Some(ott_ui::cards::GRID_COLS) }
     fn landing(&mut self, l: Landing) -> Result<(), &'static str> {
         let focused = self.focus.map(|k| k.elem);
         let at = focused.and_then(|e| self.index(e)).ok_or("nothing focused")?;
@@ -139,7 +139,7 @@ impl CardHarness for Harness {
             Landing::InsertAbove => c.edit_items_for_test(|v| v.insert(0, item("landed"))),
             Landing::RemoveFocused => c.edit_items_for_test(|v| { v.remove(at); }),
         });
-        self.step(ScreenEvent::StoreChanged(plx_data::stores::StoreId::Collection.ord(), 1));
+        self.step(ScreenEvent::StoreChanged(ott_data::stores::StoreId::Collection.ord(), 1));
         let want = self.focus.unwrap();
         let now = Focusable::<CollectionHost>::reconcile(&self.screen, want, &self.cx());
         if now != want { self.focus(now.elem, By::Reconcile); }

@@ -32,7 +32,7 @@ fn absent_or_invalid_sleep_choice_is_off_without_disclosing_invalid_bytes() {
 
 #[test]
 fn sleep_candidate_preserves_profiles_and_refreshes_same_value_and_aba_revision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
     runtime.saved.category = "Favorites".into();

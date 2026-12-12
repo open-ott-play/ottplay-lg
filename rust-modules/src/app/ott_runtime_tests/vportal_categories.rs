@@ -20,7 +20,7 @@ fn nested() -> Value {
 }
 
 fn parse(value: Value) -> Catalog {
-    plx_data::ott::parse_vportal_response(&value.to_string(), &synthetic_profile(), "")
+    ott_data::ott::parse_vportal_response(&value.to_string(), &synthetic_profile(), "")
         .expect("synthetic portal response").catalog
 }
 
@@ -89,7 +89,7 @@ fn row_id(r: &Runtime, provider_id: &str) -> String {
 
 #[test]
 fn vportal_ancestors_share_order_and_raw_ordinals_across_ui_and_transport() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let r = f.app.ott.as_ref().unwrap();
     let original = r.catalog.entries.clone();
@@ -128,7 +128,7 @@ fn vportal_ancestors_share_order_and_raw_ordinals_across_ui_and_transport() {
 
 #[test]
 fn vportal_remote_ancestor_membership_and_empty_selection_use_the_existing_saved_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let categories = f.categories();
     let rows = categories["categories"].as_array().unwrap();
@@ -171,7 +171,7 @@ fn vportal_remote_ancestor_membership_and_empty_selection_use_the_existing_saved
 
 #[test]
 fn vportal_ancestor_keys_and_unique_legacy_labels_survive_saved_profile_roundtrip() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let r = f.app.ott.as_mut().unwrap();
     let key = category(r, "A / B");
@@ -201,7 +201,7 @@ fn vportal_ancestor_keys_and_unique_legacy_labels_survive_saved_profile_roundtri
 
 #[test]
 fn vportal_category_back_preserves_partial_scan_and_source_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let mut r = f.app.ott.take().unwrap();
     let key = category(&r, "A / B");
@@ -228,7 +228,7 @@ fn vportal_category_back_preserves_partial_scan_and_source_selection() {
 
 #[test]
 fn vportal_literal_slash_labels_do_not_alias_structural_categories() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(json!({"type":"videoportal","items":[
         {"type":"category","title":"A / B","items":[
             {"type":"stream","id":"literal","title":"Literal","request":{"id":"literal"}}
@@ -255,7 +255,7 @@ fn vportal_literal_slash_labels_do_not_alias_structural_categories() {
 
 #[test]
 fn vportal_ancestor_browsing_preserves_one_favorite_and_its_exact_leaf_origin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let r = f.app.ott.as_mut().unwrap();
     let deep = r.catalog.entries.iter().find(|row| row.provider_id.as_deref() == Some("deep")).unwrap().clone();
@@ -279,7 +279,7 @@ fn vportal_ancestor_browsing_preserves_one_favorite_and_its_exact_leaf_origin() 
 
 #[test]
 fn vportal_folder_only_batch_updates_categories_and_preserves_remote_snapshots_without_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let old = f.categories();
     let r = f.app.ott.as_mut().unwrap();
@@ -322,7 +322,7 @@ fn vportal_folder_only_batch_updates_categories_and_preserves_remote_snapshots_w
 
 #[test]
 fn vportal_stale_folder_batch_and_old_category_action_cannot_change_replacement_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut f = Fixture::new(nested());
     let mut r = f.app.ott.take().unwrap();
     let action = r.raw_view().rows.into_iter().find(|row| row.title == "A").unwrap().action;

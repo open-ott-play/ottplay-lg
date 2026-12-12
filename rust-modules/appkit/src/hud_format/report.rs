@@ -32,7 +32,7 @@
 
 use std::cmp::Ordering;
 
-use plx_ui::rec::strict_json::{Map, Number, Value};
+use ott_ui::rec::strict_json::{Map, Number, Value};
 
 use super::{Context, Finding};
 

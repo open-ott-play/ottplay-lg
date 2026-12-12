@@ -74,18 +74,18 @@ impl Drop for Season {
         if let Some(t) = self.thread.take() {
             let _ = t.join();
         }
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// The show page of `sid` with the first page of season `sk1` as `fetch_episodes` lands it.
-fn open_season(server: &Season) -> plx_plex::plex::ServerId {
-    assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("episode-pages", "127.0.0.1", server.port, "token", "episode-pages-client");
-    plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+fn open_season(server: &Season) -> ott_plex::plex::ServerId {
+    assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("episode-pages", "127.0.0.1", server.port, "token", "episode-pages-client");
+    ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
     install_show_on(sid, "show-1", 0, &[]);
-    let first = fetch_episodes(plx_plex::plex::client_for(sid).unwrap(), "sk1").expect("page 0 answers");
+    let first = fetch_episodes(ott_plex::plex::client_for(sid).unwrap(), "sk1").expect("page 0 answers");
     test_state().current.as_mut().unwrap().episodes = first;
     sid
 }
@@ -118,7 +118,7 @@ fn show(i: usize) -> Option<String> {
 /// `MAX_LOADED`; walking back refetches the evicted pages and every index shows the same episode.
 #[test]
 fn a_thousand_episodes_are_walked_with_at_most_eight_pages_loaded() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(1000, true);
     open_season(&server);
     assert_eq!(list().len(), 1000);
@@ -149,7 +149,7 @@ fn a_thousand_episodes_are_walked_with_at_most_eight_pages_loaded() {
 /// Opening at episode 700 fetches around it (not the 700 before it) and keeps page 0.
 #[test]
 fn a_restore_onto_episode_700_loads_around_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(1000, true);
     open_season(&server);
     want(690, 720, None, Some(700));
@@ -164,7 +164,7 @@ fn a_restore_onto_episode_700_loads_around_it() {
 /// rest dropped, so memory stays bounded by the page directory, not by what the server sent.
 #[test]
 fn a_server_that_ignores_paging_still_gives_the_wanted_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(130, false);
     open_season(&server);
     assert_eq!(list().len(), 130);
@@ -181,7 +181,7 @@ fn a_server_that_ignores_paging_still_gives_the_wanted_page() {
 /// A season that fits in one page is one request, a complete list, and the plain array on the wire.
 #[test]
 fn a_ten_episode_season_is_one_request_and_a_plain_array() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(10, true);
     open_season(&server);
     assert_eq!(server.requests(), 1);
@@ -217,7 +217,7 @@ fn the_focused_page_survives_eviction() {
 /// A restore target outside the range on screen is still fetched, without anything between.
 #[test]
 fn a_restore_target_outside_the_wanted_range_is_fetched() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(1000, true);
     open_season(&server);
     want(0, 30, Some(0), Some(700));
@@ -229,7 +229,7 @@ fn a_restore_target_outside_the_wanted_range_is_fetched() {
 /// An episode watch flip on an evicted index is a no-op, not a panic.
 #[test]
 fn a_watch_flip_on_an_evicted_episode_does_nothing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(1000, true);
     open_season(&server);
     assert!(!test_state().current.as_mut().unwrap().episodes.edit("e500", |e| e.watched = true));
@@ -242,7 +242,7 @@ fn a_watch_flip_on_an_evicted_episode_does_nothing() {
 #[test]
 fn an_episode_page_replays_only_the_edits_published_after_its_own_request() {
     use crate::viewstate::{ViewAt, ViewEdit};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let server = serve(1000, true);
     let sid = open_season(&server);
     let ledger = test_state().ledger.clone();
@@ -261,7 +261,7 @@ fn an_episode_page_replays_only_the_edits_published_after_its_own_request() {
 fn a_re_read_of_the_same_season_carries_the_pages_the_strip_reached() {
     let page = |p: usize, tag: &str| -> Vec<Episode> { (p * 60..(p + 1) * 60).map(|i| episode(&format!("{tag}{i}"))).collect() };
     let show = |total: usize, season: &str, pages: &[(usize, &str)]| {
-        let mut d = Detail { sid: plx_plex::plex::ServerId::UNSET, rk: "show".into(), ..Default::default() };
+        let mut d = Detail { sid: ott_plex::plex::ServerId::UNSET, rk: "show".into(), ..Default::default() };
         d.seasons = vec![crate::metadata::Season { rk: season.into(), index: 1, title: String::new(), leaf_count: 0, viewed_leaf_count: 0 }];
         d.episodes = EpisodeList::with_total(total);
         for &(p, tag) in pages { d.episodes.set_page(p, page(p, tag)); }

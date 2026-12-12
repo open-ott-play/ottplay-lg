@@ -3,8 +3,8 @@
 use super::multiview::{BackendIntent, SceneEffect, StopResult, Transition};
 use super::multiview_sources::{LocalResolved, PreparedMetadata};
 use super::*;
-use plx_data::ott::multiview::{AdmissionOutcome, Layout, ResolveTicket, SceneId, SlotId};
-use plx_media::local_multiview::{Event, FrameYuv, Limits, PcmChunk, Session};
+use ott_data::ott::multiview::{AdmissionOutcome, Layout, ResolveTicket, SceneId, SlotId};
+use ott_media::local_multiview::{Event, FrameYuv, Limits, PcmChunk, Session};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 fn picture_limits(runtime: &Runtime, slot: SlotId) -> Limits {
@@ -26,7 +26,7 @@ fn grid_output_tile(layout: Option<Layout>, width: i32, height: i32) -> (u32, u3
 }
 
 fn current_grid_tile(layout: Option<Layout>) -> (u32, u32) {
-    let (_, _, width, height) = plx_base::surface::viewport();
+    let (_, _, width, height) = ott_base::surface::viewport();
     grid_output_tile(layout, width, height)
 }
 
@@ -87,7 +87,7 @@ pub(super) struct Driver {
     audio_request: Option<(SceneId, u64, Option<SlotId>)>,
     audio_applied: Option<SlotId>,
     audio: std::collections::VecDeque<(SlotId, ResolveTicket, PcmChunk)>,
-    mixer: plx_media::local_pcm_mix::Mixer,
+    mixer: ott_media::local_pcm_mix::Mixer,
     background_audio_percent: u8,
     mixing: bool,
     audio_epoch: u64,
@@ -155,7 +155,7 @@ impl Driver {
         app: &App,
         layout: Layout,
     ) -> Result<(), multiview::Error> {
-        if !commands::eligible(runtime, app) || !plx_media::local_multiview::available() {
+        if !commands::eligible(runtime, app) || !ott_media::local_multiview::available() {
             return Err(multiview::Error::NotReady);
         }
         if self.closing || (self.cleanup_failed && self.active()) {
@@ -231,8 +231,8 @@ impl Driver {
                         picture.admitted && !picture.terminal
                             && runtime.multiview.active_playback() == Some((slot, picture.ticket))
                             && runtime.multiview.slot_status(slot).is_ok_and(|status| matches!(status,
-                                plx_data::ott::multiview::SlotStatus::Playing { .. }
-                                    | plx_data::ott::multiview::SlotStatus::Paused { .. }))
+                                ott_data::ott::multiview::SlotStatus::Playing { .. }
+                                    | ott_data::ott::multiview::SlotStatus::Paused { .. }))
                             && picture.receipt.input.reauthorize(runtime, app).is_ok()
                             && picture.decoder.is_seekable()
                     })
@@ -276,8 +276,8 @@ impl Driver {
         &self,
         width: u32,
         height: u32,
-    ) -> Option<plx_appkit::multiview_layout::RasterPlan> {
-        use plx_appkit::multiview_layout::{Layout as Geometry, Mode};
+    ) -> Option<ott_appkit::multiview_layout::RasterPlan> {
+        use ott_appkit::multiview_layout::{Layout as Geometry, Mode};
         let mode = match self.layout? {
             Layout::Single => Mode::Perimeter { satellites: 0 },
             Layout::PictureInPicture => Mode::Pip,
@@ -286,7 +286,7 @@ impl Driver {
             Layout::Perimeter { satellites } => Mode::Perimeter { satellites },
         };
         Geometry::new(
-            plx_ui::Rect::new(0.0, 0.0, width as f32, height as f32),
+            ott_ui::Rect::new(0.0, 0.0, width as f32, height as f32),
             mode,
             1.0,
         )
@@ -317,12 +317,12 @@ impl Driver {
             // The coordinator owns a queued attempt before this frame has
             // created its worker. Retire it through the same replacement path.
             || matches!(runtime.multiview.slot_status(slot),
-                Ok(plx_data::ott::multiview::SlotStatus::Resolving { .. }
-                    | plx_data::ott::multiview::SlotStatus::Resolved { .. }
-                    | plx_data::ott::multiview::SlotStatus::Playing { .. }
-                    | plx_data::ott::multiview::SlotStatus::Paused { .. }
-                    | plx_data::ott::multiview::SlotStatus::Failed { .. }
-                    | plx_data::ott::multiview::SlotStatus::Unsupported { .. }))
+                Ok(ott_data::ott::multiview::SlotStatus::Resolving { .. }
+                    | ott_data::ott::multiview::SlotStatus::Resolved { .. }
+                    | ott_data::ott::multiview::SlotStatus::Playing { .. }
+                    | ott_data::ott::multiview::SlotStatus::Paused { .. }
+                    | ott_data::ott::multiview::SlotStatus::Failed { .. }
+                    | ott_data::ott::multiview::SlotStatus::Unsupported { .. }))
         {
             let transition = runtime.multiview.close_slot(slot)?;
             self.replacements[index] = Some(handle);
@@ -488,7 +488,7 @@ impl Driver {
         self.reset_audio();
         let transition = runtime
             .multiview
-            .set_audio_policy(plx_data::ott::multiview::AudioPolicy::Explicit(None));
+            .set_audio_policy(ott_data::ott::multiview::AudioPolicy::Explicit(None));
         self.queue(runtime, transition);
     }
     pub fn audio_request(&self) -> Option<(SceneId, u64, Option<SlotId>)> {
@@ -630,8 +630,8 @@ impl Driver {
         ticket: ResolveTicket,
         result: Result<LocalResolved, multiview_sources::Error>,
         open: impl FnOnce(
-            plx_media::ff::ExternalSource,
-        ) -> Result<Session, plx_media::local_multiview::Error>,
+            ott_media::ff::ExternalSource,
+        ) -> Result<Session, ott_media::local_multiview::Error>,
     ) {
         let index = ticket.slot().index();
         match result {
@@ -710,7 +710,7 @@ impl Driver {
     }
     pub fn tick(&mut self, runtime: &mut Runtime, app: &App) {
         let mixing = self.background_audio_percent > 0
-            && runtime.multiview.audio_policy() == Some(plx_data::ott::multiview::AudioPolicy::FollowsFocus);
+            && runtime.multiview.audio_policy() == Some(ott_data::ott::multiview::AudioPolicy::FollowsFocus);
         if self.mixing != mixing {
             self.mixing = mixing;
             self.reset_audio();
@@ -825,7 +825,7 @@ impl Driver {
                         if picture.admitted {
                             picture.position_us = frame.pts_us.max(0);
                             picture.frame = Some(frame);
-                            plx_machine::idle::invalidate();
+                            ott_machine::idle::invalidate();
                         }
                     }
                     Event::Audio(chunk)
@@ -851,7 +851,7 @@ impl Driver {
                             && !picture.receipt.input.is_cancelled()
                             && self.recovery[index].on_failure(&event, picture, runtime);
                         if self.stopping[index].is_none() {
-                            use plx_media::local_multiview::Error;
+                            use ott_media::local_multiview::Error;
                             self.last_stop[index] = Some(match event {
                                 Event::Failure(Error::Unavailable) => "unavailable",
                                 Event::Failure(Error::InvalidLimits) => "invalid_limits",
@@ -918,7 +918,7 @@ impl Driver {
                     let done = cleanup.done.clone();
                     let success = cleanup.success.clone();
                     cleanup.started =
-                        plx_base::task::spawn_off_frame("local-mv-lease-close", move |_| {
+                        ott_base::task::spawn_off_frame("local-mv-lease-close", move |_| {
                             let result =
                                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                                     lease
@@ -987,7 +987,7 @@ impl Driver {
                 let done = Arc::new(AtomicBool::new(false));
                 let finish = done.clone();
                 let tx = self.tx.clone();
-                if plx_base::task::spawn_off_frame("local-mv-metadata", move |worker| {
+                if ott_base::task::spawn_off_frame("local-mv-metadata", move |worker| {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         work.prepare_local_metadata(worker)
                     }))
@@ -1033,7 +1033,7 @@ impl Driver {
                 let done = Arc::new(AtomicBool::new(false));
                 let finish = done.clone();
                 let tx = self.tx.clone();
-                if plx_base::task::spawn_off_frame("local-mv-source", move |worker| {
+                if ott_base::task::spawn_off_frame("local-mv-source", move |worker| {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         input.resolve_local(worker)
                     }))

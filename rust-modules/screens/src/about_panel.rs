@@ -36,7 +36,7 @@
 //! answers BACK (and OK, see [`AboutPanelScreen`]), plus UP/DOWN only to page a synopsis too long
 //! for the screen (below). The close is BACK because §1E states the family
 //! rule: *"only 1D carries a control — the read-only panels close on BACK."* So the closing `Press [BACK] to return` line is not a hint, it is the whole affordance,
-//! and it is the shared [`plx_ui::widgets::KeyHint`].
+//! and it is the shared [`ott_ui::widgets::KeyHint`].
 //!
 //! **A `Style::Alert` surface on the container tree** since restructure phase 10 (§6.2) — the
 //! shape it always had, stated to the container instead of implied, and the FIRST conversion §0's
@@ -48,7 +48,7 @@
 //! reading as an omission**: no cursor and no selection — the sheet is one measured ladder over
 //! `metadata::current()`. The one exception is a synopsis TOO LONG for the screen (about 1,200
 //! characters at BODY, [`syn_lines`] lines): that body becomes the Person bio panel's paged
-//! viewport ([`plx_ui::prose_scroll`], UP/DOWN pages it five lines at a time, the glyphs dissolve at
+//! viewport ([`ott_ui::prose_scroll`], UP/DOWN pages it five lines at a time, the glyphs dissolve at
 //! an edge with more prose past it, a rail down the right says where you are), so that text is never
 //! cut with no way to read the rest. A synopsis that fits has no such state: [`flow`] is `None`, the
 //! page cursor stays 1 and the sheet is the static ladder it always was.
@@ -68,15 +68,15 @@
 //! material, under the frost. It still clears the
 //! design's `--glass-edge-clear` 68 on all four sides ([`EDGE_CLEAR`]) — a layout margin now.
 
-use plx_ui::consts::{SCR_H, SCR_W};
-use plx_ui::hstack::Item;
-use plx_ui::prose_scroll::{self, paging, ProseScroll};
-use plx_ui::text_view::TextView;
-use plx_ui::theme;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::widgets;
-use plx_ui::widgets::KeyHint;
-use plx_ui::{Painter, Rect};
+use ott_ui::consts::{SCR_H, SCR_W};
+use ott_ui::hstack::Item;
+use ott_ui::prose_scroll::{self, paging, ProseScroll};
+use ott_ui::text_view::TextView;
+use ott_ui::theme;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::widgets;
+use ott_ui::widgets::KeyHint;
+use ott_ui::{Painter, Rect};
 
 // ---- the frame -------------------------------------------------------------------------------
 
@@ -302,7 +302,7 @@ pub const SHAPE: &str = "AboutPanelScreen{page:usize,scroll:Spring{pos:f32,vel:f
 /// **How far the sheet rises as it appears, in px** — `Popover::RISE`, the one number the whole
 /// panel family shares so that two surfaces leaving together read as one movement. The container
 /// owns the spring; this is only the distance it drives.
-const RISE: f32 = plx_ui::popover::Popover::RISE;
+const RISE: f32 = ott_ui::popover::Popover::RISE;
 
 /// **Whose prose the sheet reads.** The panel is the same §1A sheet behind two pages' `MORE`: the
 /// Detail page's About card (`metadata::current()`) and the Collection page's 3-line summary
@@ -318,7 +318,7 @@ enum AboutSource {
 /// (`registry::ContentPanel::About`), dismissed by BACK or OK — and, with no layout change, the
 /// Collection page's summary behind its `MORE` (`registry::ContentPanel::CollectionAbout`).
 pub struct AboutPanelScreen {
-    entry: plx_machine::machine::EntryId,
+    entry: ott_machine::machine::EntryId,
     source: AboutSource,
     /// The synopsis's paging cursor and spring, the viewport the Person bio panel shares
     /// ([`prose_scroll`]). It stays at page 1 / offset 0 for a synopsis that fits ([`flow`] is
@@ -327,7 +327,7 @@ pub struct AboutPanelScreen {
 }
 
 impl AboutPanelScreen {
-    pub fn new(entry: plx_machine::machine::EntryId) -> Self {
+    pub fn new(entry: ott_machine::machine::EntryId) -> Self {
         Self {
             entry,
             source: AboutSource::Detail,
@@ -337,7 +337,7 @@ impl AboutPanelScreen {
 
     /// The Collection page's summary, read in full: the same sheet over the collection store's
     /// current collection. A collection has no tagline, so that block is absent.
-    pub fn collection(entry: plx_machine::machine::EntryId) -> Self {
+    pub fn collection(entry: ott_machine::machine::EntryId) -> Self {
         Self {
             entry,
             source: AboutSource::Collection,
@@ -355,8 +355,8 @@ impl AboutPanelScreen {
         summary: &str,
         tagline: &str,
         appear: f32,
-        measure: &dyn plx_machine::machine::Measure,
-        field: Option<&plx_ui::underlay::UnderlayField>,
+        measure: &dyn ott_machine::machine::Measure,
+        field: Option<&ott_ui::underlay::UnderlayField>,
     ) {
         let p = sheet_painter(appear);
 
@@ -379,7 +379,7 @@ impl AboutPanelScreen {
         let r = panel_rect(s.h);
 
         // ---- ground ----
-        plx_ui::widgets::panel_ground(p, r, theme::ALERT_PANEL_RAD, field, plx_ui::widgets::Ground::Sheet);
+        ott_ui::widgets::panel_ground(p, r, theme::ALERT_PANEL_RAD, field, ott_ui::widgets::Ground::Sheet);
 
         // ---- content ----
         let cx = r.x + PAD;
@@ -392,7 +392,7 @@ impl AboutPanelScreen {
         };
 
         run(
-            plx_platform::i18n::msg::browse_detail_about_heading(),
+            ott_platform::i18n::msg::browse_detail_about_heading(),
             s.eyebrow,
             theme::size::CAPTION,
             EYEBROW_LEAD,
@@ -420,7 +420,7 @@ impl AboutPanelScreen {
         }
         rule(p, r, s.rule);
 
-        let hint = KeyHint::translated(plx_platform::i18n::msg::widgets_hint_return("\u{fffc}"), c"BACK");
+        let hint = KeyHint::translated(ott_platform::i18n::msg::widgets_hint_return("\u{fffc}"), c"BACK");
         // RIGHT-aligned on the padding edge, as §1B and §1C are and as the design draws all three
         // (§1A's footer row is `justify-content:flex-end`). It was centred for one revision, on the
         // theory that a lone hint with no left-hand partner should not sit at a margin; the owner's
@@ -443,7 +443,7 @@ impl AboutPanelScreen {
     #[cfg(test)]
     pub(crate) fn last_line_in_view<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike>(
         &self,
-        cx: &plx_machine::machine::Cx<'_, H>,
+        cx: &ott_machine::machine::Cx<'_, H>,
     ) -> bool {
         let Some((summary, tagline)) = self.prose(cx) else { return false };
         match flow(summary, tagline) {
@@ -458,7 +458,7 @@ impl AboutPanelScreen {
     /// The prose the sheet reads: `(summary, tagline)` from the store its argument names.
     fn prose<'a, H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike>(
         &self,
-        cx: &plx_machine::machine::Cx<'a, H>,
+        cx: &ott_machine::machine::Cx<'a, H>,
     ) -> Option<(&'a str, &'a str)> {
         match self.source {
             AboutSource::Detail => {
@@ -473,16 +473,16 @@ impl AboutPanelScreen {
     }
 }
 
-impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike> plx_machine::machine::Machine<H> for AboutPanelScreen {
-    type Ev = plx_ui::screen::ScreenEvent<H>;
+impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike> ott_machine::machine::Machine<H> for AboutPanelScreen {
+    type Ev = ott_ui::screen::ScreenEvent<H>;
     fn step(
         &mut self,
         ev: &Self::Ev,
-        cx: &plx_machine::machine::Cx<'_, H>,
-        fx: &mut plx_machine::machine::Effects<'_, H>,
-    ) -> plx_machine::machine::Handled {
-        use plx_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
-        use plx_ui::screen::ScreenEvent;
+        cx: &ott_machine::machine::Cx<'_, H>,
+        fx: &mut ott_machine::machine::Effects<'_, H>,
+    ) -> ott_machine::machine::Handled {
+        use ott_machine::machine::{Edge, Fx, Handled, InputKind, Key, NavOp};
+        use ott_ui::screen::ScreenEvent;
         match ev {
             // The spring chases the page cursor, and the page is re-clamped to the prose as it now
             // stands (the store can land a longer or shorter summary while the sheet is up). A
@@ -518,7 +518,7 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::regist
                 // synopsis that fits it lands on page 1 again. Every other key is still eaten.
                 InputKind::Key { sym, edge: Edge::Down | Edge::Repeat, .. } => {
                     if self.scroll.step_page(sym as std::os::raw::c_uint) {
-                        fx.invalidate(plx_machine::present::Provenance::Input);
+                        fx.invalidate(ott_machine::present::Provenance::Input);
                     }
                     Handled::Yes
                 }
@@ -551,49 +551,49 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::regist
 /// the same `FocusEngine` entry points `ui/dispatch.rs` calls. The panel's own `step` still
 /// swallows every key and click itself (BACK/OK dismiss, everything else is eaten), unchanged by
 /// which source the container reads.
-impl<H: crate::registry::AppLike> plx_ui::screen::Focusable<H> for AboutPanelScreen {
-    fn groups(&self, _cx: &plx_machine::machine::Cx<'_, H>, _out: &mut Vec<plx_ui::screen::GroupSpec>) {}
-    fn group_of(&self, _key: &u32, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<plx_machine::machine::GroupId> {
+impl<H: crate::registry::AppLike> ott_ui::screen::Focusable<H> for AboutPanelScreen {
+    fn groups(&self, _cx: &ott_machine::machine::Cx<'_, H>, _out: &mut Vec<ott_ui::screen::GroupSpec>) {}
+    fn group_of(&self, _key: &u32, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<ott_machine::machine::GroupId> {
         None
     }
     fn neighbour(
         &self,
-        _key: plx_machine::machine::FocusKey<u32>,
-        _dir: plx_ui::screen::Dir,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_ui::screen::Step<u32> {
-        plx_ui::screen::Step::Edge
+        _key: ott_machine::machine::FocusKey<u32>,
+        _dir: ott_ui::screen::Dir,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_ui::screen::Step<u32> {
+        ott_ui::screen::Step::Edge
     }
     fn place(
         &self,
         _key: &u32,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-        _at: plx_ui::screen::At,
-    ) -> Option<plx_ui::screen::Placed> {
+        _cx: &ott_machine::machine::Cx<'_, H>,
+        _at: ott_ui::screen::At,
+    ) -> Option<ott_ui::screen::Placed> {
         None
     }
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+        want: ott_machine::machine::FocusKey<u32>,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
         want
     }
     fn seat(
         &self,
-        _g: plx_machine::machine::GroupId,
-        _from: plx_ui::screen::Placed,
-        _cx: &plx_machine::machine::Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
-        plx_machine::machine::FocusKey {
+        _g: ott_machine::machine::GroupId,
+        _from: ott_ui::screen::Placed,
+        _cx: &ott_machine::machine::Cx<'_, H>,
+    ) -> ott_machine::machine::FocusKey<u32> {
+        ott_machine::machine::FocusKey {
             entry: self.entry,
             elem: 0,
         }
     }
 }
 
-impl plx_machine::machine::LogicalState for AboutPanelScreen {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for AboutPanelScreen {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         self.scroll.write(c);
     }
     fn probe(&self, out: &mut String) {
@@ -601,17 +601,17 @@ impl plx_machine::machine::LogicalState for AboutPanelScreen {
     }
 }
 
-impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike> plx_ui::screen::Screen<H> for AboutPanelScreen {
+impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::registry::CollectionLike> ott_ui::screen::Screen<H> for AboutPanelScreen {
     fn name(&self) -> &'static str {
         "about"
     }
-    fn state(&self) -> &dyn plx_machine::machine::LogicalState {
+    fn state(&self) -> &dyn ott_machine::machine::LogicalState {
         self
     }
-    fn crumb(&self, _cx: &plx_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
+    fn crumb(&self, _cx: &ott_machine::machine::Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _b: &mut plx_ui::frame::Budget, _cx: &plx_machine::machine::Cx<'_, H>) {}
+    fn prepare(&mut self, _b: &mut ott_ui::frame::Budget, _cx: &ott_machine::machine::Cx<'_, H>) {}
     /// The modal dim, asked for rather than drawn.
     ///
     /// **Nothing is LIFTED back out of it.** `Screen::opener` / `Screen::bar_opener` exist for a panel that is ABOUT an
@@ -626,11 +626,11 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::regist
     /// earlier than the surface pass this `draw` runs in — and multiplies by the appear spring and
     /// by `nav::page_alpha`, which is `Popover::scrim`'s own arithmetic and one factor more than
     /// the page-drawn version could reach.
-    fn scrim(&self) -> plx_ui::screen::Scrim {
+    fn scrim(&self) -> ott_ui::screen::Scrim {
         // the mock's `scrimStill` — the PANEL role every read-only alert shares
-        plx_ui::screen::Scrim::dim(theme::underlay::DIM_PANEL)
+        ott_ui::screen::Scrim::dim(theme::underlay::DIM_PANEL)
     }
-    fn draw(&mut self, f: &mut plx_ui::screen::DrawFrame<'_, '_, H>) {
+    fn draw(&mut self, f: &mut ott_ui::screen::DrawFrame<'_, '_, H>) {
         // **The item is the one that LANDED, not the page's.** The panel is presented over exactly
         // one page and dismissed with it, so in practice they are the same item; reading
         // `metadata::current()` keeps this module's dependency at the store it always had rather
@@ -654,16 +654,16 @@ impl<H: crate::registry::AppLike + crate::registry::MetadataLike + crate::regist
         // this sheet is up can be read as the PANEL or as the host under it rather than as one
         // `main.ui` total.
         let field = f.underlay;
-        plx_ui::profile::phase("dt.about", || self.paint(summary, tagline, appear, measure, field));
+        ott_ui::profile::phase("dt.about", || self.paint(summary, tagline, appear, measure, field));
     }
-    fn render(&self) -> plx_ui::screen::RenderStrategy {
-        plx_ui::screen::RenderStrategy::Page
+    fn render(&self) -> ott_ui::screen::RenderStrategy {
+        ott_ui::screen::RenderStrategy::Page
     }
-    fn focus_source(&self) -> plx_ui::screen::FocusSource {
-        plx_ui::screen::FocusSource::Engine
+    fn focus_source(&self) -> ott_ui::screen::FocusSource {
+        ott_ui::screen::FocusSource::Engine
     }
-    fn hit_source(&self) -> plx_ui::screen::HitSource {
-        plx_ui::screen::HitSource::Engine
+    fn hit_source(&self) -> ott_ui::screen::HitSource {
+        ott_ui::screen::HitSource::Engine
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {
         Some(self)
@@ -886,13 +886,13 @@ mod tests {
     // is the sibling dependency the layer gate exists to refuse.
 
     use crate::registry::{AppFx, AppMsg};
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Canon, Chrome, Cx, Edge, Effects, EntryId, FocusRead, Fx, Handled, Host, InputEvent,
         InputKind, InputOwner, Key, LogicalState, Machine, NavOp, PressRead, ScreenId,
         Source, Stamped, Tick,
     };
-    use plx_machine::present::Present;
-    use plx_ui::screen::{ScreenArg, ScreenEvent};
+    use ott_machine::present::Present;
+    use ott_ui::screen::{ScreenArg, ScreenEvent};
 
     #[derive(Clone, PartialEq, Eq)]
     struct TestArg;
@@ -936,29 +936,29 @@ mod tests {
     }
 
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
 
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
 
     impl crate::registry::CollectionLike for TestHost {
-        fn collection<'a>(_cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a> {
-            plx_data::collection::CollectionView::default()
+        fn collection<'a>(_cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a> {
+            ott_data::collection::CollectionView::default()
         }
     }
 
     impl crate::registry::MetadataLike for TestHost {
-        fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+        fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
             test_store().view()
         }
     }
 
     const ENTRY: EntryId = EntryId(7);
 
-    fn cx(measure: &plx_ui::fixture::FixtureMeasure) -> Cx<'_, TestHost> {
+    fn cx(measure: &ott_ui::fixture::FixtureMeasure) -> Cx<'_, TestHost> {
         Cx {
             views: (),
             tick: Tick::default(),
@@ -971,10 +971,10 @@ mod tests {
 
     /// What one input does to a fresh panel: the effects it emitted, and whether it was consumed.
     fn press(kind: InputKind<u32>) -> (Vec<Stamped<TestHost>>, Handled) {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = cx(&measure);
         let (mut out, mut present) = (Vec::new(), Present::new());
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Nav, &mut present);
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Nav, &mut present);
         let mut panel = AboutPanelScreen::new(ENTRY);
         let handled = panel.step(
             &ScreenEvent::Input(InputEvent {
@@ -1050,11 +1050,11 @@ mod tests {
     /// forbids this module from taking).
     #[test]
     fn engine_paths_are_inert_on_a_panel_with_no_focusable_element() {
-        use plx_ui::focus::{FocusEngine, Outcome};
-        use plx_machine::machine::GroupId;
-        use plx_ui::screen::FocusTarget;
+        use ott_ui::focus::{FocusEngine, Outcome};
+        use ott_machine::machine::GroupId;
+        use ott_ui::screen::FocusTarget;
 
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = cx(&measure);
         let panel = AboutPanelScreen::new(ENTRY);
         let owner = InputOwner::Entry(ENTRY);
@@ -1073,25 +1073,25 @@ mod tests {
         let outcome = engine.reconcile(owner, &panel, &cx);
         assert!(matches!(outcome, Outcome::Nothing));
 
-        use plx_ui::screen::Screen;
+        use ott_ui::screen::Screen;
         assert_eq!(
             (
                 Screen::<TestHost>::focus_source(&panel),
                 Screen::<TestHost>::hit_source(&panel),
             ),
-            (plx_ui::screen::FocusSource::Engine, plx_ui::screen::HitSource::Engine),
+            (ott_ui::screen::FocusSource::Engine, ott_ui::screen::HitSource::Engine),
             "the conversion this test guards"
         );
     }
 
     // ---- the synopsis is READABLE to its last line (a cap on reachable text is a bug) -------------
 
-    use plx_ui::consts::{SDLK_DOWN, SDLK_UP};
+    use ott_ui::consts::{SDLK_DOWN, SDLK_UP};
 
     fn store_summary(summary: &str) {
-        plx_data::metadata::set_current_for_test(
+        ott_data::metadata::set_current_for_test(
             test_store().state_mut(),
-            Some(plx_data::metadata::Detail {
+            Some(ott_data::metadata::Detail {
                 rk: "about".into(),
                 summary: summary.into(),
                 ..Default::default()
@@ -1100,10 +1100,10 @@ mod tests {
     }
 
     fn drive(panel: &mut AboutPanelScreen, ev: ScreenEvent<TestHost>) -> (Vec<Stamped<TestHost>>, Handled) {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = cx(&measure);
         let (mut out, mut present) = (Vec::new(), Present::new());
-        let mut fx = Effects::new(&mut out, plx_machine::machine::MachineId::Nav, &mut present);
+        let mut fx = Effects::new(&mut out, ott_machine::machine::MachineId::Nav, &mut present);
         let handled = panel.step(&ev, &cx, &mut fx);
         (out, handled)
     }
@@ -1124,7 +1124,7 @@ mod tests {
     /// Person bio panel does, the end of the prose comes into view, UP walks back, and BACK closes.
     #[test]
     fn a_two_thousand_character_synopsis_scrolls_to_its_last_line_and_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let summary = "word ".repeat(400);
         store_summary(&summary);
         let f = flow(&summary, "").expect("2,000 characters overflow the line budget");
@@ -1133,7 +1133,7 @@ mod tests {
         let mut panel = AboutPanelScreen::new(ENTRY);
         settle(&mut panel);
         assert_eq!(panel.scroll.offset(f.max_scroll), 0.0, "opens at the top");
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         assert!(!panel.last_line_in_view(&cx(&measure)), "…with the end of the prose out of view");
 
         for _ in 0..f.pages + 3 {
@@ -1144,7 +1144,7 @@ mod tests {
         assert_eq!(panel.scroll.page, f.pages, "DOWN stops at the last page");
         let end = panel.scroll.offset(f.max_scroll);
         assert!((end - f.max_scroll).abs() < 0.5, "the travel ends at max_scroll, got {end}");
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         assert!(panel.last_line_in_view(&cx(&measure)), "the last line is inside the viewport");
 
         for _ in 0..f.pages + 3 {
@@ -1157,14 +1157,14 @@ mod tests {
         let (out, handled) = press(key(Key::Back));
         assert_eq!(handled, Handled::Yes);
         assert!(dismissed(&out), "BACK still closes");
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     /// A synopsis that fits keeps today's static sheet: no flow, no travel, and DOWN leaves the
     /// cursor on page 1 once the tick has re-clamped it.
     #[test]
     fn a_short_synopsis_has_no_scroll_state() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let summary = "A short synopsis. ".repeat(3);
         store_summary(&summary);
         assert!(flow(&summary, "").is_none());
@@ -1173,7 +1173,7 @@ mod tests {
         settle(&mut panel);
         assert_eq!(panel.scroll.page, 1);
         assert_eq!(panel.scroll.offset(0.0), 0.0);
-        plx_data::metadata::set_current_for_test(test_store().state_mut(), None);
+        ott_data::metadata::set_current_for_test(test_store().state_mut(), None);
     }
 
     /// An ABSENT synopsis takes neither its height nor its gap, and the tagline keeps its OWN 20

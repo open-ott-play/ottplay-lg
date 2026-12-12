@@ -682,7 +682,7 @@ mod tests {
 
     #[test]
     fn terminators_are_trimmed_from_headers_and_packets_but_a_zero_inside_is_not() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         super::super::SHARED.playpos_ns.store(0, std::sync::atomic::Ordering::Relaxed);
         let generation = begin(
             "fixture",
@@ -774,7 +774,7 @@ mod tests {
 
     #[test]
     fn resetting_another_playback_owner_cannot_retire_the_live_subtitles() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         begin("fixture", vec![(0, TrackHeader::Authored(b"header".to_vec()))], vec![], crate::player::text_style::TextStyle::current(Default::default()));
         let id = selected(0, crate::player::text_style::TextStyle::current(Default::default())).unwrap().id;
         let other = crate::player::Shared::new();
@@ -1525,7 +1525,7 @@ mod tests {
 
     #[test]
     fn a_restyle_bumps_the_revision_once_and_keeps_the_events_and_the_identity() {
-        use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+        use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
         let small = TextStyle { size: SubtitleSize::Small, position: SubtitlePosition::Low, ..Default::default() };
         let large = TextStyle { size: SubtitleSize::Large, position: SubtitlePosition::Low, ..Default::default() };
         let mut s = Store::default();
@@ -1555,7 +1555,7 @@ mod tests {
 
     #[test]
     fn a_reopen_after_a_pick_change_builds_the_header_for_the_new_picks_without_a_second_bump() {
-        use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+        use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
         let small = TextStyle { size: SubtitleSize::Small, position: SubtitlePosition::Low, ..Default::default() };
         let large = TextStyle { size: SubtitleSize::Large, position: SubtitlePosition::High, ..Default::default() };
         let mut s = Store::default();
@@ -1572,7 +1572,7 @@ mod tests {
 
     #[test]
     fn a_text_track_is_restyled_only_when_it_is_asked_for() {
-        use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+        use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
         let small = TextStyle { size: SubtitleSize::Small, position: SubtitlePosition::Low, ..Default::default() };
         let large = TextStyle { size: SubtitleSize::Large, position: SubtitlePosition::Low, ..Default::default() };
         let mut s = Store::default();
@@ -1591,7 +1591,7 @@ mod tests {
 
     #[test]
     fn quiet_text_publication_has_the_same_store_events_as_public_text_ingestion() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         super::super::request_subtitle(0);
         let style = TextStyle::default();
         let make = |key| begin(key, vec![(0, TrackHeader::Text(TextDialect::Srt))], vec![], style);
@@ -1611,18 +1611,18 @@ mod tests {
 
     #[test]
     fn the_sub_cue_line_logs_a_length_for_the_selected_track_only_and_never_the_text() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let generation = begin(
             "log-fixture",
             vec![(0, TrackHeader::Text(TextDialect::Srt)), (1, TrackHeader::Text(TextDialect::Srt))],
             vec![], crate::player::text_style::TextStyle::current(Default::default()),
         );
         super::super::request_subtitle(1);
-        let log = plx_base::eventlog::with_private_log(|| {
+        let log = ott_base::eventlog::with_private_log(|| {
             push_text(generation, 0, 1_000_000_000, 2_500_000_000, "not the selected track", packet_identity("not the selected track".as_bytes()));
             push_text(generation, 1, 1_000_000_000, 2_500_000_000, "Secret <i>dialogue</i>", packet_identity("Secret <i>dialogue</i>".as_bytes()));
             push_text(generation, 1, 1_000_000_000, 2_500_000_000, "Secret <i>dialogue</i>", packet_identity("Secret <i>dialogue</i>".as_bytes()));
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         super::super::request_subtitle(-1);
         reset();
@@ -1634,7 +1634,7 @@ mod tests {
 
     #[test]
     fn public_embedded_source_restyles_appearance_and_keeps_media_events() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Reset;
         impl Drop for Reset { fn drop(&mut self) { reset(); } }
         reset();

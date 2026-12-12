@@ -2,7 +2,7 @@
 //! row; folders become categories. No provider code, webview or file import.
 use super::{CatalogEntry, MediaLocator, ProviderHttp, ProviderProfile, Request, ott};
 use ott::operator_media as data;
-use plx_shared_core::operators::vod;
+use ott_shared_core::operators::vod;
 use serde_json::{Value, json};
 use std::collections::{BTreeSet, VecDeque};
 

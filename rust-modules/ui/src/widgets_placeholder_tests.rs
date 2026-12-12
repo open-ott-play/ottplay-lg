@@ -89,7 +89,7 @@ fn a_still_whose_art_has_not_arrived_counts_its_still_key() {
 fn a_still_with_no_texture_is_never_fused() {
     let fused = placeholder::capture_declared(|| {
         Painter::root().tex_carded_still(
-            0, plx_gfx::gfx::UV_FULL, frame_rect(), 8.0, 0.0, 60.0, theme::scrim(STILL_SCRIM_A),
+            0, ott_gfx::gfx::UV_FULL, frame_rect(), 8.0, 0.0, 60.0, theme::scrim(STILL_SCRIM_A),
         )
     });
     assert!(!fused.0, "tex_carded_still(0, ..) must decline so the skeleton arm draws and counts");

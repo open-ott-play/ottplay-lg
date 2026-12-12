@@ -54,9 +54,9 @@ const FRAME_BYTES: usize = W * H * 4;
 fn armed() -> bool {
     static ONCE: OnceLock<bool> = OnceLock::new();
     *ONCE.get_or_init(|| {
-        let on = plx_base::devtrig::flag("simvideo");
+        let on = ott_base::devtrig::flag("simvideo");
         if on {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "simvideo: ARMED — video AUs are also decoded by a system ffmpeg and composited \
                  under the UI. A screenshot facility: nothing here measures the television.",
             );
@@ -100,8 +100,8 @@ pub(super) fn exact_seek_available() -> bool {
     armed()
 }
 
-pub(super) fn preroll_status() -> plx_platform::tv::sink::SeekPreroll {
-    use plx_platform::tv::sink::SeekPreroll as S;
+pub(super) fn preroll_status() -> ott_platform::tv::sink::SeekPreroll {
+    use ott_platform::tv::sink::SeekPreroll as S;
     let mut state = SEEK.lock().unwrap_or_else(|e| e.into_inner());
     if state.control.status() == Status::Waiting
         && state.started.is_some_and(|at| at.elapsed() >= PREROLL_DEADLINE) {
@@ -207,7 +207,7 @@ fn publish_frame(generation: u64, pts: i64, frame: &mut Vec<u8>, first_only: boo
         *LATEST.lock().unwrap_or_else(|e| e.into_inner()) =
             Some((seq, Arc::new(std::mem::replace(frame, vec![0; FRAME_BYTES]))));
         state.control.mark_presented(generation, pts);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     decision
 }
@@ -246,7 +246,7 @@ pub(super) fn presentation_viewport() -> Option<Viewport> {
 /// Callers hold the existing serial test lock; no renderer or child is invoked.
 #[cfg(any(test, feature = "test-support"))]
 pub(super) fn picture_for_test() -> PictureForTest {
-    plx_base::testlock::assert_held("sim-video picture fixture");
+    ott_base::testlock::assert_held("sim-video picture fixture");
     let latest = LATEST.lock().unwrap_or_else(|e| e.into_inner())
         .replace((u64::MAX, Arc::new(vec![0; FRAME_BYTES])));
     let placement = *PLACEMENT.lock().unwrap_or_else(|e| e.into_inner());
@@ -268,7 +268,7 @@ pub struct PictureForTest {
 impl PictureForTest {
     /// Represent clock-only playback without leaking the absent state to another test.
     pub fn clear(&mut self) {
-        plx_base::testlock::assert_held("sim-video picture fixture");
+        ott_base::testlock::assert_held("sim-video picture fixture");
         *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 }
@@ -276,7 +276,7 @@ impl PictureForTest {
 #[cfg(any(test, feature = "test-support"))]
 impl Drop for PictureForTest {
     fn drop(&mut self) {
-        plx_base::testlock::assert_held("sim-video picture fixture");
+        ott_base::testlock::assert_held("sim-video picture fixture");
         *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = self.latest.take();
         super::SHARED.video_aspect.store(self.aspect, Relaxed);
         set_placement(self.placement);
@@ -291,7 +291,7 @@ fn set_placement(next: Option<Placement>) {
         changed
     };
     if changed {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 }
 
@@ -358,7 +358,7 @@ fn reset_with_target(clear_picture: bool, target: Option<i64>) {
         state.clock_started = false;
         if clear_picture {
             *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = None;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
     *session = None;
@@ -409,7 +409,7 @@ fn spawn() -> Option<Session> {
     let mut child = match spawned {
         Ok(child) => child,
         Err(e) => {
-            plx_base::eventlog::log(&format!("simvideo: could not start ffmpeg ({e}); no picture this session"));
+            ott_base::eventlog::log(&format!("simvideo: could not start ffmpeg ({e}); no picture this session"));
             return None;
         }
     };
@@ -450,7 +450,7 @@ fn spawn() -> Option<Session> {
                 FrameDecision::Discard => continue,
                 FrameDecision::PresentFirst => {
                     frames += 1;
-                    plx_base::eventlog::log("simvideo: first seek picture published");
+                    ott_base::eventlog::log("simvideo: first seek picture published");
                     continue;
                 },
                 FrameDecision::Schedule => {},
@@ -461,7 +461,7 @@ fn spawn() -> Option<Session> {
             }
             if publish_frame(generation, pts, &mut buf, false) == FrameDecision::Retired { return; }
             frames += 1;
-            if frames == 1 { plx_base::eventlog::log("simvideo: first picture decoded"); }
+            if frames == 1 { ott_base::eventlog::log("simvideo: first picture decoded"); }
         };
         if !clean_output {
             decoder_finished(generation, false, false);
@@ -484,7 +484,7 @@ fn spawn() -> Option<Session> {
         decoder_finished(generation, clean_output && drained, success);
     });
     if writer.is_err() || reader.is_err() {
-        plx_base::eventlog::log("simvideo: could not spawn the pipe threads; no picture this session");
+        ott_base::eventlog::log("simvideo: could not spawn the pipe threads; no picture this session");
         let mut child = child.lock().unwrap_or_else(|e| e.into_inner());
         let _ = child.kill(); let _ = child.wait();
         return None;
@@ -512,15 +512,15 @@ pub fn composite_under() {
     TEX.with(|t| {
         let (mut tex, held) = t.get();
         if held != Some(n) {
-            tex = plx_gfx::gfx::upload_rgba(tex, W as i32, H as i32, rgba.as_ptr());
+            tex = ott_gfx::gfx::upload_rgba(tex, W as i32, H as i32, rgba.as_ptr());
             t.set((tex, Some(n)));
         }
         let quad = |r: Viewport| [r.x as f32, r.y as f32, r.width as f32, r.height as f32];
         if draw.is_full_texture() {
             // Preserve the original full-canvas texture path, including its padded pixels.
-            plx_gfx::gfx::draw_under(tex, 0.0, 0.0, W as f32, H as f32);
+            ott_gfx::gfx::draw_under(tex, 0.0, 0.0, W as f32, H as f32);
         } else {
-            plx_gfx::gfx::draw_under_uv(tex, draw.crop, quad(draw.picture), Some(quad(draw.matte)));
+            ott_gfx::gfx::draw_under_uv(tex, draw.crop, quad(draw.picture), Some(quad(draw.matte)));
         }
     });
 }
@@ -530,8 +530,8 @@ pub fn composite_under() {
 mod placement_tests {
     use super::*;
     use crate::player::ffi_host::{HostSink, FORCE_ENABLED};
-    use plx_base::task::MainThread;
-    use plx_platform::tv::sink::VideoSink;
+    use ott_base::task::MainThread;
+    use ott_platform::tv::sink::VideoSink;
 
     struct Restore {
         enabled: bool,
@@ -546,7 +546,7 @@ mod placement_tests {
 
     #[test]
     fn host_sink_places_and_hides_without_restarting_the_decode_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore {
             enabled: FORCE_ENABLED.swap(true, Relaxed),
             placement: *PLACEMENT.lock().unwrap_or_else(|e| e.into_inner()),
@@ -581,7 +581,7 @@ mod placement_tests {
 
     #[test]
     fn picture_queries_observe_placement_without_starting_or_restarting_decode() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut picture = picture_for_test();
         let generation = GENERATION.load(Relaxed);
         let frame_sequence = FRAME_SEQ.load(Relaxed);
@@ -605,7 +605,7 @@ mod placement_tests {
 
     #[test]
     fn presentation_query_uses_the_images_current_measured_aspect() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _picture = picture_for_test();
         assert!(place_window(720, 576, 0, 0, 1920, 1080));
         assert_eq!(presentation_viewport(), Some(Viewport {
@@ -631,7 +631,7 @@ pub(super) struct ExactSeekProbe {
 }
 #[cfg(test)]
 pub(super) fn exact_seek_for_test() -> ExactSeekProbe {
-    plx_base::testlock::assert_held("exact seek fixture");
+    ott_base::testlock::assert_held("exact seek fixture");
     let picture = LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let previous = FORCE_EXACT.swap(true, Relaxed);
     reset(false);
@@ -684,7 +684,7 @@ mod exact_seek_output_tests {
 
     #[test]
     fn exact_seek_output_ordinary_decoder_failure_remains_best_effort() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _probe = exact_seek_for_test();
         assert_eq!(feed_failure_policy(FeedResult::Failed), FeedResult::Accepted);
         seek(30);
@@ -695,11 +695,11 @@ mod exact_seek_output_tests {
 
     #[test]
     fn exact_seek_output_clean_stdout_without_input_eof_is_failure() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = exact_seek_for_test();
         seek(30);
         decoder_finished(probe.generation(), true, true);
-        assert_eq!(preroll_status(), plx_platform::tv::sink::SeekPreroll::Failed);
+        assert_eq!(preroll_status(), ott_platform::tv::sink::SeekPreroll::Failed);
     }
 
     #[test]
@@ -731,7 +731,7 @@ mod exact_seek_output_tests {
 
     #[test]
     fn exact_seek_output_retired_generation_cannot_replace_picture_or_readiness() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = exact_seek_for_test();
         seek(30);
         let first = probe.generation();
@@ -740,7 +740,7 @@ mod exact_seek_output_tests {
         let sequence = FRAME_SEQ.load(Relaxed);
         assert!(!probe.frame(first, 31));
         decoder_finished(first, true, true);
-        assert_eq!(preroll_status(), plx_platform::tv::sink::SeekPreroll::Waiting);
+        assert_eq!(preroll_status(), ott_platform::tv::sink::SeekPreroll::Waiting);
         assert_eq!(FRAME_SEQ.load(Relaxed), sequence);
         assert!(probe.frame(probe.generation(), 71));
         assert_eq!(clock_start(), Some(Some(71)));
@@ -749,11 +749,11 @@ mod exact_seek_output_tests {
 
     #[test]
     fn exact_seek_output_deadline_fails_without_publishing_a_picture() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let probe = exact_seek_for_test();
         seek(30);
         SEEK.lock().unwrap_or_else(|e| e.into_inner()).started = Some(std::time::Instant::now() - PREROLL_DEADLINE);
-        assert_eq!(preroll_status(), plx_platform::tv::sink::SeekPreroll::Failed);
+        assert_eq!(preroll_status(), ott_platform::tv::sink::SeekPreroll::Failed);
         assert!(!probe.frame(probe.generation(), 31));
         assert_eq!(clock_start(), None);
     }

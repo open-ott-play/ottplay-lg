@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 fn favorite(id: &str) -> Favorite {
     Favorite {
@@ -134,12 +134,12 @@ fn unknown_operation_never_migrates_or_writes_ids() {
     assert!(found.favorite_items.is_none());
     assert_eq!(found.favorites.entries().len(), 1);
 }
-fn wire_status() -> plx_data::ott::favorites_wire::DurableStatus {
-    plx_data::ott::favorites_wire::DurableStatus {
+fn wire_status() -> ott_data::ott::favorites_wire::DurableStatus {
+    ott_data::ott::favorites_wire::DurableStatus {
         operation_id: "00000000-0000-4000-8000-000000000001".into(),
         operation_runtime: Some("fixture".into()),
         transaction_id: None,
-        outcome: plx_data::ott::favorites_wire::Outcome::Unknown,
+        outcome: ott_data::ott::favorites_wire::Outcome::Unknown,
         state: "unknown".into(),
         receipt: None,
     }

@@ -1,8 +1,8 @@
-//! plx_plex: the Plex layer of the PlxNative application core.
+//! ott_plex: the Plex layer of the PlxNative application core.
 //!
 //! `plex` is the typed Plex API (PMS and plex.tv), the session store and the grant/probe logic that
 //! decide which origin may be asked for what; `http` is the one door out of the control plane,
-//! dispatching a request on its origin's scheme (`plx_net::stream` for http, `plx_net::net` for
+//! dispatching a request on its origin's scheme (`ott_net::stream` for http, `ott_net::net` for
 //! https). It is the `plex` layer of `ci/module-layers.ini`: it uses `base`, `machine`, `platform`
 //! and `net` and nothing above them.
 //!

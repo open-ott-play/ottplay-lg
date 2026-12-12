@@ -6,7 +6,7 @@
 //! A prepared edit is not a save or a grant. Runtime saving/unknown-state gates remain
 //! mandatory; after any write uncertainty call `write_uncertain` until a verified load.
 
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -216,12 +216,12 @@ impl Work {
         let result = match self.kind {
             WorkKind::Verify(record) => {
                 let digest =
-                    plx_base::sha256::pbkdf2_hmac_sha256(&self.pin.0, &record.salt, ITERATIONS);
-                WorkResult::Verified(plx_base::sha256::ct_eq(&digest, &record.digest))
+                    ott_base::sha256::pbkdf2_hmac_sha256(&self.pin.0, &record.salt, ITERATIONS);
+                WorkResult::Verified(ott_base::sha256::ct_eq(&digest, &record.digest))
             }
             WorkKind::Create(salt) => WorkResult::Created(Record {
                 salt,
-                digest: plx_base::sha256::pbkdf2_hmac_sha256(&self.pin.0, &salt, ITERATIONS),
+                digest: ott_base::sha256::pbkdf2_hmac_sha256(&self.pin.0, &salt, ITERATIONS),
             }),
         };
         Completion {

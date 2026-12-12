@@ -1,9 +1,9 @@
 //! Grouped Settings above the exact initiating More surface. This owns only
 //! presentation: it never loads a catalogue or adopts native playback.
 use super::*;
-use plx_machine::machine::{EntryId, NavOp};
-use plx_screens::registry::{PageMemory, PlayerCatalogRequest};
-use plx_ui::containers::modal::{Phase, Style};
+use ott_machine::machine::{EntryId, NavOp};
+use ott_screens::registry::{PageMemory, PlayerCatalogRequest};
+use ott_ui::containers::modal::{Phase, Style};
 
 const CHANGED: &str = "Playback changed before opening Settings";
 
@@ -17,7 +17,7 @@ struct Origin {
     menu: EntryId,
     owner: InstanceId,
     player: InstanceId,
-    source: plx_media::route::PlaybackIdentity,
+    source: ott_media::route::PlaybackIdentity,
     session: u64,
     opening_epoch: u64,
     panel: Option<(EntryId, InstanceId)>,
@@ -60,13 +60,13 @@ fn source_current(origin: &Origin, runtime: &Runtime, app: &App) -> bool {
     app.pages.top_page() == Some(origin.player)
         && matches!(app.route(), AppArg::Player)
         && app.bridge.auth_read().0.flow_epoch == origin.session
-        && plx_media::route::playback_identity_matches(&app.player.session, &origin.source)
+        && ott_media::route::playback_identity_matches(&app.player.session, &origin.source)
         && runtime.play_target.is_none() && runtime.pending_play.is_none()
         && !app.player.lifecycle.awaiting_load() && !app.decoder_parked
         && app.adapters.player.is_live()
         && app.pages.nav.entry(origin.menu).is_some_and(|entry|
             matches!(&entry.arg, AppArg::PlayerOverlay(arg)
-                if matches!(arg.kind, plx_screens::player::overlay::OverlayKind::More { .. }))
+                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
             && entry.inst.as_ref().is_some_and(|body| body.id == origin.owner && !body.staged))
         && app.pages.nav.modals.surfaces.iter().any(|surface|
             surface.entry.id == origin.menu && matches!(surface.phase, Phase::Opening | Phase::Open))
@@ -230,13 +230,13 @@ pub(super) fn restore(runtime: &mut Runtime, app: &mut App) {
     if origin.returning || !origin.authorized || runtime.edit_session.is_some() || current_ui_owner(app) != Some(owner) { return; }
     if let Some(memory) = runtime.menu_settings.memory.take() {
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(owner),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::RestoreMemory(memory))));
+            Delivery::Screen(ott_ui::screen::ScreenEvent::RestoreMemory(memory))));
     }
 }
 
 /// Display continuity for the retained More, including the Settings closing fade.
 /// Actual OpenSettings still passes the strict current-owner admission above.
-pub(super) fn display_offer(runtime: &Runtime, app: &App) -> Option<plx_media::route::PlaybackIdentity> {
+pub(super) fn display_offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::PlaybackIdentity> {
     let origin = runtime.menu_settings.origin.as_ref()?;
     (!origin.abandoned && source_current(origin, runtime, app) && runtime.loaded && !runtime.persistence_uncertain
         && !input_policy::strict(runtime)

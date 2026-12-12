@@ -1,7 +1,7 @@
 //! Real temporary publication and ordinary command/admission boundaries; no media IO.
 use super::*;
 
-fn install_temporary(app: &mut App, sid: plx_plex::plex::ServerId, ids: &[&str]) {
+fn install_temporary(app: &mut App, sid: ott_plex::plex::ServerId, ids: &[&str]) {
     let (owner, id) = begin_plex(app, "plex_queue", json!({"op":"play","ids":ids}));
     let mut runtime = app.ott.take().unwrap();
     transient::plex_remote::prepared(&mut runtime, app, owner,
@@ -29,7 +29,7 @@ fn number_command(app: &mut App, params: Value) -> Option<Value> {
     app.ott = Some(runtime);
     reply
 }
-fn fixture() -> (App, plx_plex::plex::ServerId) {
+fn fixture() -> (App, ott_plex::plex::ServerId) {
     let mut app = setup();
     app.running = true;
     assert!(lifecycle::set_transport_paused(&mut app.adapters.player, false));
@@ -39,7 +39,7 @@ fn fixture() -> (App, plx_plex::plex::ServerId) {
 
 #[test]
 fn remote_number_after_actual_plex_admission_reopens_configured_channel_without_saving_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     let saved = saved_value(&app);
@@ -57,7 +57,7 @@ fn remote_number_after_actual_plex_admission_reopens_configured_channel_without_
     assert_eq!(profile.id, "permanent");
     assert_eq!(entry.id, "live");
     runtime.rebind_native_admission(&app, &profile, &entry).expect("full fresh admission policy");
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let native = NativeStartReceipt { generation: runtime.play_generation, before: ticket, after: ticket };
     let reply = numeric_remote::finish(&mut runtime, &app, Ok(()), Some(&native)).unwrap();
     assert_eq!(reply["status"], "ok");
@@ -71,7 +71,7 @@ fn remote_number_after_actual_plex_admission_reopens_configured_channel_without_
 
 #[test]
 fn invalid_or_protected_numeric_targets_never_retire_the_accepted_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for case in ["zero", "range", "overflow", "protected", "standby", "missing", "incomplete", "budget", "capacity", "sparse-object", "vector-capacity"] {
         let (mut app, sid) = fixture();
@@ -112,7 +112,7 @@ fn invalid_or_protected_numeric_targets_never_retire_the_accepted_queue() {
 
 #[test]
 fn failed_or_stale_native_numeric_ack_keeps_the_temporary_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for case in ["failure", "missing-ack", "generation", "input", "settings", "deadline", "owner", "native-ticket"] {
         let (mut app, sid) = fixture();
@@ -121,7 +121,7 @@ fn failed_or_stale_native_numeric_ack_keeps_the_temporary_catalogue() {
         let reply = number_command(&mut app, json!({"query":"1"}));
     assert!(reply.is_none(), "numeric play rejected: {reply:?}");
         let mut runtime = app.ott.take().unwrap();
-        let ticket = plx_media::route::play_request_ticket();
+        let ticket = ott_media::route::play_request_ticket();
         let native = NativeStartReceipt { generation: runtime.play_generation, before: ticket, after: ticket };
         match case {
             "generation" => runtime.generation = runtime.generation.wrapping_add(1),
@@ -129,7 +129,7 @@ fn failed_or_stale_native_numeric_ack_keeps_the_temporary_catalogue() {
             "settings" => { runtime.saved.settings.insert("bufferSize".into(), json!(7)); },
             "deadline" => runtime.pending_play.as_mut().unwrap().deadline_ms = 0,
             "owner" => { runtime.transient.accepted = None; },
-            "native-ticket" => plx_media::route::cancel_play(&mut app.player.session),
+            "native-ticket" => ott_media::route::cancel_play(&mut app.player.session),
             _ => (),
         }
         let result = if case == "failure" { Err("synthetic resolver failure") } else { Ok(()) };
@@ -142,7 +142,7 @@ fn failed_or_stale_native_numeric_ack_keeps_the_temporary_catalogue() {
 
 #[test]
 fn replacement_temporary_queue_keeps_the_original_base_and_ui_numbers_stay_queue_relative() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     install_temporary(&mut app, sid, &["42", "7"]);
@@ -158,7 +158,7 @@ fn replacement_temporary_queue_keeps_the_original_base_and_ui_numbers_stay_queue
 
 #[test]
 fn changed_base_and_superseded_numeric_request_cannot_rebind_or_publish_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for change in ["source", "active-profile", "category", "newer-intent"] {
         let (mut app, sid) = fixture();
@@ -180,7 +180,7 @@ fn changed_base_and_superseded_numeric_request_cannot_rebind_or_publish_rows() {
 
 #[test]
 fn numeric_base_keeps_its_selected_category_and_canonical_numbers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     {
@@ -201,14 +201,14 @@ fn numeric_base_keeps_its_selected_category_and_canonical_numbers() {
 
 #[test]
 fn late_numeric_native_ack_cannot_replace_a_newer_accepted_plex_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     install_temporary(&mut app, sid, &["42", "7"]);
     let reply = number_command(&mut app, json!({"query":"1"}));
     assert!(reply.is_none(), "numeric play rejected: {reply:?}");
     let runtime = app.ott.as_ref().unwrap();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let old = NativeStartReceipt { generation: runtime.play_generation, before: ticket, after: ticket };
     // Explicit cancellation retires the pending intent before another temporary
     // command is admitted; accepted queue/catalogue ownership is still retained.
@@ -227,7 +227,7 @@ fn late_numeric_native_ack_cannot_replace_a_newer_accepted_plex_queue() {
 
 #[test]
 fn trimmed_remote_number_cannot_fall_through_to_queue_after_favorites_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     install_temporary(&mut app, sid, &["42", "7"]);
@@ -246,7 +246,7 @@ fn trimmed_remote_number_cannot_fall_through_to_queue_after_favorites_change() {
 
 #[test]
 fn old_numeric_ack_does_not_consume_a_newer_numeric_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     let mut second = live_entry();
@@ -256,7 +256,7 @@ fn old_numeric_ack_does_not_consume_a_newer_numeric_selection() {
     let reply = number_command(&mut app, json!({"query":"1"}));
     assert!(reply.is_none(), "first numeric command rejected: {reply:?}");
     let runtime = app.ott.as_ref().unwrap();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let old = NativeStartReceipt { generation: runtime.play_generation, before: ticket, after: ticket };
     let reply = number_command(&mut app, json!({"query":"2"}));
     assert!(reply.is_none(), "newer numeric command rejected: {reply:?}");
@@ -269,7 +269,7 @@ fn old_numeric_ack_does_not_consume_a_newer_numeric_selection() {
 
 #[test]
 fn borrowed_vportal_favorite_keeps_its_actual_lease_and_native_identity_on_numeric_rejection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     let profile = ProviderProfile {
@@ -308,7 +308,7 @@ fn borrowed_vportal_favorite_keeps_its_actual_lease_and_native_identity_on_numer
         runtime.pending_play = None;
         runtime.resolver_next = None;
     }
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let generation = app.ott.as_ref().unwrap().play_generation;
     let saved = saved_value(&app);
     let reply = number_command(&mut app, json!({"query":"1"})).expect("leased borrowed stream must reject synchronously");
@@ -319,7 +319,7 @@ fn borrowed_vportal_favorite_keeps_its_actual_lease_and_native_identity_on_numer
     assert_eq!(runtime.play_generation, generation);
     assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
     assert!(runtime.transient.accepted.is_some());
-    assert!(plx_media::route::playback_identity(&app.player.session) == identity);
+    assert!(ott_media::route::playback_identity(&app.player.session) == identity);
     assert_eq!(saved_value(&app), saved);
     // Complete the synthetic lease barrier without a session worker or network.
     done.send(()).unwrap();
@@ -327,19 +327,19 @@ fn borrowed_vportal_favorite_keeps_its_actual_lease_and_native_identity_on_numer
 
 struct NumericAcceptedResources;
 impl playback::PlaybackResources for NumericAcceptedResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool { true }
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool { true }
 }
 /// Real ordinary admission/start/publication, replacing only the media-resource seam.
-fn complete_numeric_external(app: &mut App, source: plx_media::ff::ExternalSource) {
+fn complete_numeric_external(app: &mut App, source: ott_media::ff::ExternalSource) {
     let mut runtime = app.ott.take().unwrap();
     let request = runtime.play_target.as_ref().unwrap().clone();
     let (profile, entry) = numeric_remote::staged_binding(&runtime, &request).unwrap().unwrap();
@@ -347,14 +347,14 @@ fn complete_numeric_external(app: &mut App, source: plx_media::ff::ExternalSourc
     let mut info = unsupported_info();
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
-    let before = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
     runtime.play_ticket.take();
     runtime.resolver_next.take();
     let result = start_resolved_with(&mut runtime, app, profile, entry,
         ReadySource::External(source, info, None), &mut NumericAcceptedResources);
     assert!(result.is_ok(), "ordinary numeric start refused: {result:?}");
     let native = NativeStartReceipt { generation: runtime.play_generation, before,
-        after: plx_media::route::play_request_ticket() };
+        after: ott_media::route::play_request_ticket() };
     let reply = numeric_remote::finish(&mut runtime, app, result, Some(&native)).unwrap();
     assert_eq!(reply["status"], "ok");
     runtime.pending_play.take();
@@ -364,7 +364,7 @@ fn complete_numeric_external(app: &mut App, source: plx_media::ff::ExternalSourc
 
 #[test]
 fn progressive_local_scan_cannot_merge_late_rows_or_bindings_after_numeric_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     use crate::app::ott_local_session as local;
     use super::super::local_integration as local_fixture;
@@ -411,7 +411,7 @@ fn progressive_local_scan_cannot_merge_late_rows_or_bindings_after_numeric_resto
     let reply = number_command(&mut app, json!({"query":"1"}));
     assert!(reply.is_none(), "numeric preparation rejected: {reply:?}");
     assert!(!cancel.load(Ordering::Acquire), "preparation cannot retire the scan before acceptance");
-    complete_numeric_external(&mut app, plx_media::ff::ExternalSource::Http("https://media.invalid/live".into()));
+    complete_numeric_external(&mut app, ott_media::ff::ExternalSource::Http("https://media.invalid/live".into()));
     let runtime = app.ott.as_ref().unwrap();
     assert!(cancel.load(Ordering::Acquire));
     assert_ne!(runtime.generation, scan_generation);
@@ -438,7 +438,7 @@ fn progressive_local_scan_cannot_merge_late_rows_or_bindings_after_numeric_resto
 
 #[test]
 fn server_library_numeric_restore_requires_no_filesystem_binding_and_keeps_source_fence() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for changed in [false, true] {
         let (mut app, sid) = fixture();
@@ -465,7 +465,7 @@ fn server_library_numeric_restore_requires_no_filesystem_binding_and_keeps_sourc
             runtime.saved.profiles.profiles[0].source = "https://changed.invalid/catalog.json".into();
             assert!(numeric_remote::staged_binding(runtime, &request).unwrap().is_err());
         } else {
-            complete_numeric_external(&mut app, plx_media::ff::ExternalSource::Http("https://library.invalid/film.mp4".into()));
+            complete_numeric_external(&mut app, ott_media::ff::ExternalSource::Http("https://library.invalid/film.mp4".into()));
             assert!(crate::app::ott_runtime::foreign_native_start_allowed(&mut app));
             assert!(app.ott.as_ref().unwrap().local_inventory.sources.is_empty());
         }
@@ -474,7 +474,7 @@ fn server_library_numeric_restore_requires_no_filesystem_binding_and_keeps_sourc
 
 #[test]
 fn filesystem_local_restore_keeps_the_exact_live_root_across_catalog_retirement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     use crate::app::ott_local_session as local;
     use super::super::local_integration as local_fixture;
@@ -512,7 +512,7 @@ fn filesystem_local_restore_keeps_the_exact_live_root_across_catalog_retirement(
             assert!(runtime.transient.accepted.is_some(), "revoked base root cannot retire Plex");
         } else {
             let generation = app.ott.as_ref().unwrap().generation;
-            complete_numeric_external(&mut app, plx_media::ff::ExternalSource::Local(path));
+            complete_numeric_external(&mut app, ott_media::ff::ExternalSource::Local(path));
             let runtime = app.ott.as_ref().unwrap();
             assert_ne!(runtime.generation, generation);
             let playing = runtime.playing.as_ref().unwrap();
@@ -536,9 +536,9 @@ fn filesystem_local_restore_keeps_the_exact_live_root_across_catalog_retirement(
 
 #[test]
 fn same_protected_plex_source_keeps_its_grant_through_actual_deferred_load_revalidation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
-    use plx_media::{player, route};
+    use ott_media::{player, route};
     for change in ["none", "source", "expiry"] {
         let (mut app, sid) = fixture();
         {
@@ -563,11 +563,11 @@ fn same_protected_plex_source_keeps_its_grant_through_actual_deferred_load_reval
         // Model the accepted ReadySource::Plex request/plan through existing
         // route fixtures. No native Load, resolve or account operation runs.
         let before = route::play_request_ticket();
-        let audio = route::CarriedAudio::from_stream(&plx_data::metadata::Stream {
+        let audio = route::CarriedAudio::from_stream(&ott_data::metadata::Stream {
             id: 1, codec: "aac".into(), channels: 2, sampling_rate: 48_000, ..Default::default()
         }, 0);
         route::install_plex_track_fixture_for_test(&mut app.player.session, sid, "42", 77, audio);
-        assert!(route::qualify_plex_direct_retry_fixture_for_test(&mut app.player.session, plx_plex::plex::client_for(sid).unwrap()));
+        assert!(route::qualify_plex_direct_retry_fixture_for_test(&mut app.player.session, ott_plex::plex::client_for(sid).unwrap()));
         runtime.playing = Some(Playing {
             channel_capture: None, kiosk_selection: None, archive: None, transient_owner: None,
             local_selection: None, identity: route::playback_identity(&app.player.session),

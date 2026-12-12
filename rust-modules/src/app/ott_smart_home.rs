@@ -1,6 +1,6 @@
 //! Native Smart Home settings page backed by the scoped OTT Home gateway API.
 use super::*;
-use plx_net::net::{self, origin::Origin};
+use ott_net::net::{self, origin::Origin};
 
 pub(super) const PAGE: &str = "smart-home";
 const OPEN: &str = "smart-home.open";
@@ -142,7 +142,7 @@ impl State {
         let (send, reply) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
         let worker_cancelled = cancelled.clone();
-        if !plx_base::task::spawn_small("OTT Home gateway", move || {
+        if !ott_base::task::spawn_small("OTT Home gateway", move || {
             if !worker_cancelled.load(Ordering::Acquire) {
                 let result = request(&origin, &key, action.as_deref());
                 let _ = send.try_send(result);
@@ -486,7 +486,7 @@ pub(super) fn action(
             return runtime.open_setting_editor(
                 app,
                 OttEditor {
-                    kind: plx_screens::ott::OttEditorKind::Setting,
+                    kind: ott_screens::ott::OttEditorKind::Setting,
                     session: 0,
                     key: key.clone(),
                     secret,
@@ -726,9 +726,9 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn native_settings_back_retires_pending_home_result_without_switching_playback() {
-        use plx_machine::machine::{MachineId, NavOp, Tick};
-        use plx_screens::registry::AppArg;
-        use plx_ui::containers::modal::Style;
+        use ott_machine::machine::{MachineId, NavOp, Tick};
+        use ott_screens::registry::AppArg;
+        use ott_ui::containers::modal::Style;
 
         fn settle(app: &mut App) {
             for _ in 0..24 {
@@ -744,7 +744,7 @@ mod tests {
                 );
             }
         }
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = crate::app::run::lifecycle_regression_tests::app();
         bridge::show_page(&mut app.pages, AppArg::Player);
         settle(&mut app);
@@ -762,7 +762,7 @@ mod tests {
         runtime.page = "settings";
         runtime.reply = current_ui_owner(&app);
         runtime.clock_sample = Some(
-            plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap(),
+            ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap(),
         );
         let player = app.pages.top_page().unwrap();
         let play_generation = runtime.play_generation;

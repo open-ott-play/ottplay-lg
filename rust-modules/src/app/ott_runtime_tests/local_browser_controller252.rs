@@ -16,7 +16,7 @@ fn dispatch(app: &mut App, id: u64, action: &str, params: Value) -> Value {
 
 #[test]
 fn controller252_capability_probe_is_closed_and_true_only() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready();
     let before = state(app.ott.as_ref().unwrap());
     let flags = [
@@ -69,15 +69,15 @@ fn controller252_capability_probe_is_closed_and_true_only() {
 
 #[test]
 fn controller252_handle_xor_and_extensions_reject_before_native_or_saved_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = NativeReset;
     let disk = Disk::new();
     let mut app = ready();
     let selection = selected(&mut app, &disk);
     let handle = selection["data"]["source"]["handle"].as_str().unwrap();
     super::super::local_integration::install(&mut app, None, "already-playing");
-    let native = plx_media::route::playback_identity(&app.player.session);
-    let ticket = plx_media::route::play_request_ticket();
+    let native = ott_media::route::playback_identity(&app.player.session);
+    let ticket = ott_media::route::play_request_ticket();
     let before = state(app.ott.as_ref().unwrap());
     let cancel = app.ott.as_ref().unwrap().cancel.clone();
     let source = app.ott.as_ref().unwrap().usb_remote_handle(handle).unwrap();
@@ -123,15 +123,15 @@ fn controller252_handle_xor_and_extensions_reject_before_native_or_saved_effects
     assert!(r.transient.candidate.is_none() && r.play_target.is_none() && r.pending_play.is_none());
     assert!(!r.usb_remote_waiting_result());
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         native
     );
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
 }
 
 #[test]
 fn controller252_full_delivery_envelope_bounds_escaped_display_names_and_cursor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     for n in 0..130 {
         // Below the filesystem's component limit; JSON escaping almost doubles
@@ -191,7 +191,7 @@ fn controller252_full_delivery_envelope_bounds_escaped_display_names_and_cursor(
 
 #[test]
 fn controller252_navigation_and_standby_retire_completed_handle_verification() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for standby in [false, true] {
         let _reset = NativeReset;
         let disk = Disk::new();
@@ -199,8 +199,8 @@ fn controller252_navigation_and_standby_retire_completed_handle_verification() {
         let selection = selected(&mut app, &disk);
         let handle = selection["data"]["source"]["handle"].as_str().unwrap();
         super::super::local_integration::install(&mut app, None, "previous-native");
-        let native = plx_media::route::playback_identity(&app.player.session);
-        let ticket = plx_media::route::play_request_ticket();
+        let native = ott_media::route::playback_identity(&app.player.session);
+        let ticket = ott_media::route::play_request_ticket();
         let mut r = app.ott.take().unwrap();
         let source = r.usb_remote_handle(handle).unwrap();
         let inv = invocation(
@@ -242,17 +242,17 @@ fn controller252_navigation_and_standby_retire_completed_handle_verification() {
         );
         assert!(r.usb_remote_handle(handle).unwrap().same_grant(&source));
         assert_eq!(
-            plx_media::route::playback_identity(&app.player.session),
+            ott_media::route::playback_identity(&app.player.session),
             native
         );
-        assert!(plx_media::route::play_request_is_current(ticket));
+        assert!(ott_media::route::play_request_is_current(ticket));
         app.ott = Some(r);
     }
 }
 
 #[test]
 fn controller252_restart_rejects_old_handle_even_with_its_live_source_retained() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let disk = Disk::new();
     let mut app = ready();
     let selection = selected(&mut app, &disk);

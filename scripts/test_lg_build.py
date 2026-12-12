@@ -183,7 +183,7 @@ class BuildAdmission(unittest.TestCase):
     def test_standalone_check_discovers_native_libraries_and_avoids_old_workflow_gates(self):
         metadata = {"packages": [
             {"name": "plxnative-modules", "targets": [{"kind": ["rlib"]}]},
-            {"name": "plx_shared_core", "targets": [{"kind": ["lib"]}]},
+            {"name": "ott_shared_core", "targets": [{"kind": ["lib"]}]},
             {"name": "plxnative-storage", "targets": [{"kind": ["bin"]}]},
         ]}
         environment = {"CARGO_BUILD_JOBS": "2"}
@@ -197,7 +197,7 @@ class BuildAdmission(unittest.TestCase):
         self.assertEqual(notice_checks[0][-2:], ["--check", "--verify-graph"])
         preflight = [command for command in commands if "i18n::tests" in command]
         self.assertEqual(len(preflight), 1)
-        self.assertIn("plx_platform", preflight[0])
+        self.assertIn("ott_platform", preflight[0])
         self.assertIn("--locked", preflight[0])
         self.assertIn("--require-match", preflight[0])
         units = [command for command in commands if "--lib" in command and "test" in command
@@ -205,7 +205,7 @@ class BuildAdmission(unittest.TestCase):
         self.assertLess(commands.index(notice_checks[0]), commands.index(preflight[0]))
         self.assertLess(commands.index(preflight[0]), commands.index(units[0]))
         self.assertEqual(len(units), 2)
-        self.assertTrue(all("plx_shared_core" in command and "plxnative-modules" in command for command in units))
+        self.assertTrue(all("ott_shared_core" in command and "plxnative-modules" in command for command in units))
         self.assertTrue(any("hostsim" in command for command in units))
         self.assertTrue(any("--no-default-features" in command for command in commands))
         self.assertTrue(all("make" not in command for command in commands))

@@ -1,14 +1,14 @@
 //! Actual worker-event -> Runtime -> addressed snapshot publication regressions.
 //! Synthetic catalogues only; all provider, resolver and metadata worker slots stay held.
 use super::*;
-use plx_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
-use plx_machine::machine::{Delivery, InstanceId, Stamped, UiMode};
-use plx_screens::registry::AppMsg;
-use plx_ui::screen::ScreenEvent;
+use ott_data::ott::{CategoryHierarchy, CategoryMembership, CategoryNode};
+use ott_machine::machine::{Delivery, InstanceId, Stamped, UiMode};
+use ott_screens::registry::AppMsg;
+use ott_ui::screen::ScreenEvent;
 
 #[derive(Default)]
 struct SnapshotTap(Vec<(InstanceId, Arc<OttView>)>);
-impl plx_ui::dispatch::Tap<bridge::AppHost> for SnapshotTap {
+impl ott_ui::dispatch::Tap<bridge::AppHost> for SnapshotTap {
     fn effect(&mut self, _: u64, stamped: &Stamped<bridge::AppHost>) {
         if let Fx::Deliver(MachineId::Instance(owner), Delivery::Screen(
             ScreenEvent::App(AppMsg::OttSnapshot(view)))) = &stamped.fx {
@@ -25,7 +25,7 @@ fn drain(app: &mut App) -> Vec<(InstanceId, Arc<OttView>)> {
 fn catalog(count: usize) -> Catalog {
     let items: Vec<_> = (0..count).map(|n| json!({"type":"stream", "id":n.to_string(),
         "title":format!("Video {n}"), "request":{"id":n.to_string()}})).collect();
-    plx_data::ott::parse_vportal_response(&json!({"type":"videoportal","items":items}).to_string(),
+    ott_data::ott::parse_vportal_response(&json!({"type":"videoportal","items":items}).to_string(),
         &synthetic_profile(), "").unwrap().catalog
 }
 fn node(id: &str) -> Catalog {
@@ -99,7 +99,7 @@ fn categories(app: &mut App, serial: u64, cursor: Option<Value>) -> Value {
 
 #[test]
 fn nodes_only_with_twenty_thousand_rows_keeps_view_and_emits_no_full_snapshot() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(20_000));
     let before = app.ott.as_ref().unwrap().view();
     let (revision, generation) = { let r=app.ott.as_ref().unwrap(); (r.catalog_revision,r.generation) };
@@ -115,7 +115,7 @@ fn nodes_only_with_twenty_thousand_rows_keeps_view_and_emits_no_full_snapshot() 
 
 #[test]
 fn modern_all_publishes_category_node_changes_for_shelf_projection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(3));
     app.bridge.apply_ui_mode(UiMode::Modern);
     let runtime = app.ott.as_mut().unwrap();
@@ -130,7 +130,7 @@ fn modern_all_publishes_category_node_changes_for_shelf_projection() {
 
 #[test]
 fn nodes_only_preserves_catalog_receipt_and_rendered_numeric_and_preview_admission() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(3));
     let response = categories(&mut app, 1, None);
     assert_eq!(response["status"], "ok");
@@ -164,7 +164,7 @@ fn nodes_only_preserves_catalog_receipt_and_rendered_numeric_and_preview_admissi
 
 #[test]
 fn nodes_only_does_not_hide_named_missing_category_editor_or_other_page_changes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in 0..6 {
         let mut app = Box::new(mounted(3));
         let r = app.ott.as_mut().unwrap();
@@ -184,7 +184,7 @@ fn nodes_only_does_not_hide_named_missing_category_editor_or_other_page_changes(
 
 #[test]
 fn first_rows_replacements_memberships_terminal_and_failed_merge_publish_immediately() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in 0..6 {
         let mut app = Box::new(mounted(if case == 0 { 0 } else { 3 }));
         let mut batch = node("new-folder");
@@ -210,7 +210,7 @@ fn first_rows_replacements_memberships_terminal_and_failed_merge_publish_immedia
 
 #[test]
 fn nodes_only_does_not_suppress_a_same_tick_ui_refresh() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(3));
     let owner = app.ott.as_ref().unwrap().reply.unwrap();
     app.pages.emit(MachineId::Instance(owner), Fx::App(AppFx::Ott(OttOut::Refresh { reply:owner })));
@@ -221,7 +221,7 @@ fn nodes_only_does_not_suppress_a_same_tick_ui_refresh() {
 
 #[test]
 fn nodes_only_with_committed_search_and_selected_metadata_keeps_normal_publication() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(3));
     ui(&mut app, OttAction::BeginSearch);
     let session = app.ott.as_ref().unwrap().edit_session.as_ref().unwrap().id;
@@ -245,7 +245,7 @@ fn nodes_only_with_committed_search_and_selected_metadata_keeps_normal_publicati
 
 #[test]
 fn nodes_only_proof_rejects_source_owner_navigation_and_status_replacement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in 0..5 {
         let mut app = Box::new(mounted(3));
         let r = app.ott.as_ref().unwrap();
@@ -266,20 +266,20 @@ fn nodes_only_proof_rejects_source_owner_navigation_and_status_replacement() {
 // Draw the actual already-mounted screen using the same current host views,
 // measurement and focus. Only the painter is recording; no alternate Form or
 // Table is built by this test, and no GL frame clear is permitted.
-pub(super) fn painted_catalog(app: &mut App) -> Vec<plx_ui::draw_census::Run> {
+pub(super) fn painted_catalog(app: &mut App) -> Vec<ott_ui::draw_census::Run> {
     let owner = bridge::ott_ui_target(&app.pages).expect("mounted catalogue owner");
     let parts = app.pages.parts(Tick { ms: app.loop_t, dt_us: 0 });
-    let split = plx_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
+    let split = ott_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
     let cx = parts.cx::<bridge::AppHost>(split.views, split.measure);
     let body = app.pages.nav.instance_mut(owner).unwrap();
     assert_eq!(body.screen.name(), "ott");
-    plx_ui::draw_census::capture_runs(|| {
-        let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::recording());
-        plx_gfx::gfx::without_frame_clear(|| body.screen.draw(&mut frame));
+    ott_ui::draw_census::capture_runs(|| {
+        let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::recording());
+        ott_gfx::gfx::without_frame_clear(|| body.screen.draw(&mut frame));
     }).into_iter().filter(|run| run.ink[3] > 0.0).collect()
 }
 
-fn settled_catalog_paint(app: &mut App) -> Vec<plx_ui::draw_census::Run> {
+fn settled_catalog_paint(app: &mut App) -> Vec<ott_ui::draw_census::Run> {
     let mut previous = painted_catalog(app);
     for _ in 0..128 {
         drain(app); // Real screen ticks, never a direct assignment to a spring.
@@ -290,15 +290,15 @@ fn settled_catalog_paint(app: &mut App) -> Vec<plx_ui::draw_census::Run> {
     panic!("catalogue text positions did not settle in the bounded fixture");
 }
 
-struct CatalogTypographyRestore(plx_machine::machine::FontScale);
+struct CatalogTypographyRestore(ott_machine::machine::FontScale);
 impl Drop for CatalogTypographyRestore {
-    fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+    fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
 }
 
 #[test]
 fn warmed_mounted_table_replaces_same_count_rows_and_rejects_late_generation_payload() {
-    let _lock = plx_base::testlock::serial();
-    let _typography = CatalogTypographyRestore(plx_ui::typography::current());
+    let _lock = ott_base::testlock::serial();
+    let _typography = CatalogTypographyRestore(ott_ui::typography::current());
     let mut app = Box::new(mounted(40));
     app.bridge.apply_ui_font_scale(100).unwrap();
     // Real focus movement, well beyond the first page. This must remain a
@@ -306,7 +306,7 @@ fn warmed_mounted_table_replaces_same_count_rows_and_rejects_late_generation_pay
     for _ in 0..30 {
         let at = next_tick(&mut app);
         bridge::frame(&mut app.pages, &mut app.bridge, at,
-            bridge::script_key(plx_machine::machine::Key::Down, at));
+            bridge::script_key(ott_machine::machine::Key::Down, at));
         runtime_tick(&mut app);
         drain(&mut app);
     }
@@ -330,7 +330,7 @@ fn warmed_mounted_table_replaces_same_count_rows_and_rejects_late_generation_pay
     let old_runs: Vec<_> = before.iter().filter(|run| run.text == old_title).collect();
     assert_eq!(old_runs.len(), 1, "the unselected following row is painted by the list only");
     let old_at = (old_runs[0].at.x, old_runs[0].at.y);
-    let spacing = |runs: &[plx_ui::draw_census::Run]| {
+    let spacing = |runs: &[ott_ui::draw_census::Run]| {
         runs.iter().find(|run| run.text == "Video 28").unwrap().at.y
             - runs.iter().find(|run| run.text == "Video 27").unwrap().at.y
     };
@@ -415,7 +415,7 @@ fn warmed_mounted_table_replaces_same_count_rows_and_rejects_late_generation_pay
 fn numeric_ingress(app: &mut App, down: bool) {
     app.ev = crate::app::events::encode_key(u32::from(b'2'), 0, down);
     let mut frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: clock::now(), dt: 0.016, underlay_moving: false, player: false,
         present: false, deferred: false, rn: "ott",
     };
@@ -427,7 +427,7 @@ fn numeric_ingress(app: &mut App, down: bool) {
 
 #[test]
 fn fresh_numeric_after_nodes_only_batch_uses_retained_screen_order_and_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = Box::new(mounted(3));
     let owner = bridge::ott_ui_target(&app.pages).expect("mounted catalogue owner");
     let focus = app.pages.focus();
@@ -460,7 +460,7 @@ fn fresh_numeric_after_nodes_only_batch_uses_retained_screen_order_and_source() 
         assert_eq!(runtime.catalog_revision, catalog_revision + 1);
         assert_eq!(runtime.view(), view);
         let screen = app.pages.nav.instance(owner).unwrap().screen.as_any().unwrap()
-            .downcast_ref::<plx_screens::ott::OttScreen>().unwrap();
+            .downcast_ref::<ott_screens::ott::OttScreen>().unwrap();
         assert!(screen.accepts_channel_number());
         assert!(screen.channel_number_uses_list_order());
         assert!(screen.channel_number_context(&view.page_id, view.revision),
@@ -491,7 +491,7 @@ fn fresh_numeric_after_nodes_only_batch_uses_retained_screen_order_and_source() 
     assert_eq!(queued.entry.as_ref(), Some(&wanted));
     assert!(queued.local_read.is_none() && queued.plex.is_none() && queued.favorite.is_none());
     assert!(runtime.playing.is_none());
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
     let epoch = runtime.playback_epoch;
     super::super::tick(&mut app, sample.advance_for_test(Duration::from_millis(9_000)));
     assert_eq!(app.ott.as_ref().unwrap().playback_epoch, epoch, "deadline commits once");

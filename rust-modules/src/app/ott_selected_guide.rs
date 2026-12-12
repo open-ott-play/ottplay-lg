@@ -1,8 +1,8 @@
 //! One admitted selected-entry guide projection in the existing metadata owner.
 //! No persistence, provider IO, speculative playback, or second catalogue.
 use super::*;
-use plx_data::ott::guide::{ChannelMetadata, Query};
-use plx_screens::ott::OttNowNext;
+use ott_data::ott::guide::{ChannelMetadata, Query};
+use ott_screens::ott::OttNowNext;
 
 pub(super) struct Candidate {
     metadata_generation: u64,
@@ -69,8 +69,8 @@ impl Candidate {
             || !self.matches_entry(&playing.entry)
             || !guide_ui::is_live(&playing.profile, &playing.entry)
             || (playing.profile.kind == ProviderKind::M3u
-                && plx_data::ott::m3u_source_kind(&playing.profile.source)
-                    != Ok(plx_data::ott::M3uSourceKind::Playlist))
+                && ott_data::ott::m3u_source_kind(&playing.profile.source)
+                    != Ok(ott_data::ott::M3uSourceKind::Playlist))
         {
             return None;
         }
