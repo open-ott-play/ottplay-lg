@@ -1,0 +1,15 @@
+name: Probe entry call
+on:
+  pull_request:
+    paths: ['.github/workflows/probe.yml']
+permissions:
+  contents: read
+jobs:
+  entry:
+    permissions:
+      contents: read
+    uses: victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml@82452723b58b5339f37a2b8be745ff4c7a3dff27
+    with:
+      task: verify
+      channel: prototype
+      policy-fallback: head
