@@ -50,12 +50,20 @@ fn with_server<T>(
             .unwrap();
         let mut request = Vec::new();
         let mut chunk = [0u8; 1024];
+        // A CANCELLED request never reaches this server: libcurl drops the
+        // connection before sending its headers, and that is an outcome the
+        // tests deliberately produce. Reading it as a malformed request made
+        // this worker fail every such test under load instead of leaving the
+        // caller's own cancellation assertion to grade it.
+        let mut sent = false;
         while !request.windows(4).any(|part| part == b"\r\n\r\n") {
             let n = socket.read(&mut chunk).unwrap();
-            assert!(n > 0 && request.len() < 16_384, "invalid fixture request");
+            if n == 0 { break; }
+            assert!(request.len() < 16_384, "invalid fixture request");
             request.extend_from_slice(&chunk[..n]);
+            sent = request.windows(4).any(|part| part == b"\r\n\r\n");
         }
-        serve(socket);
+        if sent { serve(socket); }
     });
     let result = check(url);
     worker.join().unwrap();
