@@ -1,6 +1,6 @@
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_ui::placeholder::{self, Reason};
+use ott_machine::machine::UiMode;
+use ott_ui::placeholder::{self, Reason};
 
 fn fixture(mode: UiMode, selected: bool, progress: bool) -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -14,29 +14,29 @@ fn fixture(mode: UiMode, selected: bool, progress: bool) -> OttScreen {
     }
     if selected { view.selected_row = Some("Selected video".into()); }
     screen.install(Arc::new(view));
-    screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
     screen
 }
 
-fn paint(screen: &mut OttScreen, painter: plx_ui::Painter) {
-    let measure = plx_ui::fixture::FixtureMeasure;
+fn paint(screen: &mut OttScreen, painter: ott_ui::Painter) {
+    let measure = ott_ui::fixture::FixtureMeasure;
     let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
         focus: Default::default(), press: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut frame = DrawFrame::new(&cx, painter);
-    plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+    ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
 }
 
 fn observed(screen: &mut OttScreen) -> (Vec<String>, placeholder::Frame) {
-    let runs = plx_ui::draw_census::capture_runs(|| paint(screen, plx_ui::Painter::recording()));
+    let runs = ott_ui::draw_census::capture_runs(|| paint(screen, ott_ui::Painter::recording()));
     let text = runs.into_iter().filter(|run| run.ink[3] > 0.0).map(|run| run.text).collect();
-    let debt = placeholder::capture_declared(|| paint(screen, plx_ui::Painter::root())).1;
+    let debt = placeholder::capture_declared(|| paint(screen, ott_ui::Painter::root())).1;
     (text, debt)
 }
 
 #[test]
 fn visible_catalogue_progress_is_counted_in_both_presentations() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for selected in [false, true] {
             let mut screen = fixture(mode, selected, true);
@@ -51,7 +51,7 @@ fn visible_catalogue_progress_is_counted_in_both_presentations() {
 
 #[test]
 fn visible_typed_guide_wait_is_counted_in_both_presentations() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = fixture(mode, false, false);
         let (text, debt) = observed(&mut screen);
@@ -62,7 +62,7 @@ fn visible_typed_guide_wait_is_counted_in_both_presentations() {
 
 #[test]
 fn hidden_working_status_has_no_placeholder_debt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for hidden in ["editor", "modern-browse", "classic-reader"] {
         let mode = if hidden == "classic-reader" { UiMode::Classic } else { UiMode::Modern };
         let mut screen = fixture(mode, true, false);
@@ -79,18 +79,18 @@ fn hidden_working_status_has_no_placeholder_debt() {
 
 #[test]
 fn working_status_install_and_recording_do_not_accrue_debt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = fixture(UiMode::Modern, true, true);
     let snapshot = screen.snapshot.clone();
     let debt = placeholder::capture_declared(|| screen.install(snapshot)).1;
     assert_eq!(debt.of(Reason::WorkingReadout), 0, "publication is not paint");
-    let debt = placeholder::capture_declared(|| paint(&mut screen, plx_ui::Painter::recording())).1;
+    let debt = placeholder::capture_declared(|| paint(&mut screen, ott_ui::Painter::recording())).1;
     assert_eq!(debt.of(Reason::WorkingReadout), 0, "discovery is not a presented frame");
 }
 
 #[test]
 fn settled_and_untyped_status_text_does_not_create_pending_debt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = fixture(mode, true, true);
         let mut view = (*screen.snapshot).clone();
@@ -105,15 +105,15 @@ fn settled_and_untyped_status_text_does_not_create_pending_debt() {
 
 #[test]
 fn initial_loading_draws_only_the_shared_orbit_and_counts_one_visible_wait() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-        screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
         let (text, debt) = observed(&mut screen);
         assert!(text.is_empty(), "the initial orbit has no central caption or channel text: {text:?}");
         assert_eq!(debt.of(Reason::WorkingReadout), 1,
             "a spinner-only waiting surface is still counted exactly once");
-        let dots = plx_ui::draw_census::capture(|| paint(&mut screen, plx_ui::Painter::recording()));
+        let dots = ott_ui::draw_census::capture(|| paint(&mut screen, ott_ui::Painter::recording()));
         assert_eq!(dots.len(), 4, "paint the shared four-dot orbit, not an empty waiting screen");
         assert!(dots.iter().all(|(kind, _)| *kind == 9), "the orbit uses outlined coloured dots");
     }
@@ -121,16 +121,16 @@ fn initial_loading_draws_only_the_shared_orbit_and_counts_one_visible_wait() {
 
 #[test]
 fn long_copy_does_not_count_a_status_elided_or_below_the_screen() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Modern, UiMode::Classic] {
         let mut screen = fixture(mode, false, false);
         let mut view = (*screen.snapshot).clone();
         view.description = "A long catalogue introduction fills the narrative column. ".repeat(100);
         screen.install(Arc::new(view));
-        let runs = plx_ui::draw_census::capture_runs(|| paint(&mut screen, plx_ui::Painter::recording()));
+        let runs = ott_ui::draw_census::capture_runs(|| paint(&mut screen, ott_ui::Painter::recording()));
         assert!(!runs.iter().any(|run| run.text.contains("Fixture waiting status")
             && run.at.y < Rect::FULL.h && run.at.y + run.at.h > 0.0), "the pending status is not on screen");
-        let debt = placeholder::capture_declared(|| paint(&mut screen, plx_ui::Painter::root())).1;
+        let debt = placeholder::capture_declared(|| paint(&mut screen, ott_ui::Painter::root())).1;
         assert_eq!(debt.of(Reason::WorkingReadout), 0);
     }
 }

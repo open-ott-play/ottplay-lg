@@ -1,7 +1,7 @@
 //! Actual Runtime task capture and catalogue worker over real temporary grants.
 //! No decoder, network, mount operation, or protected-state writer is used.
 use super::*;
-use plx_base::task::{time::Budget, OffFrame};
+use ott_base::task::{time::Budget, OffFrame};
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 use std::time::Duration;
@@ -47,7 +47,7 @@ impl Drop for Worker {
 
 #[test]
 fn queued_folder_task_rejects_replacement_before_the_worker_reads_any_names() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, app, root) = local_integration::setup();
     let runtime = app.ott.as_ref().unwrap();
     let path = Path::new(root.canonical_path.as_deref().unwrap());
@@ -71,7 +71,7 @@ fn queued_folder_task_rejects_replacement_before_the_worker_reads_any_names() {
 
 #[test]
 fn held_folder_task_publishes_first_item_then_bounded_batches_and_actual_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, app, root) = local_integration::setup();
     let runtime = app.ott.as_ref().unwrap();
     let path = Path::new(root.canonical_path.as_deref().unwrap());
@@ -115,7 +115,7 @@ fn held_folder_task_publishes_first_item_then_bounded_batches_and_actual_complet
 
 #[test]
 fn folder_task_refuses_missing_ambiguous_or_withdrawn_grants() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for state in ["missing", "ambiguous", "withdrawn"] {
         let (_directory, mut app, root) = local_integration::setup();
         let runtime = app.ott.as_mut().unwrap();
@@ -143,7 +143,7 @@ fn folder_task_refuses_missing_ambiguous_or_withdrawn_grants() {
 
 #[test]
 fn http_local_library_retains_its_provider_task() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_directory, app, _) = local_integration::setup();
     let runtime = app.ott.as_ref().unwrap();
     let mut profile = runtime.effective_profile().unwrap().clone();

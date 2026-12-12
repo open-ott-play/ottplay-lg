@@ -35,9 +35,9 @@
 //! adds nothing, so the name is the same string whichever package it came from. **A slot's name**
 //! ([`slot_name`]) is `discs`, `up_next` or `skip`.
 
-use plx_machine::machine::Measure;
-use plx_platform::i18n::{msg, LocaleContext, Preference};
-use plx_ui::Rect;
+use ott_machine::machine::Measure;
+use ott_platform::i18n::{msg, LocaleContext, Preference};
+use ott_ui::Rect;
 
 use super::compile::{
     compile, AppLabels, Compiled, CompileCtx, CompiledState, StateKey, OPEN_CHAPTERS, OPEN_INFO,
@@ -270,7 +270,7 @@ pub(super) fn collapse(mut per_lang: Vec<Vec<Finding>>) -> Vec<Finding> {
 pub(super) mod testing {
     use std::collections::BTreeSet;
 
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::{lint_with, LintLang, LintOptions};
     use crate::hud_format::{Finding, BUILTIN_CLASSIC};

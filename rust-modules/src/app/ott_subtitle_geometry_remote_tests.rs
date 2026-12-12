@@ -25,7 +25,7 @@ fn remote_failure(app: &mut App) -> Job {
 
 #[test]
 fn geometry_schema_get_set_uses_actual_saved_completion_and_shared_native_consumer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     app.ott.as_mut().unwrap().entropy = Some([1; 16]);
@@ -72,7 +72,7 @@ fn geometry_schema_get_set_uses_actual_saved_completion_and_shared_native_consum
 
 #[test]
 fn absent_geometry_reports_inherited_effective_value_and_no_fake_plex_effective_value() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     route::restore_native_subtitle_preferences(&mut app.player.session, NativeSubtitlePreferences {
@@ -91,7 +91,7 @@ fn absent_geometry_reports_inherited_effective_value_and_no_fake_plex_effective_
 
 #[test]
 fn geometry_invalid_values_and_corrupt_shared_state_cannot_start_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     for id in ["nativeSubtitleSize", "nativeSubtitlePosition", "nativeSubtitleTone"] {
@@ -111,7 +111,7 @@ fn geometry_invalid_values_and_corrupt_shared_state_cannot_start_a_write() {
 
 #[test]
 fn failed_geometry_writes_publish_neither_live_values_nor_shared_revision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     for (id, value) in [("nativeSubtitleSize", "large"), ("nativeSubtitlePosition", "high"), ("nativeSubtitleTone", "grey_85")] {
@@ -130,7 +130,7 @@ fn failed_geometry_writes_publish_neither_live_values_nor_shared_revision() {
 
 #[test]
 fn addressed_native_ui_a_b_a_invalidates_every_geometry_alias_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture_with_subtitle(true);
     app.ott.as_mut().unwrap().saved = subtitle_settings::Edit::Size(SubtitleSize::Medium)

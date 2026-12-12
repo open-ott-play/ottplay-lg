@@ -6,9 +6,9 @@ use super::*;
 struct NativeReset;
 impl Drop for NativeReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -62,7 +62,7 @@ fn load_into(app: &mut App, saved: Saved) -> Box<Runtime> {
     ));
     r.tx.send(Job::Loaded(Ok((saved, [9; 16])))).unwrap();
     app.ott = Some(Box::new(r));
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(app, sample);
     let r = app.ott.take().unwrap();
     assert!(r.loaded && r.source_work_allowed());
@@ -171,13 +171,13 @@ fn installed(directory: &Directory) -> (Box<App>, Box<Runtime>, LocalSource, u64
 
 #[test]
 fn first_loaded_selects_only_saved_usb_before_unrelated_root_observation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let (_app, mut r) = loaded(saved_intent());
     let saved = serde_json::to_value(&r.saved).unwrap();
     let navigation = r.navigation_epoch;
     let playback = r.playback_epoch;
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let usb::Task::Restore { binding, source } = take_restore(&mut r) else {
         unreachable!()
     };
@@ -187,7 +187,7 @@ fn first_loaded_selects_only_saved_usb_before_unrelated_root_observation() {
     assert_eq!(source.generation, r.generation);
     assert_eq!(r.navigation_epoch, navigation);
     assert_eq!(r.playback_epoch, playback);
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
     assert_eq!(serde_json::to_value(&r.saved).unwrap(), saved);
     assert!(
         r.take_catalog_task().is_none(),
@@ -197,7 +197,7 @@ fn first_loaded_selects_only_saved_usb_before_unrelated_root_observation() {
 
 #[test]
 fn initial_selection_waits_for_actual_catalog_slot_retirement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let (_app, mut r) = loaded(saved_intent());
     let generation = r.generation;
@@ -211,7 +211,7 @@ fn initial_selection_waits_for_actual_catalog_slot_retirement() {
 
 #[test]
 fn verified_selected_install_schedules_held_scan_without_granting_other_roots() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     let (_app, mut r, selected, _) = installed(&directory);
@@ -231,7 +231,7 @@ fn verified_selected_install_schedules_held_scan_without_granting_other_roots() 
 
 #[test]
 fn selected_failure_and_retry_expiry_never_fall_through_to_all_root_bindings() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for terminal in [false, true] {
         let (mut app, mut r) = loaded(saved_intent());
@@ -279,7 +279,7 @@ fn selected_failure_and_retry_expiry_never_fall_through_to_all_root_bindings() {
 
 #[test]
 fn late_all_root_result_cannot_replace_or_revoke_selected_playing_grant() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     let (mut app, r, selected, old_generation) = installed(&directory);
@@ -291,7 +291,7 @@ fn late_all_root_result_cannot_replace_or_revoke_selected_playing_grant() {
         "first",
     );
     let mut r = app.ott.take().unwrap();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     let generation = r.generation;
     let cancel = r.cancel.clone();
@@ -312,7 +312,7 @@ fn late_all_root_result_cannot_replace_or_revoke_selected_playing_grant() {
     assert_eq!(r.local_inventory.sources.len(), 1);
     assert!(r.local_inventory.sources[0].same_grant(&selected) && selected.is_live());
     assert_eq!(
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
         identity
     );
     assert!(r
@@ -323,7 +323,7 @@ fn late_all_root_result_cannot_replace_or_revoke_selected_playing_grant() {
 
 #[test]
 fn changed_profile_cancel_or_native_intent_rejects_late_selected_receipt() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for change in 0..3 {
         let directory = Directory::new();
@@ -334,7 +334,7 @@ fn changed_profile_cancel_or_native_intent_rejects_late_selected_receipt() {
         match change {
             0 => r.saved.profiles.profiles[0].source.push_str("/new-intent"),
             1 => r.cancel.store(true, Ordering::Release),
-            _ => plx_media::route::cancel_play(&mut app.player.session),
+            _ => ott_media::route::cancel_play(&mut app.player.session),
         }
         let saved = serde_json::to_value(&r.saved).unwrap();
         let cancel = r.cancel.clone();
@@ -347,7 +347,7 @@ fn changed_profile_cancel_or_native_intent_rejects_late_selected_receipt() {
 
 #[test]
 fn foreground_empty_inventory_is_not_an_initial_load_shortcut() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let (mut app, mut r) = loaded(saved_intent());
     r.suspend_source_work(&mut app);
@@ -367,7 +367,7 @@ fn foreground_empty_inventory_is_not_an_initial_load_shortcut() {
 
 #[test]
 fn subsequent_loaded_event_cannot_create_a_new_cold_opportunity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let (mut app, mut r) = loaded(Saved::default());
     assert!(r.active().is_none());
@@ -375,7 +375,7 @@ fn subsequent_loaded_event_cannot_create_a_new_cold_opportunity() {
     r.tx.send(Job::Loaded(Ok((saved_intent(), [10; 16]))))
         .unwrap();
     app.ott = Some(r);
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(&mut app, sample);
     let mut r = app.ott.take().unwrap();
     release_slots(&mut r);
@@ -388,7 +388,7 @@ fn subsequent_loaded_event_cannot_create_a_new_cold_opportunity() {
 
 #[test]
 fn saved_favorites_view_keeps_ordinary_all_root_admission() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let mut saved = saved_intent();
     saved.favorites_selected = true;
@@ -404,7 +404,7 @@ fn saved_favorites_view_keeps_ordinary_all_root_admission() {
 
 #[test]
 fn newly_installed_live_grant_or_native_playback_prevents_cold_takeover() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for live_grant in [true, false] {
         let directory = Directory::new();
@@ -437,7 +437,7 @@ fn newly_installed_live_grant_or_native_playback_prevents_cold_takeover() {
                 "live-native",
             );
             r = app.ott.take().unwrap();
-            assert!(plx_media::route::playback_identity(&app.player.session).is_some());
+            assert!(ott_media::route::playback_identity(&app.player.session).is_some());
             None
         };
         release_slots(&mut r);
@@ -459,7 +459,7 @@ fn newly_installed_live_grant_or_native_playback_prevents_cold_takeover() {
 
 #[test]
 fn failed_cold_saved_ack_keeps_the_selected_attempt_terminal_without_all_root_fallback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     let (mut app, mut r) = loaded(saved_intent());
@@ -547,7 +547,7 @@ fn change_cold_context(r: &mut Runtime, directory: &Directory, change: u8) -> Op
 
 #[test]
 fn queued_cold_retry_retires_on_same_generation_context_change_without_cancelling_current_work() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for before_due_tick in [false, true] {
         for change in 0..4 {
@@ -582,7 +582,7 @@ fn queued_cold_retry_retires_on_same_generation_context_change_without_cancellin
             let saved = serde_json::to_value(&r.saved).unwrap();
             let generation = r.generation;
             let cancel = r.cancel.clone();
-            let ticket = plx_media::route::play_request_ticket();
+            let ticket = ott_media::route::play_request_ticket();
             if before_due_tick {
                 // tick runs before the selector in production; it must reject the
                 // changed authority before minting a retry generation/token.
@@ -602,7 +602,7 @@ fn queued_cold_retry_retires_on_same_generation_context_change_without_cancellin
             assert!(r.local_inventory.usb.delayed_mount.is_none());
             assert_eq!(r.generation, generation);
             assert!(Arc::ptr_eq(&r.cancel, &cancel) && !cancel.load(Ordering::Acquire));
-            assert!(plx_media::route::play_request_is_current(ticket));
+            assert!(ott_media::route::play_request_is_current(ticket));
             assert_eq!(serde_json::to_value(&r.saved).unwrap(), saved);
             if let Some(live) = live {
                 assert!(live.is_live());
@@ -615,7 +615,7 @@ fn queued_cold_retry_retires_on_same_generation_context_change_without_cancellin
 
 #[test]
 fn cold_result_and_saved_admission_recheck_context_before_another_selector_tick() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for at_saved_gate in [false, true] {
         for change in [0, 2] {
@@ -652,7 +652,7 @@ fn cold_result_and_saved_admission_recheck_context_before_another_selector_tick(
             let mut saved = serde_json::to_value(&r.saved).unwrap();
             let generation = r.generation;
             let cancel = r.cancel.clone();
-            let ticket = plx_media::route::play_request_ticket();
+            let ticket = ott_media::route::play_request_ticket();
             if let Some(candidate) = &candidate {
                 // A write may already be durable. This asserts only source
                 // admission refusal, not rollback of that Saved transaction.
@@ -686,7 +686,7 @@ fn cold_result_and_saved_admission_recheck_context_before_another_selector_tick(
             }
             assert_eq!(r.generation, generation);
             assert!(Arc::ptr_eq(&r.cancel, &cancel) && !cancel.load(Ordering::Acquire));
-            assert!(plx_media::route::play_request_is_current(ticket));
+            assert!(ott_media::route::play_request_is_current(ticket));
             assert_eq!(serde_json::to_value(&r.saved).unwrap(), saved);
             if let Some(live) = &live {
                 assert!(live.is_live());
@@ -746,7 +746,7 @@ fn portable_saved_intent(path: &str, binding: Option<UsbBinding>) -> Saved {
 
 #[test]
 fn portable_binding_cold_start_restores_exact_relative_then_scans_only_selected_root() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     // A receiver-private path has no Linux USB prefix and need not retain the
@@ -790,7 +790,7 @@ fn portable_binding_cold_start_restores_exact_relative_then_scans_only_selected_
 
 #[test]
 fn portable_binding_wrong_or_missing_volume_cannot_become_plain_path_work() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     let path = directory.0.join("Movies/夏").to_str().unwrap().to_owned();
@@ -819,7 +819,7 @@ fn portable_binding_wrong_or_missing_volume_cannot_become_plain_path_work() {
 
 #[test]
 fn portable_binding_absent_is_ordinary_local_but_legacy_usb_without_binding_is_denied() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut r = runtime();
     r.saved = portable_saved_intent("/private/local/videos", None);
     let profile = r.active().unwrap().clone();
@@ -834,7 +834,7 @@ fn portable_binding_absent_is_ordinary_local_but_legacy_usb_without_binding_is_d
 
 #[test]
 fn portable_binding_invalid_or_ambiguous_metadata_never_falls_through() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let binding = UsbBinding::from_observed("ext4", "fixture-uuid", "/", "Movies/夏").unwrap();
     for invalid in 0..4 {
         let mut r = runtime();
@@ -858,7 +858,7 @@ fn portable_binding_invalid_or_ambiguous_metadata_never_falls_through() {
 
 #[test]
 fn portable_binding_lost_witness_is_revoked_before_path_reconnect() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let directory = Directory::new();
     let path = directory.0.join("Movies/夏").to_str().unwrap().to_owned();

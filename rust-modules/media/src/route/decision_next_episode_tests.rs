@@ -2,8 +2,8 @@
 //! the seated profile's own (P1a), so each test signs a profile in.
 use super::prefs_characterisation_tests::{picked, sign_in};
 use super::*;
-use plx_telemetry::diag::schema::{DiagEvent, Feature};
-use plx_plex::plex::session::{NextEpisodeMode, NextEpisodeModePref};
+use ott_telemetry::diag::schema::{DiagEvent, Feature};
+use ott_plex::plex::session::{NextEpisodeMode, NextEpisodeModePref};
 
 struct Restore(NextEpisodeMode);
 impl Drop for Restore {
@@ -15,13 +15,13 @@ impl Drop for Restore {
 /// **A durable pick is live, read back by the next load, and reported once** (as the mode alone).
 #[test]
 fn a_durable_pick_is_live_persisted_and_reported_once() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("next-episode-set");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("next-episode-set");
     sign_in(&session);
     let _restore = Restore(next_episode_mode());
     restore_next_episode_mode(NextEpisodeMode::Countdown);
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::AfterCredits));
     assert!(saved);
     assert_eq!(next_episode_mode(), NextEpisodeMode::AfterCredits);
     assert_eq!(picked::<NextEpisodeModePref>(), Some(NextEpisodeMode::AfterCredits));
@@ -31,7 +31,7 @@ fn a_durable_pick_is_live_persisted_and_reported_once() {
     );
 
     // choosing the default again is the profile's own value, and still a (reported) pick
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::Countdown));
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::Countdown));
     assert!(saved);
     assert_eq!(picked::<NextEpisodeModePref>(), Some(NextEpisodeMode::Countdown));
     assert_eq!(events.len(), 1);
@@ -40,8 +40,8 @@ fn a_durable_pick_is_live_persisted_and_reported_once() {
 /// **A failed write claims nothing**: the live value stays and nothing is reported.
 #[test]
 fn a_failed_write_changes_and_reports_nothing() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("next-episode-failed");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("next-episode-failed");
     sign_in(&session);
     let _restore = Restore(next_episode_mode());
     restore_next_episode_mode(NextEpisodeMode::Countdown);
@@ -50,10 +50,10 @@ fn a_failed_write_changes_and_reports_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("blocker"), b"x").unwrap();
-    plx_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
+    ott_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
 
-    let (saved, events) = plx_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::Off));
-    plx_plex::plex::session::redirect_for_test(None);
+    let (saved, events) = ott_telemetry::diag::test_events::capture(|| set_next_episode_mode(NextEpisodeMode::Off));
+    ott_plex::plex::session::redirect_for_test(None);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!saved);
     assert_eq!(next_episode_mode(), NextEpisodeMode::Countdown);
@@ -61,7 +61,7 @@ fn a_failed_write_changes_and_reports_nothing() {
 }
 
 /// The Up Next still is a card, and a card's placement history is keyed by the ADDRESS of its
-/// thumb path (`plx_ui::widgets::Art::motion_identity`). The screen reads the per-frame
+/// thumb path (`ott_ui::widgets::Art::motion_identity`). The screen reads the per-frame
 /// [`PlaybackSession::publication`], so a publication that copies the path hands the card a new
 /// identity every frame: its placement stays unknown, a still that is not in the cache yet is
 /// declined for ever, and each decline asks for another frame — a player screen that never comes

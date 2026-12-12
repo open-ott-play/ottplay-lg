@@ -67,7 +67,7 @@ pub mod video_geometry;
 pub mod viewport;
 pub mod vp9_hdr; // HDR10 for a VP9 stream: the container's PQ tag, written into the sourceInfo envelope ACB is sent
 
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 #[cfg(test)]
 pub(crate) use shared::pinned_pause_clock;
 pub use shared::HlsAutomaticTransition;
@@ -75,7 +75,7 @@ pub(crate) use shared::{ExternalHlsRetentionError, ExternalHlsResident, HlsUserP
 pub use shared::HlsClockFenceError;
 /// one rect of an image-subtitle display set — the demuxer builds them, the HUD draws them
 pub use shared::SubRect;
-pub use plx_data::metadata::track_names::TrackNames;
+pub use ott_data::metadata::track_names::TrackNames;
 pub use shared::UserPauseCursor;
 use shared::{
     HlsPauseCompletion, HlsPlayCompletion, HlsUserResume, Shared, SubBitmap,
@@ -91,7 +91,7 @@ use shared::{
 /// main thread cannot reach the object the worker is inside (the fence `PlayerAdapter::mt` used to
 /// provide by joining the worker, without a bound: PLX-NATIVE-1Q). The release itself, which has
 /// to reach the real seam, uses [`raw_sink`].
-fn sink() -> &'static dyn plx_platform::tv::sink::VideoSink {
+fn sink() -> &'static dyn ott_platform::tv::sink::VideoSink {
     if SHARED.native_releasing() {
         &FENCE
     } else {
@@ -102,16 +102,16 @@ fn sink() -> &'static dyn plx_platform::tv::sink::VideoSink {
 /// What a main-thread verb gets while the object is inside its off-frame `Unload`: nothing happens
 /// (every verb refused, `NoSink`'s answers), except the memoized queries that say nothing about the
 /// object, which keep the real answer.
-static FENCE: plx_platform::tv::sink::RefusingSink = plx_platform::tv::sink::RefusingSink(raw_sink);
+static FENCE: ott_platform::tv::sink::RefusingSink = ott_platform::tv::sink::RefusingSink(raw_sink);
 
 /// The seam itself, unfenced: only the native release (the `Unload` worker and its main-thread
 /// tail) may use it while the object is `Releasing`.
 #[cfg(not(all(any(test, feature = "test-support"), feature = "hostsim")))]
-fn raw_sink() -> &'static dyn plx_platform::tv::sink::VideoSink {
-    plx_platform::tv::sink::installed()
+fn raw_sink() -> &'static dyn ott_platform::tv::sink::VideoSink {
+    ott_platform::tv::sink::installed()
 }
 #[cfg(all(any(test, feature = "test-support"), feature = "hostsim"))]
-fn raw_sink() -> &'static dyn plx_platform::tv::sink::VideoSink {
+fn raw_sink() -> &'static dyn ott_platform::tv::sink::VideoSink {
     &ffi_host::HostSink
 }
 
@@ -139,7 +139,7 @@ fn raw_sink() -> &'static dyn plx_platform::tv::sink::VideoSink {
 /// a compile-time `None`), so a shipped binary cannot be made to show a name that is not the
 /// file's.
 pub fn seed_dev_track_names() {
-    let Some(spec) = plx_base::devtrig::read("tracknames") else {
+    let Some(spec) = ott_base::devtrig::read("tracknames") else {
         return;
     };
     // The real subtitle names of a nine-track MP4 whose PMS record carries none — the file this
@@ -165,7 +165,7 @@ pub fn seed_dev_track_names() {
     let (a, sub) = spec.split_once(';').unwrap_or(("", spec));
     let (audio, subs) = (list(a), list(sub));
     #[cfg(feature = "devtriggers")]
-    plx_base::eventlog::log(&format!(
+    ott_base::eventlog::log(&format!(
         "player: DEV track names seeded (a={} s={}) — /tmp/plxnative-tracknames",
         audio.len(),
         subs.len()
@@ -456,7 +456,7 @@ pub fn busy_caption(st: PlaybackState) -> &'static std::ffi::CStr {
 /// [`busy_caption`] with the audio-switch fact given — the pure choice, host-testable.
 pub fn busy_caption_with(st: PlaybackState, audio_switch: bool) -> &'static std::ffi::CStr {
     if audio_switch && st == PlaybackState::Buffering {
-        plx_platform::i18n::msg::widgets_status_switching_audio_c()
+        ott_platform::i18n::msg::widgets_status_switching_audio_c()
     } else {
         st.caption()
     }
@@ -503,7 +503,7 @@ pub fn pause(pa: &mut adapter::PlayerAdapter) -> bool {
 /// Keep the paused preroll's Play window silent. The saved value belongs to this
 /// temporary operation; the Player-owned desired volume remains the authority.
 pub(crate) fn mute_for_preroll(
-    mt: &plx_base::task::MainThread,
+    mt: &ott_base::task::MainThread,
     eng: &engine::Engine,
     volume: &mut volume::VolumeState,
 ) {
@@ -883,19 +883,19 @@ pub fn state(ps: &crate::route::PlaybackSession) -> shared::PlaybackState {
 /// name a file.
 pub fn support_line(kind: FailureKind) -> String {
     support_line_of(
-        plx_platform::tv::device::info(),
-        plx_platform::tv::device::device(),
+        ott_platform::tv::device::info(),
+        ott_platform::tv::device::device(),
         kind,
     )
 }
-fn support_line_of(i: &plx_platform::tv::device::Info, hw: &plx_platform::tv::device::Hardware, kind: FailureKind) -> String {
+fn support_line_of(i: &ott_platform::tv::device::Info, hw: &ott_platform::tv::device::Hardware, kind: FailureKind) -> String {
     let set = hw.set_line();
-    let set: &str = if set.is_empty() { plx_platform::i18n::msg::settings_login_unknown_device() } else { &set };
+    let set: &str = if set.is_empty() { ott_platform::i18n::msg::settings_login_unknown_device() } else { &set };
     format!(
         "{} {} · {} · {} · {}",
-        plx_plex::plex::identity::PRODUCT,
-        plx_plex::plex::identity::version(),
-        plx_platform::i18n::webos_release_line(i),
+        ott_plex::plex::identity::PRODUCT,
+        ott_plex::plex::identity::version(),
+        ott_platform::i18n::webos_release_line(i),
         set,
         kind.code()
     )
@@ -960,7 +960,7 @@ pub enum FailureKind {
     TvPipeline,
     /// This device's jail is missing `/dev/rtkmem` on a SoC where that is a known cause of
     /// native A/V crashes — the Load was never attempted. Community-tier finding: see
-    /// [`plx_platform::tv::sandbox::blocks_native_video`]'s doc.
+    /// [`ott_platform::tv::sandbox::blocks_native_video`]'s doc.
     JailMissingRtkmem,
     /// Issue #74 D.1.4's `NATIVE_LOAD_BUDGET` fired — either the native `Load` call never
     /// returned, or it returned but `loadCompleted` never arrived. Distinct from
@@ -988,8 +988,8 @@ impl FailureKind {
     /// The telemetry wire class of this cause. The wire schema is telemetry's
     /// (`telemetry::classes::FailureClass`), so this match is the ONE place the player's own enum
     /// is turned into it, and a new variant cannot compile without choosing its class.
-    pub fn class(self) -> plx_telemetry::telemetry::classes::FailureClass {
-        use plx_telemetry::telemetry::classes::FailureClass as C;
+    pub fn class(self) -> ott_telemetry::telemetry::classes::FailureClass {
+        use ott_telemetry::telemetry::classes::FailureClass as C;
         match self {
             FailureKind::DecisionRefused => C::DecisionRefused,
             FailureKind::PlaybackPolicy => C::PlaybackPolicy,
@@ -1108,7 +1108,7 @@ pub fn failure_context(ps: &crate::route::PlaybackSession) -> FailureContext {
     FailureContext {
         forced: crate::route::forced_direct_play(ps) || failtest_forced(),
         can_retry: crate::route::can_retry_current_play(ps),
-        repair_idle: ps.repair_status == plx_platform::tv::sandbox::State::Idle,
+        repair_idle: ps.repair_status == ott_platform::tv::sandbox::State::Idle,
     }
 }
 
@@ -1219,7 +1219,7 @@ fn live_runtime_failure(ps: &crate::route::PlaybackSession) -> RuntimeFailure {
 /// [`error_shape`], because it precedes route resolution entirely: it names a device finding, not
 /// a decision the server or the runtime made. Phrased as a FINDING throughout — "found... known
 /// to..." — never as a certain diagnosis, matching the community-tier evidence it is built on
-/// (see [`plx_platform::tv::sandbox::blocks_native_video`]'s doc). Caption and readout are kept short for
+/// (see [`ott_platform::tv::sandbox::blocks_native_video`]'s doc). Caption and readout are kept short for
 /// legibility from a phone photograph, same bar as every other arm here; the remedy's detail goes
 /// in `detail`. `Player.repair` (see `tv::sandbox`) can actually attempt the Homebrew
 /// Channel service call that patches the jail profile, so the remedy text points at that confirmed
@@ -1227,11 +1227,11 @@ fn live_runtime_failure(ps: &crate::route::PlaybackSession) -> RuntimeFailure {
 fn jail_error_shape() -> ErrorShape {
     ErrorShape {
         kind: FailureKind::JailMissingRtkmem,
-        caption: plx_platform::i18n::msg::widgets_failure_jail_c(),
-        panel: plx_platform::i18n::msg::widgets_panel_jail(),
-        readout: plx_platform::i18n::msg::widgets_reason_jail(),
+        caption: ott_platform::i18n::msg::widgets_failure_jail_c(),
+        panel: ott_platform::i18n::msg::widgets_panel_jail(),
+        readout: ott_platform::i18n::msg::widgets_reason_jail(),
         detail: std::borrow::Cow::Borrowed(
-            plx_platform::i18n::msg::widgets_reason_jail_help(),
+            ott_platform::i18n::msg::widgets_reason_jail_help(),
         ),
         no_pass: false,
     }
@@ -1240,11 +1240,11 @@ fn jail_error_shape() -> ErrorShape {
 fn error_shape(
     no_video: bool,
     transcoding: bool,
-    sub: plx_plex::plex::serverinfo::Subscription,
+    sub: ott_plex::plex::serverinfo::Subscription,
     verdict: Option<&str>,
     runtime: RuntimeFailure,
 ) -> ErrorShape {
-    let no_pass = sub == plx_plex::plex::serverinfo::Subscription::No;
+    let no_pass = sub == ott_plex::plex::serverinfo::Subscription::No;
     // FIRST, because it is the earliest thing that can fail and the most certain thing we can say:
     // the server adjudicated the request at `/decision` and refused BOTH lanes before any of the
     // signals below could exist (no engine ran, so `no_video` is simply false here). The two lines
@@ -1259,11 +1259,11 @@ fn error_shape(
     if let Some(v) = verdict {
         return ErrorShape {
             kind: FailureKind::DecisionRefused,
-            caption: plx_platform::i18n::msg::widgets_failure_refused_c(),
+            caption: ott_platform::i18n::msg::widgets_failure_refused_c(),
             // The panel's line is ours and static; the server's sentence rides on `detail`, whose
             // surface (the full-screen read-out) is the one that can hold a whole sentence.
-            panel: plx_platform::i18n::msg::widgets_panel_refused(),
-            readout: plx_platform::i18n::msg::widgets_reason_refused(),
+            panel: ott_platform::i18n::msg::widgets_panel_refused(),
+            readout: ott_platform::i18n::msg::widgets_reason_refused(),
             // OWNED since phase 9: the verdict is borrowed from the caller's session publication
             // rather than from a `static mut`, so it cannot be lent for `'static`. One allocation,
             // on the path where a playback has already failed.
@@ -1274,13 +1274,13 @@ fn error_shape(
     if no_video && transcoding {
         return ErrorShape {
             kind: FailureKind::NoVideoTranscodeTarget,
-            caption: plx_platform::i18n::msg::widgets_failure_audio_only_c(),
+            caption: ott_platform::i18n::msg::widgets_failure_audio_only_c(),
             panel: if no_pass {
-                plx_platform::i18n::msg::widgets_panel_audio_only_no_pass()
+                ott_platform::i18n::msg::widgets_panel_audio_only_no_pass()
             } else {
-                plx_platform::i18n::msg::widgets_panel_audio_only()
+                ott_platform::i18n::msg::widgets_panel_audio_only()
             },
-            readout: plx_platform::i18n::msg::widgets_reason_audio_only(),
+            readout: ott_platform::i18n::msg::widgets_reason_audio_only(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass,
         };
@@ -1288,9 +1288,9 @@ fn error_shape(
     if no_video {
         return ErrorShape {
             kind: FailureKind::NoVideoTrack,
-            caption: plx_platform::i18n::msg::widgets_failure_no_video_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_no_video(),
-            readout: plx_platform::i18n::msg::widgets_reason_no_video(),
+            caption: ott_platform::i18n::msg::widgets_failure_no_video_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_no_video(),
+            readout: ott_platform::i18n::msg::widgets_reason_no_video(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         };
@@ -1298,25 +1298,25 @@ fn error_shape(
     match runtime {
         RuntimeFailure::MediaSource => ErrorShape {
             kind: FailureKind::MediaSource,
-            caption: plx_platform::i18n::msg::widgets_failure_open_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_open(),
-            readout: plx_platform::i18n::msg::widgets_reason_open(),
+            caption: ott_platform::i18n::msg::widgets_failure_open_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_open(),
+            readout: ott_platform::i18n::msg::widgets_reason_open(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
         RuntimeFailure::PlaybackInterrupted => ErrorShape {
             kind: FailureKind::PlaybackInterrupted,
-            caption: plx_platform::i18n::msg::widgets_failure_stopped_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_stopped(),
-            readout: plx_platform::i18n::msg::widgets_reason_stopped(),
+            caption: ott_platform::i18n::msg::widgets_failure_stopped_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_stopped(),
+            readout: ott_platform::i18n::msg::widgets_reason_stopped(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
         RuntimeFailure::TvPipeline => ErrorShape {
             kind: FailureKind::TvPipeline,
-            caption: plx_platform::i18n::msg::widgets_failure_tv_rejected_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_tv_rejected(),
-            readout: plx_platform::i18n::msg::widgets_reason_tv_rejected(),
+            caption: ott_platform::i18n::msg::widgets_failure_tv_rejected_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_tv_rejected(),
+            readout: ott_platform::i18n::msg::widgets_reason_tv_rejected(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
@@ -1326,9 +1326,9 @@ fn error_shape(
         // that was never given.
         RuntimeFailure::LoadTimeout => ErrorShape {
             kind: FailureKind::LoadTimeout,
-            caption: plx_platform::i18n::msg::widgets_failure_load_timeout_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_load_timeout(),
-            readout: plx_platform::i18n::msg::widgets_reason_load_timeout(),
+            caption: ott_platform::i18n::msg::widgets_failure_load_timeout_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_load_timeout(),
+            readout: ott_platform::i18n::msg::widgets_reason_load_timeout(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
@@ -1336,9 +1336,9 @@ fn error_shape(
         // time", and a new sentence needs every language (the catalog is not extended here).
         RuntimeFailure::ReleaseTimeout => ErrorShape {
             kind: FailureKind::ReleaseTimeout,
-            caption: plx_platform::i18n::msg::widgets_failure_load_timeout_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_load_timeout(),
-            readout: plx_platform::i18n::msg::widgets_reason_load_timeout(),
+            caption: ott_platform::i18n::msg::widgets_failure_load_timeout_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_load_timeout(),
+            readout: ott_platform::i18n::msg::widgets_reason_load_timeout(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
@@ -1346,17 +1346,17 @@ fn error_shape(
         // reader's remedy (try again) is the same.
         RuntimeFailure::ResolveFailed => ErrorShape {
             kind: FailureKind::ResolveFailed,
-            caption: plx_platform::i18n::msg::widgets_failure_open_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_open(),
-            readout: plx_platform::i18n::msg::widgets_reason_open(),
+            caption: ott_platform::i18n::msg::widgets_failure_open_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_open(),
+            readout: ott_platform::i18n::msg::widgets_reason_open(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
         RuntimeFailure::Unknown => ErrorShape {
             kind: FailureKind::Unspecified,
-            caption: plx_platform::i18n::msg::widgets_status_failed_c(),
-            panel: plx_platform::i18n::msg::widgets_panel_unknown(),
-            readout: plx_platform::i18n::msg::widgets_reason_unknown(),
+            caption: ott_platform::i18n::msg::widgets_status_failed_c(),
+            panel: ott_platform::i18n::msg::widgets_panel_unknown(),
+            readout: ott_platform::i18n::msg::widgets_reason_unknown(),
             detail: std::borrow::Cow::Borrowed(""),
             no_pass: false,
         },
@@ -1377,8 +1377,8 @@ fn error_shape(
 /// `Error` (the plan's own refusal and the engine it would otherwise have started).
 ///
 /// MAIN THREAD, like every other reader of `route`'s playback state.
-fn playing_subscription(ps: &crate::route::PlaybackSession) -> plx_plex::plex::serverinfo::Subscription {
-    plx_plex::plex::serverinfo::subscription_of(crate::route::cur_sid(ps))
+fn playing_subscription(ps: &crate::route::PlaybackSession) -> ott_plex::plex::serverinfo::Subscription {
+    ott_plex::plex::serverinfo::subscription_of(crate::route::cur_sid(ps))
 }
 
 /// Keep the runtime diagnosis while making the active override and its recovery path visible.
@@ -1389,13 +1389,13 @@ fn with_forced_playback_context(mut shape: ErrorShape, forced: bool) -> ErrorSha
     if !forced { return shape; }
     if shape.kind == FailureKind::DecisionRefused {
         shape.kind = FailureKind::PlaybackPolicy;
-        shape.caption = plx_platform::i18n::msg::widgets_failure_forced_playback_c();
-        shape.panel = plx_platform::i18n::msg::widgets_panel_forced_playback();
-        shape.readout = plx_platform::i18n::msg::widgets_reason_forced_playback();
+        shape.caption = ott_platform::i18n::msg::widgets_failure_forced_playback_c();
+        shape.panel = ott_platform::i18n::msg::widgets_panel_forced_playback();
+        shape.readout = ott_platform::i18n::msg::widgets_reason_forced_playback();
         // The policy verdict already names the specific limitation and the return-to-Auto step.
     } else {
         shape.detail = std::borrow::Cow::Borrowed(
-            plx_platform::i18n::msg::widgets_reason_forced_playback_help(),
+            ott_platform::i18n::msg::widgets_reason_forced_playback_help(),
         );
     }
     shape.no_pass = false;
@@ -1408,9 +1408,9 @@ fn with_forced_playback_context(mut shape: ErrorShape, forced: bool) -> ErrorSha
 fn preview_not_direct_shape() -> ErrorShape {
     ErrorShape {
         kind: FailureKind::PreviewNotDirect,
-        caption: plx_platform::i18n::msg::widgets_failure_open_c(),
-        panel: plx_platform::i18n::msg::widgets_panel_open(),
-        readout: plx_platform::i18n::msg::widgets_reason_open(),
+        caption: ott_platform::i18n::msg::widgets_failure_open_c(),
+        panel: ott_platform::i18n::msg::widgets_panel_open(),
+        readout: ott_platform::i18n::msg::widgets_reason_open(),
         detail: std::borrow::Cow::Borrowed(""),
         no_pass: false,
     }
@@ -1473,7 +1473,7 @@ const FAILTEST_VERDICT: &str =
 /// documents is unaffected — but note the arm still has to be looked at from the player route,
 /// i.e. after a play, which is when `route::cur_sid` names a server at all.
 fn failtest_arm(ps: &crate::route::PlaybackSession) -> Option<ErrorShape> {
-    let arm = plx_base::devtrig::read("failtest")?;
+    let arm = ott_base::devtrig::read("failtest")?;
     let sub = playing_subscription(&ps);
     Some(match arm.trim() {
         "audio" => error_shape(true, true, sub, None, RuntimeFailure::Unknown),
@@ -1504,7 +1504,7 @@ fn failtest_arm(ps: &crate::route::PlaybackSession) -> Option<ErrorShape> {
 /// dev: the `policy` arm of `/tmp/plxnative-failtest` stands for a Force Direct Play session, so
 /// the action table sees the Force the arm's shape claims.
 fn failtest_forced() -> bool {
-    plx_base::devtrig::read("failtest").is_some_and(|a| a.trim() == "policy")
+    ott_base::devtrig::read("failtest").is_some_and(|a| a.trim() == "policy")
 }
 
 /// Publish the jail read-out fixture on the same session fact the owned confirmation reads.
@@ -1512,7 +1512,7 @@ fn failtest_forced() -> bool {
 /// It lives beside [`failtest_arm`], the other reader of `/tmp/plxnative-failtest`, because it
 /// only reads that trigger and writes a `PlaybackSession` field — nothing of the app's.
 pub fn failure_fixture(session: &mut crate::route::PlaybackSession) {
-    if plx_base::devtrig::read("failtest").is_some_and(|arm| arm.trim() == "jail") {
+    if ott_base::devtrig::read("failtest").is_some_and(|arm| arm.trim() == "jail") {
         session.jail_load_blocked = true;
     }
 }
@@ -1530,7 +1530,7 @@ pub fn error_reason(ps: &crate::route::PlaybackSession) -> &'static str {
 /// `pb_state` is the pump's field and `shared` is a private module, so a host test that needs the
 /// app in a given state — `app.rs`'s HUD-visibility pair, which pins the bug that made the `…` disc
 /// unreachable while stalled — sets it through here rather than widening the module for a test.
-/// Callers must hold `plx_base::testlock::serial()`: this is a crate global.
+/// Callers must hold `ott_base::testlock::serial()`: this is a crate global.
 #[cfg(any(test, feature = "test-support"))]
 pub fn swap_state_for_test(s: shared::PlaybackState) -> u8 {
     let prev = SHARED.pb_state.load(Relaxed);
@@ -1555,7 +1555,7 @@ pub use engine::aq_caps;
 /// value, deliberately, so the plant grading the controller is not the controller agreeing with
 /// itself.
 pub use engine::feed_leads_ms;
-pub use plx_platform::tv::sink::{VP_ACB, VP_EXPORTED, VP_NONE};
+pub use ott_platform::tv::sink::{VP_ACB, VP_EXPORTED, VP_NONE};
 #[cfg(feature = "hostsim")]
 /// The simulator's clock-sink stop; the television's pipeline has no such control.
 pub use ffi_host::stop_clock_at as stop_sim_clock_at;
@@ -1974,7 +1974,7 @@ pub fn set_play_rate(ps: &crate::route::PlaybackSession, permille: i32) -> bool 
     request_seek(intended_pos_ns(ps).max(0));
     true
 }
-plx_base::devtrig::latched_flag!(
+ott_base::devtrig::latched_flag!(
     /// `/tmp/plxnative-noaudio` — a video-only Load (`needAudio:false`, no audio ES fed), the dev A/B
     /// that isolates the audio path. Latched: [`speed_offer`] runs every frame while the More menu
     /// is open and the pump's speed check every tick, and a `devtrig::flag` read is a `stat(2)`
@@ -2197,12 +2197,12 @@ pub fn request_subtitle(idx: i32) {
 /// profile's own.
 ///
 /// Seeded to white, which is what every build before the preference drew.
-pub(crate) static SUBTITLE_TONE: crate::route::LiveCell<plx_plex::plex::session::SubtitleTone> =
+pub(crate) static SUBTITLE_TONE: crate::route::LiveCell<ott_plex::plex::session::SubtitleTone> =
     crate::route::LiveCell::new("subtitle tone preference");
 
 /// The selected tone. Read once a frame by the two subtitle draws (`appkit::player_hud`) and by the
 /// track menu for its checkmark.
-pub fn subtitle_tone() -> plx_plex::plex::session::SubtitleTone {
+pub fn subtitle_tone() -> ott_plex::plex::session::SubtitleTone {
     SUBTITLE_TONE.get()
 }
 
@@ -2315,48 +2315,48 @@ fn clamp_subtitle_offset_ms(offset_ms: i64) -> i32 {
 /// Restored by `route::restore_profile_rows` (the seated profile's own pair, else the install's
 /// older one); written through the one write door (`route::choose`), which saves it as the seated
 /// profile's own.
-pub(crate) static AUDIO_ENHANCEMENTS: crate::route::LiveCell<plx_plex::plex::AudioEnhancements> =
+pub(crate) static AUDIO_ENHANCEMENTS: crate::route::LiveCell<ott_plex::plex::AudioEnhancements> =
     crate::route::LiveCell::new("audio enhancements preference");
 
 /// The current preference (see [`AUDIO_ENHANCEMENTS`]).
-pub fn audio_enhancements() -> plx_plex::plex::AudioEnhancements {
+pub fn audio_enhancements() -> ott_plex::plex::AudioEnhancements {
     AUDIO_ENHANCEMENTS.get()
 }
 
 /// Restore the persisted preference without writing it back — what `route::restore_profile_rows`
 /// does at boot and whenever the seat changes.
-pub fn restore_audio_enhancements(a: plx_plex::plex::AudioEnhancements) {
+pub fn restore_audio_enhancements(a: ott_plex::plex::AudioEnhancements) {
     AUDIO_ENHANCEMENTS.set(a);
 }
 
 /// Select a preference on the main thread and retain its persistence for the shared storage
 /// worker, exactly as [`set_subtitle_tone`] does: both go through `route::choose` with
 /// `How::Optimistic`.
-pub fn set_audio_enhancements(a: plx_plex::plex::AudioEnhancements) {
-    crate::route::choose::<plx_plex::plex::session::AudioEnhancementsPref>(a, crate::route::How::Optimistic(None));
+pub fn set_audio_enhancements(a: ott_plex::plex::AudioEnhancements) {
+    crate::route::choose::<ott_plex::plex::session::AudioEnhancementsPref>(a, crate::route::How::Optimistic(None));
 }
 
 /// **The Audio tab's toggle rows land here** (issue #266): persist the preference, then bring the
 /// playing route in line with it. The reconcile itself defers behind a pending Original trial, so
 /// a toggle during one applies to whichever route that trial settles on.
-pub fn request_audio_enhancement(ps: &mut crate::route::PlaybackSession, a: plx_plex::plex::AudioEnhancements) {
+pub fn request_audio_enhancement(ps: &mut crate::route::PlaybackSession, a: ott_plex::plex::AudioEnhancements) {
     set_audio_enhancements(a);
     crate::route::reconcile_enhancement(ps, false);
     // the rows' checkmarks move on this — see `route::choose`
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Restore the persisted preference without writing it back (what `route::restore_profile_rows`
 /// does at boot and whenever the seat changes).
-pub fn restore_subtitle_tone(tone: plx_plex::plex::session::SubtitleTone) {
+pub fn restore_subtitle_tone(tone: ott_plex::plex::session::SubtitleTone) {
     SUBTITLE_TONE.set(tone);
 }
 
 /// Select a tone on the main thread and retain its persistence work for the shared worker
 /// (`route::choose`, `How::Optimistic`). Takes effect on the next drawn frame — the draws read the
 /// cell — so there is nothing to reload and no cue store to touch.
-pub fn set_subtitle_tone(tone: plx_plex::plex::session::SubtitleTone) {
-    crate::route::choose::<plx_plex::plex::session::SubtitleTonePref>(tone, crate::route::How::Optimistic(None));
+pub fn set_subtitle_tone(tone: ott_plex::plex::session::SubtitleTone) {
+    crate::route::choose::<ott_plex::plex::session::SubtitleTonePref>(tone, crate::route::How::Optimistic(None));
 }
 
 /// Set the timing offset (ms) on the main thread, clamped to the range; like the tone it takes
@@ -2365,7 +2365,7 @@ pub fn set_subtitle_tone(tone: plx_plex::plex::session::SubtitleTone) {
 /// (`route::persist_subtitle_offset`) — see [`SUBTITLE_OFFSET_MS`].
 pub fn set_subtitle_offset(offset_ms: i64) {
     SUBTITLE_OFFSET_MS.store(clamp_subtitle_offset_ms(offset_ms), Relaxed);
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Carry a retry's offset through [`reset_subtitle`] (`route::reset_track_selection`). The
@@ -2510,7 +2510,7 @@ pub fn bitmap_by_key(key: i64) -> Option<(i32, i32, Vec<SubRect>)> {
         .find(|c| c.track == sel && c.start_ns == key)
         .map(|c| (c.cw, c.ch, c.rects.clone()))
 }
-pub use plx_base::eventlog::log; // event-log sink (crate-wide single copy in lib.rs)
+pub use ott_base::eventlog::log; // event-log sink (crate-wide single copy in lib.rs)
 
 fn find(h: &[u8], n: &[u8]) -> bool {
     !n.is_empty() && h.windows(n.len()).any(|w| w == n)
@@ -2563,7 +2563,7 @@ fn vclock_ms() -> u32 {
 
 /// **The pipeline's `FRAMEREADY` cadence since the last call**: ticks received, and the worst gap
 /// between two consecutive ones in milliseconds. Draining, like
-/// [`plx_machine::idle::take_presents`] — the heartbeat is the one caller, once a second.
+/// [`ott_machine::idle::take_presents`] — the heartbeat is the one caller, once a second.
 ///
 /// **This is a liveness signal, not a frame rate.** See [`sf_on_event`]: the healthy reading on
 /// every codec, resolution and container measured so far is `5` and `201`, because the tick is
@@ -2689,7 +2689,7 @@ fn sf_on_event_inner(ty: c_int, num: i64, s: *const c_char, scope: shared::Event
         // callback numbering shifts by two between webOS 4 and 5+ (`docs/webos5-port.md` §5):
         // 46/47 on this set are 48/49 on a webOS 5+ set. The harness reads THIS line, never
         // the raw type.
-        let firmware_major = plx_platform::tv::device::info().major;
+        let firmware_major = ott_platform::tv::device::info().major;
         match sink_counter_kind(ty, firmware_major) {
             Some(SinkCounter::Displayed) => {
                 // The callback gate holds native_session through this whole tuple.
@@ -2870,7 +2870,7 @@ pub extern "C" fn acb_on_event(ev: c_long, reply: *const c_char) {
 #[cfg(any(test, feature = "test-support"))]
 pub fn failtest_policy_shape_for_test(verdict: &str) -> ErrorShape {
     with_forced_playback_context(
-        error_shape(false, false, plx_plex::plex::serverinfo::Subscription::Yes, Some(verdict), RuntimeFailure::Unknown),
+        error_shape(false, false, ott_plex::plex::serverinfo::Subscription::Yes, Some(verdict), RuntimeFailure::Unknown),
         true,
     )
 }
@@ -2928,7 +2928,7 @@ mod tests {
     /// compressed type, is not. At 1x the report is not judged at all.
     #[test]
     fn the_pipeline_audio_report_judges_a_speed_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore;
         impl Drop for Restore {
             fn drop(&mut self) {
@@ -2957,7 +2957,7 @@ mod tests {
     /// for, the presented one comes back as film time, and at 1x nothing changes.
     #[test]
     fn the_pipeline_timeline_is_film_time_divided_by_the_speed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore;
         impl Drop for Restore {
             fn drop(&mut self) {
@@ -2983,7 +2983,7 @@ mod tests {
     /// asks for nothing. With nothing on screen the speed is only remembered for the next Load.
     #[test]
     fn a_speed_change_requests_a_reload_at_the_viewers_position() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Restore;
         impl Drop for Restore {
             fn drop(&mut self) {
@@ -3036,7 +3036,7 @@ mod tests {
 
     #[test]
     fn forced_runtime_failures_keep_the_cause_and_explain_how_to_leave_force() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         for runtime in [RuntimeFailure::Unknown, RuntimeFailure::MediaSource,
             RuntimeFailure::PlaybackInterrupted, RuntimeFailure::TvPipeline, RuntimeFailure::LoadTimeout] {
             let normal = error_shape(false, false, Sub::No, None, runtime);
@@ -3055,7 +3055,7 @@ mod tests {
 
     #[test]
     fn forced_policy_refusal_does_not_claim_the_server_cannot_convert() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         let reason = "Force Direct Play is on, and this audio format can’t play without conversion.";
         let forced = with_forced_playback_context(
             error_shape(false, false, Sub::No, Some(reason), RuntimeFailure::Unknown), true);
@@ -3077,12 +3077,12 @@ mod tests {
     /// up-front one, naming the codec the Load was fed.
     #[test]
     fn forced_tv_refusal_after_load_names_the_codec_like_the_up_front_one() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         let mut ps = crate::route::PlaybackSession::default();
         crate::route::name_refused_forced_audio(&mut ps, "dca");
         let verdict = crate::route::play_verdict(&ps).expect("a verdict").to_owned();
         let up_front = crate::route::PlayVerdict::Forced(crate::route::ForcedFailure::Audio {
-            codec: plx_data::metadata::friendly_codec("dca"),
+            codec: ott_data::metadata::friendly_codec("dca"),
         });
         assert_eq!(verdict, up_front.text());
         assert!(verdict.contains("DTS"), "{verdict}");
@@ -3228,7 +3228,7 @@ mod tests {
 
     #[test]
     fn callback_after_native_session_retirement_cannot_mutate_the_idle_session() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
 
         sf_on_event(1, 0, 7_000_000_000, std::ptr::null());
@@ -3250,7 +3250,7 @@ mod tests {
     /// never `seen_frame` (the trap player/CLAUDE.md names).
     #[test]
     fn a_type_18_before_any_picture_publishes_load_failed_and_after_one_does_not() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let refusal = c"Resource Allocation Error".as_ptr();
         let refuse = |epoch: u32| sf_on_event(epoch, 18, 601, refusal);
         let failed = || SHARED.load_failed.load(std::sync::atomic::Ordering::Acquire);
@@ -3305,7 +3305,7 @@ mod tests {
     #[test]
     fn a_native_audio_refusal_is_flagged_only_for_audio_fed_natively_before_a_picture() {
         use std::sync::atomic::Ordering::Acquire;
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let native = || {
             crate::ff::native_audio::reset();
             crate::ff::native_audio::publish_fed(crate::ff::native_audio::Kind::Opus, 2);
@@ -3353,7 +3353,7 @@ mod tests {
     /// pipeline had finished. Before a picture it means nothing the app can act on.
     #[test]
     fn the_pipelines_end_of_stream_is_noted_after_a_picture() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("session");
         sf_on_event(epoch, 28, 1, c"true".as_ptr());
@@ -3376,7 +3376,7 @@ mod tests {
     /// number after a picture is still diagnostic only.
     #[test]
     fn a_decoder_released_after_a_picture_is_reported_once_and_nothing_else_is() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let released = c"{\"errorCode\":600,\"errorText\":\"VDEC resource is released by policy action\"}".as_ptr();
         let failed = || SHARED.load_failed.load(std::sync::atomic::Ordering::Acquire);
 
@@ -3423,7 +3423,7 @@ mod tests {
 
     #[test]
     fn error_time_is_first_error_owned_and_retired_callbacks_cannot_stamp_successor() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let old = SHARED.begin_native_session().expect("session");
         SHARED.retire_native_session(old);
@@ -3452,7 +3452,7 @@ mod tests {
     /// different error, and must go with the rest of the session at `reset_session`.
     #[test]
     fn the_first_type_18_latches_its_number_and_nothing_later_erases_or_replaces_it() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let num = || SHARED.dg_cb_err_num.load(std::sync::atomic::Ordering::Acquire);
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("session");
@@ -3476,7 +3476,7 @@ mod tests {
     /// and the report carries only a value a fixed-width integer field can hold.
     #[test]
     fn a_type_18_number_outside_the_i32_range_is_clamped_not_wrapped() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let num = || SHARED.dg_cb_err_num.load(std::sync::atomic::Ordering::Acquire);
         for (given, want) in [
             (i64::MAX, i32::MAX),
@@ -3499,7 +3499,7 @@ mod tests {
     /// number is never invented for it.
     #[test]
     fn a_synchronous_load_refusal_publishes_no_firmware_number() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("session");
         assert!(SHARED.publish_native_load_failure(epoch));
@@ -3511,12 +3511,12 @@ mod tests {
 
     #[test]
     fn the_support_line_names_version_firmware_set_and_code_and_nothing_free_text() {
-        let i = plx_platform::tv::device::Info {
+        let i = ott_platform::tv::device::Info {
             release: "4.10.2".into(),
             major: 4,
             ..Default::default()
         };
-        let hw = plx_platform::tv::device::Hardware {
+        let hw = ott_platform::tv::device::Hardware {
             model: "43LM6300PVB".into(),
             board: "m3r".into(),
             hw_revision: String::new(),
@@ -3526,18 +3526,18 @@ mod tests {
             line,
             format!(
                 "OTTPlay {} · webOS 4.10.2 · 43LM6300PVB · m3r · tv_pipeline",
-                plx_plex::plex::identity::version()
+                ott_plex::plex::identity::version()
             )
         );
         let bare = support_line_of(
-            &plx_platform::tv::device::Info::default(),
-            &plx_platform::tv::device::Hardware::default(),
+            &ott_platform::tv::device::Info::default(),
+            &ott_platform::tv::device::Hardware::default(),
             FailureKind::Unspecified,
         );
         assert!(bare.contains(&format!(
             "{} · {} · unspecified",
-            plx_platform::i18n::msg::browse_diagnostics_unknown_os(),
-            plx_platform::i18n::msg::settings_login_unknown_device(),
+            ott_platform::i18n::msg::browse_diagnostics_unknown_os(),
+            ott_platform::i18n::msg::settings_login_unknown_device(),
         )), "{bare}");
     }
 
@@ -3556,7 +3556,7 @@ mod tests {
 
     #[test]
     fn late_native_callback_cannot_cross_into_the_next_session() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let retired = SHARED.begin_native_session().expect("session A");
         assert!(SHARED.retire_native_session(retired));
@@ -3579,7 +3579,7 @@ mod tests {
 
     #[test]
     fn native_epoch_retirement_drains_a_callback_already_inside_the_reducer() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("native session");
         let (entered_tx, entered_rx) = std::sync::mpsc::channel();
@@ -3617,7 +3617,7 @@ mod tests {
 
     #[test]
     fn unload_completed_is_an_explicit_terminal_native_session_transition() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("native session");
 
@@ -3644,7 +3644,7 @@ mod tests {
 
     #[test]
     fn pre_seek_presentation_cannot_certify_the_post_seek_timeline() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("native session");
         assert!(SHARED.begin_native_media_discontinuity(epoch));
@@ -3674,7 +3674,7 @@ mod tests {
 
     #[test]
     fn post_seek_feed_commits_or_discards_callbacks_that_race_its_reply() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         SHARED.reset_session();
         let epoch = SHARED.begin_native_session().expect("native session");
         assert!(SHARED.begin_native_media_discontinuity(epoch));
@@ -3714,7 +3714,7 @@ mod tests {
     #[cfg(feature = "hostsim")]
     #[test]
     fn user_resume_cannot_bypass_an_internal_hls_rebuffer_hold() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let old_paused = TX.paused.load(std::sync::atomic::Ordering::Acquire);
         SHARED.reset_hls_clock_for_test();
         let pause = SHARED
@@ -3738,7 +3738,7 @@ mod tests {
         }
         let _restore = Restore(old_paused);
         let before = ffi_host::play_calls_for_test();
-        let mut pa = adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
+        let mut pa = adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
 
         assert!(resume(&mut pa));
 
@@ -3755,7 +3755,7 @@ mod tests {
 
     #[test]
     fn an_abandoned_paused_seek_keeps_user_pause_and_closes_only_its_feed_override() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         TX.reset();
         TX.commit_paused(true);
         TX.resume_pend
@@ -3791,7 +3791,7 @@ mod tests {
     /// read the playback state.
     #[test]
     fn an_abandoned_seek_disarms_the_spinner_and_the_frozen_playhead() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let was_seeking = SHARED.seeking.load(Relaxed);
         let was_display = SHARED.seek_display_ns.load(Relaxed);
 
@@ -3830,7 +3830,7 @@ mod tests {
     /// (default-false) flags.
     #[test]
     fn an_audio_only_stream_is_blamed_on_whoever_sent_it() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         // transcode on a known-free server: the Pass appears as a parenthetical fact on the
         // panel, as the capsule flag for the read-out…
         let e = error_shape(true, true, Sub::No, None, RuntimeFailure::Unknown);
@@ -3923,7 +3923,7 @@ mod tests {
     /// the read-out now takes its kind from the typed verdict, not from "no plan".
     #[test]
     fn a_preview_refused_for_not_being_a_direct_play_reports_preview_not_direct() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut ps = crate::route::PlaybackSession::default();
         crate::route::resolve_refused_preview_for_test(&mut ps);
         let e = error_now(&ps);
@@ -3940,7 +3940,7 @@ mod tests {
     /// back into the unhelpful bare "Playback failed" screen.
     #[test]
     fn runtime_failures_fill_the_existing_readout_reason_slot() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         let cases = [
             (
                 (true, false, false, false),
@@ -4026,7 +4026,7 @@ mod tests {
     /// answered), not the refusal's "rejected".
     #[test]
     fn load_timeout_has_its_own_wording_distinct_from_an_ordinary_tv_refusal() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         let refused = error_shape(false, false, Sub::Unknown, None, RuntimeFailure::TvPipeline);
         let timed_out = error_shape(false, false, Sub::Unknown, None, RuntimeFailure::LoadTimeout);
         assert_ne!(
@@ -4063,7 +4063,7 @@ mod tests {
     /// `no_video` from a previous session must not re-word a refusal.
     #[test]
     fn a_refused_decision_quotes_the_server_and_never_names_a_subscription() {
-        use plx_plex::plex::serverinfo::Subscription as Sub;
+        use ott_plex::plex::serverinfo::Subscription as Sub;
         const VP9: &str =
             "Cannot convert this item. Implementation for video encoder 'vp9' not found.";
         for sub in [Sub::Unknown, Sub::No, Sub::Yes] {
@@ -4142,22 +4142,22 @@ mod tests {
     #[test]
     fn the_failure_read_out_states_the_playing_items_server_not_the_current_one() {
         let mut ps = crate::route::PlaybackSession::IDLE;
-        use plx_plex::plex::serverinfo::{store_for_test, Subscription as Sub};
+        use ott_plex::plex::serverinfo::{store_for_test, Subscription as Sub};
         struct Fresh {
-            _g: plx_base::testlock::Serial,
+            _g: ott_base::testlock::Serial,
         }
         impl Drop for Fresh {
             fn drop(&mut self) {
-                plx_plex::plex::reset_servers_for_test();
+                ott_plex::plex::reset_servers_for_test();
             }
         }
-        let g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
+        let g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
         let _fresh = Fresh { _g: g };
-        crate::route::swap_cur_sid_for_test(&mut ps, plx_plex::plex::ServerId::UNSET);
+        crate::route::swap_cur_sid_for_test(&mut ps, ott_plex::plex::ServerId::UNSET);
 
         let reg =
-            |m: &str, host: &str| plx_plex::plex::register_for_test(m, host, 32400, "tok", "cid");
+            |m: &str, host: &str| ott_plex::plex::register_for_test(m, host, 32400, "tok", "cid");
         let (ours, theirs) = (reg("mach-A", "10.0.0.1"), reg("mach-B", "10.0.0.2"));
         // the slot arrays outlive `reset_servers_for_test` — start from the boot state explicitly
         store_for_test(ours, Sub::Unknown, "");
@@ -4166,7 +4166,7 @@ mod tests {
         store_for_test(ours, Sub::Yes, "1.43.3.10861-cd85035e7");
         store_for_test(theirs, Sub::No, "1.32.0.6918-free");
         // …and browsing a share does NOT re-point `current`, which is the whole trap
-        assert!(plx_plex::plex::set_current(ours));
+        assert!(ott_plex::plex::set_current(ours));
 
         crate::route::swap_cur_sid_for_test(&mut ps, theirs);
         assert_eq!(
@@ -4189,7 +4189,7 @@ mod tests {
         );
 
         // the inverse polarity: playing from OUR Pass'd server while `current` sits on the share
-        assert!(plx_plex::plex::set_current(theirs));
+        assert!(ott_plex::plex::set_current(theirs));
         crate::route::swap_cur_sid_for_test(&mut ps, ours);
         assert_eq!(
             playing_subscription(&ps),
@@ -4210,7 +4210,7 @@ mod tests {
 
         // before the first play there is no playing server, and "we have not heard" is the honest
         // answer — never slot 0's, and never a blamed subscription
-        crate::route::swap_cur_sid_for_test(&mut ps, plx_plex::plex::ServerId::UNSET);
+        crate::route::swap_cur_sid_for_test(&mut ps, ott_plex::plex::ServerId::UNSET);
         assert_eq!(playing_subscription(&ps), Sub::Unknown);
         assert!(
             !error_shape(
@@ -4252,7 +4252,7 @@ mod tests {
     /// offset (the clock every store and the libass source share).
     #[test]
     fn subtitle_offset_shifts_the_subtitle_clock_in_both_directions() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.playpos_ns.store(0, Relaxed);
         set_subtitle_offset(0);
         assert_eq!(subtitle_clock_ns(5 * SEC), 5 * SEC);
@@ -4275,7 +4275,7 @@ mod tests {
     /// thrown away when the next cue arrived.
     #[test]
     fn a_delayed_set_survives_the_prune_until_the_offset_has_shown_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.desired_sub_idx.store(0, Relaxed);
         set_subtitle_offset(5_000);
@@ -4303,7 +4303,7 @@ mod tests {
     /// current offset kept 2 s of history at 0 and blanked every raised delay.
     #[test]
     fn raising_the_delay_mid_playback_finds_the_sets_already_read() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.desired_sub_idx.store(0, Relaxed);
         set_subtitle_offset(0);
@@ -4332,7 +4332,7 @@ mod tests {
     /// must not shift the next film's captions.
     #[test]
     fn a_new_item_starts_with_no_subtitle_offset() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         set_subtitle_offset(2_000);
         assert_eq!(subtitle_offset_ms(), 2_000);
         reset_subtitle();
@@ -4346,7 +4346,7 @@ mod tests {
     /// clamp follows whichever kind is selected, including a negative offset left from a sidecar.
     #[test]
     fn an_embedded_track_takes_no_advance_and_a_sidecar_takes_sixty_seconds() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         sidecar::reset();
         set_subtitle_offset(-1_000);
         assert_eq!(subtitle_offset_ms(), 0, "an embedded track (or Off) takes no advance");
@@ -4374,7 +4374,7 @@ mod tests {
     /// setter clamps to the Timing rows' range.
     #[test]
     fn the_subtitle_clock_saturates_and_the_offset_clamps() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         sidecar::select_without_fetch_for_test(42);
         set_subtitle_offset(60_000);
         assert_eq!(subtitle_clock_ns(i64::MIN), i64::MIN);
@@ -4391,7 +4391,7 @@ mod tests {
     /// Evicting "the far end" dropped exactly those.
     #[test]
     fn a_delayed_selected_set_outlives_every_other_tracks_set() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.desired_sub_idx.store(0, Relaxed);
         set_subtitle_offset(30_000);
@@ -4440,7 +4440,7 @@ mod tests {
     /// change, so the 4x never multiplies the store.
     #[test]
     fn a_run_of_large_cues_stays_bounded_and_the_visible_one_is_never_evicted() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.desired_sub_idx.store(0, Relaxed);
         set_subtitle_offset(0);
@@ -4488,7 +4488,7 @@ mod tests {
     /// 3840x2160 canvas.
     #[test]
     fn a_delayed_window_of_4k_canvas_sets_fits_the_budget() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.desired_sub_idx.store(0, Relaxed);
         set_subtitle_offset(SUBTITLE_OFFSET_LATEST_MS);
@@ -4513,7 +4513,7 @@ mod tests {
     /// Takes the crate-wide `testlock` — `SHARED` is a process-global the whole player shares.
     #[test]
     fn an_image_display_set_round_trips_whole_and_is_superseded_as_a_unit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         SHARED.sub_bitmaps.lock().unwrap().clear();
         SHARED.playpos_ns.store(0, Relaxed);
         SHARED.desired_sub_idx.store(0, Relaxed);
@@ -4602,17 +4602,17 @@ mod native_failure_regressions {
     use super::*;
     struct JailGuard;
     impl Drop for JailGuard {
-        fn drop(&mut self) { plx_platform::tv::sandbox::FORCE_BLOCKED.store(false, Relaxed); }
+        fn drop(&mut self) { ott_platform::tv::sandbox::FORCE_BLOCKED.store(false, Relaxed); }
     }
     #[test]
     fn jail_refusal_enters_error_without_engine_and_retires_on_exit() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _guard = JailGuard;
         let mut ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
         SHARED.reset_session();
-        let mut pa = adapter::PlayerAdapter::new(unsafe { plx_base::task::MainThread::assume() });
-        plx_platform::tv::sandbox::FORCE_BLOCKED.store(true, Relaxed);
+        let mut pa = adapter::PlayerAdapter::new(unsafe { ott_base::task::MainThread::assume() });
+        ott_platform::tv::sandbox::FORCE_BLOCKED.store(true, Relaxed);
         assert!(start_bufferfeed(&mut ps, &mut pa));
         assert!(!pa.is_live());
         assert_eq!(state(&ps), PlaybackState::Error);
@@ -4627,7 +4627,7 @@ mod native_failure_regressions {
     }
     #[test]
     fn timeout_is_distinct_from_pipeline_refusal_and_resets_per_session() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert_eq!(runtime_failure(true, true, true, true), RuntimeFailure::LoadTimeout);
         assert_eq!(runtime_failure(false, false, true, false), RuntimeFailure::TvPipeline);
         SHARED.load_timed_out.store(true, Relaxed);
@@ -4651,7 +4651,7 @@ mod seek_hud_regressions {
     /// `reset_session` and the first assertion reads 0.
     #[test]
     fn a_reload_keeps_the_files_duration_and_a_stop_does_not() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         SHARED.duration_ns.store(5_400_000_000_000, Relaxed);
         SHARED.playpos_ns.store(1_200_000_000_000, Relaxed);
@@ -4668,7 +4668,7 @@ mod seek_hud_regressions {
     /// one frame of the pre-seek position before freezing on the target.
     #[test]
     fn a_requested_seek_reads_as_seeking_before_the_pump_republishes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let ps = crate::route::PlaybackSession::IDLE;
         crate::route::reset_player_control_for_test(&ps);
         SHARED.reset_session();
@@ -4703,7 +4703,7 @@ mod audio_switch_tests {
     #[test]
     fn the_caption_is_chosen_by_the_pick_and_only_for_buffering() {
         use PlaybackState as S;
-        assert_eq!(busy_caption_with(S::Buffering, true), plx_platform::i18n::msg::widgets_status_switching_audio_c());
+        assert_eq!(busy_caption_with(S::Buffering, true), ott_platform::i18n::msg::widgets_status_switching_audio_c());
         assert_eq!(busy_caption_with(S::Buffering, false), S::Buffering.caption());
         // a switch never renames the other waits
         assert_eq!(busy_caption_with(S::Seeking, true), S::Seeking.caption());
@@ -4713,7 +4713,7 @@ mod audio_switch_tests {
 
     #[test]
     fn a_pick_names_the_rebuild_through_the_reload_until_the_first_frame() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         reset();
         assert!(!audio_switching(), "no pick, no switch: a seek's reload is Buffering");
         note_audio_pick();
@@ -4732,7 +4732,7 @@ mod audio_switch_tests {
 
     #[test]
     fn a_pick_whose_rebuild_never_came_expires_and_a_new_item_forgets_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         reset();
         note_audio_pick();
         SHARED.audio_pick_ms.store(i64::from(vclock_ms()) - shared::AUDIO_PICK_WINDOW_MS - 1, Relaxed);

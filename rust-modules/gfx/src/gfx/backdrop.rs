@@ -138,8 +138,8 @@ pub fn canvas() -> Rect {
     Rect::new(
         0.0,
         0.0,
-        plx_base::surface::LOGICAL_W,
-        plx_base::surface::LOGICAL_H,
+        ott_base::surface::LOGICAL_W,
+        ott_base::surface::LOGICAL_H,
     )
 }
 fn union(a: Rect, b: Rect) -> Rect {
@@ -844,7 +844,7 @@ impl Sources {
                 )
                 .refresh
             }) {
-                if e.valid && plx_base::diag::spans::armed() {
+                if e.valid && ott_base::diag::spans::armed() {
                     e.cause = Some("damage");
                 }
                 e.valid = false;
@@ -987,7 +987,7 @@ impl Sources {
             if e.valid && current == captured && e.ground_resting {
                 if let Some(g) = e.ground {
                     if e.captured_ground != Some(g) {
-                        if plx_base::diag::spans::armed() {
+                        if ott_base::diag::spans::armed() {
                             self.diffs.push(format!("GLASSDIFF frame={frame} job={:#x} what=ground-settle", z.0));
                         }
                         e.valid = false;
@@ -1002,7 +1002,7 @@ impl Sources {
                 || e.dim.is_some() != e.captured_dim
                 || e.ground.is_some() != e.captured_ground.is_some()
             {
-                if e.valid && current == captured && plx_base::diag::spans::armed() {
+                if e.valid && current == captured && ott_base::diag::spans::armed() {
                     self.diffs.push(if e.dim.is_some() != e.captured_dim {
                         format!(
                             "GLASSDIFF frame={frame} job={:#x} what=dim-mode composite={} image={}",
@@ -1017,7 +1017,7 @@ impl Sources {
                 }
                 // Armed probe only (`plxnative-framedrop`): name the draw that made the compare
                 // unequal. Unarmed this is one relaxed load and nothing else.
-                if e.valid && current != captured && plx_base::diag::spans::armed() {
+                if e.valid && current != captured && ott_base::diag::spans::armed() {
                     let region = e.members.iter().copied().reduce(union).map_or([0.0; 4], |r| {
                         crate::gfx::blur_region_for(e.rises, r.x, r.y, r.w, r.h)
                     });
@@ -1026,7 +1026,7 @@ impl Sources {
                 e.valid = false;
             }
             if let Some(cause) = e.cause.take() {
-                if plx_base::diag::spans::armed() {
+                if ott_base::diag::spans::armed() {
                     self.diffs.push(format!("GLASSDIFF frame={frame} job={:#x} what={cause}", z.0));
                 }
             }
@@ -1127,7 +1127,7 @@ impl Sources {
         if !covers(e.rect, rect) {
             e.rect = union(e.rect, rect);
             if e.image.as_ref().is_none_or(|image| !image.covers(rect)) {
-                if e.valid && plx_base::diag::spans::armed() {
+                if e.valid && ott_base::diag::spans::armed() {
                     e.cause = Some("grow");
                 }
                 e.valid = false;
@@ -1312,7 +1312,7 @@ pub fn draw_span<T>(name: &'static str, draw: impl FnOnce() -> T) -> T {
     if discovering() {
         draw()
     } else {
-        plx_base::diag::spans::span(name, || crate::gfx::profile::phase(name, draw))
+        ott_base::diag::spans::span(name, || crate::gfx::profile::phase(name, draw))
     }
 }
 pub fn suppressed() -> bool {
@@ -1563,7 +1563,7 @@ mod tests {
 
     #[test]
     fn a_blur_source_never_contains_its_own_layer_or_above() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let layers = [0, 2, 3].map(|z| Layer {
             z: Z(z),
             rect: rect(0.0),
@@ -1579,7 +1579,7 @@ mod tests {
 
     #[test]
     fn a_glass_covered_by_a_frozen_or_opaque_layer_neither_refreshes_nor_draws() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let layers = [Layer {
             z: Z(3),
             rect: rect(0.0),
@@ -1600,7 +1600,7 @@ mod tests {
 
     #[test]
     fn a_glass_over_an_unchanged_region_reuses_its_source() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let d = decide(
             request(),
             &[],
@@ -1617,7 +1617,7 @@ mod tests {
 
     #[test]
     fn damage_outside_a_glass_rect_does_not_refresh_it() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         assert!(
             !decide(
                 request(),
@@ -1633,7 +1633,7 @@ mod tests {
 
     #[test]
     fn two_overlapping_glasses_at_different_z_each_sample_only_what_is_below_them() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let layers = [0, 2, 4].map(|z| Layer {
             z: Z(z),
             rect: rect(0.0),
@@ -1650,7 +1650,7 @@ mod tests {
 
     #[test]
     fn the_ceiling_stops_real_primitives_and_is_restored_when_a_walk_unwinds() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         let child_stayed_below = std::cell::Cell::new(false);
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -1675,7 +1675,7 @@ mod tests {
 
     #[test]
     fn multiple_partial_blockers_cover_a_glass_but_translucent_layers_do_not() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut layers = [
             Layer {
                 z: Z(3),
@@ -1707,7 +1707,7 @@ mod tests {
         // the surfaces band, so the heaviest-text screens under Home (a Settings row list is drawn
         // in the surface, but Home's own shelves/hero/cast rows sit BELOW the frozen boundary and
         // still walk) do not pay for building data `paint` would just discard.
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         sources.borrow_mut().begin(vec![Layer {
             z: Z(5),
@@ -1735,7 +1735,7 @@ mod tests {
 
     #[test]
     fn a_failed_capture_cannot_retry_after_its_own_band_has_started_drawing() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         sources.borrow_mut().begin(vec![]);
         let _walk = enter(sources.clone(), Z::ALL);
@@ -1756,7 +1756,7 @@ mod tests {
 
     #[test]
     fn a_walk_keeps_its_serial_through_nested_walks_and_layers_and_every_walk_has_its_own() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         assert_eq!(walk_serial(), 0, "no walk, no serial");
         let visible = enter(sources.clone(), Z::ALL);
@@ -1788,7 +1788,7 @@ mod tests {
 
     #[test]
     fn snapshot_claims_survive_layer_scopes_and_reset_for_each_source_walk() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         {
             let _walk = enter(sources.clone(), Z::OPENER);
@@ -1802,7 +1802,7 @@ mod tests {
 
     #[test]
     fn an_asset_replaced_in_the_same_texture_name_changes_its_identity() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         crate::gfx::tex_ledger::specified(987654, 10, 10);
         let before = crate::gfx::tex_ledger::revision(987654);
         crate::gfx::tex_ledger::specified(987654, 10, 10);
@@ -1813,7 +1813,7 @@ mod tests {
 
     #[test]
     fn a_changed_draw_under_a_glass_invalidates_its_retained_source() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let sources = Rc::new(RefCell::new(Sources::default()));
         for (frame, color) in [1u64, 2].into_iter().enumerate() {
             sources.borrow_mut().begin(vec![]);
@@ -1835,7 +1835,7 @@ mod tests {
 
     #[test]
     fn damage_in_the_gap_between_shared_glasses_does_not_refresh_the_band() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut sources = Sources::default();
         sources.begin(vec![]);
         sources.request(Z::CHROME, rect(0.0), true);
@@ -1858,7 +1858,7 @@ mod tests {
 
     #[test]
     fn text_value_packs_bytes_instead_of_one_word_per_byte() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         // Long enough that a byte-per-word encoding would visibly balloon: this is exactly the
         // shape a Settings row title or a Detail synopsis produces every discovered frame.
         let s = std::ffi::CString::new(
@@ -1893,7 +1893,7 @@ mod tests {
 
     #[test]
     fn every_changed_present_refreshes_including_the_final_settle_damage() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         for _ in 0..10 {
             assert!(
                 decide(
@@ -1983,8 +1983,8 @@ mod glassdiff_tests {
     }
     #[test]
     fn unarmed_resolve_invalidates_but_records_nothing() {
-        let _guard = plx_base::testlock::serial();
-        assert!(!plx_base::diag::spans::armed());
+        let _guard = ott_base::testlock::serial();
+        assert!(!ott_base::diag::spans::armed());
         let mut s = Sources::default();
         s.begin(Vec::new());
         let member = Rect::new(0.0, 10.0, 100.0, 50.0);

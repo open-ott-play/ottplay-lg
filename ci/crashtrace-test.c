@@ -80,7 +80,7 @@ static int crash_child(const char *path, int sig, enum how how) {
         int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
         /* BOTH sinks, deliberately the same file: the tracer writes each line to both, so one file
          * receiving the record twice also proves neither descriptor is being dropped. */
-        plx_crash_install(fd, fd);
+        ott_crash_install(fd, fd);
         if (how == FAULT) {
             /* A real null dereference. `volatile` so no compiler decides this is undefined and
              * therefore deletable — which they do, and then the test would prove nothing. */
@@ -171,7 +171,7 @@ static void one_case(const char *name, int sig, const char *signame, enum how ho
 
     /* The thread and phase lines, once per descriptor. The tracer runs on the crashing thread of a
      * child that never named itself, so `main=1` (tid == pid on Linux; the pid stands in elsewhere)
-     * and the phase is the zero the test leaves `plx_crash_phase` at. */
+     * and the phase is the zero the test leaves `ott_crash_phase` at. */
     expect(name, count(log, "\nthread: tid=") == 2, "no thread: line under the signal line");
     expect(name, count(log, " main=1 name=") == 2, "the crashing (main) thread was not reported as main");
     expect(name, count(log, "\nphase: running uptime=") == 2, "no phase: line, or the phase is not running");
@@ -185,7 +185,7 @@ static void one_case(const char *name, int sig, const char *signame, enum how ho
 
     /* The `at:`/`bin:` lines need TWO things, and the second one was missing from this condition
      * until 2026-09-02: `/proc/self/maps`, which macOS does not have, AND a fault context the
-     * handler can actually read. `plx_crash` reads `pc`/`lr` only under `__arm__` — off the target
+     * handler can actually read. `ott_crash` reads `pc`/`lr` only under `__arm__` — off the target
      * it deliberately records `pc=0x0 lr=0x0` rather than pretending to have measured them — so a
      * maps scan for address zero matches no mapping and emits neither line, by design.
      *
@@ -235,8 +235,8 @@ static const char *scan(const char *content, unsigned long pc, unsigned long lr)
     int sf = open(sink, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
     /* One sink, not two: the duplicate-write property is already asserted by the crash cases, and
      * counting occurrences here would double every number for no extra evidence. */
-    plx_crash_install(sf, -1);
-    plx_crash_scan_maps_file(maps, pc, lr);
+    ott_crash_install(sf, -1);
+    ott_crash_scan_maps_file(maps, pc, lr);
     close(sf);
 
     size_t len = 0;
@@ -336,8 +336,8 @@ static void maps_cases(void) {
         char sink[256];
         snprintf(sink, sizeof sink, "/tmp/plx-crashtrace-sink-none-%d", (int)getpid());
         int sf = open(sink, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
-        plx_crash_install(sf, -1);
-        plx_crash_scan_maps_file("/nonexistent/maps", 0x20000, 0);
+        ott_crash_install(sf, -1);
+        ott_crash_scan_maps_file("/nonexistent/maps", 0x20000, 0);
         close(sf);
         size_t len = 0;
         slurp(sink, &len);
@@ -353,11 +353,11 @@ static void maps_cases(void) {
  * signal death) — and then the record. Off `__arm__` the interrupted context is not read, so the
  * header carries `pc=0x0 lr=0x0` and no `frames:` line; the frame walk itself is graded on a
  * synthetic stack by `ci/crashfmt-test.c`, and the live walk only on a television. */
-/* Rust's probe number, which the Rust watchdog (`plx_base::task::watchdog`) exports and stores
+/* Rust's probe number, which the Rust watchdog (`ott_base::task::watchdog`) exports and stores
  * right before it signals. The tracer only reads it, so the test stands in for that owner. */
-volatile unsigned int plx_freeze_seq;
-/* Rust's process phase (`plx_base::task::watchdog`); the tracer only reads it. */
-volatile unsigned int plx_crash_phase;
+volatile unsigned int ott_freeze_seq;
+/* Rust's process phase (`ott_base::task::watchdog`); the tracer only reads it. */
+volatile unsigned int ott_crash_phase;
 
 /* `mode`: 0 = armed probes numbered 10, 11, ...; 1 = stray signals that arm nothing; 2 = armed
  * probes with SIGUSR2 inherited as SIG_IGN, as from a parent that ignored it. */
@@ -367,9 +367,9 @@ static int freeze_child(const char *path, int raises, int mode) {
     if (pid == 0) {
         int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
         if (mode == 2) signal(SIGUSR2, SIG_IGN);
-        plx_crash_install(fd, fd);
+        ott_crash_install(fd, fd);
         for (int i = 0; i < raises; i++) {
-            if (mode != 1) plx_freeze_seq = 10 + (unsigned)i;
+            if (mode != 1) ott_freeze_seq = 10 + (unsigned)i;
             raise(SIGUSR2);
         }
         /* Still alive: say so with a status no signal death can produce. */
@@ -435,7 +435,7 @@ static void freeze_cases(void) {
         pid_t pid = fork();
         if (pid == 0) {
             int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
-            plx_crash_install(fd, fd);
+            ott_crash_install(fd, fd);
             char c = 1;
             if (write(ready[1], &c, 1) != 1) _exit(99);
             struct timespec ts = { 0, 300 * 1000 * 1000 };
@@ -473,11 +473,11 @@ static void freeze_maps_cases(void) {
     (void)!write(mf, all, strlen(all));
     close(mf);
     int sf = open(sink, O_WRONLY | O_CREAT | O_TRUNC | O_APPEND, 0600);
-    plx_crash_install(sf, -1);
+    ott_crash_install(sf, -1);
     /* pc in neither, lr in libone, one walked frame in libtwo: both libraries and not ours. The
      * binary's `bin:` line is still written (it is the load base), without an `at:`. */
     const unsigned long addrs[3] = { 0x1000UL, 0xb5100000UL, 0xb6050000UL };
-    plx_freeze_scan_maps_file(maps, addrs, 3);
+    ott_freeze_scan_maps_file(maps, addrs, 3);
     close(sf);
     size_t len = 0;
     const char *got = slurp(sink, &len);

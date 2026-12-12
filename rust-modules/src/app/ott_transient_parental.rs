@@ -1,7 +1,7 @@
 //! In-memory source identity for the existing parental grant. Queue ownership
 //! and inventory receipts are not source identities; no new lifetime is minted.
 use super::*;
-use crate::app::ott_plex_prepare::CapturedAuthority;
+use crate::app::plex_prepare::CapturedAuthority;
 
 #[derive(Clone)]
 pub(in crate::app::ott_runtime) struct SourceAuthority(Authority);
@@ -9,7 +9,7 @@ pub(in crate::app::ott_runtime) struct SourceAuthority(Authority);
 #[derive(Clone)]
 enum Authority {
     Local(LocalSourceRead),
-    Plex { authority: Arc<CapturedAuthority>, scope: plx_plex::plex::grant::GrantScope },
+    Plex { authority: Arc<CapturedAuthority>, scope: ott_plex::plex::grant::GrantScope },
     Classic(classic_source::ClassicAuthority),
     Managed(managed::ParentalAuthority),
 }
@@ -90,7 +90,7 @@ pub(in crate::app::ott_runtime) fn parental_profile_authority(
     if profile.kind == ProviderKind::Local {
         // A typed remote library has no filesystem grant to borrow. Its full
         // configured source remains fenced by the profile/policy context.
-        if plx_data::ott::http_url(&profile.source).is_some() { return Ok(None); }
+        if ott_data::ott::http_url(&profile.source).is_some() { return Ok(None); }
         if let Some(TransientMedia::Local(session)) = runtime.transient.accepted.as_ref().filter(|media|
             matches!(media, TransientMedia::Local(session)
                 if session.read.source.descriptor().canonical_path.as_deref() == Some(profile.source.as_str()))) {
@@ -131,8 +131,8 @@ pub(in crate::app::ott_runtime) fn parental_profile_authority(
     if matching.next().is_some() {
         return Err("Plex source is ambiguous");
     }
-    let client = plx_plex::plex::id_of_machine(&profile.source)
-        .and_then(plx_plex::plex::client_for)
+    let client = ott_plex::plex::id_of_machine(&profile.source)
+        .and_then(ott_plex::plex::client_for)
         .ok_or("Plex source is unavailable")?;
     if source.is_some_and(|source|
         source.origin().as_ref() != Some(client.origin()) || !client.uses_token(&source.token)) {
@@ -140,7 +140,7 @@ pub(in crate::app::ott_runtime) fn parental_profile_authority(
     }
     // Account-authorized native profiles do not duplicate credentials into the
     // OTT source list. Their existing bounded-read grant remains mandatory.
-    let read = crate::app::ott_plex::ClassicRead::capture(client)?;
+    let read = crate::app::plex_source::ClassicRead::capture(client)?;
     let (authority, scope) = read.authority_scope().ok_or("Plex source is unavailable")?;
     if let Some(TransientMedia::Plex(session)) = runtime.transient.accepted.as_ref() {
         if session.authority.machine_id == profile.source && !session.authority.matches(client) {

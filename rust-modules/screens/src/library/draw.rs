@@ -1,8 +1,8 @@
 //! Library paint consumes the same placement queries as keyboard and pointer navigation.
 use super::*;
-use plx_ui::screen::{Activate, Hover, Stop};
-use plx_ui::theme;
-use plx_ui::{Env, View, on_axis};
+use ott_ui::screen::{Activate, Hover, Stop};
+use ott_ui::theme;
+use ott_ui::{Env, View, on_axis};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Layer { Grid, Document, Rail }
@@ -15,7 +15,7 @@ fn layers(mut visit: impl FnMut(Layer)) {
 /// Reject a whole control band before creating labels or measuring individual pills. The
 /// full-width envelope preserves travelling capsules; shared cast tokens cover their shadows.
 /// It is deliberately wider than the controls, so no text metrics are needed to reject it.
-pub(super) fn document_band_visible(p: plx_ui::Painter, y: f32, height: f32, pop: f32) -> bool {
+pub(super) fn document_band_visible(p: ott_ui::Painter, y: f32, height: f32, pop: f32) -> bool {
     let pad = theme::CONTROL_CAST_FOCUS.iter()
         .map(|(dy, blur, _)| dy.abs() + blur).fold(0.0f32, f32::max) + 1.0;
     let mut bounds = Rect::new(0.0, y, SCR_W, height)
@@ -24,40 +24,40 @@ pub(super) fn document_band_visible(p: plx_ui::Painter, y: f32, height: f32, pop
     bounds.y += p.dy();
     let visible = bounds.intersect(Rect::FULL);
     visible.w > 0.0 && visible.h > 0.0
-        && (plx_ui::frame::backdrop::discovering()
-            || !plx_gfx::gfx::culled(bounds.x, bounds.y, bounds.w, bounds.h))
+        && (ott_ui::frame::backdrop::discovering()
+            || !ott_gfx::gfx::culled(bounds.x, bounds.y, bounds.w, bounds.h))
 }
 
 #[cfg(test)]
 mod layer_tests {
     #[test]
     fn document_band_culling_preserves_partial_labels_focus_and_shadow_edges() {
-        let _guard = plx_base::testlock::serial();
-        let p = plx_ui::Painter::root();
-        let height = plx_ui::widgets::StatusOverlay::CTRL_H;
-        let pad = plx_ui::theme::CONTROL_CAST_FOCUS.iter()
+        let _guard = ott_base::testlock::serial();
+        let p = ott_ui::Painter::root();
+        let height = ott_ui::widgets::StatusOverlay::CTRL_H;
+        let pad = ott_ui::theme::CONTROL_CAST_FOCUS.iter()
             .map(|(dy, blur, _)| dy.abs() + blur).fold(0.0f32, f32::max) + 1.0;
         assert!(super::document_band_visible(p, -height + 1.0, height, 1.0));
         assert!(super::document_band_visible(p, -height - pad + 1.0, height, 1.0),
             "a focus shadow can remain on the panel after the control itself left");
         let above = -height - pad - 1.0;
         assert!(!super::document_band_visible(p, above, height, 1.0));
-        assert!(super::document_band_visible(p, above, height, plx_ui::widgets::CTRL_FOCUS_SCALE),
+        assert!(super::document_band_visible(p, above, height, ott_ui::widgets::CTRL_FOCUS_SCALE),
             "the focused capsule's growth belongs in the paint envelope");
         assert!(super::document_band_visible(p.translate(0.0, 300.0), above, height, 1.0));
         assert!(!super::document_band_visible(p, super::SCR_H + pad + 1.0, height, 1.0));
-        assert!(!super::document_band_visible(p, -2000.0, plx_ui::page_header::HEIGHT, 1.0));
+        assert!(!super::document_band_visible(p, -2000.0, ott_ui::page_header::HEIGHT, 1.0));
     }
 
     #[test]
     fn document_band_culling_keeps_visible_controls_during_backdrop_discovery() {
-        let _guard = plx_base::testlock::serial();
-        let _discovery = plx_ui::frame::backdrop::discover(
+        let _guard = ott_base::testlock::serial();
+        let _discovery = ott_ui::frame::backdrop::discover(
             std::rc::Rc::new(std::cell::RefCell::new(Default::default())));
-        assert!(plx_gfx::gfx::culled(0.0, 0.0, 100.0, 100.0),
+        assert!(ott_gfx::gfx::culled(0.0, 0.0, 100.0, 100.0),
             "discovery suppresses GL draws without suppressing paint declarations");
-        assert!(super::document_band_visible(plx_ui::Painter::root(),
-            super::CONTENT_TOP, plx_ui::page_header::HEIGHT, 1.0));
+        assert!(super::document_band_visible(ott_ui::Painter::root(),
+            super::CONTENT_TOP, ott_ui::page_header::HEIGHT, 1.0));
     }
 
     #[test]
@@ -86,23 +86,23 @@ impl LibraryScreen {
         // `loop=` 43-45 → 57); `lb.document` brackets the header and the status
         // read-out; `lb.grid` is the poster
         // wall's windowed rows and `lb.rail` the letter rail.
-        plx_ui::profile::phase("lb.clear", || {
+        ott_ui::profile::phase("lb.clear", || {
             {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         });
-        plx_ui::profile::phase("lb.ground", || {
+        ott_ui::profile::phase("lb.ground", || {
             self.ground.draw(f.painter.alpha(f.page_alpha), Rect::FULL);
         });
         let layout = self.pair.layout();
         let alpha = self.page_fade.alpha() * self.grid_fade.alpha();
         layers(|layer| match layer {
-            Layer::Grid => plx_ui::profile::phase("lb.grid", || {
+            Layer::Grid => ott_ui::profile::phase("lb.grid", || {
                 draw_faded_part_at(&mut self.pair.detail, f, layout.detail, alpha)
             }),
-            Layer::Document => plx_ui::profile::phase("lb.document", || self.draw_document(f)),
-            Layer::Rail => plx_ui::profile::phase("lb.rail", || {
+            Layer::Document => ott_ui::profile::phase("lb.document", || self.draw_document(f)),
+            Layer::Rail => ott_ui::profile::phase("lb.rail", || {
                 // Decoration derives from the CURRENT engine key; no remembered cursor is copied.
                 let index = f.focus.current.filter(|key| key.entry == self.entry)
                     .and_then(|key| self.pair.detail.index_of(key.elem));
@@ -121,18 +121,18 @@ impl LibraryScreen {
         let worn = (capsule > 0.0 && self.capsule_wanted())
             .then(|| self.view_section(f.cx).map(|index| self.library_label(index, f.cx)))
             .flatten()
-            .map(|name| plx_ui::scroll_chrome::capsule_parts(&name, H::listing(f.cx).total()))
+            .map(|name| ott_ui::scroll_chrome::capsule_parts(&name, H::listing(f.cx).total()))
             .map(|(name, count)| {
-                let rect = plx_ui::scroll_capsule::rect(&name, &count, f.measure);
+                let rect = ott_ui::scroll_capsule::rect(&name, &count, f.measure);
                 (name, count, rect)
             });
         if tuck > 0.0 {
             let ground = self.ground.sample(Rect::FULL, SCR_W * 0.5, 0.0);
             let reach = worn.as_ref().map(|(_, _, rect)| (*rect, capsule));
-            plx_ui::scroll_capsule::draw_top_fade(f.painter.alpha(f.page_alpha), SCR_W, ground, tuck, reach);
+            ott_ui::scroll_capsule::draw_top_fade(f.painter.alpha(f.page_alpha), SCR_W, ground, tuck, reach);
         }
         if let Some((name, count, _)) = &worn {
-            plx_ui::scroll_capsule::draw(f.painter.alpha(f.page_alpha), name, count, capsule, f.measure);
+            ott_ui::scroll_capsule::draw(f.painter.alpha(f.page_alpha), name, count, capsule, f.measure);
         }
         // A standing note, never a target: over the page, records no stop and no hit rect.
         self.hold_hint.draw(f.painter.alpha(f.page_alpha), f.measure);
@@ -144,8 +144,8 @@ impl LibraryScreen {
         self.draw_header(f);
         if self.readout == Readout::Loading {
             // Preserve the Library's standalone loading spinner, outside either content fade.
-            plx_ui::placeholder::note(f.painter, plx_ui::placeholder::Reason::LibrarySpinner, "");
-            plx_ui::widgets::Spinner::new(SCR_W * 0.5, SCR_H * 0.52, 26.0)
+            ott_ui::placeholder::note(f.painter, ott_ui::placeholder::Reason::LibrarySpinner, "");
+            ott_ui::widgets::Spinner::new(SCR_W * 0.5, SCR_H * 0.52, 26.0)
                 .phase(f.cx.tick.ms).draw(&env, f.painter.alpha(f.page_alpha));
         } else if self.readout != Readout::Grid {
             let (text, reason) = self.status_text(f.cx);

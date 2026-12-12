@@ -149,7 +149,7 @@ impl FolderDescriptor {
                 .id
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || b"_.:-".contains(&b))
-            || !plx_data::ott::valid_local_source_label(&self.name)
+            || !ott_data::ott::valid_local_source_label(&self.name)
             || !clean_text(&self.path, 4096)
             || !self.path.starts_with('/')
             || (self.path != "/"

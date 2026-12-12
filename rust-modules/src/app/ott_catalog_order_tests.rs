@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::{catalog_from_local_files, LocalFile};
+use ott_data::ott::{catalog_from_local_files, LocalFile};
 fn profile() -> ProviderProfile {
     ProviderProfile {
         id: "local-test".into(),
@@ -266,7 +266,7 @@ fn generic_shuffle_reset_preserves_exclusions_snapshots_and_first_baseline() {
         let (p, mut raw) = if kind == ProviderKind::M3u {
             let p = ProviderProfile { id: "m3u-order".into(), name: "Order".into(), kind,
                 source: "https://playlist.invalid/list.m3u".into(), source_alias: String::new(), enabled: true };
-            let raw = plx_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1 group-title=\"Group\",A\nhttps://media.invalid/a\n#EXTINF:-1 group-title=\"Group\",B\nhttps://media.invalid/b\n", &p).unwrap();
+            let raw = ott_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1 group-title=\"Group\",A\nhttps://media.invalid/a\n#EXTINF:-1 group-title=\"Group\",B\nhttps://media.invalid/b\n", &p).unwrap();
             (p, raw)
         } else { super::tests::hierarchical_fixture(kind) };
         // Use All so every provider shares the same membership contract.

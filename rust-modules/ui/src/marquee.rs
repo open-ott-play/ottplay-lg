@@ -79,7 +79,7 @@ impl Marquee {
         }
     }
 
-    /// Is the run actually GLIDING at `t_ms` — the frame that must keep [`plx_machine::idle`]
+    /// Is the run actually GLIDING at `t_ms` — the frame that must keep [`ott_machine::idle`]
     /// awake with an invalidate? `false` during the rest beat and whenever the run fits. A separate
     /// question from [`Self::x`] rather than "moved since last frame": two resting frames draw
     /// nothing different, which is exactly what must NOT report as motion.
@@ -136,7 +136,7 @@ impl Marquee {
     }
 
     /// Keep the present gate honest for a run drawn at `t_ms` that does NOT fit: the clock
-    /// advances by [`plx_machine::idle::now_ms`] on DRAWN frames only, so the rest beat has to buy
+    /// advances by [`ott_machine::idle::now_ms`] on DRAWN frames only, so the rest beat has to buy
     /// its own frames or it never ends — a focused overflowing title was reproduced sitting clipped
     /// and motionless at 4 s and again at 7 s of focus (sim, 2026-09-02). `wake` (a frame, no claim
     /// that pixels changed) for the hold; `invalidate` for the glide, where they do.
@@ -149,9 +149,9 @@ impl Marquee {
     /// only by a run that is actually moving.
     pub fn report_in(&self, t_ms: f32, text_w: f32, budget: f32, cycle_w: f32) {
         if self.moving_in(t_ms, text_w, budget, cycle_w) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         } else {
-            plx_machine::idle::wake();
+            ott_machine::idle::wake();
         }
     }
 
@@ -162,7 +162,7 @@ impl Marquee {
     /// clip it glides inside (taller than the glyphs by the caller's descender allowance; its
     /// width is the budget). `paint(dx)` draws the run with its left edge `dx` from the window's
     /// left edge; it is called twice, for the run and for its follower [`GAP`] behind. `rtl`: the
-    /// run reads right to left ([`plx_gfx::text::is_rtl_paragraph`]) and glides mirrored
+    /// run reads right to left ([`ott_gfx::text::is_rtl_paragraph`]) and glides mirrored
     /// ([`placements`]). Call it only for a run that does NOT fit (`run_w > window.w`) — a fitting
     /// focused run should [`Clock::release`] instead, which is the caller's branch to take.
     #[allow(clippy::too_many_arguments)]
@@ -258,7 +258,7 @@ impl Block {
 /// the same either way. Lives in a `thread_local!` at its user.
 pub struct Clock {
     key: RefCell<String>,
-    /// The [`plx_machine::idle::now_ms`] reading when `key` last changed. Elapsed time is
+    /// The [`ott_machine::idle::now_ms`] reading when `key` last changed. Elapsed time is
     /// `now_ms().wrapping_sub(this)` — `draw` gets no `Tick`, and a `wrapping_sub` of two absolute
     /// readings is drift-free without an accumulator.
     start_ms: Cell<u32>,
@@ -272,7 +272,7 @@ impl Clock {
     /// Advance (or restart, when `text` is a different run) the clock, returning its value in ms.
     /// Call at most once per frame per user — the focused run is drawn exactly once.
     pub fn read(&self, text: &str) -> f64 {
-        let now = plx_machine::idle::now_ms();
+        let now = ott_machine::idle::now_ms();
         let changed = {
             let mut k = self.key.borrow_mut();
             if k.as_str() == text {

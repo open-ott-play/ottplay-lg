@@ -1,7 +1,7 @@
 //! Records through the real Runtime action/Guide receiver, with existing
 //! producer slots held. No provider, decoder, network or persistence IO.
 use super::*;
-use plx_data::ott::guide::Query;
+use ott_data::ott::guide::Query;
 
 const NOW: i64 = 1_700_000_000;
 const DEPTH: u64 = 3 * 86400;
@@ -51,7 +51,7 @@ fn archive_action(app: &mut App, runtime: &mut Runtime) -> OttAction {
 
 #[test]
 fn records_full_retention_has_classic_projection_without_changing_source_or_starting_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = records_fixture();
     assert!(runtime.view().rows[0].records_available);
     let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -82,7 +82,7 @@ fn records_full_retention_has_classic_projection_without_changing_source_or_star
 
 #[test]
 fn records_overlapping_feed_duplicate_selects_retained_metadata_and_uses_existing_archive_path() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = records_fixture();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
     // Obtain the real historical row identity from ordinary Guide rather than
@@ -127,7 +127,7 @@ fn records_overlapping_feed_duplicate_selects_retained_metadata_and_uses_existin
 
 #[test]
 fn records_empty_failed_and_cancelled_views_allow_back_and_discard_late_results() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for result in ["empty", "failed", "pending"] {
         let (mut app, mut runtime) = records_fixture();
         let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -156,13 +156,13 @@ fn records_empty_failed_and_cancelled_views_allow_back_and_discard_late_results(
 
 #[test]
 fn records_refresh_replaces_the_whole_window_and_never_degrades_to_one_day() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = records_fixture();
     open_records(&mut app, &mut runtime);
     let old = response(&runtime, vec![programme("Old", NOW - 600, NOW - 300, "Old")]);
     let generation = runtime.metadata_generation;
     for action in [OttAction::GuideDay { generation, day_start_s: NOW },
-        OttAction::GuideOrder { generation, order: plx_screens::ott::OttGuideOrder::Chronological }] {
+        OttAction::GuideOrder { generation, order: ott_screens::ott::OttGuideOrder::Chronological }] {
         reject_guide_without_replacing_metadata(&mut runtime, &mut app, action);
     }
     runtime.wall_clock_ms += 60_000;
@@ -179,7 +179,7 @@ fn records_refresh_replaces_the_whole_window_and_never_degrades_to_one_day() {
 
 #[test]
 fn records_rejects_unqualified_sources_before_metadata_cancellation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for kind in ["no-rule", "zero-depth", "portal", "finite", "too-deep"] {
         let (mut app, mut runtime) = records_fixture();
         match kind {
@@ -197,7 +197,7 @@ fn records_rejects_unqualified_sources_before_metadata_cancellation() {
 
 #[test]
 fn records_archive_rechecks_parental_policy_source_and_expiry_before_resolver_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["parental", "source", "expiry", "strict-kiosk"] {
         let (mut app, mut runtime) = records_fixture();
         let action = archive_action(&mut app, &mut runtime);
@@ -223,7 +223,7 @@ fn records_archive_rechecks_parental_policy_source_and_expiry_before_resolver_ad
 
 #[test]
 fn records_fallback_change_retires_old_window_without_rebinding_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = records_fixture();
     runtime.catalog.entries[0].live.as_mut().unwrap().catchup.as_mut().unwrap().retention_seconds = 0;
     runtime.saved.settings.insert("history:guide-admission".into(), json!(72));
@@ -240,7 +240,7 @@ fn records_fallback_change_retires_old_window_without_rebinding_source() {
 
 #[test]
 fn provider_records_load_one_day_keep_partial_rows_and_reject_old_page_receipts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime)=records_fixture();
     let profile=&mut runtime.saved.profiles.profiles[0];
     profile.kind=ProviderKind::Xtream;
@@ -249,7 +249,7 @@ fn provider_records_load_one_day_keep_partial_rows_and_reject_old_page_receipts(
     runtime.catalog.entries[0].media=MediaLocator::Xtream {stream_id:"42".into(),stream_kind:"live".into(),
         extension:"ts".into(),series_id:None,has_direct_source:false};
     let source=runtime.catalog.entries[0].live.as_mut().unwrap().catchup.as_mut().unwrap();
-    source.mode=plx_data::ott::archive::CatchupMode::Provider;source.source="xtream".into();
+    source.mode=ott_data::ott::archive::CatchupMode::Provider;source.source="xtream".into();
     handle_action(&mut runtime,&mut app,OttAction::OpenRecords("channel".into())).unwrap();
     assert_eq!(runtime.metadata_query,Some(Query::Day{start:NOW-86400,end:NOW}));
     let first=response(&runtime,vec![programme("Newest",NOW-1000,NOW-900,"First day")]);

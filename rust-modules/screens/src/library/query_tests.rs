@@ -1,6 +1,6 @@
 #[test]
 fn query_reset_intent_and_observed_query_are_canonical_in_return_memory() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let hash = |state: &dyn LogicalState| {
@@ -25,8 +25,8 @@ fn query_reset_intent_and_observed_query_are_canonical_in_return_memory() {
 
 #[test]
 fn accepted_queries_reset_engine_grid_memory_but_keep_the_toolbar_during_loading() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-query-reset");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-query-reset");
     session.watching("u-library-query-reset");
     for edit in [
         QueryEdit::Sort {
@@ -42,14 +42,14 @@ fn accepted_queries_reset_engine_grid_memory_but_keep_the_toolbar_during_loading
             // already on and the next one would change nothing. Each case starts from a library
             // nobody has changed. The previous iteration's write is a queued storage-worker job,
             // so let it land before the record is cleared under it.
-            plx_base::storage_worker::drain_for_test();
-            plx_plex::plex::session::update(|current| {
+            ott_base::storage_worker::drain_for_test();
+            ott_plex::plex::session::update(|current| {
                 let mut next = current.clone();
                 next.prefs.library_views.clear();
                 Some(next)
             });
             let mut fixture = Fixture::new();
-            let stores = plx_data::stores::Stores::default();
+            let stores = ott_data::stores::Stores::default();
             stores.browse.borrow_mut().seed_two_source_table_for_test();
             stores.capture_browse(&mut fixture.directory);
             stores.browse_run_for_test(BrowseCmd::SetCur(0));
@@ -57,19 +57,19 @@ fn accepted_queries_reset_engine_grid_memory_but_keep_the_toolbar_during_loading
                 let mut browse = stores.browse.borrow_mut();
                 browse.seed_items_for_test(120);
                 browse.seed_query_choices_for_test(vec![
-                    plx_data::stores::browse::SortEntry {
+                    ott_data::stores::browse::SortEntry {
                         desc_key: String::new(),
                         key: "titleSort".into(),
                         title: "Title".into(),
                         default_desc: false,
                     },
-                    plx_data::stores::browse::SortEntry {
+                    ott_data::stores::browse::SortEntry {
                         desc_key: String::new(),
                         key: "year".into(),
                         title: "Year".into(),
                         default_desc: false,
                     },
-                ], vec![plx_data::stores::browse::GenreEntry {
+                ], vec![ott_data::stores::browse::GenreEntry {
                     id: "g1".into(),
                     title: "Drama".into(),
                 }]);
@@ -92,7 +92,7 @@ fn accepted_queries_reset_engine_grid_memory_but_keep_the_toolbar_during_loading
             let mut cx = fixture.cx(Some(toolbar));
             cx.focus = engine.read(OWNER);
             let mut output = Vec::new();
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             page.step(
                 &ScreenEvent::App(AppMsg::LibraryEdit {
                     target: SectionAddress {
@@ -129,7 +129,7 @@ fn accepted_queries_reset_engine_grid_memory_but_keep_the_toolbar_during_loading
                 );
                 for effect in output.drain(..) {
                     if let Fx::App(AppFx::Store(_, command)) = effect.fx {
-                        if let plx_data::stores::StoreCmd::Browse(command) = command {
+                        if let ott_data::stores::StoreCmd::Browse(command) = command {
                             if matches!(
                             &command,
                             BrowseCmd::Addressed {

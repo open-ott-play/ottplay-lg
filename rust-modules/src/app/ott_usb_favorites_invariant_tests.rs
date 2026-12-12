@@ -3,15 +3,15 @@
 //! playback uses the existing tagged native-admission fixture. UUID allocation
 //! uses the production generator. Migration persistence is an explicit callback.
 use super::*;
-use plx_data::ott::favorites::{Favorite, Locator, Origin};
-use plx_data::ott::favorites_wire::{DurableStatus, Outcome};
+use ott_data::ott::favorites::{Favorite, Locator, Origin};
+use ott_data::ott::favorites_wire::{DurableStatus, Outcome};
 
 struct ResetPlayback;
 impl Drop for ResetPlayback {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -46,7 +46,7 @@ fn image(saved: &Saved) -> Value {
 
 #[test]
 fn unknown_favorites_receipt_refuses_real_usb_relocation_without_losing_ids() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let directory = Directory::new();
     let mut app = app(); // Capture Runtime's native ticket after App initialization.
     let mut runtime = runtime();
@@ -95,7 +95,7 @@ fn unknown_favorites_receipt_refuses_real_usb_relocation_without_losing_ids() {
 
 #[test]
 fn successful_id_migration_preserves_dormant_usb_source_selection_and_resume() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _app = app();
     let mut runtime = runtime();
     let permanent = ProviderProfile {
@@ -153,7 +153,7 @@ fn successful_id_migration_preserves_dormant_usb_source_selection_and_resume() {
 
 #[test]
 fn temporary_local_playback_checkpoint_and_discard_preserve_global_favorites_ids() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetPlayback;
     let (_directory, mut app, root) = crate::app::ott_runtime::tests::local_integration::setup();
     {
@@ -165,7 +165,7 @@ fn temporary_local_playback_checkpoint_and_discard_preserve_global_favorites_ids
     let before = image(&app.ott.as_ref().unwrap().saved);
     let ids = favorite_item_ids::ordered(&app.ott.as_ref().unwrap().saved).unwrap();
     crate::app::ott_runtime::tests::local_integration::install(&mut app, Some(&root), "first");
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .playpos_ns
         .store(12_500_000_000, Ordering::Release);
     let mut runtime = app.ott.take().unwrap();

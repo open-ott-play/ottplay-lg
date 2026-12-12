@@ -64,7 +64,7 @@ fn background_volume_round_trips_through_the_same_local_and_remote_preference() 
 
 #[test]
 fn same_installation_candidate_preserves_every_other_setting_and_never_reloads() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let runtime = fixture();
     let before = serde_json::to_value(&runtime.saved).unwrap();
     let epochs = (runtime.provider, runtime.generation, runtime.play_generation, runtime.playback_epoch);

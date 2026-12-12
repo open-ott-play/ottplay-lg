@@ -1,7 +1,7 @@
 # ui/ — the shared UI system (read before touching any screen)
 
-This directory is the workspace crate `plx_ui` (`rust-modules/ui/`, `rust-modules/ui/src/` here):
-the application names its items as `plx_ui::theme`, `plx_ui::widgets`, ... (it was `crate::ui::...`
+This directory is the workspace crate `ott_ui` (`rust-modules/ui/`, `rust-modules/ui/src/` here):
+the application names its items as `ott_ui::theme`, `ott_ui::widgets`, ... (it was `crate::ui::...`
 before Split 6, `docs/module-layers.md`). `lib.rs` is what was `mod.rs`.
 
 This is a **real product built for production quality.** "Not worth it for a throwaway" is never a
@@ -106,11 +106,11 @@ arguments, and its time is the `dt` it is handed.
 
 ## Card shelves and grids: `cards::Shelf` / `cards::Grid`
 
-A new screen that shows a strip or grid of media tiles uses `plx_ui::cards::{Shelf, Grid}` and
+A new screen that shows a strip or grid of media tiles uses `ott_ui::cards::{Shelf, Grid}` and
 implements `CardSource` for its content; it does not assemble `CardRow`, `GridPop` or `GridBands`
 itself. `card_row` and `poster_grid` are `pub(crate)`: what a screen's own layout reads from them
 (`RowStyle`, `TileLabel`, `under_band`, `reveal`, the heading painters, `GRID_STYLE`...) is
-re-exported from `plx_ui::cards`, and the profile picker's circular avatar row is
+re-exported from `ott_ui::cards`, and the profile picker's circular avatar row is
 `cards::AvatarRow`. The `cards` gate in `ci/check-deps.sh` is the backstop (`ci/allow/cards.txt` is
 empty).
 The component reads focus from the engine, adopts a focus no deliberate move announced at full pop,
@@ -272,7 +272,7 @@ CAPTION 24 rung is the legibility floor at TV distance, and every extra size cos
 cache. A string that does not fit is rewritten or given a short key.
 
 **Known unchecked surfaces** (no `fit_report` covers them yet): action pills, crumbs and tabs in
-`app/chrome.rs`, the player HUD, `up_next`, chapters (all now in the `plx_appkit` crate, `rust-modules/appkit/src/`), and card-row names such as profile names.
+`app/chrome.rs`, the player HUD, `up_next`, chapters (all now in the `ott_appkit` crate, `rust-modules/appkit/src/`), and card-row names such as profile names.
 Do not read their absence from a test as a pass.
 
 ## The architecture (restructure spec v4)
@@ -289,16 +289,16 @@ can follow.
 
 | layer | may name |
 |---|---|
-| `ui/` — the LIBRARY | `plx_gfx::{gfx,text}` plus `plx_platform::i18n` and `plx_base::{paths,task,tile}` — **never an application type**. Except the `plx_machine` crate (`machine`, `present`, `idle`, `landgate`, `landing`, `motion`; `rust-modules/machine/`), which `ci/module-layers.ini` places BELOW the library (`docs/module-layers.md`): it names only `plx_base` and itself, never `gfx`/`text`/`i18n` or anything in `ui/` |
+| `ui/` — the LIBRARY | `ott_gfx::{gfx,text}` plus `ott_platform::i18n` and `ott_base::{paths,task,tile}` — **never an application type**. Except the `ott_machine` crate (`machine`, `present`, `idle`, `landgate`, `landing`, `motion`; `rust-modules/machine/`), which `ci/module-layers.ini` places BELOW the library (`docs/module-layers.md`): it names only `ott_base` and itself, never `gfx`/`text`/`i18n` or anything in `ui/` |
 | `appkit/` — widgets several screens share (`player_hud`, `track_menu`, `more_menu`, `info_panel`, `up_next`, `chapters_panel`, `timing_capsule`, `skip_pill`, `source_list`) | `ui/`, `stores/`, `plex/` types, `player/`, `route/` — never `screens/` or `app/`. They are compositions of `ui/` components over application types; they cannot live under `screens/` because the `sibling` gate forbids one screen family naming another |
 | `screens/` — the application's screens | `ui/`, `appkit/`, `stores/`, `plex/` types, `player/` — never a sibling screen |
-| `stores/` | data crates and `plx_machine::machine` only — never `screens/` |
+| `stores/` | data crates and `ott_machine::machine` only — never `screens/` |
 | `app/` | everything |
 
 `ci/check-module-cycle.py` holds which top-level modules sit on the crate's module cycle, not the
 references between them: a module outside the cycle (or a new one) that gains a path into it fails
 with `file:line` (see "Module-cycle ratchet" in `docs/agent-reference.md`). A `ui` ->
-`screens`/`app` reference no longer compiles (`plx_ui` cannot see the application, and a `gfx`/`text` -> `ui` one cannot either: they are `plx_gfx`); between application modules already on the cycle another upward reference still passes that
+`screens`/`app` reference no longer compiles (`ott_ui` cannot see the application, and a `gfx`/`text` -> `ui` one cannot either: they are `ott_gfx`); between application modules already on the cycle another upward reference still passes that
 gate, so `ci/check-module-layers.py`, `ci/check-deps.sh` and review are what stop it; a green `module-cycle: ok` is not permission.
 
 `ui/` is generic over one application bundle and is compiled and tested against `FixtureHost`
@@ -496,7 +496,7 @@ presentation in a design pass.
    `CircleButton::icon_fill(filled, fill, dy)`: the filled glyph is revealed from the box's bottom
    up with a downward nudge, the two icons share one silhouette, and a settled control passes the
    resting icon alone so nothing of the animation lingers. The 3 px ribbon drop is a named constant
-   in `plx_appkit::watchlist_disc` (`RIBBON_DROP`), since no theme token is 3 px.
+   in `ott_appkit::watchlist_disc` (`RIBBON_DROP`), since no theme token is 3 px.
 
 ## The route family says where BACK goes ONCE, as a crumb
 
@@ -564,7 +564,7 @@ date, and duplicated the `//!` docs verbatim down to their typos; `docs/ui-frame
 states the rule — *"do not fix this file into a second map of the directory; one map is the
 point."* If you add a module, write its `//!` doc and its `lib.rs` line. That is the documentation.
 
-**Adding a SCREEN is a different question**: screens live in `rust-modules/screens/src/` (workspace crate `plx_screens`) — see
+**Adding a SCREEN is a different question**: screens live in `rust-modules/screens/src/` (workspace crate `ott_screens`) — see
 [`../../screens/src/CLAUDE.md`](../../screens/src/CLAUDE.md).
 
 ## Glass, dim and dither — rendering policy you must not re-derive
@@ -813,7 +813,7 @@ force a live draw on every written frame; a held page image is not a hold reason
 placeholders are; read the count as zero or
 non-zero only; wait out reveal springs and the dip alpha after arrival (an `Xfade` In ramp plays in a
 dump as in the product, under the dip: a dump films a pushed page live, never as a held image,
-`plx_gfx::dump`'s one picture-changing page rule); cover
+`ott_gfx::dump`'s one picture-changing page rule); cover
 late-arriving sections (Home shelves, Detail's related/cast/extras/ratings, Recommended-page shelves, an
 `Xfade` Hold) with the landing predicate, since neither oracle sees an absent section; fail fast on
 `Frame::absent` and on an entry whose key is `""` instead of holding; scan connected components
@@ -891,7 +891,7 @@ own (the `FocusEngine` does). Tests that seed the shared registry or the remaini
 take `testlock::serial()`; tests using separate production BrowseStore owners isolate their state
 and landings. **`xfade.rs` is
 the cautionary case**: its tests were ordinary and parallel until `tick` started reporting to
-`plx_machine::idle`'s process-global flag, at which point driving a fader began mutating state *another
+`ott_machine::idle`'s process-global flag, at which point driving a fader began mutating state *another
 module's* assertions read. They all take `testlock::serial()` now. Anything you make report to the
 frame gate inherits that obligation — and the lock is ENFORCED rather than merely documented since
 2026-09-10: it records the holding thread, and the shared stores (plus the app frame trunk, which

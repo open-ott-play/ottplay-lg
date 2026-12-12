@@ -34,14 +34,14 @@
 //!
 //! Motion and image policy are pure: no static, no clock but the frame tick, no GL. The one fact they
 //! read besides the tick is the frame dump's: `PageDip::tick` and `PageImage::plan` read
-//! `plx_gfx::dump::held_repeat` (a held repeat is not a frame of the film), and `PageImage::plan`
-//! reads `plx_gfx::dump::armed` (a dump films a pushed page live, never as a held image). The
+//! `ott_gfx::dump::held_repeat` (a held repeat is not a frame of the film), and `PageImage::plan`
+//! reads `ott_gfx::dump::armed` (a dump films a pushed page live, never as a held image). The
 //! [`PageSnapshot`] backend borrows the modal host's ONE FrameCache; a modal or video plane takes
 //! precedence and capture failure falls back to live rendering. RoutePush still draws both levels
 //! live: it cannot share one image across two simultaneously visible pages.
 
-use plx_machine::machine::{PresentHandle, Tick};
-use plx_machine::motion;
+use ott_machine::machine::{PresentHandle, Tick};
+use ott_machine::motion;
 
 /// When a pending op applies (§6.2).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -243,7 +243,7 @@ impl Transition for PageDip {
     fn tick(&mut self, t: Tick, present: &mut PresentHandle<'_>) -> bool {
         let dt = t.dt();
         if matches!(self.phase, DipPhase::Out | DipPhase::In) {
-            present.note(plx_machine::present::PresentEvent::Motion);
+            present.note(ott_machine::present::PresentEvent::Motion);
         }
         match self.phase {
             DipPhase::Idle => {
@@ -282,10 +282,10 @@ impl Transition for PageDip {
                 // to let a fetch land under the dip): once the op is applied this arm waits for
                 // nothing, since a route gates no fetch (every screen owns its own data wait).
                 // One FRAME, not one tick call: a frame dump repeats an iteration at the same
-                // virtual time while debt clears (`plx_gfx::dump::held_repeat`), and a repeat must
+                // virtual time while debt clears (`ott_gfx::dump::held_repeat`), and a repeat must
                 // not spend the floor frame.
                 self.t = 0.0;
-                if !plx_gfx::dump::held_repeat() {
+                if !ott_gfx::dump::held_repeat() {
                     self.phase = DipPhase::In;
                 }
                 false
@@ -398,7 +398,7 @@ impl Transition for RoutePush {
 /// Presentation policy for the single shared page image; no screen or GL ownership.
 #[derive(Clone, Copy, Default)]
 pub struct PageImage {
-    entry: Option<plx_machine::machine::EntryId>,
+    entry: Option<ott_machine::machine::EntryId>,
     settle_since: Option<u32>,
     replacement_ready: bool,
     /// The paint the last [`PageImage::plan`] step returned: what a frame dump's held repeat of
@@ -444,16 +444,16 @@ impl PagePaint {
 }
 
 impl PageImage {
-    pub fn captured(&mut self, entry: plx_machine::machine::EntryId) {
+    pub fn captured(&mut self, entry: ott_machine::machine::EntryId) {
         self.entry = Some(entry);
         self.settle_since = None;
         self.replacement_ready = false;
     }
-    pub fn replacement_captured(&mut self, entry: plx_machine::machine::EntryId) {
+    pub fn replacement_captured(&mut self, entry: ott_machine::machine::EntryId) {
         self.entry = Some(entry);
         self.replacement_ready = true;
     }
-    /// One planning step per FRAME. In a frame dump ([`plx_gfx::dump::held_repeat`]) an iteration
+    /// One planning step per FRAME. In a frame dump ([`ott_gfx::dump::held_repeat`]) an iteration
     /// that repeats the same virtual frame returns the paint the first iteration returned instead
     /// of stepping: a capture frame with debt re-captures on every repeat until it is clean (and
     /// is written as a capture frame), and (in the product) a replacement capture is not left for `Live` by a hold.
@@ -463,7 +463,7 @@ impl PageImage {
     /// `false` and this is the state machine alone.
     pub fn plan(
         &mut self,
-        entry: plx_machine::machine::EntryId,
+        entry: ott_machine::machine::EntryId,
         active: bool,
         alpha: f32,
         ms: u32,
@@ -471,12 +471,12 @@ impl PageImage {
         quiescent: bool,
     ) -> PagePaint {
         #[cfg(any(feature = "devtriggers", feature = "test-support", test))]
-        if plx_gfx::dump::held_repeat() {
+        if ott_gfx::dump::held_repeat() {
             if let Some(paint) = self.last {
                 return paint;
             }
         }
-        let paint = if plx_gfx::dump::armed() {
+        let paint = if ott_gfx::dump::armed() {
             self.step_filmed(active)
         } else {
             self.step(entry, active, alpha, ms, valid, quiescent)
@@ -497,7 +497,7 @@ impl PageImage {
     /// dip ends the page is simply live, with nothing to hand over. The product instead freezes the
     /// image captured at the floor through the In half and past it while the layout moves, which
     /// films as a cut from the layout at mount to the layout mid-flight. Pure: `plan` picks it
-    /// under [`plx_gfx::dump::armed`] (a constant `false` on the television).
+    /// under [`ott_gfx::dump::armed`] (a constant `false` on the television).
     fn step_filmed(&mut self, active: bool) -> PagePaint {
         if active {
             self.settle_since = None;
@@ -511,7 +511,7 @@ impl PageImage {
 
     fn step(
         &mut self,
-        entry: plx_machine::machine::EntryId,
+        entry: ott_machine::machine::EntryId,
         active: bool,
         alpha: f32,
         ms: u32,
@@ -545,7 +545,7 @@ impl PageImage {
         PagePaint::Live
     }
 
-    pub fn held_entry(&self) -> Option<plx_machine::machine::EntryId> {
+    pub fn held_entry(&self) -> Option<ott_machine::machine::EntryId> {
         self.entry
     }
     pub fn is_held(&self) -> bool { self.entry.is_some() }
@@ -612,7 +612,7 @@ impl Drop for PageCapture<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
 
     fn frames(t: &mut dyn Transition, n: usize) -> (usize, Vec<f32>, Vec<f32>) {
         let mut present = Present::new();
@@ -813,7 +813,7 @@ mod tests {
 #[cfg(test)]
 mod page_image_tests {
     use super::*;
-    use plx_machine::machine::EntryId;
+    use ott_machine::machine::EntryId;
 
     #[test]
     fn frozen_out_and_in_do_not_invoke_live_page_draw() {
@@ -821,7 +821,7 @@ mod page_image_tests {
         let mut dip = PageDip::new();
         let mut entry = EntryId(1);
         dip.request(true);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         for i in 0..14 {
             let floor = dip.tick(
                 Tick {
@@ -849,7 +849,7 @@ mod page_image_tests {
     fn frozen_capture_wait_pauses_the_dip_without_spending_its_floor() {
         let mut dip = PageDip::new();
         dip.request(true);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         for i in 0..4 {
             assert!(!dip.tick_presented(
                 Tick {
@@ -908,7 +908,7 @@ mod page_image_tests {
         image.captured(entry);
         // repeats of frame 1 (debt on the capture): the same Capture, however many
         {
-            let _repeat = plx_gfx::dump::HeldRepeat::new();
+            let _repeat = ott_gfx::dump::HeldRepeat::new();
             for _ in 0..3 {
                 assert_eq!(image.plan(entry, true, 0.5, 100, true, false), PagePaint::Capture);
                 image.captured(entry);
@@ -920,7 +920,7 @@ mod page_image_tests {
         assert_eq!(image.plan(entry, false, 1.0, 900, true, true), PagePaint::ReplacementCapture);
         image.replacement_captured(entry);
         {
-            let _repeat = plx_gfx::dump::HeldRepeat::new();
+            let _repeat = ott_gfx::dump::HeldRepeat::new();
             assert_eq!(image.plan(entry, false, 1.0, 900, true, true), PagePaint::ReplacementCapture);
             image.replacement_captured(entry);
         }
@@ -950,14 +950,14 @@ mod page_image_tests {
     /// through the In half and hands over by a replacement capture.
     #[test]
     fn armed_a_whole_push_is_filmed_live_and_the_product_holds_its_image() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let run = |armed: bool| {
-            let _armed = armed.then(plx_gfx::dump::Armed::new);
+            let _armed = armed.then(ott_gfx::dump::Armed::new);
             let mut image = PageImage::default();
             let mut dip = PageDip::new();
             let mut entry = EntryId(1);
             dip.request(true);
-            let mut present = plx_machine::present::Present::new();
+            let mut present = ott_machine::present::Present::new();
             let mut paints = Vec::new();
             for i in 0..30u32 {
                 let tick = Tick { ms: i * 16, dt_us: 16_667 };
@@ -975,7 +975,7 @@ mod page_image_tests {
             paints
         };
         let filmed = run(true);
-        assert!(!plx_gfx::dump::armed(), "the guard disarms");
+        assert!(!ott_gfx::dump::armed(), "the guard disarms");
         let live_from = filmed.iter().position(|p| *p == PagePaint::Live).expect("the dip ends");
         assert!(filmed[..live_from].iter().all(|p| *p == PagePaint::Capture), "{filmed:?}");
         assert!(filmed[live_from..].iter().all(|p| *p == PagePaint::Live), "{filmed:?}");
@@ -989,7 +989,7 @@ mod page_image_tests {
     fn a_held_repeat_leaves_the_dip_floor_for_the_next_frame() {
         let mut dip = PageDip::new();
         dip.request(true);
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut i = 0u32;
         while !dip.tick(Tick { ms: i * 16, dt_us: if i == 0 { 0 } else { 16_667 } }, &mut PresentHandle::of(&mut present)) {
             i += 1;
@@ -998,7 +998,7 @@ mod page_image_tests {
         assert_eq!((dip.phase_word(), dip.page_alpha()), ("hold", 0.0));
         // repeats of the floor frame (dt 0) must not consume the one floor frame
         {
-            let _repeat = plx_gfx::dump::HeldRepeat::new();
+            let _repeat = ott_gfx::dump::HeldRepeat::new();
             for _ in 0..4 {
                 dip.tick(Tick { ms: i * 16, dt_us: 0 }, &mut PresentHandle::of(&mut present));
                 assert_eq!((dip.phase_word(), dip.page_alpha()), ("hold", 0.0));

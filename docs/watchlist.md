@@ -23,7 +23,7 @@ catalog id name the same film in two unrelated id spaces; the only join between 
 | screens | `screens::watchlist`, `screens::catalog`, the Detail and Home hero discs, `item_menu/watchlist.rs` | the page, the catalog page, the disc, the menu rows |
 | app | `app/watchlist.rs`, `app/input.rs`, `app/chrome.rs` | feed, presses, the tab pulse, the routes |
 
-Layers: `data` names `plx_plex` and below, never `net` or `media`; screens never name a sibling
+Layers: `data` names `ott_plex` and below, never `net` or `media`; screens never name a sibling
 screen or the app; the application owns the pulse and the routes (`docs/module-layers.md`).
 
 ## Wire facts (redacted: no ids, tokens or addresses)
@@ -177,7 +177,7 @@ The **Home hero** carries the same disc, second after Play/Resume and before Inf
 semantics) with a known id. The application feeds it the membership of the title the hero shows
 (`HomeScreen::watchlist_hex` / `set_watchlist`, `app::watchlist::catalog_feed`); it flips only on a real
 membership change of that title, never on open or when the hero rotates to another title. A press is the
-same `AppFx::ItemMenu` write as Detail's. Face, glyphs, flip and the `Disc` state that decides when the flip plays are `plx_appkit::watchlist_disc`, shared.
+same `AppFx::ItemMenu` write as Detail's. Face, glyphs, flip and the `Disc` state that decides when the flip plays are `ott_appkit::watchlist_disc`, shared.
 The item menu offers `Add to Watchlist` / `Remove from Watchlist` for a movie and `Add Show to
 Watchlist` / `Remove Show...` for an episode or season, with the identity captured when the menu
 opened. A catalog page's primary pill reads `Add to Watchlist` / `On Watchlist`. An add from a menu
@@ -197,7 +197,7 @@ row is omitted when there is no face to offer, and a press flips then reverts. R
 `/tmp/plxnative-nowan` or the failing-closure tests.
 
 **The count (Q7, decided: option D; reshaped onto the Library's header row).** The page header is the
-Library's one row (`plx_ui::page_header::PageHeader`; `watchlist/header.rs`): the title "Watchlist" on
+Library's one row (`ott_ui::page_header::PageHeader`; `watchlist/header.rs`): the title "Watchlist" on
 the selected plate at the left, and at the right the control "Sort & Filter · <value> ▾". The list's
 count is a filter read-out and nothing else: "{shown} of {total}" (the Library's sentence,
 `library.header.filtered_of`, numbers grouped as it groups them) stands ahead of the control while a
@@ -210,7 +210,7 @@ click (the click's own frame draws the frame before it), never at the commit, so
 tiles move on one frame. It stays under the Sort & Filter menu's scrim; only the control is lifted.
 The row's pills are the Library's, one component. With one focus stop the focus pill has nowhere to
 travel from: it lands on the control and fades in on the top bar's alpha spring, then pops on the
-page's `CtlPop`; the title is plain text, no plate (`HeaderItem::title`, design review S10; `plx_ui::page_header`; the page holds
+page's `CtlPop`; the title is plain text, no plate (`HeaderItem::title`, design review S10; `ott_ui::page_header`; the page holds
 the row's `TabStrip` and `CtlPop`, which `WatchlistScreen::SHAPE` carries and its tick steps), and the Sort & Filter
 panel is as wide as its longest label or as the control's focused pill, whichever is wider
 (`TableView::menu_panel_width_from`, the rule the Library's Sort & Filter hangs by too).
@@ -218,7 +218,7 @@ panel is as wide as its longest label or as the control's focused pill, whicheve
 **The grid and its captions follow the Library.** Six columns of 250 x 375 posters from x 96, 285
 apart (the last column ends on the row's right text edge, x 1771), the first row at y 244, a focused
 row below the first resting at y 244 too. The caption under a poster is the global Under posters setting (Settings >
-Libraries; `plx_ui::caption_policy`): the Title switch (default off) and the Details picker, and only
+Libraries; `ott_ui::caption_policy`): the Title switch (default off) and the Details picker, and only
 the focused row opens its band (0 / 80 / 112 px). A Watchlist row itself carries a title, a year and a
 kind; the rest of what a caption words is the matched copy's, as the guid lookup's row said it
 (`ListingFacts`, `app/watchlist.rs`), so a playable title reads like any poster ("2001 · 1h 40m",
@@ -228,7 +228,7 @@ offline") takes the details line whatever the picker shows, except Nothing, whic
 A focused row below the first rests with its posters at the first row's y, 244 (`GridSpec::resting`,
 `poster_grid::rest_scroll`: the Library's rule, one function for both pages), and the last rows of a
 long list rest lower because the document's end holds them. So the first scrolled rest is a whole row
-down. The page owns one `plx_ui::scroll_chrome::Handoff` (the Library's, one rule for both pages): it is
+down. The page owns one `ott_ui::scroll_chrome::Handoff` (the Library's, one rule for both pages): it is
 decided on the key frame from the scroll TARGET (tucked once the target is within 60 px of one row
 pitch down or past it, untucked once it is 120 px short of a pitch or less) and the top chrome leaves on the `xfade` clock, not on the scroll
 spring's. The header row is the chrome's own alpha (`Handoff::chrome`), so it leaves and returns with

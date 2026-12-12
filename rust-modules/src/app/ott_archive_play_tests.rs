@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::archive::{ArchiveInterval, CatchupMode, CatchupSource};
+use ott_data::ott::archive::{ArchiveInterval, CatchupMode, CatchupSource};
 
 fn fixture() -> (ProviderProfile, CatalogEntry, ArchiveInterval) {
     let profile = ProviderProfile {
@@ -118,7 +118,7 @@ fn ordinary_or_other_provider_entries_do_not_gain_archive_capability() {
 fn programme_display_is_bound_to_interval_and_does_not_change_archive_target() {
     let (profile, entry, interval) = fixture();
     let intent = Intent::new(&profile, &entry, interval, 1500).unwrap();
-    let programme = plx_data::ott::epg::Programme {
+    let programme = ott_data::ott::epg::Programme {
         channel: "epg-channel".into(),
         start: interval.start,
         end: interval.end,
@@ -229,7 +229,7 @@ fn parser_to_intent_applies_profile_depth_only_to_omitted_retention() {
             "?utc={utc}"
         };
         let text = format!("#EXTM3U catchup=\"{mode}\" catchup-source=\"{source}\"\n#EXTINF:-1,News\nhttps://video.invalid/index.m3u8");
-        let catalog = plx_data::ott::parse_m3u(&text, &profile).unwrap();
+        let catalog = ott_data::ott::parse_m3u(&text, &profile).unwrap();
         assert!(
             Intent::new_with_fallback(&profile, &catalog.entries[0], interval, 1500, 1).is_ok(),
             "{mode}"
@@ -244,7 +244,7 @@ fn parser_to_intent_applies_profile_depth_only_to_omitted_retention() {
         "",
     ] {
         let text = format!("#EXTM3U {rule}\n#EXTINF:-1,News\nhttps://video.invalid/index.m3u8");
-        let catalog = plx_data::ott::parse_m3u(&text, &profile).unwrap();
+        let catalog = ott_data::ott::parse_m3u(&text, &profile).unwrap();
         assert!(
             Intent::new_with_fallback(&profile, &catalog.entries[0], interval, 1500, 8760).is_err(),
             "{rule}"
@@ -269,7 +269,7 @@ fn fallback_does_not_grant_archive_to_files_or_other_provider_kinds() {
     entry.live = None;
     assert!(Intent::new_with_fallback(&profile, &entry, interval, 1500, 1).is_err());
     let text = "#EXTM3U catchup=\"shift\"\n#EXTINF:120,Movie\nhttps://video.invalid/movie.mp4";
-    let catalog = plx_data::ott::parse_m3u(text, &profile).unwrap();
+    let catalog = ott_data::ott::parse_m3u(text, &profile).unwrap();
     assert!(Intent::new_with_fallback(&profile, &catalog.entries[0], interval, 1500, 1).is_err());
 }
 

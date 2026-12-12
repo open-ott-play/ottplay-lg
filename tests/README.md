@@ -613,7 +613,7 @@ app you are already driving by hand. It has no baseline because it does not rest
 marks pacing invalid if a render-profiler trigger is armed.
 
 - **Three assertions, and picking the wrong one is how a frozen animation ships.** Since the present
-  gate (`plx_machine::idle`) landed, a skipped frame is a 16 ms sleep, so `loop=` reads ~60 whether or not
+  gate (`ott_machine::idle`) landed, a skipped frame is a 16 ms sleep, so `loop=` reads ~60 whether or not
   anything reached the panel:
   - `loop_floor` grades `loop=`. It proves the **app is alive**. It cannot see a stopped animation,
     and on a settled screen it grades nothing at all — `home-hero` carries an `_idle_gate_note`
@@ -671,7 +671,7 @@ marks pacing invalid if a render-profiler trigger is armed.
   forever passes a floor. Two things to know before reading a result:
   - **Their `fps_floor` is the one number in this file that is not a device measurement.** They were
     written while the search screen was still being built, so `search-type` carries a floor picked
-    only to separate a frozen animator (~0.5/s, `plx_machine::idle`'s keepalive) from a running one. Raise it
+    only to separate a frozen animator (~0.5/s, `ott_machine::idle`'s keepalive) from a running one. Raise it
     to a real median the first time it runs green on a television — the scene's own
     `_fps_floor_note` says so, and the neighbours all quote a date.
   - **`plxnative-search`'s value is a literal query, not a symbolic key.** `run.py` resolves `item`
@@ -725,7 +725,7 @@ pieces make that reproducible:
   | `collection` | a ~130-member collection (Grid over a paged listing) | `plxnative-collection=50002` |
   | `long-season` | Detail > the episode strip of a 150-episode season (pages of 60) | `plxnative-detail=2001` |
 
-  The read-out is one shared hook, `plx_ui::card_probe` (cargo feature `devtriggers`, so a release
+  The read-out is one shared hook, `ott_ui::card_probe` (cargo feature `devtriggers`, so a release
   build has none of it), called from the two functions every card section draws through
   (`Shelf::draw_card`, `Grid::draw_card`) and the episode strip. With `plxnative-focus` and
   `plxnative-focusx` armed the focus fingerprint gains, per frame, the focused card's drawn rect

@@ -29,7 +29,7 @@ fn change(read: &Value) -> Value {
 
 #[test]
 fn real_ui_a_b_a_invalidates_a_previously_read_remote_alias() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let a = TextAppearance::default();
@@ -65,7 +65,7 @@ fn real_ui_a_b_a_invalidates_a_previously_read_remote_alias() {
 
 #[test]
 fn failed_remote_alias_write_publishes_neither_appearance_nor_shared_revision() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = StyleGlobals::capture();
     let mut app = style_fixture();
     let before = read(&mut app);

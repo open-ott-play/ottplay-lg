@@ -34,12 +34,12 @@ fn logical_preflight_counts_json_escaping_and_utf8_not_display_characters() {
     let decoded: Plain = serde_json::from_slice(&encode_plain(namespace, &value).unwrap()).unwrap();
     assert_eq!(decoded.value, before);
     assert_eq!(decoded.namespace, label(namespace));
-    assert_eq!(decoded.install, plx_base::paths::app_id());
+    assert_eq!(decoded.install, ott_base::paths::app_id());
 }
 
 #[test]
 fn actual_host_save_rejects_the_same_oversize_value_before_sealing_or_root_creation() {
-    let path = plx_base::testscratch::process_dir("ott-value-preflight").join("must-not-exist");
+    let path = ott_base::testscratch::process_dir("ott-value-preflight").join("must-not-exist");
     assert!(!path.exists());
     let value = Value::String("x".repeat(LOGICAL_BYTES));
     assert_eq!(

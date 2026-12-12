@@ -8,8 +8,8 @@
 //! page held a publication ago to surviving it.
 use super::*;
 use super::recommended_tests::Fixture;
-use plx_ui::fixture::Walk;
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
+use ott_ui::fixture::Walk;
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, SectionAddress};
 
 const PER_ROW: usize = 24;
 
@@ -41,7 +41,7 @@ fn hub_names(ids: impl Iterator<Item = usize>) -> Vec<(String, String, String)> 
 
 /// The keys registered by the one publication that lands row 3.
 fn probes_for_one_landing(rows: usize) -> usize {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut fixture = fixture_of(rows);
     let mut page = fixture.screen();
     assert_eq!(page.shelves.len(), rows, "premise: every hub is a row");
@@ -68,7 +68,7 @@ fn landing_one_row_registers_that_rows_keys_whatever_the_page_holds() {
 /// cards**: each moved row's group key remembers its index, the 24 card keys do not.
 #[test]
 fn a_hub_inserted_above_seats_the_rows_it_moved_without_registering_their_cards() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows = 40;
     let mut fixture = fixture_of(rows);
     let mut page = fixture.screen();
@@ -92,8 +92,8 @@ fn a_hub_inserted_above_seats_the_rows_it_moved_without_registering_their_cards(
 /// What a row's keys were minted from is what decides whether a publication changed it.
 #[test]
 fn a_rows_basis_tells_a_changed_row_from_the_one_it_was_built_from() {
-    use plx_data::browse::section_hubs::Shelf;
-    let cards = |rks: &[&str]| rks.iter().map(|rk| plx_data::pms::PmsMovie { rk: (*rk).into(), ..Default::default() }).collect::<Vec<_>>();
+    use ott_data::browse::section_hubs::Shelf;
+    let cards = |rks: &[&str]| rks.iter().map(|rk| ott_data::pms::PmsMovie { rk: (*rk).into(), ..Default::default() }).collect::<Vec<_>>();
     let shelf = |rks: &[&str]| Shelf { id: "hub".into(), items: cards(rks), ..Default::default() };
     let held = shelf(&["a", "b", "c"]);
     let basis = Basis::of(&held, 7);
@@ -101,7 +101,7 @@ fn a_rows_basis_tells_a_changed_row_from_the_one_it_was_built_from() {
     assert!(!basis.matches(&shelf(&["a", "b", "x"]), 7), "a card with another ratingKey");
     assert!(!basis.matches(&shelf(&["a", "b"]), 7), "a shorter window");
     let mut other_server = held.clone();
-    other_server.items[1].sid = plx_plex::plex::ServerId::from_raw(3);
+    other_server.items[1].sid = ott_plex::plex::ServerId::from_raw(3);
     assert!(!basis.matches(&other_server, 7), "the same ratingKey on another server is another card");
     let mut landscape = held.clone();
     landscape.landscape = true;
@@ -147,7 +147,7 @@ fn snapshot(page: &RecommendedScreen) -> Vec<SnapRow> {
     }).collect()
 }
 
-/// The shared generator (`plx_ui::fixture::Walk`) drawing a `usize` below a bound.
+/// The shared generator (`ott_ui::fixture::Walk`) drawing a `usize` below a bound.
 struct Rng(Walk);
 impl Rng {
     fn next(&mut self, below: usize) -> usize { self.0.below(below as u64) as usize }
@@ -254,7 +254,7 @@ fn run_random(stream: &Stream, seeds: std::ops::RangeInclusive<u64>) -> usize {
 /// them all is the page one build of the same publication makes, group seats included.
 #[test]
 fn an_incremental_sync_is_the_page_a_full_build_makes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     run_random(&Stream { rows: 4, spread: 30, cards: PER_ROW, pool: 40, steps: 40 }, 1..=12);
 }
 
@@ -263,7 +263,7 @@ fn an_incremental_sync_is_the_page_a_full_build_makes() {
 /// publication left behind and never one the page or the focus can still name.
 #[test]
 fn an_incremental_sync_is_the_page_a_full_build_makes_across_the_sweep() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let sweeps = run_random(&Stream { rows: 3, spread: 3, cards: 4, pool: 100_000, steps: 400 }, 1..=6);
     assert!(sweeps > 0, "premise: the stream is long enough to reach the sweep");
 }
@@ -273,7 +273,7 @@ fn an_incremental_sync_is_the_page_a_full_build_makes_across_the_sweep() {
 /// table never stands over what the sweep keeps, at any step, and a sweep ran.
 #[test]
 fn the_key_table_stays_bounded_over_many_rotating_refreshes() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (rows, per_row) = (3, 12);
     let mut fixture = Fixture::named_shelves(&hub_names(0..rows), per_row);
     let mut page = fixture.screen();
@@ -299,7 +299,7 @@ fn the_key_table_stays_bounded_over_many_rotating_refreshes() {
 /// from equal a scan of the table after any mix of minting, pruning and remounting from memory.
 #[test]
 fn the_registry_counts_each_region_as_a_scan_of_the_table_does() {
-    use plx_plex::plex::ServerId;
+    use ott_plex::plex::ServerId;
     let section = |key| LibrarySectionIdentity { sid: ServerId::from_raw(1), key };
     let regions = [KeyRegion::Library, KeyRegion::Shelf, KeyRegion::Grid, KeyRegion::Rail, KeyRegion::Control];
     let scan = |keys: &KeyRegistry, region: KeyRegion| keys.keys().iter().filter(|key| keys.region(key.elem) == Some(region)).count();

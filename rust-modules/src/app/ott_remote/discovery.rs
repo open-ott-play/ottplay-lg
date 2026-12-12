@@ -45,7 +45,7 @@ impl CatalogProfile {
             return Err("Discovery catalog exceeds its size limit");
         }
         // Bind the exact fetched bytes before interpreting any nominated endpoint.
-        if plx_base::sha256::sha256(bytes) != self.digest {
+        if ott_base::sha256::sha256(bytes) != self.digest {
             return Err("Discovery catalog digest mismatch");
         }
         parse(bytes, true).map_err(|_| "Invalid discovery catalog")

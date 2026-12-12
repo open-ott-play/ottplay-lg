@@ -299,7 +299,7 @@ impl Press {
     /// section (Detail's season tabs, a hero button; the episode strip leaves its lifted still out
     /// through `DrawFrame::leaves_out`) has its card in the snapshot, so the snapshot is re-taken on every frame the press visibly moves it and on the
     /// phase changes (the release, the landing on rest), with the invisible tails of the spring
-    /// ([`idle::settled`](plx_machine::idle::settled)) left alone. A tap that opens a cached
+    /// ([`idle::settled`](ott_machine::idle::settled)) left alone. A tap that opens a cached
     /// surface (a Library chip, the account menu) springs back under it too but is not a long
     /// hold: a tap stays motion-only.
     pub fn tick(&mut self, now: u32, dt: f32) {
@@ -307,8 +307,8 @@ impl Press {
         self.step(now, dt);
         if self.long && !crate::popover::lift_owns() {
             let target = if self.phase == Phase::Down { DIP } else { REST };
-            if self.phase != phase || !plx_machine::idle::settled(self.sp.pos, target, self.sp.vel) {
-                plx_machine::idle::invalidate();
+            if self.phase != phase || !ott_machine::idle::settled(self.sp.pos, target, self.sp.vel) {
+                ott_machine::idle::invalidate();
             }
         }
     }
@@ -395,8 +395,8 @@ impl Press {
     pub const SHAPE: &'static str = "Press{sp:(f32,f32),phase:u8,down_at:u32,alive:u32,got_beat:bool,release_at:u32,commit_at:u32,want_commit:bool,cancelled:bool,long:bool,took:bool,holdable:bool}";
 }
 
-impl plx_machine::machine::LogicalState for Press {
-    fn write(&self, w: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for Press {
+    fn write(&self, w: &mut ott_machine::machine::Canon) {
         w.f32(self.sp.pos)
             .f32(self.sp.vel)
             .discriminant(match self.phase {
@@ -495,7 +495,7 @@ mod ownership_tests {
         let input = std::fs::read_to_string(root.join("ui/src/input.rs")).unwrap();
         assert!(input.contains("press: Press"), "Input owns the press");
         let app = std::fs::read_to_string(root.join("src/app/mod.rs")).unwrap();
-        assert!(app.contains("input: plx_ui::input::Input"), "App owns Input");
+        assert!(app.contains("input: ott_ui::input::Input"), "App owns Input");
     }
 }
 
@@ -725,14 +725,14 @@ mod tests {
     /// thread landing a spring bumps or steals that one, and a press test then fails at random.
     fn spring_back_frames(p: &mut Press, now: &mut u32) -> Vec<(bool, bool)> {
         let mut out = Vec::new();
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
         while p.is_active() && out.len() < 120 {
             let phase = p.phase;
             *now = now.wrapping_add(16);
             p.tick(*now, 0.016);
             let target = if p.phase == Phase::Down { DIP } else { REST };
-            let moving = p.phase != phase || !plx_machine::idle::settled(p.sp.pos, target, p.sp.vel);
-            let raised = plx_machine::idle::take_local_damage() > 0;
+            let moving = p.phase != phase || !ott_machine::idle::settled(p.sp.pos, target, p.sp.vel);
+            let raised = ott_machine::idle::take_local_damage() > 0;
             out.push((raised, moving));
         }
         assert!(!p.is_active(), "the spring-back ends");
@@ -750,17 +750,17 @@ mod tests {
     /// press held steady at its dip, raise nothing, so the idle gate still saves those frames.
     #[test]
     fn a_cancelled_long_holds_spring_back_is_page_damage_only_while_it_visibly_moves() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut p = Press::new();
         let mut now = 1000;
         p.begin(now);
         run(&mut p, &mut now, LONG_MS + 100); // past LONG_MS, and the dip has arrived and settled
         assert!(p.was_long(), "the hold latched");
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
         for _ in 0..5 {
             now = now.wrapping_add(16);
             p.tick(now, 0.016);
-            assert_eq!(plx_machine::idle::take_local_damage(), 0, "held steady at its dip is quiet");
+            assert_eq!(ott_machine::idle::take_local_damage(), 0, "held steady at its dip is quiet");
         }
         p.cancel(); // the hold was answered: spring back
         let frames = spring_back_frames(&mut p, &mut now);
@@ -772,7 +772,7 @@ mod tests {
         assert!(frames.iter().any(|f| !f.1), "…and its invisible tail raised nothing");
         now = now.wrapping_add(16);
         p.tick(now, 0.016);
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "a press at rest is quiet");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "a press at rest is quiet");
     }
 
     /// **When the opener lift owns the card (a card section left it out of the page pass), the
@@ -780,7 +780,7 @@ mod tests {
     /// landing. The snapshot holds no copy of the card, so there is nothing to re-take for.
     #[test]
     fn a_cancelled_long_holds_spring_is_no_page_damage_once_the_lift_owns_the_card() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut p = Press::new();
         let mut now = 1000;
         p.begin(now);
@@ -807,7 +807,7 @@ mod tests {
     /// spring stays motion-only; the one report allowed is the closing `Spring::jump` onto rest.
     #[test]
     fn a_taps_release_spring_is_not_page_damage() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for ctl in [false, true] {
             let mut p = Press::new();
             let mut now = 1000;

@@ -10,7 +10,7 @@
  * — a compile-time constant recovered without a target, an emulator, or a device.
  *
  *   arm-webos-linux-gnueabi-gcc -I<headers> -c ci/ffabi-dump.c -o /tmp/d.o
- *   arm-webos-linux-gnueabi-nm -S --defined-only /tmp/d.o | sed -n 's/.* \([0-9a-f]*\) [Bb] plx_/\1 /p'
+ *   arm-webos-linux-gnueabi-nm -S --defined-only /tmp/d.o | sed -n 's/.* \([0-9a-f]*\) [Bb] ott_/\1 /p'
  *
  * (`tools/ffabi-dump.sh` runs exactly that and prints a table.) An offset of 0 would produce a
  * zero-size array, which some toolchains drop entirely — so every value is stored PLUS ONE, and
@@ -38,10 +38,10 @@
  */
 #ifdef PLX_FFABI_MAIN
 #include <stdio.h>
-static const struct { const char *name; long value; } plx_table[] = {
+static const struct { const char *name; long value; } ott_table[] = {
 #define DUMP(name, expr) { #name, (long)(expr) },
 #else
-#define DUMP(name, expr) char plx_##name[(expr) + 1];
+#define DUMP(name, expr) char ott_##name[(expr) + 1];
 #endif
 
 DUMP(version_avformat, LIBAVFORMAT_VERSION_MAJOR)
@@ -155,9 +155,9 @@ DUMP(mt_sub,    AVMEDIA_TYPE_SUBTITLE)
 #ifdef PLX_FFABI_MAIN
 };
 int main(void) {
-    for (unsigned i = 0; i < sizeof plx_table / sizeof plx_table[0]; i++)
-        printf("%-24s %8ld   0x%lx\n", plx_table[i].name, plx_table[i].value,
-               plx_table[i].value);
+    for (unsigned i = 0; i < sizeof ott_table / sizeof ott_table[0]; i++)
+        printf("%-24s %8ld   0x%lx\n", ott_table[i].name, ott_table[i].value,
+               ott_table[i].value);
     return 0;
 }
 #endif

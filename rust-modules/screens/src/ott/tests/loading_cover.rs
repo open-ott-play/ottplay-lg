@@ -1,5 +1,5 @@
 use super::*;
-use plx_machine::machine::{Edge, InputEvent, InputKind, PressId, Source, Tick, UiMode};
+use ott_machine::machine::{Edge, InputEvent, InputKind, PressId, Source, Tick, UiMode};
 
 struct CoverHost;
 impl Host for CoverHost {
@@ -14,12 +14,12 @@ impl Host for CoverHost {
 }
 fn context(mode: UiMode) -> Cx<'static, CoverHost> {
     Cx { views: mode, tick: Tick { ms: 1_000, dt_us: 16_000 },
-        measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(),
-        press: Default::default(), owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) }
+        measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(),
+        press: Default::default(), owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) }
 }
 fn send(screen: &mut OttScreen, mode: UiMode, event: ScreenEvent<CoverHost>) -> Vec<Stamped<CoverHost>> {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     screen.step(&event, &context(mode), &mut Effects::new(&mut out,
         MachineId::Instance(InstanceId(1)), &mut present));
     out
@@ -29,16 +29,16 @@ fn key(key: Key) -> ScreenEvent<CoverHost> {
         edge: Edge::Down, at_edge: false }, at: Tick::default(), source: Source::Sdl })
 }
 fn drawn_text(screen: &mut OttScreen, mode: UiMode) -> Vec<String> {
-    screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
     let cx = context(mode);
-    let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-    plx_ui::draw_census::capture_runs(|| plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame)))
+    let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+    ott_ui::draw_census::capture_runs(|| ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame)))
         .into_iter().filter(|run| run.ink[3] > 0.0).map(|run| run.text).collect()
 }
 
 #[test]
 fn initial_loading_paints_only_the_cover_without_menu_or_intro() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         assert!(screen.loading_cover());
@@ -53,7 +53,7 @@ fn initial_loading_paints_only_the_cover_without_menu_or_intro() {
 
 #[test]
 fn configured_startup_cover_paints_only_its_exact_target_and_no_stale_metrics() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for target_present in [true, false] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -89,7 +89,7 @@ fn configured_startup_cover_paints_only_its_exact_target_and_no_stale_metrics() 
 
 #[test]
 fn projected_pending_target_paints_without_a_catalogue_row_and_live_without_epg_keeps_ordinal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for startup in [true, false] {
             for with_guide in [true, false] {
@@ -135,7 +135,7 @@ fn projected_pending_target_paints_without_a_catalogue_row_and_live_without_epg_
 
 #[test]
 fn canonical_state_tracks_pending_display_changes_without_needing_row_or_revision_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         let mut view = (*snapshot(1, &["old"])).clone();
@@ -145,7 +145,7 @@ fn canonical_state_tracks_pending_display_changes_without_needing_row_or_revisio
             live: true, ordinal: Some(33), guide: None, poster: None,
         });
         screen.install(Arc::new(view));
-        screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
         let before = screen.hash();
         let mut changed = (*screen.snapshot).clone();
         changed.pending_display.as_mut().unwrap().title = "New projected target".into();
@@ -168,13 +168,13 @@ fn canonical_state_tracks_pending_display_changes_without_needing_row_or_revisio
 
 #[test]
 fn loading_cover_rejects_hidden_controls_and_back_waits_for_the_runtime_snapshot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for startup in [true, false] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             screen.install(snapshot(1, &["one", "two"]));
             screen.classic_visible = true;
-            screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+            screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
             let hidden = screen.keys["item:two"];
             let selected = screen.form.selected_id().cloned();
             let media = screen.media;
@@ -196,7 +196,7 @@ fn loading_cover_rejects_hidden_controls_and_back_waits_for_the_runtime_snapshot
             for event in [key(Key::Down), key(Key::Ok), ScreenEvent::Activate(hidden),
                 ScreenEvent::PressCommit(PressId(1)), ScreenEvent::PressHold(PressId(1)),
                 ScreenEvent::FocusMoved { from: None, to: FocusKey { entry: EntryId(1), elem: hidden },
-                    by: plx_ui::screen::By::Pointer },
+                    by: ott_ui::screen::By::Pointer },
                 ScreenEvent::Tick(Tick { ms: 2_000, dt_us: 1_000_000 })] {
                 let out = send(&mut screen, mode, event);
                 assert!(!out.iter().any(|event| matches!(event.fx, Fx::App(_))),

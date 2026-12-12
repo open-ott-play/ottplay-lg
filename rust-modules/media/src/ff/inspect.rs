@@ -4,7 +4,7 @@
 use super::*;
 #[path = "inspect_tracks.rs"]
 mod tracks;
-use plx_base::checkpoint::{Checkpoint, Flow};
+use ott_base::checkpoint::{Checkpoint, Flow};
 use std::sync::{atomic::AtomicBool, Arc};
 use std::time::{Duration, Instant};
 pub use tracks::{InspectedTrack, TrackInventory, TrackKind};
@@ -139,7 +139,7 @@ pub struct MediaInfo {
     pub audio_channels: i64,
     pub audio_sample_rate: i64,
     pub audio_bit_depth: i64,
-    pub dovi: plx_data::metadata::Dovi,
+    pub dovi: ott_data::metadata::Dovi,
 }
 
 /// This is prefix evidence for an initial track choice, not a whole-segment
@@ -409,7 +409,7 @@ fn raw_inner_capture(
     let checked_http = matches!(source, ExternalSource::Http(_));
     let source = if let Some((source, _)) = opened { InputSource::Http(source) } else { match source {
         ExternalSource::Http(url) => {
-            let url = plx_data::ott::http_url(url).ok_or("Invalid HTTP media address")?;
+            let url = ott_data::ott::http_url(url).ok_or("Invalid HTTP media address")?;
             let mut source = if recognize_hls {
                 crate::curlio::CurlSource::open_hls_private_checked(&url, Some(deadline), &mut InspectCheckpoint(&cancelled))
             } else {
@@ -684,7 +684,7 @@ mod tests {
     #[test]
     #[ignore = "requires bundled host FFmpeg and OTTPLAY_HLS_INITIAL_TS; private offline TS only"]
     fn initial_hls_same_format_audio_uses_checked_transport_pid_identity() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
         let path = std::path::PathBuf::from(std::env::var_os("OTTPLAY_HLS_INITIAL_TS").expect("private TS fixture path"));
         let input = ExternalSource::Local(path);
@@ -746,7 +746,7 @@ mod tests {
     #[test]
     #[ignore = "requires the bundled host FFmpeg dylibs (PLX_FFMPEG_DIR)"]
     fn bundled_probe_reads_local_mp4_without_importing_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _ffmpeg = super::super::image_subtitle_tests::bind_host_ffmpeg();
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../site/media/feel-720p60.h264.mp4")
@@ -822,8 +822,8 @@ unsafe fn describe(context: *mut AVFormatContext) -> Result<MediaInfo, &'static 
         audio_bit_depth: audio.map_or(0, |a| {
             i64::from((*a).bits_per_raw_sample.max((*a).bits_per_coded_sample))
         }),
-        dovi: dovi_conf(video).map_or(plx_data::metadata::Dovi::NONE, |d| {
-            plx_data::metadata::Dovi {
+        dovi: dovi_conf(video).map_or(ott_data::metadata::Dovi::NONE, |d| {
+            ott_data::metadata::Dovi {
                 present: true,
                 profile: i64::from(d.dv_profile),
                 level: i64::from(d.dv_level),
@@ -850,7 +850,7 @@ unsafe fn describe_lane(context: *mut AVFormatContext, lane: super::hls_renditio
         video_codec: String::new(), audio_codec: track.codec, width: 0, height: 0,
         fps: 0.0, duration_ns: fmt_duration(context).max(0).saturating_mul(1000),
         audio_channels: track.channels, audio_sample_rate: track.sample_rate,
-        audio_bit_depth: track.bit_depth, dovi: plx_data::metadata::Dovi::NONE,
+        audio_bit_depth: track.bit_depth, dovi: ott_data::metadata::Dovi::NONE,
     })
 }
 

@@ -29,7 +29,7 @@ struct UiIntent {
     play_generation: u64,
     navigation: u64,
     playback_epoch: u64,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
     selection: String,
     profile: String,
     favorite: Option<Favorite>,
@@ -311,7 +311,7 @@ fn same_authority(a: Option<&transient::SourceAuthority>, b: Option<&transient::
     match (a, b) { (None, None) => true, (Some(a), Some(b)) => a.same_authority(b), _ => false }
 }
 fn opaque(value: &impl serde::Serialize) -> Option<String> {
-    Some(plx_data::ott::favorites_wire::hash(&serde_json::to_vec(value).ok()?))
+    Some(ott_data::ott::favorites_wire::hash(&serde_json::to_vec(value).ok()?))
 }
 fn root_identity(runtime: &Runtime) -> Option<Option<String>> {
     match runtime.saved.settings.get("nativeLocalSources") {
@@ -344,7 +344,7 @@ fn ui_intent(runtime: &Runtime, app: &App, request: PlaybackRequest) -> Option<U
     if request.archive.is_some() || request.continuation.is_some() || request.position_ms != 0 { return None; }
     Some(UiIntent { session: session_identity(app), owner, generation: runtime.generation, play_generation: runtime.play_generation,
         navigation: runtime.navigation_epoch, playback_epoch: runtime.playback_epoch,
-        ticket: plx_media::route::play_request_ticket(), selection: request.id,
+        ticket: ott_media::route::play_request_ticket(), selection: request.id,
         profile: profile_fingerprint(&profile), favorite,
         effective: runtime.effective_profile().map(profile_fingerprint),
         profiles: opaque(&runtime.saved.profiles)?,
@@ -360,7 +360,7 @@ fn intent_current(runtime: &Runtime, app: &App, intent: &UiIntent) -> bool {
         || runtime.now_ms() >= intent.deadline_ms || runtime.generation != intent.generation
         || runtime.play_generation != intent.play_generation || runtime.navigation_epoch != intent.navigation
         || runtime.playback_epoch != intent.playback_epoch || runtime.selected != intent.selected
-        || !plx_media::route::play_request_is_current(intent.ticket)
+        || !ott_media::route::play_request_is_current(intent.ticket)
         || current_ui_owner(app) != Some(intent.owner) || runtime.reply != Some(intent.owner)
         || runtime.effective_profile().map(profile_fingerprint) != intent.effective
         || opaque(&runtime.saved.profiles).as_ref() != Some(&intent.profiles)
@@ -555,10 +555,10 @@ fn open(runtime: &mut Runtime, app: &mut App, key: &str, title: &str) -> Result<
         MachineId::Nav,
         Fx::Deliver(
             MachineId::Instance(owner),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
+            Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(
                 Arc::new(OttEditor {
                     session: id,
-                    kind: plx_screens::ott::OttEditorKind::Setting,
+                    kind: ott_screens::ott::OttEditorKind::Setting,
                     key: key.into(),
                     title: title.into(),
                     value: String::new(),
@@ -611,13 +611,13 @@ fn start(
     work: parental::Work,
 ) -> Result<(), &'static str> {
     start_with(runtime, request, work, |work, sender| {
-        plx_base::task::spawn_off_frame("ott-pin", move |off_frame| {
+        ott_base::task::spawn_off_frame("ott-pin", move |off_frame| {
             let ticket = work.ticket();
             let result =
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| work.run(off_frame)))
                     .unwrap_or_else(|_| parental::Completion::failed(ticket));
             let _ = sender.send(Job::Parental(result));
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         })
     })
 }
@@ -628,7 +628,7 @@ fn salt_for(entropy: Option<[u8; 16]>, session: u64) -> Result<[u8; 16], &'stati
     let mut seed = b"ott-native-parental-salt-v1\0".to_vec();
     seed.extend_from_slice(&entropy.ok_or(UNAVAILABLE)?);
     seed.extend_from_slice(&session.to_le_bytes());
-    let digest = plx_base::sha256::sha256(&seed);
+    let digest = ott_base::sha256::sha256(&seed);
     let mut salt = [0; 16];
     salt.copy_from_slice(&digest[..16]);
     Ok(salt)
@@ -667,7 +667,7 @@ fn submit(
                 .first_pin
                 .take()
                 .ok_or("Enter the new PIN again.")?;
-            if !plx_base::sha256::ct_eq(first.as_bytes(), value.as_bytes()) {
+            if !ott_base::sha256::ct_eq(first.as_bytes(), value.as_bytes()) {
                 return Err("PINs do not match. Start again.");
             }
             let salt = salt_for(runtime.entropy, request.id)?;

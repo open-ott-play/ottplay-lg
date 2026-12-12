@@ -53,7 +53,7 @@ mod tests {
 
     #[test]
     fn hands_the_argument_over_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _ = take_all();
         offer(r#"{"parameters":{"plex":{"ratingKey":"1"}}}"#);
         let taken = take_all();
@@ -63,7 +63,7 @@ mod tests {
 
     #[test]
     fn queues_in_order_and_drops_the_oldest_past_the_bound() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _ = take_all();
         for i in 0..MAX_PENDING + 2 {
             offer(&i.to_string());

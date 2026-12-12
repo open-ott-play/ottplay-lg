@@ -26,9 +26,9 @@ use crate::watchlist::{
     run_delta, run_list, run_rematch, run_write, Failure, Landed, LiveIo, Tag, What, WatchlistAuth, WatchlistInput,
     WatchlistIo,
 };
-use plx_machine::machine::{Cx, Effects, Handled, Host, Machine};
-use plx_plex::plex::session::CurrentProfile;
-use plx_plex::plex::{ListingFacts, ServerId};
+use ott_machine::machine::{Cx, Effects, Handled, Host, Machine};
+use ott_plex::plex::session::CurrentProfile;
+use ott_plex::plex::{ListingFacts, ServerId};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -95,7 +95,7 @@ pub struct WatchlistAdapter {
 impl WatchlistAdapter {
     fn post(&self, landed: Landed) {
         self.mail.lock().unwrap_or_else(|e| e.into_inner()).push_back(landed);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     fn take_all(&self) -> Vec<Landed> {
@@ -115,7 +115,7 @@ impl Drop for Release {
 type Spawn = fn(&str, Box<dyn FnOnce() + Send + 'static>) -> bool;
 
 fn spawn_worker(what: &str, f: Box<dyn FnOnce() + Send + 'static>) -> bool {
-    plx_base::task::spawn_small(what, f)
+    ott_base::task::spawn_small(what, f)
 }
 
 /// Main-thread state.
@@ -367,7 +367,7 @@ impl WatchlistStore {
     pub fn run(&mut self, cmd: WatchlistCmd) -> bool {
         if matches!(cmd, WatchlistCmd::Open) {
             debug_assert!(false, "an Open reached a step handed no input");
-            plx_base::eventlog::log("watchlist: an Open reached a step handed no input - dropped");
+            ott_base::eventlog::log("watchlist: an Open reached a step handed no input - dropped");
             return false;
         }
         self.run_step(cmd, None)
@@ -536,7 +536,7 @@ impl WatchlistStore {
                 if start == 0 {
                     // One line per list read, never the URL or a title: the only on-device
                     // evidence of whether the page-0 validator saved a read (see the 304 arm).
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "watchlist: list page 0 -> full read (etag={})",
                         if etag.is_some() { "yes" } else { "no" }
                     ));
@@ -565,7 +565,7 @@ impl WatchlistStore {
             What::NotModified => {
                 // The held rows ARE the service's list as of this read: the same commit a whole
                 // read makes at its end, with nothing to swap in.
-                plx_base::eventlog::log("watchlist: list page 0 -> 304 not modified (held rows kept)");
+                ott_base::eventlog::log("watchlist: list page 0 -> 304 not modified (held rows kept)");
                 self.state.truncated = false;
                 self.state.rows_stamp = self.state.read_stamp;
                 self.state.status = Status::Ready;
@@ -627,7 +627,7 @@ impl WatchlistStore {
             What::Written { write, outcome } => {
                 if outcome == WriteOutcome::Failed {
                     // No toast: the flip reverts. The log carries the verb only, never an id.
-                    plx_base::eventlog::log(&format!("watchlist: {:?} write failed, reverted", write.intent));
+                    ott_base::eventlog::log(&format!("watchlist: {:?} write failed, reverted", write.intent));
                 } else {
                     self.state.wrote = true;
                 }
@@ -645,7 +645,7 @@ impl WatchlistStore {
     /// `facts_gen`, then start whatever work is owed. MAIN THREAD, once a frame.
     /// `profile` is the one the Bridge read for this frame (`Bridge::seated_profile`): a pass never
     /// captures an identity (a reset leaves none, and the next `Open` captures), so it needs no more.
-    pub fn pump_with_gate(&mut self, gate: &plx_machine::landgate::Gate, profile: &CurrentProfile) -> bool {
+    pub fn pump_with_gate(&mut self, gate: &ott_machine::landgate::Gate, profile: &CurrentProfile) -> bool {
         let mut changed = false;
         if self.state.auth.as_ref().is_some_and(|a| !a.is_current(profile)) {
             self.reset();
@@ -663,7 +663,7 @@ impl WatchlistStore {
             adapter.take_all()
         });
         for landed in landings {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             changed |= self.apply(landed);
         }
         if self.state.auth.is_some() && self.io.facts_gen() != self.state.facts_seen {
@@ -784,7 +784,7 @@ impl WatchlistStore {
             }));
             if outcome.is_err() {
                 // Keep the table as it is: no landing, the roster check asks again.
-                plx_base::eventlog::log("watchlist: rematch worker panicked");
+                ott_base::eventlog::log("watchlist: rematch worker panicked");
             }
         }));
         if !spawned {
@@ -866,7 +866,7 @@ impl WatchlistStore {
                 run_delta(&*io, sid, &asks, tag, &mut |l| adapter.post(l));
             }));
             if outcome.is_err() {
-                plx_base::eventlog::log("watchlist: library re-match worker panicked");
+                ott_base::eventlog::log("watchlist: library re-match worker panicked");
             }
         }));
         if !spawned {
@@ -892,7 +892,7 @@ impl WatchlistStore {
 
     /// Spawn a worker per asked-for record and land the answers. Needs no account: the read is
     /// the user's own server's.
-    fn pump_resolves(&mut self, gate: &plx_machine::landgate::Gate) -> bool {
+    fn pump_resolves(&mut self, gate: &ott_machine::landgate::Gate) -> bool {
         let mut changed = false;
         // Every claim in `resolving` owes one answer (a refused spawn removes its claim at once),
         // which the frame dump's landing gate waits for.
@@ -915,9 +915,9 @@ impl WatchlistStore {
             let (adapter, io) = (Arc::clone(&self.adapter), Arc::clone(&self.io));
             let key = rk.clone();
             let spawned = (self.spawn)("wlist-resolve", Box::new(move || {
-                let hex = io.guid_of(sid, &key).map(|g| plx_plex::plex::resolve_catalog_hex(None, || Some(g)));
+                let hex = io.guid_of(sid, &key).map(|g| ott_plex::plex::resolve_catalog_hex(None, || Some(g)));
                 adapter.resolved.lock().unwrap_or_else(|e| e.into_inner()).push((sid, key, hex));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }));
             if !spawned {
                 // Nothing will run: forget it so the next menu asks again.
@@ -931,7 +931,7 @@ impl WatchlistStore {
     /// [`WatchlistInput::for_test`] hands out at generation 1 (the one a store's tests open under).
     #[cfg(any(test, feature = "test-support"))]
     pub fn pump(&mut self) -> bool {
-        self.pump_with_gate(plx_machine::landgate::fixture_gate(), &WatchlistInput::profile_for_test(1))
+        self.pump_with_gate(ott_machine::landgate::fixture_gate(), &WatchlistInput::profile_for_test(1))
     }
 
     /// [`Self::run_with_input`] for a test about something else: the same generation-1 seat.
@@ -1086,7 +1086,7 @@ impl<H: Host> Machine<H> for WatchlistStore {
                 // the seated profile (`Bridge::watchlist_pump` reads it and calls `pump_with_gate`):
                 // a pump with none handed would read as a sign-out. A sender must pass the host's profile.
                 debug_assert!(false, "a pump reached a step handed no profile");
-                plx_base::eventlog::log("watchlist: a pump reached a step handed no profile - dropped");
+                ott_base::eventlog::log("watchlist: a pump reached a step handed no profile - dropped");
             }
         }
         Handled::Yes
@@ -1099,8 +1099,8 @@ pub(super) mod tests {
     use crate::viewstate::Scope;
     use crate::watchlist::model::Reach;
     use crate::watchlist::order::{Show, SortKey};
-    use plx_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError};
-    use plx_plex::plex::{GuidKind, GuidLookupError, GuidMatch};
+    use ott_plex::plex::watchlist::{WatchItem, WatchKind, WatchPage, WatchlistError};
+    use ott_plex::plex::{GuidKind, GuidLookupError, GuidMatch};
     use std::sync::atomic::AtomicUsize;
 
     fn hex_of(n: u8) -> [u8; 12] {
@@ -1294,8 +1294,8 @@ pub(super) mod tests {
     }
 
     /// One frame pass handed the profile the app read.
-    fn pump_handed(s: &mut WatchlistStore, profile: &plx_plex::plex::session::CurrentProfile) -> bool {
-        s.pump_with_gate(plx_machine::landgate::fixture_gate(), profile)
+    fn pump_handed(s: &mut WatchlistStore, profile: &ott_plex::plex::session::CurrentProfile) -> bool {
+        s.pump_with_gate(ott_machine::landgate::fixture_gate(), profile)
     }
 
     /// Open, then pump until nothing is left to land.
@@ -1487,7 +1487,7 @@ pub(super) mod tests {
         load(&mut s);
         assert_eq!(s.view().status(), Status::Ready);
         let epoch = s.state.epoch;
-        let signed_out = plx_plex::plex::session::CurrentProfile { user: None, generation: 2, stamp: String::new() };
+        let signed_out = ott_plex::plex::session::CurrentProfile { user: None, generation: 2, stamp: String::new() };
         assert!(pump_handed(&mut s, &signed_out), "the pass that notices the sign-out reports a change");
         assert_ne!(s.state.epoch, epoch);
         assert!(s.view().is_empty());
@@ -1571,7 +1571,7 @@ pub(super) mod tests {
         s.maybe_spawn();
         s.run(WatchlistCmd::Press { hex: hex_of(2), intent: Intent::Remove });
         s.run(WatchlistCmd::Press { hex: hex_of(7), intent: Intent::Add });
-        let gate = plx_machine::landgate::fixture_gate();
+        let gate = ott_machine::landgate::fixture_gate();
         for _ in 0..3 {
             s.pump_with_gate(gate, &crate::watchlist::WatchlistInput::profile_for_test(1));
         }
@@ -1787,9 +1787,9 @@ pub(super) mod tests {
     #[test]
     fn a_press_through_the_stores_patches_a_matched_tile_before_any_reconcile() {
         use crate::viewstate::Write;
-        let _g = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("wl-press", "127.0.0.1", 9, "t", "wl-press-client");
+        let _g = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("wl-press", "127.0.0.1", 9, "t", "wl-press-client");
         let mock = three();
         mock.held.lock().unwrap().insert((sid, guid(2)), "42".into());
         let mut stores = crate::stores::Stores::default();
@@ -1804,7 +1804,7 @@ pub(super) mod tests {
         assert_eq!(stores.watchlist.view().facts(1).map(|f| f.watched), Some(true),
             "patched at the press, before any pump or reconcile");
         drop(stores);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Pure projections between configured sources and portable Favorites. Neither a
 //! receiving client's slot number nor its private URL/root is portable identity.
-use plx_data::ott::favorites::{Document, Favorite, Locator, Origin};
-use plx_data::ott::{CatalogEntry, MediaLocator, ProviderKind, ProviderProfile, ProviderProfiles};
+use ott_data::ott::favorites::{Document, Favorite, Locator, Origin};
+use ott_data::ott::{CatalogEntry, MediaLocator, ProviderKind, ProviderProfile, ProviderProfiles};
 use std::collections::HashMap;
 
 #[path = "ott_selection_bindings.rs"]
@@ -83,8 +83,8 @@ fn portable_brand(profile:&ProviderProfile)->Option<&'static str> {
 }
 fn playlist_origin(profile:&ProviderProfile)->Option<String> {
     match profile.kind {
-        ProviderKind::Edem=>plx_data::ott::edem::Config::parse(&profile.source).ok().map(|config|format!("Playlist {}",config.list+1)),
-        ProviderKind::Operator(id) if id.canonical_id()=="kb-team"=>plx_data::ott::operators::Config::parse(id,&profile.source).ok().map(|config|format!("Playlist {}",config.list+1)),
+        ProviderKind::Edem=>ott_data::ott::edem::Config::parse(&profile.source).ok().map(|config|format!("Playlist {}",config.list+1)),
+        ProviderKind::Operator(id) if id.canonical_id()=="kb-team"=>ott_data::ott::operators::Config::parse(id,&profile.source).ok().map(|config|format!("Playlist {}",config.list+1)),
         _=>None,
     }
 }
@@ -114,14 +114,14 @@ fn profile_matches(profile: &ProviderProfile, favorite: &Favorite) -> bool {
                 && ((origin.profile == "Plex" && origin.source_alias == *server_id)
                     || (origin.profile == profile.name && origin.source_alias == profile.alias()))
         }
-        (ProviderKind::Edem | ProviderKind::Operator(plx_data::ott::OperatorId::KbTeam), Locator::Channel { .. } | Locator::ChannelName { .. }) => {
+        (ProviderKind::Edem | ProviderKind::Operator(ott_data::ott::OperatorId::KbTeam), Locator::Channel { .. } | Locator::ChannelName { .. }) => {
             let expected=playlist_origin(profile);
             origin_matches(profile,origin) && origin.subprofile.as_ref()==expected.as_ref()
         }
         (ProviderKind::Local, Locator::Local { root_alias, .. }) => {
             origin.profile == profile.name
                 && origin.source_alias == *root_alias
-                && (plx_data::ott::http_url(&profile.source).is_some()
+                && (ott_data::ott::http_url(&profile.source).is_some()
                     || root_alias == local_alias(profile)
                     || root_alias == profile.alias())
         }
@@ -169,7 +169,7 @@ pub(super) fn resolve_profile<'a>(
             // An ordinary M3U URL cannot resolve a separate embedded portal.
             return Err(BindingError::UnsupportedSource);
         }
-        (ProviderKind::Edem | ProviderKind::Operator(plx_data::ott::OperatorId::KbTeam), Locator::Channel { .. } | Locator::ChannelName { .. }) => {
+        (ProviderKind::Edem | ProviderKind::Operator(ott_data::ott::OperatorId::KbTeam), Locator::Channel { .. } | Locator::ChannelName { .. }) => {
             if !favorite.origin.subprofile.as_deref().is_some_and(|slot|slot.strip_prefix("Playlist ").and_then(|n|n.parse::<u8>().ok()).is_some_and(|n|(1..=4).contains(&n))) {
                 return Err(BindingError::UnsupportedSource);
             }
@@ -194,7 +194,7 @@ pub(super) fn resolve_profile<'a>(
         return Err(BindingError::AmbiguousSource);
     }
     if profile.kind == ProviderKind::M3u
-        && plx_data::ott::m3u_source_kind(&profile.source) != Ok(plx_data::ott::M3uSourceKind::Playlist)
+        && ott_data::ott::m3u_source_kind(&profile.source) != Ok(ott_data::ott::M3uSourceKind::Playlist)
     {
         return Err(BindingError::UnsupportedSource);
     }
@@ -262,7 +262,7 @@ pub(super) fn capture(profile: &ProviderProfile, entry: &CatalogEntry) -> Option
                 root_alias: Some(root_alias),
                 ..
             },
-        ) if plx_data::ott::http_url(&profile.source).is_some() => {
+        ) if ott_data::ott::http_url(&profile.source).is_some() => {
             // The server adapter attests this root alias and relative path
             // against one unique folder source. URLs and item IDs stay local.
             origin.source_alias = root_alias.clone();
@@ -308,7 +308,7 @@ pub(super) fn capture(profile: &ProviderProfile, entry: &CatalogEntry) -> Option
         // Web Xtream falls back to name+group. Stalker media keys require source
         // attestation; a native numeric ID is not that same portable identity.
         (ProviderKind::Edem, _) => {
-            let config=plx_data::ott::edem::Config::parse(&profile.source).ok()?;
+            let config=ott_data::ott::edem::Config::parse(&profile.source).ok()?;
             origin.subprofile=Some(format!("Playlist {}",config.list + 1));
             channel_name(entry)
         }
@@ -1423,8 +1423,8 @@ mod edem_favorite_tests {
     #[test]
     fn edem_live_template_and_portal_favorites_keep_distinct_portable_identity() {
         let profile=ProviderProfile{id:"edem-1".into(),name:"Edem".into(),kind:ProviderKind::Edem,source:r#"{"key":"test_key","list":2}"#.into(),source_alias:String::new(),enabled:true};
-        let template=plx_data::ott::edem::Config::parse(&profile.source).unwrap().template_profile(&profile);
-        let mut row=plx_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1 group-title=\"News\",Channel\nhttp://media.invalid/live\n",&template).unwrap().entries.remove(0);
+        let template=ott_data::ott::edem::Config::parse(&profile.source).unwrap().template_profile(&profile);
+        let mut row=ott_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1 group-title=\"News\",Channel\nhttp://media.invalid/live\n",&template).unwrap().entries.remove(0);
         let live=capture(&profile,&row).unwrap();
         assert_eq!(live.origin.subprofile.as_deref(),Some("Playlist 3"));
         let profiles=ProviderProfiles{version:1,active_profile:Some(profile.id.clone()),profiles:vec![profile.clone()]};
@@ -1443,10 +1443,10 @@ mod operator_default_identity_tests {
     use super::*;
     #[test]
     fn default_brand_names_are_portable_and_duplicate_accounts_remain_ambiguous() {
-        let id=plx_data::ott::OperatorId::from_id("great").unwrap();
+        let id=ott_data::ott::OperatorId::from_id("great").unwrap();
         let profile=ProviderProfile{id:"great-1".into(),name:"great 1".into(),kind:ProviderKind::Operator(id),source:r#"{"m3u":"https://playlist.invalid/list.m3u"}"#.into(),source_alias:String::new(),enabled:true};
         let mut template=profile.clone();template.kind=ProviderKind::M3u;template.source="https://playlist.invalid/list.m3u".into();
-        let row=plx_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1,Fixture\nhttps://media.invalid/live.ts\n",&template).unwrap().entries.remove(0);
+        let row=ott_data::ott::parse_m3u("#EXTM3U\n#EXTINF:-1,Fixture\nhttps://media.invalid/live.ts\n",&template).unwrap().entries.remove(0);
         let favorite=capture(&profile,&row).unwrap();assert_eq!(favorite.origin.profile,id.name());
         let mut receiver=profile.clone();receiver.name=id.name().into();
         let mut profiles=ProviderProfiles{version:1,active_profile:None,profiles:vec![receiver.clone()]};assert!(resolve_profile(&profiles,&favorite).is_ok());

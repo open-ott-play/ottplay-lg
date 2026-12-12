@@ -16,7 +16,7 @@ struct aux_record { unsigned long key, value; };
 _Static_assert(sizeof(struct aux_record) == 2 * sizeof(unsigned long), "auxv pair layout");
 _Static_assert(offsetof(struct aux_record, value) == sizeof(unsigned long), "auxv value offset");
 #ifdef PLX_AUXV_HOST_TEST
-#define AUX_ENTRY plx_getauxval
+#define AUX_ENTRY ott_getauxval
 #else
 #if !defined(__arm__) || !defined(__linux__)
 #error "getauxval fallback is only authorized for ARM32 Linux"

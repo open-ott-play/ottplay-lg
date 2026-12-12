@@ -2,7 +2,7 @@
 //! hubs): each takes through its OWN mailbox's claim (`src_fetching`, `genres`, `letters`, `page`,
 //! `hubs.fetch`), with a dump-armed local gate and a worker that
 //! posts late. Each test fails if its site's take reverts to a plain one: the first poll finds an
-//! empty mailbox, the pump moves on, and the claim is still held. See `plx_machine::landgate`'s
+//! empty mailbox, the pump moves on, and the claim is still held. See `ott_machine::landgate`'s
 //! module doc for which sites dump mode covers.
 
 use super::*;
@@ -10,8 +10,8 @@ use super::test_support::*;
 
 const WORKER_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
 
-fn dump_gate() -> plx_machine::landgate::Gate {
-    let gate = plx_machine::landgate::Gate::default();
+fn dump_gate() -> ott_machine::landgate::Gate {
+    let gate = ott_machine::landgate::Gate::default();
     gate.arm_dump(std::time::Duration::from_secs(20));
     gate
 }
@@ -25,7 +25,7 @@ fn late(post: impl FnOnce() + Send + 'static) -> std::thread::JoinHandle<()> {
 
 #[test]
 fn dump_mode_a_discovery_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_page_source();
     let (epoch, token_gen) = (browse.state.table_epoch(), client.token_gen());
     browse.adapter.src_fetching.claim(0); // the discovery request is out
@@ -38,7 +38,7 @@ fn dump_mode_a_discovery_request_out_lands_on_the_pump_that_runs_whatever_the_wo
     });
     let gate = dump_gate();
     let outcome = browse.state.land_discovery_owned_with_gate(&browse.adapter, &gate,
-        &plx_plex::plex::session::peek());
+        &ott_plex::plex::session::peek());
     assert!(outcome.changed, "the answer the pump owed must be taken by the pump that asked");
     assert!(!browse.adapter.src_fetching.busy(), "the apply released the claim");
     join.join().unwrap();
@@ -46,7 +46,7 @@ fn dump_mode_a_discovery_request_out_lands_on_the_pump_that_runs_whatever_the_wo
 
 #[test]
 fn dump_mode_a_directory_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for letters in [false, true] {
         let (_cleanup, mut browse, _sid, client) = registered_directory_source();
         let (epoch, token_gen) = (browse.state.table_epoch(), client.token_gen());
@@ -86,7 +86,7 @@ fn dump_mode_a_directory_request_out_lands_on_the_pump_that_runs_whatever_the_wo
 
 #[test]
 fn dump_mode_a_page_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_cleanup, mut browse, sid, client) = registered_page_source();
     let (gen, token_gen) = (browse.state.query_gen(), client.token_gen());
     browse.adapter.page.claim(0); // the page request is out
@@ -100,7 +100,7 @@ fn dump_mode_a_page_request_out_lands_on_the_pump_that_runs_whatever_the_worker(
     });
     let gate = dump_gate();
     let outcome = browse.state.pump_owned_with_gate(&browse.adapter, &gate, &ClientKeys::default(),
-        &plx_plex::plex::session::peek(), &mut Vec::new());
+        &ott_plex::plex::session::peek(), &mut Vec::new());
     assert!(outcome.changed, "the answer the pump owed must be taken by the pump that asked");
     assert!(!browse.adapter.page.busy(), "the take released the claim");
     assert_eq!(browse.state.cur_state().map(|st| st.total), Some(1));
@@ -109,13 +109,13 @@ fn dump_mode_a_page_request_out_lands_on_the_pump_that_runs_whatever_the_worker(
 
 #[test]
 fn dump_mode_a_hubs_request_out_lands_on_the_pump_that_runs_whatever_the_worker() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, _client) = registered_page_source();
     browse.hubs_kick(0); // the section-hubs request is out
     assert!(browse.adapter.hubs.fetch.busy(), "premise: the request holds the claim");
     let (job, port) = browse.take_hubs_job();
     let join = late(move || {
-        plx_machine::job::Port::done(&port, job.addr, section_hubs::BrowseHubsAnswer::failed_for_test(&job));
+        ott_machine::job::Port::done(&port, job.addr, section_hubs::BrowseHubsAnswer::failed_for_test(&job));
     });
     let gate = dump_gate();
     browse.hubs_land_on(&gate);
@@ -131,7 +131,7 @@ fn dump_mode_a_hubs_request_out_lands_on_the_pump_that_runs_whatever_the_worker(
 /// adapter.)
 #[test]
 fn dump_mode_a_stale_epoch_answer_is_awaited_and_consumed_by_the_pump_that_was_owed_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_directory_source();
     let stale_epoch = browse.state.table_epoch();
     let token_gen = client.token_gen();
@@ -167,13 +167,13 @@ fn dump_mode_a_stale_epoch_answer_is_awaited_and_consumed_by_the_pump_that_was_o
 /// two took first and whether the other had landed.
 #[test]
 fn a_paced_lag_counts_the_genre_and_letters_mailboxes_from_their_own_first_sighting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_cleanup, mut browse, _sid, client) = registered_directory_source();
     let (epoch, token_gen) = (browse.state.table_epoch(), client.token_gen());
     let library_type = browse.state.states[0].library_type;
     let asked = browse.state.states[0].letters_key();
     let adapter = Arc::clone(&browse.adapter);
-    let gate = plx_machine::landgate::Gate::default();
+    let gate = ott_machine::landgate::Gate::default();
     gate.arm_dump_paced(3);
     adapter.genres.post(DirectoryResult {
         library_type, epoch, sec: 0, client, token_gen,

@@ -29,7 +29,7 @@ height, not a layout difference.
 
 | # | Delta | Reference | Native (before) | State |
 | --- | --- | --- | --- | --- |
-| E1 | Alert question alignment | centred over the answers | left-aligned | **fixed** (`decision_alert::question_view` now centres; `plx_ui` 1530 tests green) |
+| E1 | Alert question alignment | centred over the answers | left-aligned | **fixed** (`decision_alert::question_view` now centres; `ott_ui` 1530 tests green) |
 | E2 | Alert answer style | key-hint chips `ENTER Yes` · `✖ No` | filled/outline pills | open — shared widget, needs a device decision |
 | E3 | Alert question copy | "Do you want to exit the player?" | "Exit OTTPlay?" (`ott_exit.json`) | open — brand copy, not a layout defect |
 | E4 | Clock format | 24-hour `21:13:07` | locale preference (12-hour in the sim) | by design — matches on a 24-hour TV |
@@ -144,5 +144,5 @@ of destinations plus a small HUD menu.
 
 Visual identity (type scale, spacing, colour ramp) has not been compared against
 a reference capture; only the structure and key path above are pinned. The
-design system differences are tracked separately in `plx_ui::classic` and need
+design system differences are tracked separately in `ott_ui::classic` and need
 the same screenshot-pair treatment.

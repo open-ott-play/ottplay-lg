@@ -12,9 +12,9 @@
 //! `take_resource_requests`, `assert_no_store_jobs_left_for_test`), so the same file compiles and
 //! passes on both sides of that change, and stays unedited through every commit of the lane.
 
-use plx_data::stores::hubs::HubsCmd;
-use plx_data::stores::StoreWork;
-use plx_plex::plex::ServerId;
+use ott_data::stores::hubs::HubsCmd;
+use ott_data::stores::StoreWork;
+use ott_plex::plex::ServerId;
 
 use super::*;
 
@@ -23,21 +23,21 @@ use super::*;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_base::task::drain_workers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// One server registered at a port nothing listens on, so a fetch that does start fails at once,
 /// and a controlled-home Bridge recording over it (`replay == false`: the launch runs and its
 /// answer is written down).
-fn recording_home() -> (Bridge, ServerId, &'static plx_plex::plex::Client) {
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("home-admission", "127.0.0.1", 9, "t", "cid");
+fn recording_home() -> (Bridge, ServerId, &'static ott_plex::plex::Client) {
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("home-admission", "127.0.0.1", 9, "t", "cid");
     assert_eq!(sid.raw(), 0, "the first server registered is slot 0, which the recorded descriptors name");
-    assert!(plx_plex::plex::set_current(sid));
-    let client = plx_plex::plex::client_for(sid).expect("registered");
-    let mt = unsafe { plx_base::task::MainThread::assume() };
+    assert!(ott_plex::plex::set_current(sid));
+    let client = ott_plex::plex::client_for(sid).expect("registered");
+    let mt = unsafe { ott_base::task::MainThread::assume() };
     let initial = super::super::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     (Bridge::controlled_home(|| 0, &initial, &mt, false), sid, client)
 }
@@ -46,7 +46,7 @@ fn recording_home() -> (Bridge, ServerId, &'static plx_plex::plex::Client) {
 fn deliver(bridge: &mut Bridge, store: StoreId, msg: AppMsg) {
     let parts = CxParts { tick: Tick::default(), press: Default::default(),
         focus: Default::default(), owner: InputOwner::Entry(EntryId(0)) };
-    let mut present = plx_machine::present::Present::default();
+    let mut present = ott_machine::present::Present::default();
     let mut out = Vec::new();
     let mut fx = Effects::new(&mut out, MachineId::Store(store.ord()), &mut present);
     bridge.deliver(MachineId::Store(store.ord()), &msg, &parts, &mut fx);
@@ -59,7 +59,7 @@ fn deliver(bridge: &mut Bridge, store: StoreId, msg: AppMsg) {
 /// pinned here: a fresh store never emits a page request in one pump.
 #[test]
 fn a_refetch_then_discovery_in_one_frame_record_hubs_then_discovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut bridge, _sid, client) = recording_home();
 
@@ -86,19 +86,19 @@ fn a_refetch_then_discovery_in_one_frame_record_hubs_then_discovery() {
 /// recording is the only one the replay fixtures' counts requests are compared with.
 #[test]
 fn a_sections_landing_then_discovery_records_the_counts_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut bridge, _sid, client) = recording_home();
 
     deliver(&mut bridge, StoreId::Browse, AppMsg::StoreWork(StoreWork::BrowseDiscovery));
     let epoch = bridge.stores.browse.borrow().table_epoch_for_test();
-    let landing = plx_data::browse::record::decode(serde_json::json!({
+    let landing = ott_data::browse::record::decode(serde_json::json!({
         "kind": "discovery", "version": 1, "epoch": epoch, "source": 0, "sid": client.id().raw(),
         "client": client.instance_gen(), "token_gen": client.token_gen(), "name": "home",
         "what": { "Sections": [[1, "Movies", "movie"], [2, "Shows", "show"]] },
     }), |instance| (instance == client.instance_gen()).then_some(client)).expect("a well-formed landing");
     deliver(&mut bridge, StoreId::Browse,
-        AppMsg::Store(StoreCmd::Browse(plx_data::stores::browse::BrowseCmd::Discovery(landing))));
+        AppMsg::Store(StoreCmd::Browse(ott_data::stores::browse::BrowseCmd::Discovery(landing))));
     deliver(&mut bridge, StoreId::Browse, AppMsg::StoreWork(StoreWork::BrowseDiscovery));
 
     let (instance, token) = (client.instance_gen(), client.token_gen());

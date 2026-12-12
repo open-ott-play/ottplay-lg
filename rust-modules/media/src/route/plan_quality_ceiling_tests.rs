@@ -34,12 +34,12 @@ fn original_is_unchanged_and_auto_original_is_an_explicit_measured_state() {
     for src in [UHD_REMUX, HD_BIG, HD_SMALL, UNMEASURED] {
         assert_eq!(
             quality_policy(Quality::Original, false, src.0, src.1, src.2),
-            plx_plex::plex::LinkPolicy::UNRESTRICTED,
+            ott_plex::plex::LinkPolicy::UNRESTRICTED,
             "Original must restrict nothing, and {src:?} is not an exception"
         );
         assert_eq!(
             quality_policy(Quality::Auto, false, src.0, src.1, src.2),
-            plx_plex::plex::LinkPolicy {
+            ott_plex::plex::LinkPolicy {
                 direct_play: false,
                 remux: false
             },
@@ -47,19 +47,19 @@ fn original_is_unchanged_and_auto_original_is_an_explicit_measured_state() {
         );
         assert_eq!(
             quality_policy(Quality::Auto, true, src.0, src.1, src.2),
-            plx_plex::plex::LinkPolicy::UNRESTRICTED,
+            ott_plex::plex::LinkPolicy::UNRESTRICTED,
             "Auto's proven Original state must not start an encoder"
         );
         // …and composed, on every link tier, Original is exactly what the link alone said.
         for link in [
             None,
-            Some(plx_plex::plex::probe::Location::Local),
-            Some(plx_plex::plex::probe::Location::Remote),
-            Some(plx_plex::plex::probe::Location::Relay),
+            Some(ott_plex::plex::probe::Location::Local),
+            Some(ott_plex::plex::probe::Location::Remote),
+            Some(ott_plex::plex::probe::Location::Relay),
         ] {
             assert_eq!(
                 allowed(link, Quality::Original, src),
-                plx_plex::plex::link_policy(link),
+                ott_plex::plex::link_policy(link),
                 "Original changed the answer for link {link:?} on {src:?}"
             );
         }
@@ -229,7 +229,7 @@ fn a_source_over_the_ceiling_is_refused_the_remux_as_well() {
     );
     assert_eq!(
         p,
-        plx_plex::plex::LinkPolicy {
+        ott_plex::plex::LinkPolicy {
             direct_play: false,
             remux: false
         }
@@ -251,8 +251,8 @@ fn a_relay_link_and_a_user_ceiling_compose_to_the_stricter_of_the_two() {
         for src in [UHD_REMUX, HD_BIG, HD_SMALL, UNMEASURED] {
             // relay denies both, and NOTHING a user can pick gives either back
             assert_eq!(
-                allowed(Some(plx_plex::plex::probe::Location::Relay), q, src),
-                plx_plex::plex::LinkPolicy {
+                allowed(Some(ott_plex::plex::probe::Location::Relay), q, src),
+                ott_plex::plex::LinkPolicy {
                     direct_play: false,
                     remux: false
                 },
@@ -261,11 +261,11 @@ fn a_relay_link_and_a_user_ceiling_compose_to_the_stricter_of_the_two() {
             // and on an unrestricted link the answer is the user's policy, unchanged
             for link in [
                 None,
-                Some(plx_plex::plex::probe::Location::Local),
-                Some(plx_plex::plex::probe::Location::Remote),
+                Some(ott_plex::plex::probe::Location::Local),
+                Some(ott_plex::plex::probe::Location::Remote),
             ] {
                 let auto_original =
-                    q == Quality::Auto && link == Some(plx_plex::plex::probe::Location::Local);
+                    q == Quality::Auto && link == Some(ott_plex::plex::probe::Location::Local);
                 assert_eq!(
                     allowed(link, q, src),
                     quality_policy(q, auto_original, src.0, src.1, src.2),
@@ -286,12 +286,12 @@ fn a_relay_link_and_a_user_ceiling_compose_to_the_stricter_of_the_two() {
 /// The server half is graded on both arms: a ratingKey names an item only within one server.
 #[test]
 fn the_loaded_detail_describes_its_own_key_and_its_on_deck_episodes() {
-    let a = plx_plex::plex::ServerId::from_raw(1);
-    let b = plx_plex::plex::ServerId::from_raw(2);
-    let show = plx_data::metadata::Detail {
+    let a = ott_plex::plex::ServerId::from_raw(1);
+    let b = ott_plex::plex::ServerId::from_raw(2);
+    let show = ott_data::metadata::Detail {
         sid: a,
         rk: "100".into(),
-        on_deck: Some(plx_data::metadata::Episode {
+        on_deck: Some(ott_data::metadata::Episode {
             rk: "205".into(),
             ..Default::default()
         }),
@@ -310,7 +310,7 @@ fn the_loaded_detail_describes_its_own_key_and_its_on_deck_episodes() {
     assert!(!detail_describes(&show, b, "100"));
     assert!(!detail_describes(&show, b, "205"));
     // a movie has no on-deck episode and must still answer for itself
-    let movie = plx_data::metadata::Detail {
+    let movie = ott_data::metadata::Detail {
         sid: a,
         rk: "7".into(),
         ..Default::default()
@@ -322,16 +322,16 @@ fn the_loaded_detail_describes_its_own_key_and_its_on_deck_episodes() {
 
 #[test]
 fn a_trailer_play_judges_the_extra_file_not_the_parent_or_zero() {
-    let a = plx_plex::plex::ServerId::from_raw(1);
-    let movie = plx_data::metadata::Detail {
+    let a = ott_plex::plex::ServerId::from_raw(1);
+    let movie = ott_data::metadata::Detail {
         sid: a,
         rk: "7".into(),
         bitrate: 48_000,
-        video: Some(plx_data::metadata::Stream {
+        video: Some(ott_data::metadata::Stream {
             bitrate: 40_000,
             ..Default::default()
         }),
-        extras: vec![plx_data::metadata::Extra {
+        extras: vec![ott_data::metadata::Extra {
             rk: "9".into(),
             bitrate: 2_500,
             part: "/p".into(),
@@ -372,9 +372,9 @@ fn a_trailer_play_judges_the_extra_file_not_the_parent_or_zero() {
 /// which is the conservative direction and so the right one.
 #[test]
 fn the_source_rate_is_the_video_streams_own_where_the_server_gave_one() {
-    let with_video = plx_data::metadata::Detail {
+    let with_video = ott_data::metadata::Detail {
         bitrate: 8540, // 7900 video + a 640 kbps AC-3 track
-        video: Some(plx_data::metadata::Stream {
+        video: Some(ott_data::metadata::Stream {
             bitrate: 7900,
             ..Default::default()
         }),
@@ -391,19 +391,19 @@ fn the_source_rate_is_the_video_streams_own_where_the_server_gave_one() {
     );
 
     // no video record (a show with no episode backfill, an audio-only part) → whole-file
-    let bare = plx_data::metadata::Detail {
+    let bare = ott_data::metadata::Detail {
         bitrate: 8540,
         ..Default::default()
     };
     assert_eq!(source_kbps(&bare), 8540);
     // a video record PMS gave no bitrate for is not a measurement of 0 — fall back
-    let unmeasured_stream = plx_data::metadata::Detail {
+    let unmeasured_stream = ott_data::metadata::Detail {
         bitrate: 8540,
-        video: Some(plx_data::metadata::Stream::default()),
+        video: Some(ott_data::metadata::Stream::default()),
         ..Default::default()
     };
     assert_eq!(source_kbps(&unmeasured_stream), 8540);
     // nothing said at all stays 0, which `Ceiling::admits` fails closed on
-    assert_eq!(source_kbps(&plx_data::metadata::Detail::default()), 0);
+    assert_eq!(source_kbps(&ott_data::metadata::Detail::default()), 0);
 }
 

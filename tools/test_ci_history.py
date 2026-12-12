@@ -469,16 +469,16 @@ class FlakyTest(unittest.TestCase):
 
     def test_a_test_that_failed_in_attempt_one_and_passed_in_attempt_two_is_recorded(self):
         fake, doc, _ = self.flaky_doc([run(1, conclusion="success", attempt=2, pr=7, event="pull_request")], {1: [
-            (10, "test-results-host-unit-default-1", results_zip(JOB, failed=["plx_ui::a"], passed=["plx_ui::b", "plx_base::c"])),
-            (11, "test-results-host-unit-default-2", results_zip(JOB, passed=["plx_ui::a", "plx_ui::b", "plx_base::c"])),
+            (10, "test-results-host-unit-default-1", results_zip(JOB, failed=["ott_ui::a"], passed=["ott_ui::b", "ott_base::c"])),
+            (11, "test-results-host-unit-default-2", results_zip(JOB, passed=["ott_ui::a", "ott_ui::b", "ott_base::c"])),
             (12, "cargo-timings-host-unit-default", b"not ours")]})
         self.assertEqual(doc["flaky"], [{"run": 1, "at": doc["ci"][0]["at"], "sha": f"{1:040x}"[:9], "pr": 7, "job": JOB,
-                                         "test": "plx_ui::a", "fail": [1], "pass": [2]}])
+                                         "test": "ott_ui::a", "fail": [1], "pass": [2]}])
         self.assertFalse([c for c in fake.calls if "/artifacts/12/" in c], "only test-results-* artifacts are downloaded")
 
     def test_a_green_first_attempt_is_not_fetched_and_a_plain_failure_is_not_a_flake(self):
         fake, doc, _ = self.flaky_doc([run(1), run(2, 2, conclusion="failure")], {
-            2: [(20, "test-results-host-unit-default-1", results_zip(JOB, failed=["plx_ui::a"], passed=["plx_ui::b"]))]})
+            2: [(20, "test-results-host-unit-default-1", results_zip(JOB, failed=["ott_ui::a"], passed=["ott_ui::b"]))]})
         self.assertEqual(doc["flaky"], [])
         self.assertEqual([c for c in fake.calls if "/artifacts" in c], ["repos/GLinnik21/plx-native/actions/runs/2/artifacts?per_page=100",
                                                                           "repos/GLinnik21/plx-native/actions/artifacts/20/zip"])

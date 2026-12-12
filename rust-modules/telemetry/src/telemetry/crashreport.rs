@@ -51,7 +51,7 @@
 //! may not truncate it. Instead it records how many bytes it has already reported and skips them,
 //! which means a human and this module can both read the file without either disturbing the other.
 
-use plx_base::task::watchdog::FreezeBucket;
+use ott_base::task::watchdog::FreezeBucket;
 
 /// The one place a signal number becomes a name. See the module doc: this exists so the name on the
 /// wire comes from a table this crate owns rather than from bytes in a file.
@@ -110,7 +110,7 @@ pub struct CrashThread {
     pub name: String,
 }
 
-/// The process phase at the fault (`plx_crash_phase`, `src/crashfmt.h`'s `PLX_PHASE_*`): a crash
+/// The process phase at the fault (`ott_crash_phase`, `src/crashfmt.h`'s `PLX_PHASE_*`): a crash
 /// during `Exiting` is the last flushes before `_exit` (the teardown is over), not the running app.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CrashPhase {
@@ -760,7 +760,7 @@ fn parse_fault(rest: &str, whole: &str, image: Option<ImageIdentity>) -> Option<
 }
 
 /// `tid=<n> main=<0|1> name=<comm>` (the text after `thread: `). The name is held to the tracer's
-/// own alphabet and 15 bytes (`plx_fmt_thread`); a line outside that is not a thread line, so a
+/// own alphabet and 15 bytes (`ott_fmt_thread`); a line outside that is not a thread line, so a
 /// corrupted log cannot put free text into the event.
 fn parse_thread(rest: &str) -> Option<CrashThread> {
     let mut it = rest.split(' ');
@@ -798,7 +798,7 @@ fn parse_phase(rest: &str) -> Option<(CrashPhase, u64)> {
     Some((phase, parse_crash_time(up.strip_prefix("uptime=")?)?))
 }
 
-/// `*** FREEZE seq=<n> pc=0x… lr=0x…`, the line `plx_fmt_freeze` (`src/crashfmt.h`) writes.
+/// `*** FREEZE seq=<n> pc=0x… lr=0x…`, the line `ott_fmt_freeze` (`src/crashfmt.h`) writes.
 /// `seq` is decimal digits and nothing else; anything after the three fields is ignored.
 fn parse_freeze(rest: &str, whole: &str, image: Option<ImageIdentity>) -> Option<Freeze> {
     let seq_text = rest.strip_prefix("seq=")?.split_whitespace().next()?;
@@ -1116,7 +1116,7 @@ pub fn sentry_body(
         }]});
     }
     body["tags"] = fault_tags(f);
-    if let Some(fp) = fault_fingerprint(f, &plx_platform::tv::device::info().build, &extra.modules, debug_id) {
+    if let Some(fp) = fault_fingerprint(f, &ott_platform::tv::device::info().build, &extra.modules, debug_id) {
         body["fingerprint"] = serde_json::json!(fp);
     }
     super::sentry::attach_user(&mut body, errors_id);
@@ -1544,11 +1544,11 @@ pub fn preview_events() -> Vec<(&'static str, Vec<u8>)> {
 
     vec![
         (
-            plx_platform::i18n::msg::core_preview_fault(),
+            ott_platform::i18n::msg::core_preview_fault(),
             serde_json::to_vec(&fault_json).unwrap_or_default(),
         ),
         (
-            plx_platform::i18n::msg::core_preview_panic(),
+            ott_platform::i18n::msg::core_preview_panic(),
             serde_json::to_vec(&panic_json).unwrap_or_default(),
         ),
     ]
@@ -1635,7 +1635,7 @@ fn log_path() -> std::path::PathBuf {
     if let Some(root) = TEST_ROOT.lock().unwrap().as_ref() {
         return root.join("plxnative-crash.log");
     }
-    plx_base::paths::in_runtime_dir(plx_base::paths::runtime_file::CRASH)
+    ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::CRASH)
 }
 
 fn mark_paths() -> Vec<std::path::PathBuf> {
@@ -1643,7 +1643,7 @@ fn mark_paths() -> Vec<std::path::PathBuf> {
     if let Some(root) = TEST_ROOT.lock().unwrap().as_ref() {
         return vec![root.join("telemetry-crashmark.json")];
     }
-    plx_base::paths::telemetry_crashmark_candidates()
+    ott_base::paths::telemetry_crashmark_candidates()
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -1655,12 +1655,12 @@ static TEST_ROOT: std::sync::Mutex<Option<std::path::PathBuf>> = std::sync::Mute
 fn read_snapshot(path: &std::path::Path) -> std::io::Result<Snapshot> {
     use std::io::Read;
     use std::os::unix::fs::MetadataExt;
-    let (file, meta) = match plx_plex::plex::session::open_owned_regular(path) {
+    let (file, meta) = match ott_plex::plex::session::open_owned_regular(path) {
         Ok(opened) => opened,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Snapshot::default()),
         Err(e) => return Err(e),
     };
-    let max = plx_plex::plex::session::MAX_OWNED_FILE;
+    let max = ott_plex::plex::session::MAX_OWNED_FILE;
     let mut bytes = Vec::new();
     file.take(max + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > max {
@@ -1679,7 +1679,7 @@ fn read_snapshot(path: &std::path::Path) -> std::io::Result<Snapshot> {
 fn cutoff_mark(path: &std::path::Path) -> std::io::Result<Mark> {
     use std::io::Read;
     use std::os::unix::fs::MetadataExt;
-    let (mut file, meta) = match plx_plex::plex::session::open_owned_regular(path) {
+    let (mut file, meta) = match ott_plex::plex::session::open_owned_regular(path) {
         Ok(opened) => opened,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Snapshot::default().mark()),
         Err(e) => return Err(e),
@@ -1881,7 +1881,7 @@ fn recover_pending_at(path: &std::path::Path) -> usize {
     let (snapshot, readable) = match read_snapshot(path) {
         Ok(s) => (s, true),
         Err(e) => {
-            plx_base::eventlog::log(&format!("telemetry: crash log not imported: {:?}", e.kind()));
+            ott_base::eventlog::log(&format!("telemetry: crash log not imported: {:?}", e.kind()));
             (Snapshot::default(), false)
         }
     };
@@ -1985,7 +1985,7 @@ fn recover_pending_at(path: &std::path::Path) -> usize {
     let native_wins = plan.report_native.iter().filter(|n| n.is_some()).count();
     let panic_wins = plan.native_panic.iter().filter(|p| p.is_some()).count();
     if !reports.is_empty() || !natives.is_empty() {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "telemetry: crash log had {} report(s), queued {}, native envelopes {}, native_wins={native_wins}, panic_wins={panic_wins}, symbols={}",
             reports.len(),
             io.queued,
@@ -2017,7 +2017,7 @@ pub fn discard_pending_before_opt_in() -> bool {
     match cutoff_mark(&log_path()) {
         Ok(mark) => write_mark(&mark),
         Err(e) => {
-            plx_base::eventlog::log(&format!("telemetry: crash log cutoff not taken: {:?}", e.kind()));
+            ott_base::eventlog::log(&format!("telemetry: crash log cutoff not taken: {:?}", e.kind()));
             false
         }
     }
@@ -2044,7 +2044,7 @@ fn resume_from(snapshot: &Snapshot, mark: Option<&Mark>) -> usize {
         || offset > snapshot.bytes.len()
         || Some(prefix_hash(&snapshot.bytes[..offset])) != mark.prefix_hash
     {
-        plx_base::eventlog::log("telemetry: crash log is not the one the watermark measured — reading it from the start");
+        ott_base::eventlog::log("telemetry: crash log is not the one the watermark measured — reading it from the start");
         return 0;
     }
     offset
@@ -2053,7 +2053,7 @@ fn resume_from(snapshot: &Snapshot, mark: Option<&Mark>) -> usize {
 fn read_mark() -> Option<Mark> {
     mark_paths()
         .iter()
-        .filter_map(|p| plx_plex::plex::session::read_owned_regular(p))
+        .filter_map(|p| ott_plex::plex::session::read_owned_regular(p))
         .find_map(|b| serde_json::from_slice::<Mark>(&b).ok())
 }
 
@@ -2063,12 +2063,12 @@ fn write_mark(mark: &Mark) -> bool {
     };
     let stored = mark_paths()
         .iter()
-        .any(|p| plx_plex::plex::session::write_atomic(p, &json).is_ok());
+        .any(|p| ott_plex::plex::session::write_atomic(p, &json).is_ok());
     if !stored {
         // Loud, because the consequence is re-reporting the same crash on every boot until it
         // succeeds — bounded by the deterministic `event_id`, which Sentry dedupes, but still a
         // request per launch that says nothing new.
-        plx_base::eventlog::log("telemetry: could not persist the crash watermark to ANY candidate path");
+        ott_base::eventlog::log("telemetry: could not persist the crash watermark to ANY candidate path");
     }
     stored
 }
@@ -2085,7 +2085,7 @@ const CODE_FILE: &str = "plxnative";
 mod tests {
     use super::*;
 
-    /// A real record, in the exact shape `plx_fmt_signal` emits.
+    /// A real record, in the exact shape `ott_fmt_signal` emits.
     const REC: &str = "\nimg: build_id=11223344556677889900aabbccddeeff00112233 image_addr=0x10000 image_size=0x5f0000\n\
                        *** SIGNAL 11 (SIGSEGV) addr=0x0 pc=0x88ef8 lr=0x4bccd0\n\
                        reg: sp=0xbe8f1a90 fp=0x0 ip=0x1 cpsr=0x60000010 r0=0x0 r1=0x2a\n\
@@ -3187,7 +3187,7 @@ mod tests {
     /// to the file it measured, not to whatever file now has that name.
     #[test]
     fn a_recreated_longer_crash_log_does_not_inherit_the_old_offset() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let root = std::env::temp_dir().join(format!("plx-crash-generation-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
@@ -3236,7 +3236,7 @@ mod tests {
 
     #[test]
     fn an_oversized_local_log_cannot_disable_error_reporting_opt_in() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let root = std::env::temp_dir().join(format!("plx-crash-large-cutoff-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
@@ -3254,7 +3254,7 @@ mod tests {
 
     #[test]
     fn a_symlinked_crash_log_is_not_followed() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let root = std::env::temp_dir().join(format!("plx-crash-symlink-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
@@ -3477,7 +3477,7 @@ mod tests {
     #[test]
     fn a_build_without_a_sentry_dsn_reads_no_crash_data() {
         use super::super::{consent, spool};
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         if super::super::sender::has_sentry() {
             return; // a developer build with a DSN compiled in cannot exercise this branch
         }

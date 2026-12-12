@@ -25,7 +25,7 @@
 //! [`BandReach::MasterOnly`]. It is opt-in; ordinary toolbar/band geometry is otherwise untouched.
 
 use super::frame::Budget;
-use plx_machine::machine::{Canon, Cx, FocusKey, GroupId, Host, LogicalState};
+use ott_machine::machine::{Canon, Cx, FocusKey, GroupId, Host, LogicalState};
 use super::screen::{
     At, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupSpec, Link, Part, Placed, Seat, Step,
 };
@@ -456,11 +456,11 @@ mod tests {
     use super::*;
     use crate::fixture::{FixtureFx, FixtureHost, FixtureMeasure, FixtureView, FixtureViews};
     use crate::focus::{FocusEngine, Outcome as FocusOutcome};
-    use plx_machine::machine::{
+    use ott_machine::machine::{
         Effects, EntryId, FocusRead, Fx, Handled, InputOwner, InstanceId, Machine, MachineId,
         PressRead, Tick,
     };
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
     use crate::screen::{AxisMask, ElemKind, GroupKind};
     use crate::Painter;
 

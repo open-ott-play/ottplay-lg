@@ -2,15 +2,15 @@
 //! No media IO; the only persistence attempt uses a revoked writer permit.
 use super::*;
 
-struct Reset(plx_machine::machine::FontScale);
-impl Drop for Reset { fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); } }
+struct Reset(ott_machine::machine::FontScale);
+impl Drop for Reset { fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); } }
 // Declare before App so its teardown cannot overwrite the captured transport state.
 struct TransportPaused(bool);
 impl TransportPaused {
-    fn keep() -> Self { Self(plx_media::player::transport::paused()) }
+    fn keep() -> Self { Self(ott_media::player::transport::paused()) }
 }
 impl Drop for TransportPaused {
-    fn drop(&mut self) { plx_media::player::transport::set_paused(self.0); }
+    fn drop(&mut self) { ott_media::player::transport::set_paused(self.0); }
 }
 
 fn prepared() -> App {
@@ -52,8 +52,8 @@ fn get(app: &mut App, id: u64) -> Value {
 
 #[test]
 fn info_timeout_default_is_a_real_setting_and_visible_editor_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for mode in [0, 1] {
         let mut app = prepared();
         let mut saved = Saved::default();
@@ -93,8 +93,8 @@ fn info_timeout_default_is_a_real_setting_and_visible_editor_in_both_modes() {
 
 #[test]
 fn info_timeout_loaded_value_reaches_new_player_mount_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     for mode in [0, 1] {
         for seconds in [3_u32, 20] {
             let mut app = prepared();
@@ -114,8 +114,8 @@ fn info_timeout_loaded_value_reaches_new_player_mount_in_both_modes() {
 
 #[test]
 fn info_timeout_failed_save_does_not_change_accepted_setting() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = prepared();
     load(&mut app, Saved::default());
     let before = get(&mut app, 1);
@@ -137,7 +137,7 @@ fn hud_request(app: &mut App, request: PlayerReq) -> u32 {
     app.pages.emit(MachineId::Nav, Fx::App(AppFx::Player(request)));
     let tick = next_tick(app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick, Vec::new());
-    let frame = run::Frame { ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+    let frame = run::Frame { ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms, dt: 0.016, underlay_moving: false, player: true, present: false, deferred: false, rn: "player" };
     content::content_requests(app, &frame);
     tick.ms
@@ -145,8 +145,8 @@ fn hud_request(app: &mut App, request: PlayerReq) -> u32 {
 
 #[test]
 fn info_timeout_remote_values_are_strict_and_success_updates_existing_player_only_after_saved() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = prepared();
     load(&mut app, Saved::default());
     mount_player(&mut app);
@@ -174,7 +174,7 @@ fn info_timeout_remote_values_are_strict_and_success_updates_existing_player_onl
     assert!(app.ott.as_ref().unwrap().remote.response_for_id_for_test(&id).is_none());
     let mut accepted = app.ott.as_ref().unwrap().saved.clone();
     accepted.settings.insert("infoTimeout".into(), json!(20));
-    let digest = plx_base::sha256::sha256(json!(id).to_string().as_bytes());
+    let digest = ott_base::sha256::sha256(json!(id).to_string().as_bytes());
     let revision: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     accepted.settings.insert("settingRevision:infoTimeout".into(), json!(revision));
     app.ott.as_ref().unwrap().tx.send(Job::Saved(Ok(accepted), Some(invocation), false, response)).unwrap_or_else(|_| panic!("fixture receiver disappeared"));
@@ -193,9 +193,9 @@ fn info_timeout_remote_values_are_strict_and_success_updates_existing_player_onl
 
 #[test]
 fn info_timeout_delayed_mount_resolves_accepted_value_and_fixed_capture_stays_fixed() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
-    use plx_screens::player::input::HudStart;
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
+    use ott_screens::player::input::HudStart;
     for hold in [HudStart::Ordinary, HudStart::Fixed(60_000)] {
         let mut app = prepared();
         // The start request predates accepted settings and does not capture 5 seconds.
@@ -219,8 +219,8 @@ fn info_timeout_delayed_mount_resolves_accepted_value_and_fixed_capture_stays_fi
 
 #[test]
 fn info_timeout_local_editor_rejects_stale_and_invalid_submissions_and_keeps_live_value() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let mut app = prepared();
     load(&mut app, Saved::default());
     app.ott.as_mut().unwrap().page = "settings";
@@ -258,24 +258,24 @@ fn info_timeout_local_editor_rejects_stale_and_invalid_submissions_and_keeps_liv
 
 struct NoMediaStart;
 impl playback::PlaybackResources for NoMediaStart {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("not a media request test") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("not a media request test") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("not a media request test") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool { false }
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("not a media request test") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("not a media request test") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("not a media request test") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool { false }
 }
 
 #[test]
 fn info_timeout_same_screen_start_resets_transient_hud_but_keeps_accepted_configuration() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let _paused = TransportPaused::keep();
-    use plx_screens::player::input::HudStart;
+    use ott_screens::player::input::HudStart;
     let mut app = prepared();
     let mut saved = Saved::default();
     saved.settings.insert("infoTimeout".into(), json!(20));
@@ -299,29 +299,29 @@ fn info_timeout_same_screen_start_resets_transient_hud_but_keeps_accepted_config
 struct PendingApp(App);
 impl Drop for PendingApp {
     fn drop(&mut self) {
-        plx_media::route::cancel_play(&mut self.0.player.session);
-        let drained = plx_media::route::wait_resolve_workers_for_test(Duration::from_secs(10));
-        plx_media::route::reset_player_control_for_test(&self.0.player.session);
-        plx_media::player::SHARED.reset_session();
-        plx_plex::plex::reset_servers_for_test();
+        ott_media::route::cancel_play(&mut self.0.player.session);
+        let drained = ott_media::route::wait_resolve_workers_for_test(Duration::from_secs(10));
+        ott_media::route::reset_player_control_for_test(&self.0.player.session);
+        ott_media::player::SHARED.reset_session();
+        ott_plex::plex::reset_servers_for_test();
         if !std::thread::panicking() { assert!(drained, "pending-chain fixture must drain its resolver"); }
     }
 }
 
 #[test]
 fn info_timeout_pending_menu_play_uses_value_accepted_after_the_request() {
-    let _serial = plx_base::testlock::serial();
-    let _reset = Reset(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _reset = Reset(ott_ui::typography::current());
     let _paused = TransportPaused::keep();
     let mut owned = PendingApp(prepared());
     let app = &mut owned.0;
     // A registered server is deliberately absent, as in the route ticket test: the accepted
     // native request can create/drain a resolver but cannot issue a network request.
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     load(app, Saved::default());
     bridge::show_page(&mut app.pages, AppArg::Ott);
     settle_pages(app);
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     let now = app.loop_t;
     let mut pending = Some(crate::app::input::MenuPlayAwait::for_link(sid, "pending-info".into(), false, now));
     unsafe {
@@ -340,7 +340,7 @@ fn info_timeout_pending_menu_play_uses_value_accepted_after_the_request() {
     };
     let mut accepted = app.ott.as_ref().unwrap().saved.clone();
     accepted.settings.insert("infoTimeout".into(), json!(20));
-    let digest = plx_base::sha256::sha256(json!(invocation.id).to_string().as_bytes());
+    let digest = ott_base::sha256::sha256(json!(invocation.id).to_string().as_bytes());
     let revision: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
     accepted.settings.insert("settingRevision:infoTimeout".into(), json!(revision));
     app.ott.as_ref().unwrap().tx.send(Job::Saved(Ok(accepted), Some(invocation), false, response))
@@ -349,18 +349,18 @@ fn info_timeout_pending_menu_play_uses_value_accepted_after_the_request() {
     assert_eq!(app.bridge.info_timeout().seconds(), 20);
     assert!(pending.is_some());
     // Land only the source data; keep the production continuation and start/mount dispatch.
-    plx_data::metadata::set_current_for_test(app.bridge.metadata_mut().state_mut(), Some(plx_data::metadata::Detail {
+    ott_data::metadata::set_current_for_test(app.bridge.metadata_mut().state_mut(), Some(ott_data::metadata::Detail {
         sid, rk: "pending-info".into(), kind: "movie".into(), title: "Fixture".into(),
         part: "/library/parts/2/file.mkv".into(), vcodec: "h264".into(), acodec: "aac".into(),
         ..Default::default()
     }));
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     unsafe {
         crate::app::input::menu_play_tick(&mut app.player.session, &mut app.adapters.player,
             &mut app.pages, &mut app.bridge, &mut pending, now + 16);
     }
     assert!(pending.is_none(), "the addressed landing must consume the actual continuation");
-    assert!(!plx_media::route::play_request_is_current(ticket), "production Play admission ran");
+    assert!(!ott_media::route::play_request_is_current(ticket), "production Play admission ran");
     let before_mount = app.loop_t;
     settle_pages(app);
     let hud = &bridge::player(&app.pages).expect("real menu continuation entered Player").hud;

@@ -16,7 +16,7 @@
 
 #![allow(dead_code)] // phase 3a: the screens compose through these from 3b (the engine) and 5b on
 
-use plx_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host};
+use ott_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host};
 use super::screen::{At, AxisMask, Dir, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec, Placed, Seat, Step};
 use super::{card_row, Rect};
 
@@ -213,7 +213,7 @@ where
         }
     }
     fn place(&self, key: &H::Elem, cx: &Cx<'_, H>, _at: At) -> Option<Placed> {
-        self.table.set_classic(H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic);
+        self.table.set_classic(H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic);
         self.table.fit_layout(cx.measure);
         let i = key.index()?;
         let r = self.table.row_frame(self.frame, i as i32)?;
@@ -229,7 +229,7 @@ where
         key(self.entry, self.table.settle(i).max(0) as usize)
     }
     fn seat(&self, _g: GroupId, from: Placed, cx: &Cx<'_, H>) -> FocusKey<H::Elem> {
-        self.table.set_classic(H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic);
+        self.table.set_classic(H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic);
         self.table.fit_layout(cx.measure);
         let cy = from.rect.y + from.rect.h * 0.5;
         let mut best = (f32::MAX, 0i32);
@@ -430,9 +430,9 @@ where
 mod tests {
     use super::*;
     use crate::fixture::{FixtureHost, FixtureMeasure, FixtureView, FixtureViews};
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
 
-    fn cx<'a>(m: &'a dyn plx_machine::machine::Measure, v: &'a FixtureView) -> Cx<'a, FixtureHost> {
+    fn cx<'a>(m: &'a dyn ott_machine::machine::Measure, v: &'a FixtureView) -> Cx<'a, FixtureHost> {
         Cx {
             views: FixtureViews { store: v },
             tick: Tick::default(),
@@ -533,7 +533,7 @@ mod tests {
     #[test]
     fn large_table_seat_preserves_offscreen_disabled_target_in_one_walk() {
         use crate::table::{Row, Section, TableView};
-        use plx_machine::machine::{FontScale, TypographyMeasure};
+        use ott_machine::machine::{FontScale, TypographyMeasure};
         const N: usize = 10_049;
         let mut measure = TypographyMeasure::new(FixtureMeasure);
         measure.set_font_scale(FontScale::from_percent(200).unwrap());

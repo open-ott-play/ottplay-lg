@@ -1,6 +1,6 @@
 //! Private compositor protocol. This is not the public controller protocol.
 //! No request can supply a provider URL, path, credential, or owner identity.
-use plx_base::task::{time::Deadline, OffFrame};
+use ott_base::task::{time::Deadline, OffFrame};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::os::raw::c_long;
@@ -237,8 +237,8 @@ pub(super) trait Transport {
 
 // libcurl uses C long: 32 bits on webOS ARMv7 and 64 bits on desktop hosts.
 // Saturate before conversion so an oversized duration cannot disable the timeout.
-fn service_timeouts(remaining: Duration) -> plx_net::net::Timeouts {
-    plx_net::net::Timeouts {
+fn service_timeouts(remaining: Duration) -> ott_net::net::Timeouts {
+    ott_net::net::Timeouts {
         connect_s: c_long::try_from(remaining.as_secs().saturating_add(1))
             .unwrap_or(4)
             .clamp(1, 4),
@@ -285,12 +285,12 @@ impl Transport for VerifiedHttpsTransport {
             body.extend_from_slice(chunk);
             true
         };
-        let end = plx_net::net::stream_request_tls_with_timeouts(
+        let end = ott_net::net::stream_request_tls_with_timeouts(
             &request.url(binding),
             &headers,
             request.method(),
             request.body(),
-            plx_net::net::Tls::Ca,
+            ott_net::net::Tls::Ca,
             None,
             service_timeouts(remaining),
             Duration::from_secs(3),
@@ -300,18 +300,18 @@ impl Transport for VerifiedHttpsTransport {
         if too_large {
             return Err(ServiceError::ResponseTooLarge);
         }
-        if cancelled.load(Ordering::Acquire) || end == plx_net::net::StreamEnd::Cancelled {
+        if cancelled.load(Ordering::Acquire) || end == ott_net::net::StreamEnd::Cancelled {
             return Err(ServiceError::Cancelled);
         }
         match end {
-            plx_net::net::StreamEnd::Closed => Ok(body),
-            plx_net::net::StreamEnd::Status(code) => Err(http_status_error(code)),
-            plx_net::net::StreamEnd::Cancelled => Err(ServiceError::Cancelled),
-            plx_net::net::StreamEnd::Transport(_) => Err(ServiceError::Transport),
-            plx_net::net::StreamEnd::Consumer if too_large => Err(ServiceError::ResponseTooLarge),
-            plx_net::net::StreamEnd::Consumer => Err(ServiceError::InvalidResponse),
-            plx_net::net::StreamEnd::Idle => Err(ServiceError::Deadline),
-            plx_net::net::StreamEnd::Unsupported | plx_net::net::StreamEnd::Refused => {
+            ott_net::net::StreamEnd::Closed => Ok(body),
+            ott_net::net::StreamEnd::Status(code) => Err(http_status_error(code)),
+            ott_net::net::StreamEnd::Cancelled => Err(ServiceError::Cancelled),
+            ott_net::net::StreamEnd::Transport(_) => Err(ServiceError::Transport),
+            ott_net::net::StreamEnd::Consumer if too_large => Err(ServiceError::ResponseTooLarge),
+            ott_net::net::StreamEnd::Consumer => Err(ServiceError::InvalidResponse),
+            ott_net::net::StreamEnd::Idle => Err(ServiceError::Deadline),
+            ott_net::net::StreamEnd::Unsupported | ott_net::net::StreamEnd::Refused => {
                 Err(ServiceError::Unsupported)
             }
         }

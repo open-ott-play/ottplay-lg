@@ -20,7 +20,7 @@ fn remembered(app: &mut App, root: &local::BoundSource, stable: bool) {
 
 #[test]
 fn folder_kiosk_reserves_one_bounded_resume_slot_in_its_saved_candidate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -41,7 +41,7 @@ fn folder_kiosk_reserves_one_bounded_resume_slot_in_its_saved_candidate() {
 
 #[test]
 fn full_unrelated_resume_map_refuses_before_kiosk_policy_or_playback_mutation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -71,7 +71,7 @@ fn full_unrelated_resume_map_refuses_before_kiosk_policy_or_playback_mutation() 
 
 #[test]
 fn non_usb_folder_and_one_shot_local_do_not_gain_durable_resume() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, false);
@@ -119,15 +119,15 @@ fn designate(app: &mut App) {
 fn qualify_remembered_usb(
     app: &mut App,
     root: &local::BoundSource,
-) -> plx_platform::tv::removable::MountCandidate {
+) -> ott_platform::tv::removable::MountCandidate {
     use crate::app::{ott_local_sources::RememberedFolders, ott_usb as usb};
-    use plx_platform::tv::removable::{identity, MountCandidate};
+    use ott_platform::tv::removable::{identity, MountCandidate};
 
     let runtime = app.ott.as_mut().unwrap();
     let folders = RememberedFolders::read(&runtime.saved.settings).unwrap();
     let binding = folders.folders().iter().find(|folder| folder.id == root.id)
         .unwrap().usb.clone().expect("remembered stable USB intent");
-    let off = plx_base::task::OffFrame::for_test();
+    let off = ott_base::task::OffFrame::for_test();
     let mount_path = std::path::Path::new(root.canonical_path.as_deref().unwrap())
         .parent().unwrap();
     let directory = std::fs::File::open(mount_path).unwrap();
@@ -176,7 +176,7 @@ fn qualify_remembered_usb(
 
 #[test]
 fn durable_activation_checkpoints_same_file_but_new_same_folder_command_is_temporary() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -232,7 +232,7 @@ fn durable_activation_checkpoints_same_file_but_new_same_folder_command_is_tempo
     let request = binding.take().unwrap();
     let generation = runtime.generation;
     let answer = crate::app::ott_catalog::validate_local_bindings_observed_for_test(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         request,
         &AtomicBool::new(false),
         &mut |_, _| Ok(vec![mount.clone()]),
@@ -294,7 +294,7 @@ fn admit_pending(app: &mut App) {
         .as_ref()
         .unwrap();
     let source = transient::open_video_source(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         Some(read),
         &profile,
         &entry,
@@ -307,29 +307,29 @@ fn admit_pending(app: &mut App) {
     info.audio_channels = 2;
     info.audio_sample_rate = 48000;
     info.audio_bit_depth = 16;
-    let before = plx_media::route::play_request_ticket();
+    let before = ott_media::route::play_request_ticket();
     // Match start_resolved_with: retire the prior route after capturing its
     // receipt, without scheduling exit navigation. The engine remains inert.
     playback::replace_player_in_place(
         &mut app.player, &mut app.adapters.player, &mut app.repause_at, &mut app.pages,
     );
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut app.player.session,
         &info,
         source.clone(),
         &entry.id,
         "Movies",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     // Model only the existing native-start receipt protocol, not decoding.
-    let pending = plx_media::route::pending_route_start().expect("prepared route");
-    let attempt = plx_media::route::claim_route_start_attempt(pending).expect("current route attempt");
-    assert!(plx_media::route::settle_route_start(
-        &mut app.player.session, attempt, plx_media::route::RouteStartResult::Started,
+    let pending = ott_media::route::pending_route_start().expect("prepared route");
+    let attempt = ott_media::route::claim_route_start_attempt(pending).expect("current route attempt");
+    assert!(ott_media::route::settle_route_start(
+        &mut app.player.session, attempt, ott_media::route::RouteStartResult::Started,
     ));
-    let after = plx_media::route::play_request_ticket();
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let after = ott_media::route::play_request_ticket();
+    let identity = ott_media::route::playback_identity(&app.player.session);
     assert!(identity.is_some());
     runtime.playing = Some(Playing { channel_capture: None,
         archive: None,
@@ -386,7 +386,7 @@ fn cold_prefix(app: &mut App, root: &local::BoundSource, first: &str) {
 
 #[test]
 fn cold_kiosk_starts_first_available_then_restores_saved_file_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -447,7 +447,7 @@ fn cold_kiosk_starts_first_available_then_restores_saved_file_once() {
 
 #[test]
 fn off_or_different_ssd_discards_old_checkpoint_in_both_save_and_shutdown_projection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -482,7 +482,7 @@ fn off_or_different_ssd_discards_old_checkpoint_in_both_save_and_shutdown_projec
 
 #[test]
 fn revoked_grant_cannot_write_a_new_durable_position() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -497,13 +497,13 @@ fn revoked_grant_cannot_write_a_new_durable_position() {
 
 #[test]
 fn old_full_map_kiosk_still_plays_but_reports_that_durable_resume_is_unavailable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
     let runtime = app.ott.as_mut().unwrap();
     let policy = crate::app::ott_kiosk_stored::Stored::local_folder(
-        plx_data::ott::favorites::Origin {
+        ott_data::ott::favorites::Origin {
             provider: "local".into(),
             profile: "Local videos".into(),
             subprofile: None,
@@ -542,7 +542,7 @@ fn old_full_map_kiosk_still_plays_but_reports_that_durable_resume_is_unavailable
 
 #[test]
 fn saved_off_retires_pending_and_inflight_restore_without_cancelling_new_user_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in 0..3 {
         let _reset = Reset;
         let (_dir, mut app, root) = setup();
@@ -602,7 +602,7 @@ fn saved_off_retires_pending_and_inflight_restore_without_cancelling_new_user_ch
 
 #[test]
 fn rejected_policy_write_never_marks_the_temporary_session_durable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);
@@ -643,7 +643,7 @@ fn rejected_policy_write_never_marks_the_temporary_session_durable() {
 
 #[test]
 fn ninetieth_unrelated_slot_allows_reservation_and_full_reserved_map_allows_update() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, root) = setup();
     remembered(&mut app, &root, true);

@@ -1,9 +1,9 @@
 //! One cancellable HLS preparation worker; route publication stays on the App thread.
 use super::{App, Job, Runtime};
 use super::commands::media_tracks::hls::Remote;
-use plx_appkit::track_menu::{TrackCommit, TrackCommitFailure as Failure, TrackCommitOutcome as Outcome};
-use plx_media::route::{self, HlsTrackRequest, PreparedHlsTrack};
-use plx_screens::registry::{PlayerReq, TrackCommitRequest};
+use ott_appkit::track_menu::{TrackCommit, TrackCommitFailure as Failure, TrackCommitOutcome as Outcome};
+use ott_media::route::{self, HlsTrackRequest, PreparedHlsTrack};
+use ott_screens::registry::{PlayerReq, TrackCommitRequest};
 use std::sync::{Arc, atomic::{AtomicBool, Ordering}};
 
 struct Active<T> { id: u64, cancelled: Arc<AtomicBool>, value: Option<T> }
@@ -83,8 +83,8 @@ fn automatic_gate(runtime: &Runtime, app: &App) -> Result<(), Failure> {
     if !source_available(runtime) { return Err(Failure::Unavailable); }
     if !super::playback_allowed(app) || runtime.track_selection_kiosk().is_err()
     { return Err(Failure::Unavailable); }
-    use plx_media::player::PlaybackState;
-    match plx_media::player::state(&app.player.session) {
+    use ott_media::player::PlaybackState;
+    match ott_media::player::state(&app.player.session) {
         PlaybackState::Idle | PlaybackState::Error => Err(Failure::Unavailable),
         PlaybackState::Resolving | PlaybackState::Connecting => Err(Failure::Busy),
         _ => Ok(()),
@@ -94,7 +94,7 @@ fn reply(app: &mut App, request: Option<TrackCommitRequest>, outcome: Outcome) {
     if let Some(request) = request {
         super::super::bridge::finish_track_commit(&mut app.pages, &request, outcome);
     } else if matches!(outcome, Outcome::Rejected(_)) {
-        plx_base::eventlog::log("HLS track choice was not applied");
+        ott_base::eventlog::log("HLS track choice was not applied");
     }
 }
 fn retire(runtime: &mut Runtime, app: &mut App, pending: Vec<Pending>, why: Failure,
@@ -112,7 +112,7 @@ fn retire(runtime: &mut Runtime, app: &mut App, pending: Vec<Pending>, why: Fail
     }
 }
 fn remote_now(runtime: &Runtime, app: &App) -> Option<u64> {
-    plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).ok()
+    ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).ok()
         .zip(runtime.clock_anchor)
         .map(|(sample, anchor)| sample.steady_from(anchor).unix_ms())
 }
@@ -202,13 +202,13 @@ fn pump(runtime: &mut Runtime, app: &mut App) {
     let Some((id, cancelled)) = runtime.hls_tracks.slots.start() else { return; };
     let request = runtime.hls_tracks.slots.running.as_ref().unwrap().value.as_ref().unwrap().route.clone();
     let sender = runtime.tx.clone();
-    let spawned = plx_base::task::spawn_off_frame("hls-tracks", move |worker| {
+    let spawned = ott_base::task::spawn_off_frame("hls-tracks", move |worker| {
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if cancelled.load(Ordering::Acquire) { return Err("HLS preparation cancelled"); }
             request.prepare(worker, cancelled)
         })).unwrap_or(Err("HLS preparation failed"));
         let _ = sender.send(Job::HlsTrack(Completion { id, result }));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     });
     if !spawned {
         if let Some(pending) = runtime.hls_tracks.slots.finish(id) {
@@ -216,12 +216,12 @@ fn pump(runtime: &mut Runtime, app: &mut App) {
         }
     }
 }
-fn owner_pending(pages: &plx_ui::dispatch::Dispatcher<super::super::bridge::AppHost>,
+fn owner_pending(pages: &ott_ui::dispatch::Dispatcher<super::super::bridge::AppHost>,
     reply: Option<&TrackCommitRequest>) -> bool
 {
     reply.is_none_or(|request| super::super::bridge::track_commit_is_pending(pages, request))
 }
-fn apply_owned_ready(pages: &plx_ui::dispatch::Dispatcher<super::super::bridge::AppHost>,
+fn apply_owned_ready(pages: &ott_ui::dispatch::Dispatcher<super::super::bridge::AppHost>,
     ps: &mut route::PlaybackSession, pending: &Pending,
     result: Result<PreparedHlsTrack, &'static str>) -> Outcome
 {

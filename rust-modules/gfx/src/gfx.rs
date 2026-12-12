@@ -6,7 +6,7 @@ use std::ffi::CStr;
 use std::os::raw::{c_char, c_int, c_uint, c_void};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use plx_base::surface::{LOGICAL_H as SCR_H, LOGICAL_W as SCR_W};
+use ott_base::surface::{LOGICAL_H as SCR_H, LOGICAL_W as SCR_W};
 use crate::overdraw::{
     card_split, gate, masked, masked_part, note_card_path, note_px, set_clip, CardPart, CardPath, Class,
 };
@@ -97,7 +97,7 @@ pub(crate) use glsl;
 /// tile arrived with (bisected 2026-09-04; `docs/backdrop-blur-profiling.md`). The test
 /// `every_dithered_program_carries_the_one_shared_dither_and_no_hash_of_its_own` pins both lists.
 /// [`glsl_dithered`]'s twin: the SAME fragment source behind `shaders/dither_stub.glsl`, whose
-/// `plx_dither` is the identity — so one file links as two programs, and the plain one (the hero
+/// `ott_dither` is the identity — so one file links as two programs, and the plain one (the hero
 /// scrim's, `draw_grad4`) has no
 /// uniform, no sampler and no fetch. See [`ambient_program`] for why OFF is a program, not a zero.
 macro_rules! glsl_undithered {
@@ -395,14 +395,14 @@ pub fn set_clear_color(r: f32, g: f32, b: f32, a: f32) {
 
 /// Where authored coordinates land in the bound target: its window origin `(vx, vy)` and the window
 /// pixels per authored px. The same triple `glViewport` was given - the main surface's
-/// ([`plx_base::surface`]), or the reduced-resolution source pass's ([`CLIP_TARGET`]) - which is what
+/// ([`ott_base::surface`]), or the reduced-resolution source pass's ([`CLIP_TARGET`]) - which is what
 /// keeps a scissor box and the pixel grid of a quad cut along it on the very pixels the viewport maps to.
 fn target_map() -> (c_int, c_int, f32) {
     match unsafe { CLIP_TARGET } {
         Some((tx, ty, ts, _, _)) => (tx, ty, ts),
         None => {
-            let (vx, vy, _, _) = plx_base::surface::viewport();
-            (vx, vy, plx_base::surface::scale())
+            let (vx, vy, _, _) = ott_base::surface::viewport();
+            (vx, vy, ott_base::surface::scale())
         }
     }
 }
@@ -521,7 +521,7 @@ fn frame_clear_alpha(r: f32, g: f32, b: f32, a: f32) {
         return;
     }
     probed_clear(clears_presented_fb, || {
-        plx_base::diag::spans::span("clear", || unsafe {
+        ott_base::diag::spans::span("clear", || unsafe {
             set_clear_color(r, g, b, a);
             glClear(GL_COLOR_BUFFER_BIT);
         })
@@ -530,11 +530,11 @@ fn frame_clear_alpha(r: f32, g: f32, b: f32, a: f32) {
 
 /// Does a clear issued now write the framebuffer the frame is PRESENTED from? Only that one can be
 /// the back-buffer wait. A page replayed into a blur source ([`blur_source_pass`], the tap target
-/// bound by `blur_snapshot_direct`) or drawn into a host snapshot ([`plx_base::surface::PageTarget`],
-/// which redirects [`plx_base::surface::default_fb`]) clears an FBO instead. Two flag reads, no GL
+/// bound by `blur_snapshot_direct`) or drawn into a host snapshot ([`ott_base::surface::PageTarget`],
+/// which redirects [`ott_base::surface::default_fb`]) clears an FBO instead. Two flag reads, no GL
 /// query: the hooks are installed in every build, so this runs on the first clear of every frame.
 fn clears_presented_fb() -> bool {
-    !blur_source_pass() && plx_base::surface::default_fb() == plx_base::surface::frame_fb()
+    !blur_source_pass() && ott_base::surface::default_fb() == ott_base::surface::frame_fb()
 }
 
 /// Run `clear`, bracketed by the installed probe when [`arm_clear_probe`] offered it this frame
@@ -703,7 +703,7 @@ const NOISE_DIM: usize = 256;
 /// triangular over ±1 LSB, which is the sum of two independent ±½ LSB uniforms. Formed in the
 /// shader that is a second channel plus an add on a full-screen quad, and `fs_ambient.frag`'s
 /// header prices what one extra arithmetic word costs on this part. Summing the two hashes into the
-/// STORED byte instead leaves the fragment expression byte-for-byte unchanged — `plx_noise() *
+/// STORED byte instead leaves the fragment expression byte-for-byte unchanged — `ott_noise() *
 /// u_dither` in `shaders/dither.glsl` — and moves the entire difference into the amplitude every
 /// caller passes, [`DITHER_LSB`] (2/255), through `dither_for_field` or
 /// [`draw_ambient`] directly. Same one fetch, same one multiply, 2M times a frame.
@@ -906,7 +906,7 @@ fn glsl_preamble(ty: c_uint) -> &'static CStr {
     if ty == GL_VERTEX_SHADER {
         c"#version 410 core\n#define attribute in\n#define varying out\n#define texture2D texture\n#line 1\n"
     } else {
-        c"#version 410 core\n#define varying in\n#define texture2D texture\nout vec4 plx_frag;\n#define gl_FragColor plx_frag\n#line 1\n"
+        c"#version 410 core\n#define varying in\n#define texture2D texture\nout vec4 ott_frag;\n#define gl_FragColor ott_frag\n#line 1\n"
     }
 }
 
@@ -917,7 +917,7 @@ fn glsl_preamble(ty: c_uint) -> &'static CStr {
 /// the source untouched — at scale 1, so the default simulator compiles what the television does.
 #[cfg(feature = "hostsim")]
 unsafe fn supersample_aa(src: *const c_char) -> Option<std::ffi::CString> {
-    let n = plx_base::surface::render_scale();
+    let n = ott_base::surface::render_scale();
     if n <= 1 {
         return None;
     }
@@ -931,7 +931,7 @@ unsafe fn supersample_aa(src: *const c_char) -> Option<std::ffi::CString> {
 }
 
 pub fn gfx_compile(ty: c_uint, src: *const c_char) -> c_uint {
-    try_compile(ty, src).unwrap_or_else(|| plx_base::process::exit_now(1))
+    try_compile(ty, src).unwrap_or_else(|| ott_base::process::exit_now(1))
 }
 
 /// Optional programs may degrade on a driver's compile rejection; required shaders keep the
@@ -1097,7 +1097,7 @@ pub fn init_gl() {
             // ambient/shadow/image programs below merely degrade.
             log("base prog link FAILED — exiting");
             eprintln!("link failed");
-            plx_base::process::exit_now(1);
+            ott_base::process::exit_now(1);
         });
         use_prog(PROG);
         LOC_RECT = glGetUniformLocation(PROG, c"u_rect".as_ptr());
@@ -1777,11 +1777,11 @@ unsafe fn clear_flat_ground(x: f32, y: f32, w: f32, h: f32, rgb: [f32; 3]) {
     let (view, bare): (PxBox, bool) = match CLIP_TARGET {
         Some((_, _, _, tw, th)) => ([0, 0, tw, th], false),
         None => {
-            let (.., vw, vh) = plx_base::surface::viewport();
+            let (.., vw, vh) = ott_base::surface::viewport();
             // Bare only when the viewport IS the drawable. An origin of zero is not proof: the
             // centring is floored, so a drawable a pixel past the canvas has `vx == 0` and a column
             // the viewport does not cover.
-            ([vx, vy, vx + vw, vy + vh], plx_base::surface::viewport_fills_drawable())
+            ([vx, vy, vx + vw, vy + vh], ott_base::surface::viewport_fills_drawable())
         }
     };
     let live = LIVE_SCISSOR;
@@ -2131,14 +2131,14 @@ fn shadow_bands(quad: [f32; 4], inner: Option<[f32; 4]>, scale: f32) -> ([[f32; 
 pub fn spring(pos: *mut f32, vel: *mut f32, target: f32, k: f32, dt: f32) {
     unsafe {
         let w = k.sqrt(); // natural frequency; critical damping is c = 2ω
-        let e = plx_machine::motion::exp(-w * dt); // this crate's exp: what a recording can replay
+        let e = ott_machine::motion::exp(-w * dt); // this crate's exp: what a recording can replay
         let x = *pos - target; // offset from target
         let b = *vel + w * x;
         *pos = target + (x + b * dt) * e;
         *vel = (*vel - w * b * dt) * e;
         // Every animation in the app lands here or in `spring_zeta`, which is what lets
-        // `plx_machine::idle` know EXACTLY whether the screen is still moving without any screen opting in.
-        plx_machine::idle::note_spring(*pos, target, *vel);
+        // `ott_machine::idle` know EXACTLY whether the screen is still moving without any screen opting in.
+        ott_machine::idle::note_spring(*pos, target, *vel);
     }
 }
 
@@ -2158,13 +2158,13 @@ pub fn spring_zeta(pos: *mut f32, vel: *mut f32, target: f32, k: f32, zeta: f32,
         let wd = w * (1.0 - z * z).sqrt(); // damped natural frequency
         let x0 = *pos - target; // offset from target
         let v0 = *vel;
-        let e = plx_machine::motion::exp(-z * w * dt);
-        let (s, c) = plx_machine::motion::sin_cos(wd * dt);
+        let e = ott_machine::motion::exp(-z * w * dt);
+        let (s, c) = ott_machine::motion::sin_cos(wd * dt);
         let a = x0;
         let b = (v0 + z * w * x0) / wd;
         *pos = target + e * (a * c + b * s);
         *vel = e * ((b * wd - z * w * a) * c - (a * wd + z * w * b) * s);
-        plx_machine::idle::note_spring(*pos, target, *vel); // see the note in `spring`
+        ott_machine::idle::note_spring(*pos, target, *vel); // see the note in `spring`
     }
 }
 
@@ -2514,7 +2514,7 @@ pub fn draw_art_wash(
 pub fn snap(v: f32) -> f32 {
     #[cfg(feature = "hostsim")]
     {
-        let n = plx_base::surface::render_scale();
+        let n = ott_base::surface::render_scale();
         if n > 1 {
             return (v * n as f32).round() / n as f32;
         }
@@ -2763,8 +2763,8 @@ pub fn warm_tex(tex: c_uint) {
             0.0,
             None,
         );
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         glViewport(vx, vy, vw, vh);
     }
 }
@@ -3178,7 +3178,7 @@ fn card_boxes(quad: [f32; 4], card: [f32; 4], radius: f32, rimw: f32) -> Result<
         return Err(CardPath::Clipped);
     }
     let (vx, vy, s) = target_map();
-    let (.., vw, vh) = plx_base::surface::viewport();
+    let (.., vw, vh) = ott_base::surface::viewport();
     let hole = card_interior(quad, card, radius, rimw, s).ok_or(CardPath::NoInterior)?;
     Ok(card_pixel_boxes(hole, [vx, vy, vx + vw, vy + vh], s))
 }
@@ -3429,7 +3429,7 @@ impl FrameCache {
         if self.off || blur_source_pass() || video_plane_refuses("FrameCache::capture_prev") {
             return false;
         }
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         if vw <= 0 || vh <= 0 {
             return false;
         }
@@ -3441,7 +3441,7 @@ impl FrameCache {
                 self.prev_h = vh;
             }
             glBindTexture(GL_TEXTURE_2D, self.prev);
-            plx_base::diag::spans::span("capprev", || glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vx, vy, vw, vh));
+            ott_base::diag::spans::span("capprev", || glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vx, vy, vw, vh));
         }
         true
     }
@@ -3477,7 +3477,7 @@ impl FrameCache {
     /// Rendering needs an initialized image shader and a usable FBO backend. Host logic tests
     /// construct dispatchers without a GL context; they must take the live fallback.
     pub fn render_available(&self) -> bool {
-        let (x, y, w, h) = plx_base::surface::viewport();
+        let (x, y, w, h) = ott_base::surface::viewport();
         unsafe { IPROG != 0 && !self.off && !self.fbo_off && x == 0 && y == 0 && w > 0 && h > 0 }
     }
 
@@ -3500,14 +3500,14 @@ impl FrameCache {
         if video_plane_refuses("FrameCache::capture") {
             return false;
         }
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         if vw <= 0 || vh <= 0 {
             return false;
         }
         unsafe {
             self.ensure_tex(vw, vh);
             glBindTexture(GL_TEXTURE_2D, self.tex);
-            plx_base::diag::spans::span("cap", || glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vx, vy, vw, vh));
+            ott_base::diag::spans::span("cap", || glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, vx, vy, vw, vh));
             if !self.checked {
                 self.checked = true;
                 let e = glGetError();
@@ -3542,7 +3542,7 @@ impl FrameCache {
     }
 
     /// **Draw the page INTO the cache rather than copying it out afterwards.** Binds an FBO over
-    /// the cache's texture as the page's target ([`plx_base::surface::PageTarget`]) and returns the
+    /// the cache's texture as the page's target ([`ott_base::surface::PageTarget`]) and returns the
     /// guard; the page is then drawn exactly as it would be to the frame, and
     /// [`rendered`](Self::rendered) closes it and puts it on the frame as one quad.
     ///
@@ -3555,14 +3555,14 @@ impl FrameCache {
     /// `None` — the caller copies instead — inside a blur source pass, on a video-plane frame, on
     /// a letterboxed drawable (the texture is the viewport's size and would not line up with a
     /// viewport that does not start at the origin), and once the FBO has proved incomplete.
-    pub fn render_into(&mut self) -> Option<plx_base::surface::PageTarget> {
+    pub fn render_into(&mut self) -> Option<ott_base::surface::PageTarget> {
         if self.off || self.fbo_off || blur_source_pass() {
             return None;
         }
         if video_plane_refuses("FrameCache::render_into") {
             return None;
         }
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         if vw <= 0 || vh <= 0 || vx != 0 || vy != 0 {
             return None;
         }
@@ -3574,7 +3574,7 @@ impl FrameCache {
                 glBindFramebuffer(GL_FRAMEBUFFER, f);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, self.tex, 0);
                 let st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-                glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+                glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
                 if st != GL_FRAMEBUFFER_COMPLETE {
                     log(&format!(
                         "frame cache: FBO {vw}x{vh} incomplete (status=0x{st:x}) — copying instead"
@@ -3586,7 +3586,7 @@ impl FrameCache {
                 self.fbo = f;
             }
             self.valid = false;
-            let target = plx_base::surface::PageTarget::enter(self.fbo);
+            let target = ott_base::surface::PageTarget::enter(self.fbo);
             // A fresh pass over the texture: a clear is what tells a tiler it need not load the
             // previous capture's tiles first. The page's own `frame_clear` lays its ground next.
             set_clear_color(0.0, 0.0, 0.0, 0.0);
@@ -3597,14 +3597,14 @@ impl FrameCache {
 
     /// Close a [`render_into`](Self::render_into): the frame's framebuffer is bound again, the
     /// texture holds the page, and the page goes onto the frame from it as one quad.
-    pub fn rendered(&mut self, target: plx_base::surface::PageTarget) {
+    pub fn rendered(&mut self, target: ott_base::surface::PageTarget) {
         self.finish_render(target);
         self.draw();
     }
 
     /// Finish a capture without compositing it yet. Page transitions clear the app ground and
     /// apply their alpha only to this texture, never to the page rendered into it.
-    pub fn finish_render(&mut self, target: plx_base::surface::PageTarget) {
+    pub fn finish_render(&mut self, target: ott_base::surface::PageTarget) {
         drop(target);
         self.valid = true;
         SNAPSHOT_THIS_FRAME.store(true, Ordering::Relaxed);
@@ -3799,7 +3799,7 @@ pub fn draw_tex_carded_still(
     true
 }
 
-use plx_base::eventlog::log;
+use ott_base::eventlog::log;
 
 // ============================== backdrop blur ================================
 // The frosted ground under a popover panel: a blurred snapshot of what the frame had drawn BEHIND
@@ -3939,17 +3939,17 @@ const BLUR_TAPS: [f32; 2] = [0.35, 0.75];
 fn blur_taps() -> [f32; 2] {
     static SEEN: std::sync::OnceLock<[f32; 2]> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let Some(v) = plx_base::devtrig::read("blurtaps") else {
+        let Some(v) = ott_base::devtrig::read("blurtaps") else {
             return BLUR_TAPS;
         };
         let mut it = v.split(',').map(|t| t.trim().parse::<f32>());
         match (it.next(), it.next()) {
             (Some(Ok(a)), Some(Ok(b))) if a > 0.0 && b > a => {
-                plx_base::eventlog::log(&format!("glass: blur taps swept to {a},{b}"));
+                ott_base::eventlog::log(&format!("glass: blur taps swept to {a},{b}"));
                 [a, b]
             }
             _ => {
-                plx_base::eventlog::log("glass: blurtaps ignored (want <a>,<b> with 0 < a < b)");
+                ott_base::eventlog::log("glass: blurtaps ignored (want <a>,<b> with 0 < a < b)");
                 BLUR_TAPS
             }
         }
@@ -4132,7 +4132,7 @@ pub fn retain_backdrop(z: backdrop::Z) -> bool {
         glBindFramebuffer(GL_FRAMEBUFFER, c.mid_fbo);
         glBindTexture(GL_TEXTURE_2D, texture.0);
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         if glGetError() != GL_NO_ERROR { return false; }
         let mut chain = c.clone();
         chain.out=texture.0; chain.mid=texture.0; chain.mw=w; chain.mh=h;
@@ -4227,8 +4227,8 @@ const STANDING_RIMCLEAR: f32 = 0.6;
 fn rimclear_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("rimclear")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: rim scrim shed swept to {v}"));
+        let v = ott_base::devtrig::read("rimclear")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: rim scrim shed swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -4241,8 +4241,8 @@ fn rimclear_sweep() -> Option<f32> {
 fn sharp_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("tracksharp")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: rim sharp source swept to {v}"));
+        let v = ott_base::devtrig::read("tracksharp")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: rim sharp source swept to {v}"));
         Some(v.clamp(0.0, 1.0))
     })
 }
@@ -4256,8 +4256,8 @@ fn sharp_sweep() -> Option<f32> {
 fn deep_sweep() -> Option<f32> {
     static SEEN: std::sync::OnceLock<Option<f32>> = std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("paneldeep")?.trim().parse::<f32>().ok()?;
-        plx_base::eventlog::log(&format!("glass: panel deep-sample radius swept to {v}"));
+        let v = ott_base::devtrig::read("paneldeep")?.trim().parse::<f32>().ok()?;
+        ott_base::eventlog::log(&format!("glass: panel deep-sample radius swept to {v}"));
         Some(v.max(0.0))
     })
 }
@@ -4468,7 +4468,7 @@ fn swept() -> Option<(f32, f32, [f32; 4], Option<f32>, Option<f32>)> {
     static SEEN: std::sync::OnceLock<Option<(f32, f32, [f32; 4], Option<f32>, Option<f32>)>> =
         std::sync::OnceLock::new();
     *SEEN.get_or_init(|| {
-        let v = plx_base::devtrig::read("tracklens")?;
+        let v = ott_base::devtrig::read("tracklens")?;
         let mut it = v.split(',').map(|t| t.trim().parse::<f32>().ok());
         let (b, l, w) = (it.next()??, it.next()??, it.next()??);
         // The chamfer's two weights are OPTIONAL: three fields is the geometry alone, five adds the
@@ -4484,7 +4484,7 @@ fn swept() -> Option<(f32, f32, [f32; 4], Option<f32>, Option<f32>)> {
             edge_a.map(|v| v.clamp(0.0, 1.0)),
             shade.map(|v| v.clamp(0.0, 1.0)),
         );
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "glass: track swept to bevel={} lens={} spec={} edge={:?} shade={:?}",
             out.0, out.1, w, out.3, out.4
         ));
@@ -4922,7 +4922,7 @@ fn blur_lazy_init() -> bool {
         // says what goes wrong if it is left behind.
         use_prog(PROG);
 
-        let (gx, gy, gw, gh) = plx_base::surface::viewport();
+        let (gx, gy, gw, gh) = ott_base::surface::viewport();
         let ((mw, mh), (sw, sh)) = blur_dims(gw, gh);
         let build = || -> Option<BlurChain> {
             let grab = cap_tex(gw, gh);
@@ -5206,7 +5206,7 @@ fn blur_snapshot_with_taps(reg: [f32; 4], taps: &[f32]) {
                 note_px(Class::Blur, (tw as f64) * (th as f64));
                 // Supersampled, the chain's texels are `1/n` the authored size they are on a
                 // television; widening the offsets by `n` keeps the frosting's authored radius.
-                let tap = tap * plx_base::surface::render_scale() as f32;
+                let tap = tap * ott_base::surface::render_scale() as f32;
                 glUniform2f(BL_TEXEL, tap / c.sw as f32, tap / c.sh as f32);
                 glBindTexture(GL_TEXTURE_2D, src);
                 glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -5228,7 +5228,7 @@ fn blur_snapshot_with_taps(reg: [f32; 4], taps: &[f32]) {
             use_prog(BPROG);
             glUniform4f(BL_UVRECT, 0.0, 0.0, tap_uv.0, tap_uv.1);
             note_px(Class::Blur, (r2w as f64) * (r2h as f64));
-            let up = BLUR_UP_TAP * plx_base::surface::render_scale() as f32;
+            let up = BLUR_UP_TAP * ott_base::surface::render_scale() as f32;
             glUniform2f(BL_TEXEL, up / c.mw as f32, up / c.mh as f32);
             // The Settings kernel adds an even pair of extra passes, so both the ordinary and
             // modal chains finish in `a`. The assertion at entry keeps that property structural.
@@ -5236,8 +5236,8 @@ fn blur_snapshot_with_taps(reg: [f32; 4], taps: &[f32]) {
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         });
 
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         glViewport(vx, vy, vw, vh);
         glEnable(GL_BLEND);
         // Publish what was actually grabbed, not what was asked for — see [`blur_publish`].
@@ -5544,10 +5544,10 @@ impl<const N: usize> GroundProbe<N> {
         }
         let (w, h) = (self.px * N as c_int, self.px);
         let mut buf = vec![0u8; (w * h * 4) as usize];
-        plx_base::diag::spans::span("gndread", || {
+        ott_base::diag::spans::span("gndread", || {
             glBindFramebuffer(GL_FRAMEBUFFER, fbo);
             glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, buf.as_mut_ptr() as *mut c_void);
-            glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+            glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         });
         self.fence = None;
         self.ready = Some(buf);
@@ -5573,7 +5573,7 @@ impl<const N: usize> GroundProbe<N> {
         let mut buf = vec![0u8; (w * h * 4) as usize];
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, buf.as_mut_ptr() as *mut c_void);
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         Some(buf)
     }
 
@@ -5602,7 +5602,7 @@ impl<const N: usize> GroundProbe<N> {
                 }
                 let (tex, _) = self.target?;
                 let px = self.px;
-                plx_base::diag::spans::span("gndkick", || {
+                ott_base::diag::spans::span("gndkick", || {
                     glBindTexture(GL_TEXTURE_2D, tex);
                     for (i, &(x, y)) in origins.iter().enumerate() {
                         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, i as c_int * px, 0, x, y, px, px);
@@ -5660,7 +5660,7 @@ pub fn sample_ground(r: [f32; 4], may_read: bool) -> Option<[f32; 3]> {
             return *std::ptr::addr_of!(GROUND_RGB);
         }
         let have = (*std::ptr::addr_of!(GROUND_RGB)).is_some();
-        let (gx, gy, gw, gh) = plx_base::surface::viewport();
+        let (gx, gy, gw, gh) = ott_base::surface::viewport();
         let (sx, sy) = (gw as f32 / SCR_W, gh as f32 / SCR_H);
         let cy = gy + gh - 1 - ((r[1] + r[3] * 0.5) * sy) as c_int; // GL origin is bottom-left
         let origins: [(c_int, c_int); GROUND_TAPS] = std::array::from_fn(|i| {
@@ -5876,7 +5876,7 @@ pub fn sample_control_ground(r: [f32; 4], may_read: bool) -> Option<[f32; 3]> {
             return *std::ptr::addr_of!(CONTROL_GROUND_RGB);
         }
         let have = (*std::ptr::addr_of!(CONTROL_GROUND_RGB)).is_some();
-        let (gx, gy, gw, gh) = plx_base::surface::viewport();
+        let (gx, gy, gw, gh) = ott_base::surface::viewport();
         let (sx, sy) = (gw as f32 / SCR_W, gh as f32 / SCR_H);
         let cy = gy + gh - 1 - ((r[1] + r[3] * 0.5) * sy) as c_int;
         let origins: [(c_int, c_int); CONTROL_GROUND_TAPS] = std::array::from_fn(|i| {
@@ -5891,7 +5891,7 @@ pub fn sample_control_ground(r: [f32; 4], may_read: bool) -> Option<[f32; 3]> {
         let Some(buf) = probe.step(have, &origins, "control ground") else {
             return *std::ptr::addr_of!(CONTROL_GROUND_RGB);
         };
-        let taps: [[f32; 3]; CONTROL_GROUND_TAPS] = plx_base::diag::spans::span("gndmean", || {
+        let taps: [[f32; 3]; CONTROL_GROUND_TAPS] = ott_base::diag::spans::span("gndmean", || {
             std::array::from_fn(|i| {
                 diffuse_ground_mean_u8(probe_tap(&buf, i, CONTROL_GROUND_TAP_PX, CONTROL_GROUND_TAPS))
             })
@@ -6003,10 +6003,10 @@ unsafe fn dither_uniforms(prog: c_uint) -> c_int {
 static mut CULL_RECT: Option<[f32; 4]> = None;
 
 // **Is the host page being served from [`FrameCache`] rather than rasterized?** The flag, its doc
-// and its two accessors live in `plx_machine::idle`, the machine layer: `idle::invalidate` has to read it,
+// and its two accessors live in `ott_machine::idle`, the machine layer: `idle::invalidate` has to read it,
 // and this module may name that layer but not the reverse. Every primitive below consults it
 // through these two names exactly as it did when the flag was declared here.
-pub use plx_machine::idle::{page_frozen, set_page_frozen};
+pub use ott_machine::idle::{page_frozen, set_page_frozen};
 
 thread_local! {
     /// **This frame's picture is a hardware VIDEO PLANE** (restructure spec §9), armed for the
@@ -6063,7 +6063,7 @@ pub fn video_plane_refuses(what: &str) -> bool {
     #[allow(unreachable_code)]
     {
         if !VIDEO_PLANE_TOLD.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "videoplane: refused {what} — the plane is not in our framebuffer to sample"
             ));
         }
@@ -6120,8 +6120,8 @@ impl Drop for DirectPass {
             CLIP_TARGET = None;
             CULL_RECT = None;
             scissor_off();
-            glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
-            let (vx, vy, vw, vh) = plx_base::surface::viewport();
+            glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
+            let (vx, vy, vw, vh) = ott_base::surface::viewport();
             glViewport(vx, vy, vw, vh);
             glEnable(GL_BLEND);
         }
@@ -6151,7 +6151,7 @@ pub fn blur_direct_scale() -> Option<u32> {
     // Supersampled, the drawable is `n`x the canvas, so the divisor grows by `n` to render the
     // source at the same AUTHORED resolution a television does — the same material, not a finer one.
     (!unsafe { BLUR_DIRECT_OFF })
-        .then_some(BLUR_DIRECT_SCALE * plx_base::surface::render_scale() as u32)
+        .then_some(BLUR_DIRECT_SCALE * ott_base::surface::render_scale() as u32)
 }
 
 /// The backdrop source, rendered by DRAWING THE SCENE AGAIN at 1/`scale` per axis, instead of
@@ -6277,7 +6277,7 @@ pub fn blur_snapshot_direct(reg: [f32; 4], ground: [f32; 3], draw_scene: &mut dy
         // texels, and a texel covers `scale` authored pixels, so the offsets that give the shipped
         // look at quarter resolution have to shrink in proportion at any finer divisor. Without
         // this a scale sweep changes two variables at once and measures neither.
-        let tap_k = 4.0 * plx_base::surface::render_scale() as f32 / scale as f32;
+        let tap_k = 4.0 * ott_base::surface::render_scale() as f32 / scale as f32;
         for (i, taps) in blur_taps().iter().enumerate() {
             let name = if i == 0 { "blur.tap1" } else { "blur.tap2" };
             phase(name, || {
@@ -6320,8 +6320,8 @@ pub fn blur_snapshot_direct(reg: [f32; 4], ground: [f32; 3], draw_scene: &mut dy
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         });
 
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
-        let (vx, vy, vw, vh) = plx_base::surface::viewport();
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
+        let (vx, vy, vw, vh) = ott_base::surface::viewport();
         glViewport(vx, vy, vw, vh);
         glEnable(GL_BLEND);
         let e = glGetError();
@@ -6449,7 +6449,7 @@ pub fn draw_blur_backdrop(
                 // `inl` (armed `FRAMEDROP` spans only, empty otherwise, like `src`): one INLINE
                 // capture, so a probe counts the frames that took this path (a glass beneath a
                 // lower live glass) instead of inferring them from tile counts.
-                let captured = plx_base::diag::spans::span("inl", || {
+                let captured = ott_base::diag::spans::span("inl", || {
                     if !backdrop::begin_inline_capture(request.z) { return false; }
                     BLUR_VALID=false;
                     let r = backdrop::region(request.z).unwrap_or(Rect::new(x,y,w,h));
@@ -6912,7 +6912,7 @@ fn fbo_target(w: c_int, h: c_int, who: &str) -> Option<(c_uint, c_uint)> {
         glBindFramebuffer(GL_FRAMEBUFFER, f);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0);
         let st = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         if st != GL_FRAMEBUFFER_COMPLETE {
             log(&format!(
                 "{who}: FBO {w}x{h} incomplete (status=0x{st:x}) — {who} off"
@@ -7055,7 +7055,7 @@ pub fn cap_cycle(want_960: bool, buf: &mut Vec<u8>) -> Option<(c_int, c_int, boo
         //    FBO = frozen screen), full viewport, blend back on (func untouched). Program binding
         //    needs no restore — every draw fn binds its own lazily (use_prog); texture unit 0
         //    stays active; vertex state untouched.
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         glViewport(0, 0, CAP_W, CAP_H);
         glEnable(GL_BLEND);
 
@@ -7122,7 +7122,7 @@ fn field_passes(gw: c_int) -> Option<u32> {
 
 fn field_lazy_init() -> bool {
     unsafe {
-        let view = plx_base::surface::viewport();
+        let view = ott_base::surface::viewport();
         if let Some(c) = (*std::ptr::addr_of!(FIELDST)).as_ref() {
             if c.view == view {
                 return true;
@@ -7294,7 +7294,7 @@ pub fn field_kick(src: Option<c_uint>) -> Option<FieldTicket> {
             Some(tex) if tex != 0 => tex,
             _ => {
                 glBindTexture(GL_TEXTURE_2D, c.grab);
-                plx_base::diag::spans::span("fieldcopy", || {
+                ott_base::diag::spans::span("fieldcopy", || {
                     glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, gx, gy, gw, gh)
                 });
                 c.grab
@@ -7338,7 +7338,7 @@ pub fn field_kick(src: Option<c_uint>) -> Option<FieldTicket> {
         }
 
         // Restore the world exactly — see `cap_cycle`'s step D for what "exactly" has to mean.
-        glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+        glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
         glViewport(gx, gy, gw, gh);
         glEnable(GL_BLEND);
 
@@ -7429,7 +7429,7 @@ unsafe fn field_readback(c: &FieldChain) -> Option<[[f32; 3]; FIELD_CELLS]> {
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     let mut buf = [0u8; FIELD_CELLS * 4];
     glPixelStorei(GL_PACK_ALIGNMENT, 1); // 15 RGBA texels is 60 bytes — 4-aligned anyway
-    plx_base::diag::spans::span("fieldread", || {
+    ott_base::diag::spans::span("fieldread", || {
         glReadPixels(
             0,
             0,
@@ -7440,7 +7440,7 @@ unsafe fn field_readback(c: &FieldChain) -> Option<[[f32; 3]; FIELD_CELLS]> {
             buf.as_mut_ptr() as *mut c_void,
         )
     });
-    glBindFramebuffer(GL_FRAMEBUFFER, plx_base::surface::default_fb());
+    glBindFramebuffer(GL_FRAMEBUFFER, ott_base::surface::default_fb());
     glViewport(gx, gy, gw, gh);
 
     // ORIENTATION, DERIVED rather than asserted. `glCopyTexSubImage2D` leaves `grab` (and the page
@@ -7976,7 +7976,7 @@ mod tests {
                 "{name} must be built with glsl_dithered! (the prelude is missing)"
             );
             assert!(
-                code.contains("plx_dither"),
+                code.contains("ott_dither"),
                 "{name} carries the prelude but never applies it — a program that pays for the \
                  uniforms and bands anyway"
             );
@@ -8796,7 +8796,7 @@ mod tests {
     /// lifting hands the cadence back where it was.
     #[test]
     fn a_frozen_page_answers_its_ground_from_the_last_reading() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let last = Some([0.25f32, 0.5, 0.75]);
         let (g0, c0) = unsafe {
             GROUND_RGB = last;
@@ -8827,7 +8827,7 @@ mod tests {
 
     #[test]
     fn discovery_does_not_advance_a_cached_control_ground_probe() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         use crate::gfx::backdrop::{self, Sources};
         use std::{cell::RefCell, rc::Rc};
 
@@ -8928,7 +8928,7 @@ mod tests {
 
     #[test]
     fn the_dither_policy_refuses_small_fields() {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         let broad = 700.0;
         assert_eq!(
             dither_for_field(40.0, broad),
@@ -9192,7 +9192,7 @@ mod tests {
     /// Both halves are graded here, as the sequence the renderer actually runs.
     #[test]
     fn i_two_glass_surfaces_share_one_grab_and_give_it_back() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let bar = (500.0f32, 40.0, 900.0, 76.0);
         let btn = (520.0f32, 150.0, 200.0, 60.0);
         let take = |prev: [f32; 4], r: (f32, f32, f32, f32)| {
@@ -9604,7 +9604,7 @@ mod clear_probe_tests {
 mod recording_clear_tests {
     #[test]
     fn text_prewarm_cannot_clear_the_visible_frame() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let old = super::set_page_frozen(false);
         assert!(super::frame_clear_allowed());
         super::without_frame_clear(|| {
@@ -9616,7 +9616,7 @@ mod recording_clear_tests {
 
     #[test]
     fn recording_clear_scope_restores_after_nesting_and_unwind() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let old = super::set_page_frozen(false);
         super::without_frame_clear(|| {
             let _ = std::panic::catch_unwind(|| super::without_frame_clear(|| panic!("screen")));

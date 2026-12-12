@@ -4,29 +4,29 @@ use super::*;
 struct Registry;
 impl Registry {
     fn new() -> Self {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
         Self
     }
 }
 impl Drop for Registry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
-fn server() -> plx_plex::plex::ServerId {
-    let origin = plx_plex::plex::Origin::parse("https://classic-fixture.invalid:443").unwrap();
-    let id = plx_plex::plex::register_pinned_with_client_id(
+fn server() -> ott_plex::plex::ServerId {
+    let origin = ott_plex::plex::Origin::parse("https://classic-fixture.invalid:443").unwrap();
+    let id = ott_plex::plex::register_pinned_with_client_id(
         "classic-fixture-machine", &origin, "synthetic-token", None,
         "synthetic-client", Default::default());
-    assert!(plx_plex::plex::set_current(id));
+    assert!(ott_plex::plex::set_current(id));
     id
 }
 fn session(app: &mut App, epoch: u64) {
     let mut init = app.bridge.snapshot_session_init();
     init.epoch = epoch;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     init.apply_pending = false;
     init.pending_commit = None;
     init.persistence_warning = None;
@@ -38,7 +38,7 @@ fn fixture() -> (App, Box<Runtime>) {
     session(&mut app, 10);
     let mut runtime = Box::new(runtime_fixture());
     // Match the frame's clock boundary without ticking workers before their holds are set.
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .expect("fixture clock");
     runtime.clock_anchor = Some(sample);
     runtime.wall_clock_ms = sample.unix_ms();
@@ -54,12 +54,12 @@ fn fixture() -> (App, Box<Runtime>) {
 }
 #[test]
 fn classic_source_is_temporary_and_never_arms_autoplay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     assert!(classic_source::ensure_catalog(&mut runtime, &mut app).unwrap());
     let profile = runtime.effective_profile().unwrap();
     assert_eq!(profile.kind, ProviderKind::Plex);
@@ -75,7 +75,7 @@ fn classic_source_is_temporary_and_never_arms_autoplay() {
     assert_eq!(runtime.effective_profile().unwrap().id, id);
     assert_eq!(runtime.generation, generation, "repaint must not restart the catalog");
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), saved);
-    assert_eq!(plx_media::route::play_request_ticket(), ticket);
+    assert_eq!(ott_media::route::play_request_ticket(), ticket);
     assert!(!runtime.saving);
     runtime.catalog_done.store(true, Ordering::Release);
     assert!(matches!(runtime.take_catalog_task_checked(Some(&app)),
@@ -84,7 +84,7 @@ fn classic_source_is_temporary_and_never_arms_autoplay() {
 
 #[test]
 fn classic_source_epoch_change_rejects_old_profile_and_catalog_reply() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();
@@ -103,7 +103,7 @@ fn classic_source_epoch_change_rejects_old_profile_and_catalog_reply() {
 }
 #[test]
 fn classic_source_reuses_saved_plex_identity_but_reloads_unbound_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();
@@ -144,7 +144,7 @@ fn classic_source_reuses_saved_plex_identity_but_reloads_unbound_rows() {
 }
 #[test]
 fn classic_source_category_is_local_but_favorites_remains_global() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();
@@ -163,7 +163,7 @@ fn classic_source_category_is_local_but_favorites_remains_global() {
 
 #[test]
 fn classic_source_never_substitutes_an_unrelated_saved_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();
@@ -185,7 +185,7 @@ fn classic_source_never_substitutes_an_unrelated_saved_provider() {
 
 #[test]
 fn classic_source_queued_batch_and_finished_cannot_cross_epoch_or_network_scope() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (network_change, durable) in [(false, false), (true, false), (false, true), (true, true)] {
         let _registry = Registry::new();
         server();
@@ -212,7 +212,7 @@ fn classic_source_queued_batch_and_finished_cannot_cross_epoch_or_network_scope(
         runtime.saving = true;
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         app.ott = Some(runtime);
-        if network_change { plx_plex::plex::grant::network_changed(); }
+        if network_change { ott_plex::plex::grant::network_changed(); }
         else { session(&mut app, 11); }
         assert!(classic_source::guard_profile(app.ott.as_ref().unwrap(), &app, &profile).is_err());
         runtime_tick(&mut app);
@@ -255,7 +255,7 @@ fn retained_catalog(durable: bool) -> (App, Box<Runtime>, ProviderProfile) {
 
 #[test]
 fn classic_source_suspend_resume_keeps_temporary_and_durable_catalog_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for durable in [false, true] {
         let _registry = Registry::new();
         server();
@@ -290,14 +290,14 @@ fn classic_source_suspend_resume_keeps_temporary_and_durable_catalog_owner() {
 
 #[test]
 fn classic_source_changed_while_suspended_cannot_rearm_plex_as_saved_m3u() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (durable, network) in [(false, false), (false, true), (true, false), (true, true)] {
         let _registry = Registry::new();
         server();
         let (mut app, mut runtime, profile) = retained_catalog(durable);
         let saved = serde_json::to_value(&runtime.saved).unwrap();
         runtime.suspend_source_work(&mut app);
-        if network { plx_plex::plex::grant::network_changed(); }
+        if network { ott_plex::plex::grant::network_changed(); }
         else { session(&mut app, 11); }
         // The wake entry point must validate itself, even before the next tick.
         runtime.resume_source_work();
@@ -315,7 +315,7 @@ fn classic_source_changed_while_suspended_cannot_rearm_plex_as_saved_m3u() {
 
 #[test]
 fn classic_source_interrupted_scan_restoration_keeps_exact_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (app, mut runtime, profile) = retained_catalog(false);
@@ -336,7 +336,7 @@ fn classic_source_interrupted_scan_restoration_keeps_exact_owner() {
 
 #[test]
 fn classic_source_back_after_pending_local_cancel_keeps_exact_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (durable, op) in [(false, "play"), (false, "shuffle"), (true, "play"), (true, "shuffle")] {
         let _registry = Registry::new();
         server();
@@ -418,7 +418,7 @@ fn category_rows(runtime: &mut Runtime, profile: &ProviderProfile) -> (String, S
 
 #[test]
 fn classic_saved_category_and_focus_roundtrip_preserve_active_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for active in [true, false] {
         let _registry = Registry::new(); server();
         let (mut app, mut runtime) = fixture();
@@ -457,7 +457,7 @@ fn classic_saved_category_and_focus_roundtrip_preserve_active_provider() {
         assert!(!String::from_utf8_lossy(&encoded).contains("synthetic-token"));
         runtime = Box::new(runtime_fixture());
         // Recreated Runtime needs the same clock boundary as the original fixture.
-        let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("fixture clock");
         runtime.clock_anchor = Some(sample);
         runtime.wall_clock_ms = sample.unix_ms();
@@ -488,7 +488,7 @@ fn classic_saved_category_and_focus_roundtrip_preserve_active_provider() {
 
 #[test]
 fn classic_saved_category_replaced_binding_cannot_write_or_inherit_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new(); server();
     let (mut app, mut runtime) = fixture();
     let mut profile = saved_category_profile();
@@ -507,10 +507,10 @@ fn classic_saved_category_replaced_binding_cannot_write_or_inherit_focus() {
     let before = serde_json::to_value(&runtime.saved).unwrap();
     assert!(runtime.category_choice_candidate(Some("Must not be stored")).is_err());
     assert_eq!(serde_json::to_value(&runtime.saved).unwrap(), before);
-    let origin = plx_plex::plex::Origin::parse("https://replacement.invalid:443").unwrap();
-    let id = plx_plex::plex::register_pinned_with_client_id(&profile.source, &origin,
+    let origin = ott_plex::plex::Origin::parse("https://replacement.invalid:443").unwrap();
+    let id = ott_plex::plex::register_pinned_with_client_id(&profile.source, &origin,
         "synthetic-replacement-token", None, "synthetic-replacement-client", Default::default());
-    assert!(plx_plex::plex::set_current(id));
+    assert!(ott_plex::plex::set_current(id));
     runtime.sync_saved_context();
     assert!(classic_source::ensure_catalog(&mut runtime, &mut app).unwrap());
     let (_, first, _) = category_rows(&mut runtime, &profile); runtime.selected = Some(first.clone());
@@ -523,7 +523,7 @@ fn classic_saved_category_replaced_binding_cannot_write_or_inherit_focus() {
 
 #[test]
 fn classic_temporary_category_and_focus_never_enter_saved_profile_preferences() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new(); server();
     let (mut app, mut runtime) = fixture();
     runtime.saved.category = "Unrelated".into();
@@ -544,7 +544,7 @@ fn classic_temporary_category_and_focus_never_enter_saved_profile_preferences() 
 
 #[test]
 fn provider_context_reports_temporary_classic_source_without_changing_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _registry = Registry::new();
     server();
     let (mut app, mut runtime) = fixture();

@@ -2,8 +2,8 @@
 //! session loss. A pending restart holds no playable URL or authority.
 use super::super::{multiview, multiview_sources::SourceHandle, App, Runtime};
 use super::{handoff::direct_hls, Driver, Picture};
-use plx_data::ott::multiview::{ResolveTicket, SceneId, SlotId};
-use plx_media::local_multiview::{Error as MediaError, Event};
+use ott_data::ott::multiview::{ResolveTicket, SceneId, SlotId};
+use ott_media::local_multiview::{Error as MediaError, Event};
 use std::time::Duration;
 
 const WINDOW: Duration = Duration::from_secs(5 * 60);
@@ -90,7 +90,7 @@ impl Budget {
         self.proof = Some(Box::new(Proof {
             original: ticket,
             handle,
-            url_hash: plx_data::ott::favorites_wire::hash(url.as_bytes()),
+            url_hash: ott_data::ott::favorites_wire::hash(url.as_bytes()),
             lost: now,
         }));
         true
@@ -120,7 +120,7 @@ impl Budget {
             && ticket != proof.original
             && handle == proof.handle
             && now < proof.lost + FOLLOWUP_LIMIT
-            && proof.url_hash == plx_data::ott::favorites_wire::hash(url.as_bytes())
+            && proof.url_hash == ott_data::ott::favorites_wire::hash(url.as_bytes())
             && self.enqueue(
                 ticket,
                 handle,
@@ -242,7 +242,7 @@ impl Driver {
 #[cfg(all(test, feature = "hostsim"))]
 mod tests {
     use super::*;
-    use plx_data::ott::multiview::{Layout, Scene};
+    use ott_data::ott::multiview::{Layout, Scene};
 
     fn test_tickets(
         handle: SourceHandle,
@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn confirmed_loss_can_bridge_a_48_second_provider_outage_on_its_new_authorized_generation() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (_, _, _, handle, original) = super::super::lease_tests::receipt();
         let (first, fresh) = test_tickets(handle, original.input.ticket);
         let start = Duration::ZERO;
@@ -311,7 +311,7 @@ mod tests {
 
     #[test]
     fn cold_temporary_outage_allows_one_delayed_restart_per_selection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (_, _, _, handle, original) = super::super::lease_tests::receipt();
         let (first, fresh) = test_tickets(handle, original.input.ticket);
         let url = "https://fixture.invalid:443/channel.m3u8";
@@ -333,7 +333,7 @@ mod tests {
 
     #[test]
     fn confirmed_session_followup_rejects_changed_urls_denial_and_expired_ownership() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (_, _, _, handle, original) = super::super::lease_tests::receipt();
         let (first, fresh) = test_tickets(handle, original.input.ticket);
         let url = "https://fixture.invalid:443/channel.m3u8";

@@ -28,14 +28,14 @@ struct Pending {
     play_generation: u64,
     playback_epoch: u64,
     last_input: u32,
-    ticket: plx_media::route::PlayRequestTicket,
+    ticket: ott_media::route::PlayRequestTicket,
 }
 struct LimitedDigest {
     bytes: usize,
-    digest: plx_base::sha256::Sha256,
+    digest: ott_base::sha256::Sha256,
 }
 impl LimitedDigest {
-    fn new() -> Self { Self { bytes: 0, digest: plx_base::sha256::Sha256::new() } }
+    fn new() -> Self { Self { bytes: 0, digest: ott_base::sha256::Sha256::new() } }
 }
 impl Write for LimitedDigest {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -95,7 +95,7 @@ fn entry_heap(entry: &CatalogEntry) -> usize {
     bytes
 }
 fn bounded(catalog: &Catalog, indices: &Vec<usize>, profile: &ProviderProfile) -> bool {
-    if catalog.entries.len() > plx_data::ott::MAX_CATALOG_ENTRIES { return false; }
+    if catalog.entries.len() > ott_data::ott::MAX_CATALOG_ENTRIES { return false; }
     let mut encoded = LimitedDigest::new();
     if serde_json::to_writer(&mut encoded, catalog).is_err() { return false; }
     let mut bytes = std::mem::size_of::<Base>()
@@ -106,12 +106,12 @@ fn bounded(catalog: &Catalog, indices: &Vec<usize>, profile: &ProviderProfile) -
         bytes = bytes.saturating_add(value.capacity());
     }
     if let Some(graph) = &catalog.hierarchy {
-        bytes = bytes.saturating_add(graph.nodes.capacity().saturating_mul(std::mem::size_of::<plx_data::ott::CategoryNode>()))
-            .saturating_add(graph.memberships.capacity().saturating_mul(std::mem::size_of::<plx_data::ott::CategoryMembership>()));
+        bytes = bytes.saturating_add(graph.nodes.capacity().saturating_mul(std::mem::size_of::<ott_data::ott::CategoryNode>()))
+            .saturating_add(graph.memberships.capacity().saturating_mul(std::mem::size_of::<ott_data::ott::CategoryMembership>()));
         for node in &graph.nodes {
             bytes = bytes.saturating_add(node.id.capacity()).saturating_add(node.label.capacity())
                 .saturating_add(optional(&node.parent)).saturating_add(optional(&node.anonymous_fingerprint));
-            if let Some(plx_data::ott::CategorySourceIdentity::Plex { source_id, .. }) = &node.source_identity {
+            if let Some(ott_data::ott::CategorySourceIdentity::Plex { source_id, .. }) = &node.source_identity {
                 bytes = bytes.saturating_add(source_id.capacity());
             }
         }
@@ -133,7 +133,7 @@ pub(super) fn capture(runtime: &mut Runtime) {
     runtime.transient.numeric = State::default();
     if !runtime.loaded || runtime.persistence_uncertain || !runtime.catalog_complete
         || runtime.catalog_loading || runtime.catalog.entries.is_empty()
-        || runtime.catalog.entries.len() > plx_data::ott::MAX_CATALOG_ENTRIES
+        || runtime.catalog.entries.len() > ott_data::ott::MAX_CATALOG_ENTRIES
         || runtime.saved.favorites_selected || managed::profile(runtime).is_some()
         || classic_source::profile(runtime).is_some()
     { return; }
@@ -162,7 +162,7 @@ fn pending_current(runtime: &Runtime, app: Option<&App>, after_native: bool) -> 
         && pending.request.local_selection.as_ref().is_none_or(|selected| {
             let Some(base) = runtime.transient.numeric.base.as_ref() else { return false; };
             base.profile.kind == ProviderKind::Local
-                && plx_data::ott::http_url(&base.profile.source).is_none()
+                && ott_data::ott::http_url(&base.profile.source).is_none()
                 && runtime.local_profile_selection(&base.profile).as_ref() == Some(selected)
                 && runtime.capture_local_source(selected).is_some_and(|read|
                     runtime.local_source_read_is_current(&read))
@@ -173,7 +173,7 @@ fn pending_current(runtime: &Runtime, app: Option<&App>, after_native: bool) -> 
             && invocation.deadline_ms == pending.invocation.deadline_ms)
         && runtime.remote.invocation_is_current(&pending.invocation)
         && pending.invocation.deadline_ms > runtime.now_ms()
-        && (after_native || plx_media::route::play_request_is_current(pending.ticket))
+        && (after_native || ott_media::route::play_request_is_current(pending.ticket))
         && app.is_none_or(|app| app.running && playback_allowed(app) && app.last_input == pending.last_input)
 }
 /// Only authenticated explicit numeric play uses this path. Physical digits,
@@ -205,7 +205,7 @@ pub(super) fn command(runtime: &mut Runtime, app: &mut App, inv: &Invocation, qu
         let profile = base.profile.clone();
         let mut request = PlaybackRequest::ordinary(&entry.id, 0);
         request.advance_on_failure = false;
-        if profile.kind == ProviderKind::Local && plx_data::ott::http_url(&profile.source).is_none() {
+        if profile.kind == ProviderKind::Local && ott_data::ott::http_url(&profile.source).is_none() {
             request.local_selection = Some(runtime.local_profile_selection(&profile).ok_or(CHANGED)?);
         }
         // The common preparation policy validates parental/kiosk/source authority
@@ -253,7 +253,7 @@ pub(super) fn finish(runtime: &mut Runtime, app: &App, result: Result<(), &'stat
     let current = pending_current(runtime, Some(app), true);
     let pending = runtime.transient.numeric.pending.take()?;
     let admitted = current && native.is_some_and(|native| native.generation == pending.play_generation
-        && native.before == pending.ticket && plx_media::route::play_request_is_current(native.after));
+        && native.before == pending.ticket && ott_media::route::play_request_is_current(native.after));
     if let Err(error) = result { return Some(rejected(error)); }
     if !admitted { return Some(rejected(CHANGED)); }
     let base = runtime.transient.numeric.base.take()?;

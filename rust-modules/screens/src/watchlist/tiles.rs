@@ -5,12 +5,12 @@
 //! holds wears a ring-and-bar over a heavier wash (55% at rest, 25% when focused). The veil, the
 //! slot, the size and the ink are the watched tick's own (`widgets::corner_mark`,
 //! `theme::TILE_MARK_VEIL`); only the glyph differs.
-use plx_data::watchlist::model::TileState;
-use plx_ui::cards::Tile;
-use plx_ui::icons::Icon;
-use plx_ui::theme;
-use plx_ui::widgets;
-use plx_ui::Painter;
+use ott_data::watchlist::model::TileState;
+use ott_ui::cards::Tile;
+use ott_ui::icons::Icon;
+use ott_ui::theme;
+use ott_ui::widgets;
+use ott_ui::Painter;
 
 /// The no-server wash at rest: `rgba(0,0,0,.55)` over the whole tile (Watchlist, TileStates).
 pub const NO_SERVER_WASH: f32 = 0.55;

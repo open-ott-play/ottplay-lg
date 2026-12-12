@@ -49,7 +49,7 @@ fn stage(runtime: &mut Runtime, key: &str, value: u64) {
 
 #[test]
 fn native_subtitle_group_stages_typed_preferences_and_saves_them_together() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
     open_group(&mut runtime, "subtitles");
@@ -61,7 +61,7 @@ fn native_subtitle_group_stages_typed_preferences_and_saves_them_together() {
     assert!(projected(&runtime).rows.iter().any(|row| row.detail == "Russian"));
     let candidate = merge(&runtime, address(&runtime).unwrap()).unwrap().unwrap();
     let policy = subtitle_settings::selection::read(&candidate).unwrap();
-    assert_eq!(policy.mode, plx_media::route::HlsSubtitleMode::Auto);
+    assert_eq!(policy.mode, ott_media::route::HlsSubtitleMode::Auto);
     assert_eq!(policy.language, "ru");
     assert_eq!(candidate.settings[subtitle_settings::REVISION], json!(1));
     assert_eq!(saved(&runtime), before);
@@ -69,7 +69,7 @@ fn native_subtitle_group_stages_typed_preferences_and_saves_them_together() {
 
 #[test]
 fn root_groups_preserve_separate_actions_and_opening_never_saves() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
     let root = projected(&runtime);
@@ -89,7 +89,7 @@ fn root_groups_preserve_separate_actions_and_opening_never_saves() {
 
 #[test]
 fn actual_choices_stage_without_publishing_then_merge_all_fields_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
     let epochs = (runtime.generation, runtime.navigation_epoch, runtime.playback_epoch);
@@ -121,7 +121,7 @@ fn actual_choices_stage_without_publishing_then_merge_all_fields_once() {
 
 #[test]
 fn picker_back_preserves_other_staging_but_group_cancel_discards_everything() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
     open_group(&mut runtime, "interface");
@@ -141,7 +141,7 @@ fn picker_back_preserves_other_staging_but_group_cancel_discards_everything() {
 
 #[test]
 fn stale_choice_and_invalid_value_cannot_change_or_replace_current_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "interface");
     perform(&mut runtime, "pick:volumeStep");
@@ -162,7 +162,7 @@ fn stale_choice_and_invalid_value_cannot_change_or_replace_current_draft() {
 
 #[test]
 fn dirty_merge_preserves_newer_unrelated_settings_and_inactive_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.saved.profiles.profiles.push(ProviderProfile { id: "other".into(), name: "Before".into(),
         kind: ProviderKind::Plex, source: "fixture-server".into(), source_alias: String::new(), enabled: true });
@@ -183,7 +183,7 @@ fn dirty_merge_preserves_newer_unrelated_settings_and_inactive_profile() {
 
 #[test]
 fn changed_dirty_field_and_revision_only_aba_refuse_before_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for revision_only in [false, true] {
         let mut runtime = runtime();
         open_group(&mut runtime, "interface");
@@ -198,7 +198,7 @@ fn changed_dirty_field_and_revision_only_aba_refuse_before_writer() {
 
 #[test]
 fn owner_navigation_generation_and_source_changes_fence_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for changed in 0..4 {
         let mut runtime = runtime();
         open_group(&mut runtime, "interface");
@@ -216,8 +216,8 @@ fn owner_navigation_generation_and_source_changes_fence_save() {
 
 #[test]
 fn menu_toggles_share_one_compound_merge_and_cancel_preserves_saved_document() {
-    use plx_appkit::menu_visibility::{Change, Item};
-    let _serial = plx_base::testlock::serial();
+    use ott_appkit::menu_visibility::{Change, Item};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
     let search = Item::find("search").unwrap();
@@ -236,8 +236,8 @@ fn menu_toggles_share_one_compound_merge_and_cancel_preserves_saved_document() {
 
 #[test]
 fn compound_menu_remote_change_is_not_overwritten() {
-    use plx_appkit::menu_visibility::{Change, Item};
-    let _serial = plx_base::testlock::serial();
+    use ott_appkit::menu_visibility::{Change, Item};
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "menu");
     perform(&mut runtime, "menu:search");
@@ -250,7 +250,7 @@ fn compound_menu_remote_change_is_not_overwritten() {
 
 #[test]
 fn admission_failure_and_known_rejection_retain_draft_for_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "lists");
     stage(&mut runtime, "pageSize", 20);
@@ -277,7 +277,7 @@ fn admission_failure_and_known_rejection_retain_draft_for_retry() {
 
 #[test]
 fn durable_completion_closes_draft_but_apply_failure_is_not_reported_as_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for applied in [false, true] {
         let mut runtime = runtime();
         open_group(&mut runtime, "lists");
@@ -297,7 +297,7 @@ fn durable_completion_closes_draft_but_apply_failure_is_not_reported_as_success(
 
 #[test]
 fn cancelled_pending_completion_cannot_steal_new_wrapper_or_reopen_old_group() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "lists");
     stage(&mut runtime, "pageSize", 20);
@@ -314,7 +314,7 @@ fn cancelled_pending_completion_cannot_steal_new_wrapper_or_reopen_old_group() {
 
 #[test]
 fn rejected_old_owner_and_uncertainty_retire_the_group_without_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for unknown in [false, true] {
         let mut runtime = runtime();
         open_group(&mut runtime, "lists");
@@ -333,7 +333,7 @@ fn rejected_old_owner_and_uncertainty_retire_the_group_without_success() {
 
 #[test]
 fn only_parental_wrapper_and_current_back_use_navigation_only_gate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     assert!(navigation_only(&runtime, &OttAction::EditSetting("settings.open:parental".into())));
     assert!(!navigation_only(&runtime, &OttAction::EditSetting("settings.open:interface".into())));
@@ -352,7 +352,7 @@ fn only_parental_wrapper_and_current_back_use_navigation_only_gate() {
 
 #[test]
 fn refresh_preserves_draft_and_external_navigation_discards_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "buttons");
     assert_eq!(displayed(&runtime, "arrowFun"), Some(json!(3)));
@@ -370,7 +370,7 @@ fn refresh_preserves_draft_and_external_navigation_discards_it() {
 
 #[test]
 fn separate_interface_mode_action_retires_remembered_group_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     // Only make the existing public-preference row selectable for projection;
     // this test never dispatches its writer or a storage operation.
@@ -390,7 +390,7 @@ fn separate_interface_mode_action_retires_remembered_group_focus() {
 
 #[test]
 fn reconcile_retires_changed_owner_or_generation_without_reverting_saved_or_pending_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for changed_owner in [false, true] {
         for accepted in [false, true] {
             let mut runtime = runtime();
@@ -427,7 +427,7 @@ fn reconcile_retires_changed_owner_or_generation_without_reverting_saved_or_pend
 
 #[test]
 fn channel_group_uses_the_existing_provider_scoped_storage_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.provider = ProviderKind::M3u;
     let [key, revision] = runtime.osd_setting_storage_keys("showNumber").unwrap();
@@ -455,7 +455,7 @@ fn channel_group_uses_the_existing_provider_scoped_storage_owner() {
 
 #[test]
 fn channel_draft_merges_multiple_flags_and_fences_provider_revision_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "channels");
     stage(&mut runtime, "showName", 0);
@@ -476,7 +476,7 @@ fn channel_draft_merges_multiple_flags_and_fences_provider_revision_aba() {
 
 #[test]
 fn channel_flags_are_shared_by_slots_of_the_same_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.provider = ProviderKind::M3u;
     for id in ["first", "second"] {
@@ -500,7 +500,7 @@ fn channel_flags_are_shared_by_slots_of_the_same_provider() {
 
 #[test]
 fn progress_and_programme_drafts_are_independent_and_cancel_without_publication() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (edited, untouched) in [("showProgress", "showProgram"), ("showProgram", "showProgress")] {
         let mut runtime = runtime();
         runtime.provider = ProviderKind::M3u;
@@ -532,7 +532,7 @@ fn progress_and_programme_drafts_are_independent_and_cancel_without_publication(
 
 #[test]
 fn clean_channel_draft_rejects_provider_only_change_before_writer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.provider = ProviderKind::M3u;
     open_group(&mut runtime, "channels");
@@ -558,7 +558,7 @@ fn clean_channel_draft_rejects_provider_only_change_before_writer() {
 
 #[test]
 fn progress_draft_rejects_revision_only_aba_without_changing_accepted_state() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     runtime.provider = ProviderKind::M3u;
     let [key, revision] = runtime.osd_setting_storage_keys("showProgress").unwrap();
@@ -582,7 +582,7 @@ fn progress_draft_rejects_revision_only_aba_without_changing_accepted_state() {
 
 #[test]
 fn unchanged_save_returns_focus_to_its_group_without_starting_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for group in ["interface", "colors", "lists", "infobar", "buttons", "channels", "menu"] {
         let mut runtime = runtime();
         let before = saved(&runtime);
@@ -604,7 +604,7 @@ fn unchanged_save_returns_focus_to_its_group_without_starting_a_write() {
 
 #[test]
 fn unsuccessful_apply_or_replaced_owner_does_not_restore_the_saved_group_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (owner, applied) in [(InstanceId(7), false), (InstanceId(8), true)] {
         let mut runtime = runtime();
         open_group(&mut runtime, "lists");
@@ -624,11 +624,11 @@ fn unsuccessful_apply_or_replaced_owner_does_not_restore_the_saved_group_focus()
 #[cfg(feature = "hostsim")]
 mod saved_delivery {
     use super::*;
-    use plx_machine::machine::Tick;
-    use plx_screens::registry::AppArg;
+    use ott_machine::machine::Tick;
+    use ott_screens::registry::AppArg;
 
     fn tick(app: &mut App) {
-        let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("host fixture clock");
         crate::app::ott_runtime::tick(app, sample);
     }
@@ -690,7 +690,7 @@ mod saved_delivery {
 
     #[test]
     fn accepted_saved_job_restores_the_current_groups_root_row() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup();
         let owner = current_ui_owner(&app);
         let candidate = stage_save(&mut app);
@@ -704,7 +704,7 @@ mod saved_delivery {
 
     #[test]
     fn late_saved_job_preserves_focus_from_the_newer_wrapper() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup();
         let candidate = stage_save(&mut app);
         let runtime = app.ott.as_mut().unwrap();
@@ -720,12 +720,12 @@ mod saved_delivery {
     }
     #[test]
     fn addressed_hex_editor_stages_only_its_own_draft_and_keeps_outer_save_cancel() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup();
         let mut runtime = app.ott.take().unwrap();
         let before = saved(&runtime);
         let epochs = (runtime.generation, runtime.navigation_epoch, runtime.playback_epoch);
-        let palette = plx_ui::palette::current();
+        let palette = ott_ui::palette::current();
         open_group(&mut runtime, "colors");
         perform(&mut runtime, "pick:background");
         let stale_swatch = command(&runtime, "choose:background:#FFFFFF");
@@ -749,7 +749,7 @@ mod saved_delivery {
         assert_eq!(displayed(&runtime, "uiColorConfig").unwrap(),
             json!(r##"{"version":1,"colors":{"background":"#ABC123"}}"##));
         assert_eq!(saved(&runtime), before);
-        assert_eq!(plx_ui::palette::current(), palette);
+        assert_eq!(ott_ui::palette::current(), palette);
         assert_eq!((runtime.generation, runtime.navigation_epoch, runtime.playback_epoch), epochs);
         assert!(color_action(&mut runtime, &mut app, &submit("FFFFFF")).unwrap().is_err(), "old submit cannot reenter");
         let old_cancel = OttAction::CancelSetting { session: editor.id };
@@ -778,12 +778,12 @@ mod saved_delivery {
         perform(&mut runtime, "back");
         perform(&mut runtime, "back");
         assert_eq!(saved(&runtime), before, "outer Cancel drops staged HEX");
-        assert_eq!(plx_ui::palette::current(), palette);
+        assert_eq!(ott_ui::palette::current(), palette);
     }
 
     #[test]
     fn addressed_hex_editor_rejects_source_replacement_and_empty_value_inherits() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = setup();
         let mut runtime = app.ott.take().unwrap();
         open_group(&mut runtime, "colors");
@@ -813,19 +813,19 @@ mod saved_delivery {
 
 #[test]
 fn color_roles_stage_one_canonical_document_without_publishing_or_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     let before = saved(&runtime);
-    let projected_before = plx_ui::palette::current();
+    let projected_before = ott_ui::palette::current();
     let epochs = (runtime.generation,runtime.navigation_epoch,runtime.playback_epoch);
     open_group(&mut runtime,"colors");
-    for role in plx_ui::palette::Role::ALL { let _ = command(&runtime,&format!("pick:{}",role.id())); }
+    for role in ott_ui::palette::Role::ALL { let _ = command(&runtime,&format!("pick:{}",role.id())); }
     perform(&mut runtime,"pick:background");
     perform(&mut runtime,"choose:background:#0F172A");
     perform(&mut runtime,"pick:epgTime");
     perform(&mut runtime,"choose:epgTime:#60A5FA");
     assert_eq!(saved(&runtime),before);
-    assert_eq!(plx_ui::palette::current(),projected_before);
+    assert_eq!(ott_ui::palette::current(),projected_before);
     assert_eq!((runtime.generation,runtime.navigation_epoch,runtime.playback_epoch),epochs);
     let candidate = merge(&runtime,address(&runtime).unwrap()).unwrap().unwrap();
     assert_eq!(candidate.settings["uiColorConfig"], r##"{"version":1,"colors":{"background":"#0F172A","epgTime":"#60A5FA"}}"##);
@@ -839,9 +839,9 @@ fn color_roles_stage_one_canonical_document_without_publishing_or_navigation() {
 
 #[test]
 fn color_picker_back_group_cancel_and_reset_preserve_saved_values() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
-    let initial = plx_ui::palette::Config::preset("midnight").unwrap().encode();
+    let initial = ott_ui::palette::Config::preset("midnight").unwrap().encode();
     runtime.saved.settings.insert("uiColorConfig".into(),json!(initial));
     let before = saved(&runtime);
     open_group(&mut runtime,"colors");
@@ -861,7 +861,7 @@ fn color_picker_back_group_cancel_and_reset_preserve_saved_values() {
 
 #[test]
 fn color_draft_rejects_external_revision_change_and_noncanonical_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime,"colors");
     perform(&mut runtime,"pick:text");
@@ -875,13 +875,13 @@ fn color_draft_rejects_external_revision_change_and_noncanonical_action() {
 
 #[test]
 fn corrupt_stored_color_is_repairable_only_after_explicit_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for invalid in [json!("not JSON"), json!(12), json!(r#"{"version":2,"colors":{}}"#)] {
         let mut runtime = runtime();
         runtime.saved.settings.insert("uiColorConfig".into(), invalid.clone());
         let before = saved(&runtime);
         open_group(&mut runtime, "colors");
-        for role in plx_ui::palette::Role::ALL {
+        for role in ott_ui::palette::Role::ALL {
             assert!(projected(&runtime).rows.iter().any(|row| row.title == role.title()));
         }
         perform(&mut runtime, "back");
@@ -896,7 +896,7 @@ fn corrupt_stored_color_is_repairable_only_after_explicit_save() {
 
 #[test]
 fn remote_group_shows_only_durable_identity_as_read_only() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = runtime();
     open_group(&mut runtime, "remote");
     let rows = projected(&runtime).rows;

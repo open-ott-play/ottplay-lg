@@ -1,6 +1,6 @@
 //! Private lazy media attachments to M3U profiles. This module only transforms
 //! captured values; Saved owns persistence and the existing VPortal runner owns IO.
-use plx_data::ott::{
+use ott_data::ott::{
     m3u_source_kind, parse_vportal_link, M3uSourceKind, ProviderKind, ProviderProfile, ProviderProfiles,
 };
 use serde::{Deserialize, Serialize};
@@ -522,7 +522,7 @@ impl Receipt {
         let binding = KioskBinding {
             parent_profile_id: self.parent.id.clone(),
             attachment_id: self.attachment.id.clone(),
-            source_fingerprint: plx_data::ott::favorites_wire::hash(&bytes),
+            source_fingerprint: ott_data::ott::favorites_wire::hash(&bytes),
         };
         binding.validate()?;
         Ok(binding)

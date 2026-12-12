@@ -1,9 +1,9 @@
 //! Prepared source tests for the existing Saved/typed-enum contract.
 use super::*;
 use super::super::super::subtitle_settings::{Edit, Stored, REVISION};
-use plx_media::player::text_style::{TextAppearance, TextColor};
-use plx_media::route::NativeSubtitlePreferences;
-use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+use ott_media::player::text_style::{TextAppearance, TextColor};
+use ott_media::route::NativeSubtitlePreferences;
+use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
 
 #[test]
 fn exact_geometry_aliases_are_appended_and_advertise_only_real_native_rungs() {

@@ -4,17 +4,17 @@
 use super::test_support::{root_key, scratch_session, seated_scratch_session};
 use super::*;
 use crate::registry::{self, AppMsg, InnerViews};
-use plx_machine::machine::{
+use ott_machine::machine::{
     FontScale, InputEvent, InputKind, InputOwner, Source, TimerId, TypographyMeasure, UiMode,
 };
-use plx_machine::present::Present;
-use plx_ui::containers::modal::Style;
-use plx_ui::dispatch::{CxParts, Dispatcher, FrameReport, NoTap, Rig, Split};
-use plx_ui::fixture::{FixtureMeasure, key, key_up, tick};
-use plx_ui::screen::{Activate, Hover, Stop};
+use ott_machine::present::Present;
+use ott_ui::containers::modal::Style;
+use ott_ui::dispatch::{CxParts, Dispatcher, FrameReport, NoTap, Rig, Split};
+use ott_ui::fixture::{FixtureMeasure, key, key_up, tick};
+use ott_ui::screen::{Activate, Hover, Stop};
 
 struct Mounter;
-impl plx_ui::screen::Mounter<InnerHost> for Mounter {
+impl ott_ui::screen::Mounter<InnerHost> for Mounter {
     fn mount(
         &mut self,
         id: InstanceId,
@@ -39,8 +39,8 @@ struct TestRig {
     mounter: Mounter,
     measure: TypographyMeasure<FixtureMeasure>,
     mode: UiMode,
-    stores: plx_data::stores::Stores,
-    directory: plx_data::stores::browse::DirectorySnapshot,
+    stores: ott_data::stores::Stores,
+    directory: ott_data::stores::browse::DirectorySnapshot,
     preferences: Vec<registry::PreferenceCmd>,
     privacy_actions: usize,
     roots: usize,
@@ -173,7 +173,7 @@ impl Harness {
             tick: tick(self.ms),
             measure: &self.rig.measure,
             press: Default::default(),
-            focus: plx_machine::machine::FocusRead {
+            focus: ott_machine::machine::FocusRead {
                 current: self.d.focus(),
                 ..Default::default()
             },
@@ -284,7 +284,7 @@ impl Harness {
 
 #[test]
 fn pointer_back_walks_settings_picker_parent_and_root_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = seated_scratch_session("settings-pointer-back-route");
     for mode in [UiMode::Classic, UiMode::Modern] {
         for percent in [20, 100, 200] {
@@ -343,7 +343,7 @@ fn pointer_back_walks_settings_picker_parent_and_root_in_both_modes() {
 
 #[test]
 fn dpad_reaches_pointer_back_and_keyboard_back_keeps_the_same_route() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = scratch_session("settings-pointer-back-keys");
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut h = Harness::open(mode, SettingsPage::Root, 100);
@@ -367,28 +367,28 @@ fn dpad_reaches_pointer_back_and_keyboard_back_keeps_the_same_route() {
 
 #[test]
 fn pointer_back_respects_pending_account_save_then_returns_after_failure() {
-    use plx_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest};
+    use ott_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest};
     use registry::{AccountPreferenceReply, PreferenceCmd};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = scratch_session("settings-pointer-back-pending");
-    struct Restore(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+    struct Restore(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
     impl Drop for Restore {
         fn drop(&mut self) {
-            plx_plex::plex::session::publish_profile_for_test(
+            ott_plex::plex::session::publish_profile_for_test(
                 self.0.user.clone(),
                 self.0.generation,
             );
         }
     }
-    let _restore = Restore(plx_plex::plex::session::current_snapshot());
+    let _restore = Restore(ott_plex::plex::session::current_snapshot());
     for (index, mode) in [UiMode::Classic, UiMode::Modern].into_iter().enumerate() {
-        let user = plx_plex::plex::session::UserRef {
+        let user = ott_plex::plex::session::UserRef {
             id: 7,
             uuid: format!("back-pending-{index}"),
             ..Default::default()
         };
         let generation = 910 + index as u32;
-        plx_plex::plex::session::publish_profile_for_test(Some(user.clone()), generation);
+        ott_plex::plex::session::publish_profile_for_test(Some(user.clone()), generation);
         let (request, snapshot) =
             PreferenceRequest::fixture_for_test(user, generation, AudioPreferences::default());
         let mut h = Harness::open(mode, SettingsPage::AudioSubtitles, 100);
@@ -438,16 +438,16 @@ fn pointer_back_respects_pending_account_save_then_returns_after_failure() {
 
 #[test]
 fn pointer_back_is_not_an_escape_behind_a_confirmation_or_first_run_consent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = seated_scratch_session("settings-pointer-back-guards");
-    struct Restore(plx_media::route::DirectPlayMode);
+    struct Restore(ott_media::route::DirectPlayMode);
     impl Drop for Restore {
         fn drop(&mut self) {
-            plx_media::route::restore_direct_play_mode(self.0);
+            ott_media::route::restore_direct_play_mode(self.0);
         }
     }
-    let _restore = Restore(plx_media::route::direct_play_mode());
-    plx_media::route::restore_direct_play_mode(plx_media::route::DirectPlayMode::Auto);
+    let _restore = Restore(ott_media::route::direct_play_mode());
+    ott_media::route::restore_direct_play_mode(ott_media::route::DirectPlayMode::Auto);
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut h = Harness::open(mode, SettingsPage::Picker(PickerKind::DirectPlay), 100);
         h.click(1); // Forced, which requires its own confirmation.
@@ -476,7 +476,7 @@ fn pointer_back_is_not_an_escape_behind_a_confirmation_or_first_run_consent() {
             h.path(),
             h.d.focus(),
         );
-        let reporting = plx_telemetry::telemetry::sender::configured();
+        let reporting = ott_telemetry::telemetry::sender::configured();
         let mut h = Harness::open(mode, SettingsPage::ConsentStage(0), 100);
         let before = h.path();
         assert!(
@@ -513,7 +513,7 @@ fn pointer_back_is_not_an_escape_behind_a_confirmation_or_first_run_consent() {
 
 #[test]
 fn an_old_back_press_cannot_pop_the_new_inner_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _session = seated_scratch_session("settings-pointer-back-stale-press");
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut h = Harness::open(mode, SettingsPage::Root, 100);

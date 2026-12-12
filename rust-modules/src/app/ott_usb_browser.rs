@@ -1,8 +1,8 @@
 //! Shallow USB browsing on the existing catalogue worker. The retained root is
 //! private to this picker; it is never an accepted media or asset grant.
 use super::*;
-use plx_base::task::time::Budget;
-use plx_platform::storage::readonly::{self, EntryKind};
+use ott_base::task::time::Budget;
+use ott_platform::storage::readonly::{self, EntryKind};
 use std::fs::File;
 use std::os::unix::fs::MetadataExt;
 use std::sync::Arc;
@@ -78,7 +78,7 @@ impl BrowsePage {
         } else {
             format!("{}/{name}", self.relative())
         };
-        if !plx_data::ott::valid_local_relative_path(&relative) {
+        if !ott_data::ott::valid_local_relative_path(&relative) {
             return Err(Error::Invalid);
         }
         Ok(self.read(relative, FIRST_ENTRIES))

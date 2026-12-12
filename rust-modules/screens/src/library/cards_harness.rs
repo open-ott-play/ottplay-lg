@@ -4,19 +4,19 @@
 //! private rect and scale helpers the screens' own tests read. One `Harness` drives either card
 //! set; `Set` says which, and the other screen stays idle.
 use super::*;
-use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_ui::screen::By;
-use plx_ui::cards::RowStyle;
+use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_ui::screen::By;
+use ott_ui::cards::RowStyle;
 use super::recommended::RecommendedScreen;
 
 struct LibHost;
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for LibHost {
     type Arg = FixtureArg;
@@ -28,9 +28,9 @@ impl Host for LibHost {
     type Memory = PageMemory;
 }
 impl LibraryLike for LibHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.hubs }
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.hubs }
 }
 
 const ENTRY: EntryId = EntryId(81);
@@ -43,10 +43,10 @@ pub(crate) struct Harness {
     set: Set,
     n: usize,
     rks: Vec<String>,
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
-    _stores: Option<plx_data::stores::Stores>,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
+    _stores: Option<ott_data::stores::Stores>,
     screen: LibraryScreen,
     rec: RecommendedScreen,
     focus: Option<FocusKey<u32>>,
@@ -57,26 +57,26 @@ pub(crate) struct Harness {
 pub(crate) fn mount_grid(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new(Set::Grid, n)) }
 pub(crate) fn mount_shelves(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new(Set::Shelf, n)) }
 
-fn listing_of(rks: &[String]) -> plx_data::stores::browse::ListingSnapshot {
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    plx_data::browse::view::ListingSnapshot::fixture(sid,
-        rks.iter().map(|rk| Some(plx_data::pms::PmsMovie { sid, rk: rk.clone(), title: rk.clone(), ..Default::default() })).collect(),
+fn listing_of(rks: &[String]) -> ott_data::stores::browse::ListingSnapshot {
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    ott_data::browse::view::ListingSnapshot::fixture(sid,
+        rks.iter().map(|rk| Some(ott_data::pms::PmsMovie { sid, rk: rk.clone(), title: rk.clone(), ..Default::default() })).collect(),
         vec![("A".into(), rks.len() as i64)])
 }
 
 impl Harness {
     fn new(set: Set, n: usize) -> Self {
         let rks: Vec<String> = (0..n).map(|i| format!("m{i}")).collect();
-        let sid = plx_plex::plex::ServerId::from_raw(0);
-        let mut directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-            plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
-                row: plx_data::browse::SrcRow { section: 0, pinned: true, current: true, ..Default::default() } }]);
+        let sid = ott_plex::plex::ServerId::from_raw(0);
+        let mut directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+            ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Movie,
+                row: ott_data::browse::SrcRow { section: 0, pinned: true, current: true, ..Default::default() } }]);
         let (listing, hubs, stores) = match set {
-            Set::Grid => (listing_of(&rks), plx_data::stores::browse::HubsSnapshot::empty_for_test(), None),
+            Set::Grid => (listing_of(&rks), ott_data::stores::browse::HubsSnapshot::empty_for_test(), None),
             Set::Shelf => {
                 // The same seeding `tests::Fixture::shelves` does: three hub shelves of `n` tiles
                 // over a (here unused) 120-item grid.
-                let stores = plx_data::stores::Stores::default();
+                let stores = ott_data::stores::Stores::default();
                 stores.browse.borrow_mut().seed_two_source_table_for_test();
                 stores.capture_browse(&mut directory);
                 stores.browse_run_for_test(BrowseCmd::SetCur(0));
@@ -124,9 +124,9 @@ impl Harness {
     }
 
     fn step(&mut self, ev: ScreenEvent<LibHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx: Cx<'_, LibHost> = Cx {
                 views: Views { listing: self.listing.view(), directory: self.directory.view(), hubs: self.hubs.view() },
                 tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
@@ -154,7 +154,7 @@ impl Harness {
                 self.hubs = stores.capture_browse(&mut self.directory).section_hubs;
             }
         }
-        self.step(ScreenEvent::StoreChanged(plx_data::stores::StoreId::Browse.ord(), 1));
+        self.step(ScreenEvent::StoreChanged(ott_data::stores::StoreId::Browse.ord(), 1));
         Ok(())
     }
 
@@ -217,7 +217,7 @@ impl CardHarness for Harness {
             Set::Shelf => {
                 let mut cx = self.cx();
                 cx.press = PressRead { scale: press, owner: cx.focus.current, ..Default::default() };
-                let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+                let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
                 self.rec.record_stops(&mut frame);
                 frame.into_stops().into_iter().find(|stop| stop.key.elem == elem)?.rect
             }
@@ -309,7 +309,7 @@ impl CardHarness for Harness {
 /// read through `Focusable::place` and `Grid::scale_of`, the values the draw and the stops share.
 mod pop_tests {
     use super::*;
-    use plx_ui::consts::{CARD_H, CARD_W};
+    use ott_ui::consts::{CARD_H, CARD_W};
     use crate::library::parts::OVERLAID;
 
     fn width(h: &Harness, elem: u32) -> f32 { h.place(elem, At::Drawn).unwrap().rect.w }
@@ -393,7 +393,7 @@ mod pop_tests {
     /// handed, so the label never slides and the shadow lets go (Home's treatment).
     #[test]
     fn a_pressed_grid_tile_hands_the_card_renderer_the_scale_its_rect_was_built_from() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut h = Harness::new(Set::Grid, 12);
         let cards = h.cards();
         h.focus(cards[3], By::Restore);
@@ -407,8 +407,8 @@ mod pop_tests {
                 tick: Tick { ms: h.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
                 press: PressRead { scale: h.press, owner: h.focus, ..Default::default() },
                 focus: FocusRead { current: h.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
-            let _discovery = plx_ui::frame::backdrop::discover(std::rc::Rc::new(std::cell::RefCell::new(Default::default())));
-            let mut frame = plx_ui::screen::DrawFrame::new(&cx, plx_ui::Painter::root());
+            let _discovery = ott_ui::frame::backdrop::discover(std::rc::Rc::new(std::cell::RefCell::new(Default::default())));
+            let mut frame = ott_ui::screen::DrawFrame::new(&cx, ott_ui::Painter::root());
             Part::<LibHost>::draw(&mut h.screen.pair.detail, &mut frame, Rect::FULL);
             OVERLAID.with(|seen| seen.borrow().iter().find(|(i, _)| *i == 3).map(|(_, s)| *s))
                 .expect("the focused tile reaches the renderer")
@@ -434,12 +434,12 @@ mod pop_tests {
 /// lifted with the caption band open through the image, and the page that never left is the same.
 mod return_tests {
     use super::*;
-    use plx_machine::machine::Enter;
+    use ott_machine::machine::Enter;
 
     /// The page image a test sets must not outlive it.
     struct ImageHeld;
     impl Drop for ImageHeld {
-        fn drop(&mut self) { plx_ui::containers::transition::set_page_image_held(false); }
+        fn drop(&mut self) { ott_ui::containers::transition::set_page_image_held(false); }
     }
 
     #[test]
@@ -458,7 +458,7 @@ mod return_tests {
         fresh.screen.restore(&memory);
         fresh.sync();
         fresh.screen.initial = false;
-        plx_ui::containers::transition::set_page_image_held(true);
+        ott_ui::containers::transition::set_page_image_held(true);
         fresh.step(ScreenEvent::Enter(Enter::Restored));
         fresh.focus(first, By::Restore);
         assert_eq!(fresh.scale(first), Some(full), "whole on the first frame, before any tick");
@@ -466,7 +466,7 @@ mod return_tests {
             fresh.tick(1);
             assert_eq!(fresh.scale(first), Some(full), "lifted under the held image, frame {frame}");
         }
-        plx_ui::containers::transition::set_page_image_held(false);
+        ott_ui::containers::transition::set_page_image_held(false);
         for frame in 0..20 {
             fresh.tick(1);
             assert_eq!(fresh.scale(first), Some(full), "still lifted once the image is let go, frame {frame}");

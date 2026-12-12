@@ -12,7 +12,7 @@
 use super::test_support::apply_plan;
 use super::test_support::*;
 use super::*;
-use plx_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
+use ott_plex::plex::session::prefs::{AudioMemo, SubtitleMemo, SubtitleTrackMemo, TrackMemoryEntry};
 
 const MACHINE: &str = "machine-wb";
 const SHOW: &str = "4242";
@@ -49,7 +49,7 @@ fn part(sub_sel: i64) -> PartModel {
 /// ordinary memory (Japanese audio, English subtitle) and a FRESH metadata fetch.
 struct Resolve {
     memory: Vec<TrackMemoryEntry>,
-    cached: Option<plx_data::metadata::PlayingItem>,
+    cached: Option<ott_data::metadata::PlayingItem>,
     fresh_play: bool,
     mode: DirectPlayMode,
     quality: Option<Quality>,
@@ -88,19 +88,19 @@ struct World {
     pms: SelectionPms,
     sid: ServerId,
     log_from: u64,
-    _serial: plx_base::testlock::Serial,
+    _serial: ott_base::testlock::Serial,
 }
 
 fn event_log() -> std::path::PathBuf {
-    plx_base::paths::in_runtime_dir(plx_base::paths::runtime_file::EVENTS)
+    ott_base::paths::in_runtime_dir(ott_base::paths::runtime_file::EVENTS)
 }
 
 fn world(part: PartModel) -> World {
     let mut ps = PlaybackSession::IDLE;
     let serial = fresh_registry(&mut ps);
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     let pms = selection_pms(vec![part]);
-    let sid = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", pms.port, "token-a", "wb-client");
+    let sid = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", pms.port, "token-a", "wb-client");
     let log_from = std::fs::metadata(event_log()).map(|m| m.len()).unwrap_or(0);
     publish_container_names(&[]);
     World { ps, pms, sid, log_from, _serial: serial }
@@ -110,7 +110,7 @@ impl Drop for World {
     fn drop(&mut self) {
         // Nothing may be left queued for the next test's server, and the session goes back to idle.
         wait_idle();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         reset_session(&mut self.ps);
         publish_container_names(&[]);
     }
@@ -126,12 +126,12 @@ fn wait_idle() {
 
 impl World {
     /// The item as a detail page cached it: `model`'s streams, `selected` as `model` says.
-    fn item_of(&self, model: &PartModel) -> plx_data::metadata::PlayingItem {
+    fn item_of(&self, model: &PartModel) -> ott_data::metadata::PlayingItem {
         let audio = model
             .audio
             .iter()
             .enumerate()
-            .map(|(n, id)| plx_data::metadata::Stream {
+            .map(|(n, id)| ott_data::metadata::Stream {
                 id: *id,
                 index: n as i64 + 1,
                 lang_code: if n == 0 { "eng" } else { "jpn" }.into(),
@@ -146,7 +146,7 @@ impl World {
             .subs
             .iter()
             .enumerate()
-            .map(|(n, (id, external))| plx_data::metadata::Stream {
+            .map(|(n, (id, external))| ott_data::metadata::Stream {
                 id: *id,
                 index: n as i64 + 10,
                 lang_code: if n == 0 || model.forced.contains(id) { "eng" } else { "spa" }.into(),
@@ -158,7 +158,7 @@ impl World {
                 ..Default::default()
             })
             .collect();
-        plx_data::metadata::PlayingItem {
+        ott_data::metadata::PlayingItem {
             kind: "episode".into(),
             show_rk: SHOW.into(),
             bitrate: 48_000,
@@ -169,7 +169,7 @@ impl World {
     /// `build_stream` for the episode against the fake, exactly as `request_play` runs it.
     fn resolve(&self, how: Resolve) -> Plan {
         self.pms.set_mde(how.mde);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut env = ResolveEnv::snapshot(&self.ps, store.view(), self.sid, RK);
         env.direct_play_mode = how.mode;
         if let Some(quality) = how.quality {
@@ -180,7 +180,7 @@ impl World {
         env.fresh_play = how.fresh_play;
         env.cached_item = how.cached;
         build_stream(
-            &plx_base::task::OffFrame::for_test(),
+            &ott_base::task::OffFrame::for_test(),
             RK,
             &format!("/library/parts/{PART}/1/file.mkv"),
             "hevc",
@@ -753,8 +753,8 @@ fn audio_only_write_back_keeps_a_server_selected_download() {
     assert_eq!(param(&puts[0], "subtitleStreamID"), Some("55009"), "the download stays selected: {}", puts[0]);
     assert_eq!(w.pms.selection(PART), (36015, 55009));
     // The sidecar is still there to fetch: a fresh read of the item still lists it.
-    let client = plx_plex::plex::client_for(w.sid).expect("the registered slot");
-    let fresh = plx_data::metadata::fetch_playing_item(client, w.sid, RK, None).expect("item").0;
+    let client = ott_plex::plex::client_for(w.sid).expect("the registered slot");
+    let fresh = ott_data::metadata::fetch_playing_item(client, w.sid, RK, None).expect("item").0;
     assert!(fresh.subs.iter().any(|s| s.id == 55009 && s.selected && s.external), "the download survived");
 }
 
@@ -921,7 +921,7 @@ fn manual_pick_after_the_first_frame_lands_last() {
 #[test]
 fn queued_put_is_dropped_after_a_profile_switch() {
     let w = world(part(55002));
-    let client = plx_plex::plex::client_for(w.sid).expect("the registered slot");
+    let client = ott_plex::plex::client_for(w.sid).expect("the registered slot");
     // Hold the worker inside a first request so the second one sits queued.
     w.pms.set_hold(true);
     queue_put_selection(w.sid, PART, 36014, 55002);
@@ -934,9 +934,9 @@ fn queued_put_is_dropped_after_a_profile_switch() {
 
     // The viewer switches profile while it waits: every token is blanked and the new profile's grant
     // re-tokens the same slot.
-    plx_plex::plex::revoke_for_profile_switch();
+    ott_plex::plex::revoke_for_profile_switch();
     client.set_token("token-b");
-    let still = plx_plex::plex::client_for(w.sid).expect("the slot is still resolvable, now under the new profile");
+    let still = ott_plex::plex::client_for(w.sid).expect("the slot is still resolvable, now under the new profile");
     assert!(std::ptr::eq(still, client));
 
     w.pms.set_hold(false);
@@ -953,7 +953,7 @@ fn a_queued_write_back_is_dropped_after_a_profile_switch() {
     let mut w = world(part(55002));
     let plan = w.resolve(Resolve::launch());
     w.land(plan);
-    let client = plx_plex::plex::client_for(w.sid).expect("the registered slot");
+    let client = ott_plex::plex::client_for(w.sid).expect("the registered slot");
     w.pms.set_hold(true);
     queue_put_selection(w.sid, PART, 36014, 55002);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -962,7 +962,7 @@ fn a_queued_write_back_is_dropped_after_a_profile_switch() {
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
     send_parked_write_back(&mut w.ps);
-    plx_plex::plex::revoke_for_profile_switch();
+    ott_plex::plex::revoke_for_profile_switch();
     client.set_token("token-b");
     w.pms.set_hold(false);
     wait_idle();
@@ -974,7 +974,7 @@ fn a_queued_write_back_is_dropped_after_a_profile_switch() {
 #[test]
 fn a_queued_put_survives_a_token_refresh_for_the_same_user() {
     let w = world(part(55002));
-    let client = plx_plex::plex::client_for(w.sid).expect("the registered slot");
+    let client = ott_plex::plex::client_for(w.sid).expect("the registered slot");
     w.pms.set_hold(true);
     queue_put_selection(w.sid, PART, 36014, 55002);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
@@ -997,7 +997,7 @@ fn a_queued_put_survives_a_token_refresh_for_the_same_user() {
 #[test]
 fn a_queued_put_is_dropped_when_the_slot_is_re_pointed_at_a_new_client() {
     let w = world(part(55002));
-    let first = plx_plex::plex::client_for(w.sid).expect("the registered slot");
+    let first = ott_plex::plex::client_for(w.sid).expect("the registered slot");
     let first_instance = first.instance_gen();
     w.pms.set_hold(true);
     queue_put_selection(w.sid, PART, 36014, 55002);
@@ -1008,9 +1008,9 @@ fn a_queued_put_is_dropped_when_the_slot_is_re_pointed_at_a_new_client() {
     }
     queue_put_selection(w.sid, PART, 36015, 55001);
 
-    let again = plx_plex::plex::register_for_test(MACHINE, "127.0.0.1", w.pms.port.wrapping_add(1), "token-a", "wb-client");
+    let again = ott_plex::plex::register_for_test(MACHINE, "127.0.0.1", w.pms.port.wrapping_add(1), "token-a", "wb-client");
     assert_eq!(again, w.sid, "setup: the same server keeps its slot");
-    let now = plx_plex::plex::client_for(w.sid).expect("the slot still resolves");
+    let now = ott_plex::plex::client_for(w.sid).expect("the slot still resolves");
     assert_ne!(now.instance_gen(), first_instance, "setup: the slot now holds a different client");
 
     w.pms.set_hold(false);

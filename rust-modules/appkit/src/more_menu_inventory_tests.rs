@@ -1,7 +1,7 @@
 //! Inventory projection and keyed refresh, not a decoder test.
 use super::*;
-use plx_media::route;
-use plx_data::{metadata, stores::metadata::{MetadataStore, MetadataCmd}};
+use ott_media::route;
+use ott_data::{metadata, stores::metadata::{MetadataStore, MetadataCmd}};
 
 fn store(audio: usize, subtitles: usize) -> MetadataStore {
     let mut item = metadata::PlayingItem::with_subs((0..subtitles).map(|i| metadata::Stream {
@@ -16,14 +16,14 @@ fn store(audio: usize, subtitles: usize) -> MetadataStore {
 }
 fn plex() -> route::PlaybackSession {
     let mut ps = route::PlaybackSession::IDLE;
-    route::install_plex_playback_for_test(&mut ps, plx_plex::plex::ServerId::from_raw(0), "rk");
+    route::install_plex_playback_for_test(&mut ps, ott_plex::plex::ServerId::from_raw(0), "rk");
     // Production publishes the request before resolve; apply_plan retains it with the landing.
-    route::install_plex_request_for_test(&mut ps, plx_plex::plex::ServerId::from_raw(0), "rk");
+    route::install_plex_request_for_test(&mut ps, ott_plex::plex::ServerId::from_raw(0), "rk");
     ps
 }
 #[test]
 fn playing_inventory_controls_the_two_menu_entries_independently() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let ps = plex();
     for (audio, subs, expected) in [(0, 0, (false, false)), (1, 1, (false, true)), (2, 0, (true, false)), (2, 1, (true, true))] {
         let meta = store(audio, subs);
@@ -34,17 +34,17 @@ fn playing_inventory_controls_the_two_menu_entries_independently() {
     assert_eq!(TrackMenuAvailability::for_playback(&route::PlaybackSession::IDLE, meta.view()), TrackMenuAvailability::default(),
         "unbound old Plex metadata is not a current inventory");
     let mut installed_only = route::PlaybackSession::IDLE;
-    route::install_plex_playback_for_test(&mut installed_only, plx_plex::plex::ServerId::from_raw(0), "rk");
+    route::install_plex_playback_for_test(&mut installed_only, ott_plex::plex::ServerId::from_raw(0), "rk");
     assert_eq!(TrackMenuAvailability::for_playback(&installed_only, meta.view()), TrackMenuAvailability::default(),
         "an installed identity alone does not establish the current request");
     let mut replacing = plex();
-    route::install_plex_request_for_test(&mut replacing, plx_plex::plex::ServerId::from_raw(0), "replacement");
+    route::install_plex_request_for_test(&mut replacing, ott_plex::plex::ServerId::from_raw(0), "replacement");
     assert_eq!(TrackMenuAvailability::for_playback(&replacing, meta.view()), TrackMenuAvailability::default(),
         "an incoming request retires the previous inventory before its plan lands");
 }
 #[test]
 fn supplied_inventory_refresh_preserves_keys_and_conjoins_menu_preferences() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     struct Restore(crate::menu_visibility::Visibility);
     impl Drop for Restore { fn drop(&mut self) { crate::menu_visibility::project(self.0); } }
     let _restore = Restore(crate::menu_visibility::projected());
@@ -68,14 +68,14 @@ fn supplied_inventory_refresh_preserves_keys_and_conjoins_menu_preferences() {
 }
 #[test]
 fn hls_audio_choices_ignore_unrelated_plex_subtitles() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
-    let playback = plx_media::ff::hls_presentation::HlsPlayback::fixture_for_test();
+    let playback = ott_media::ff::hls_presentation::HlsPlayback::fixture_for_test();
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &playback.media_info_for_test(),
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     let meta = store(3, 2);
     let value = TrackMenuAvailability::for_playback(&ps, meta.view());
@@ -88,9 +88,9 @@ fn hls_audio_choices_ignore_unrelated_plex_subtitles() {
 fn actual_more_opens_only_available_hls_subtitle_inventory() {
     use crate::player_hud::command::TrackTab;
     use crate::track_menu::{TrackMenuState, TrackRow};
-    use plx_media::ff::hls_presentation::HlsPlayback;
+    use ott_media::ff::hls_presentation::HlsPlayback;
 
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     struct Restore(crate::menu_visibility::Visibility);
     impl Drop for Restore { fn drop(&mut self) { crate::menu_visibility::project(self.0); } }
@@ -107,8 +107,8 @@ fn actual_more_opens_only_available_hls_subtitle_inventory() {
         let mut ps = route::PlaybackSession::IDLE;
         route::reset_player_control_for_test(&ps);
         route::request_external_source(&mut ps, &playback.media_info_for_test(),
-            plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-            "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+            ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+            "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
         route::reset_player_control_for_test(&ps);
         let catalog = route::hls_track_catalog(&ps).unwrap();
         assert_eq!(catalog.subtitle_rows().is_empty(), !with_subtitles, "{case}");
@@ -140,15 +140,15 @@ fn actual_more_opens_only_available_hls_subtitle_inventory() {
 
 #[test]
 fn external_empty_inventory_never_borrows_old_plex_tracks() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
-    let mut info = plx_media::ff::hls_presentation::HlsPlayback::fixture_for_test().media_info_for_test();
+    let mut info = ott_media::ff::hls_presentation::HlsPlayback::fixture_for_test().media_info_for_test();
     info.hls_playback = None;
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &info,
-        plx_media::ff::ExternalSource::Http("https://example.invalid/movie.mp4".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Http("https://example.invalid/movie.mp4".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     assert!(route::external_tracks(&ps).is_some());
     let meta = store(3, 2);
@@ -157,15 +157,15 @@ fn external_empty_inventory_never_borrows_old_plex_tracks() {
 
 #[test]
 fn local_sidecar_discovery_adds_subtitles_without_borrowing_plex() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
-    let mut info = plx_media::ff::hls_presentation::HlsPlayback::fixture_for_test().media_info_for_test();
+    let mut info = ott_media::ff::hls_presentation::HlsPlayback::fixture_for_test().media_info_for_test();
     info.hls_playback = None;
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &info,
-        plx_media::ff::ExternalSource::Local(std::path::PathBuf::from("/fixture/movie.mp4")),
-        "Fixture", "Local", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Local(std::path::PathBuf::from("/fixture/movie.mp4")),
+        "Fixture", "Local", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     let source = route::playback_identity(&ps).unwrap();
     let catalog = route::external_tracks(&ps).unwrap().clone();
@@ -173,14 +173,14 @@ fn local_sidecar_discovery_adds_subtitles_without_borrowing_plex() {
     assert_eq!(TrackMenuAvailability::for_playback(&ps, meta.view()), TrackMenuAvailability::default());
     route::install_external_local_subtitles(&mut ps, &source, &catalog,
         vec![route::LocalSubtitleTrack { target: route::LocalSubtitleTarget::new(),
-            format: plx_media::player::sidecar::SidecarFormat::Srt,
+            format: ott_media::player::sidecar::SidecarFormat::Srt,
             title: "English".into(), language: "en".into() }], true, 128, 64).unwrap();
     let offered = TrackMenuAvailability::for_playback(&ps, meta.view());
     assert!(!offered.audio); assert!(offered.subtitles);
 }
 
 fn live_embedded_audio(count: usize) -> route::PlaybackSession {
-    use plx_media::ff::{hls_observed::{Scope, Snapshot}, hls_presentation::HlsPlayback};
+    use ott_media::ff::{hls_observed::{Scope, Snapshot}, hls_presentation::HlsPlayback};
     let playback = HlsPlayback::fixture_live_with_subtitles_for_test();
     let scope = Scope::new("https://example.invalid/master.m3u8",
         "https://example.invalid/video.m3u8", 1, 0).unwrap();
@@ -194,8 +194,8 @@ fn live_embedded_audio(count: usize) -> route::PlaybackSession {
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &info,
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     ps
 }
@@ -203,7 +203,7 @@ fn live_embedded_audio(count: usize) -> route::PlaybackSession {
 #[test]
 fn more_live_hls_uses_embedded_audio_and_manifest_subtitle_choices_from_the_actual_picker() {
     use crate::{player_hud::command::TrackTab, track_menu::{TrackCommit, TrackMenuState, TrackOk, TrackRow}};
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = live_embedded_audio(2);
     let meta = store(5, 5); // Unrelated retained Plex metadata must not supply these choices.
@@ -248,7 +248,7 @@ fn more_live_hls_uses_embedded_audio_and_manifest_subtitle_choices_from_the_actu
 #[test]
 fn more_refreshes_live_embedded_inventory_without_borrowing_retired_track_addresses() {
     use crate::{player_hud::command::TrackTab, track_menu::{TrackCommit, TrackMenuState, TrackOk, TrackRow}};
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let meta = store(5, 5);
     let initial = live_embedded_audio(1);
@@ -275,8 +275,8 @@ fn more_refreshes_live_embedded_inventory_without_borrowing_retired_track_addres
 #[test]
 fn more_keeps_unsupported_embedded_hls_subtitles_inspectable_without_admitting_them() {
     use crate::{player_hud::command::TrackTab, track_menu::{TrackMenuState, TrackOk, TrackRow}};
-    use plx_media::ff::{hls_observed::{Scope, Snapshot}, hls_presentation::HlsPlayback, inspect::TrackKind};
-    let _lock = plx_base::testlock::serial();
+    use ott_media::ff::{hls_observed::{Scope, Snapshot}, hls_presentation::HlsPlayback, inspect::TrackKind};
+    let _lock = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let [without_clock, _] = HlsPlayback::unavailable_subtitle_fixtures_for_test();
     let scope = Scope::new("https://example.invalid/master.m3u8",
@@ -287,8 +287,8 @@ fn more_keeps_unsupported_embedded_hls_subtitles_inspectable_without_admitting_t
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &info,
-        plx_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     let meta = store(5, 5);
     let catalog = route::hls_track_catalog(&ps).unwrap();

@@ -4,8 +4,8 @@
 use super::*;
 use crate::app::ott_import::managed_candidate_for_test;
 use crate::app::ott_kiosk_stored::Stored;
-use plx_data::ott::favorites::{Locator, Origin};
-use plx_plex::plex::{self, session::{Session, SourceRef}};
+use ott_data::ott::favorites::{Locator, Origin};
+use ott_plex::plex::{self, session::{Session, SourceRef}};
 use std::sync::mpsc::Sender;
 
 const SERVER: &str = "managed-fixture-machine";
@@ -21,9 +21,9 @@ impl RegistryReset {
 }
 impl Drop for RegistryReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         plex::reset_servers_for_test();
         plex::grant::reset_for_test();
     }
@@ -166,7 +166,7 @@ fn assert_no_handoff(app: &mut App) {
 
 #[test]
 fn managed_candidate_delivery_does_not_block_the_actual_loaded_result() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = app_fixture();
     app.running = true;
@@ -186,7 +186,7 @@ fn managed_candidate_delivery_does_not_block_the_actual_loaded_result() {
 
 #[test]
 fn managed_list_preserves_an_admitted_local_session_and_reuses_context() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     // Reuse the existing real Local root/admission fixture rather than creating
     // a second model of Local ownership. Only this case opens a temporary root.
@@ -197,8 +197,8 @@ fn managed_list_preserves_an_admitted_local_session_and_reuses_context() {
     local_integration::install(&mut app, Some(&root), "local-before-managed-list");
     let (saved, sender) = hold_startup(&mut app);
     deliver_candidate(&mut app, &saved, sender);
-    let identity = plx_media::route::playback_identity(&app.player.session);
-    let source = plx_media::route::external_source(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
+    let source = ott_media::route::external_source(&app.player.session);
     assert!(identity.is_some());
     let before = unchanged_fields(&app);
     let first = list(&mut app, 1);
@@ -206,15 +206,15 @@ fn managed_list_preserves_an_admitted_local_session_and_reuses_context() {
     assert_eq!(first["context"], second["context"]);
     assert_eq!(first["expires_in_ms"], second["expires_in_ms"]);
     assert_eq!(unchanged_fields(&app), before);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
-    assert_eq!(plx_media::route::external_source(&app.player.session), source);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
+    assert_eq!(ott_media::route::external_source(&app.player.session), source);
     assert!(app.ott.as_ref().unwrap().transient.accepted.is_some());
     assert_no_handoff(&mut app);
 }
 
 #[test]
 fn managed_ui_and_raw_remote_select_obey_providers_pin_without_saving() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = fixture();
     let row = list(&mut app, 1);
@@ -234,7 +234,7 @@ fn managed_ui_and_raw_remote_select_obey_providers_pin_without_saving() {
 
 #[test]
 fn managed_ui_and_raw_remote_select_obey_normal_and_strict_kiosk() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     for strict in [false, true] {
         let mut app = fixture();
@@ -261,7 +261,7 @@ fn managed_ui_and_raw_remote_select_obey_normal_and_strict_kiosk() {
 
 #[test]
 fn managed_wrong_context_and_cross_runtime_requests_never_reach_handoff() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = fixture();
     let row = list(&mut app, 1);
@@ -283,7 +283,7 @@ fn managed_wrong_context_and_cross_runtime_requests_never_reach_handoff() {
 
 #[test]
 fn managed_expired_original_invocation_never_reaches_handoff() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = fixture();
     let row = list(&mut app, 1);
@@ -303,7 +303,7 @@ fn managed_expired_original_invocation_never_reaches_handoff() {
 
 #[test]
 fn managed_network_invalidation_replaces_context_without_activating_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = fixture();
     let first = list(&mut app, 1);
@@ -319,7 +319,7 @@ fn managed_network_invalidation_replaces_context_without_activating_source() {
 
 #[test]
 fn managed_list_deduplicates_saved_label_only_after_actual_compatible_authorization() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = RegistryReset::new();
     let mut app = fixture();
     let saved_profile = ProviderProfile {

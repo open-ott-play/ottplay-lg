@@ -10,12 +10,12 @@
 //! `Bridge::person_pump`, `assert_no_store_jobs_left_for_test`), so the same file compiles and
 //! passes on both sides of that change.
 
-use plx_data::collection::{CollectionStatus, CollectionTarget, PAGE_SIZE};
-use plx_data::stores::collection::CollectionCmd;
-use plx_data::stores::person::PersonCmd;
-use plx_data::stores::tape;
-use plx_plex::plex::collections::CollectionRef;
-use plx_plex::plex::ServerId;
+use ott_data::collection::{CollectionStatus, CollectionTarget, PAGE_SIZE};
+use ott_data::stores::collection::CollectionCmd;
+use ott_data::stores::person::PersonCmd;
+use ott_data::stores::tape;
+use ott_plex::plex::collections::CollectionRef;
+use ott_plex::plex::ServerId;
 
 use super::Bridge;
 
@@ -25,18 +25,18 @@ use super::Bridge;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         tape::reset_for_test();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
 /// A recording armed (the tape in record mode: the launch runs and its answer is written down) and
 /// a server registered at a port nothing listens on, so a fetch that does start fails at once.
 fn recording() -> ServerId {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     tape::init(None, false);
-    plx_plex::plex::register_for_test("store-admission", "127.0.0.1", 9, "t", "cid")
+    ott_plex::plex::register_for_test("store-admission", "127.0.0.1", 9, "t", "cid")
 }
 
 fn open(bridge: &mut Bridge, sid: ServerId, rk: &str, sec: i64, tag: i64) {
@@ -46,14 +46,14 @@ fn open(bridge: &mut Bridge, sid: ServerId, rk: &str, sec: i64, tag: i64) {
 
 /// One frame's collection pump, as `run.rs` makes it.
 fn pump_once(bridge: &mut Bridge) {
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     bridge.collection_pump();
 }
 
 /// One frame's person pump and then its collection pump, in the order `run.rs` makes them
 /// (`person_pump`, `collection_pump`, then `reconcile_details`).
 fn pump_person_then_collection(bridge: &mut Bridge) {
-    let _frame = plx_base::task::FrameScope::enter();
+    let _frame = ott_base::task::FrameScope::enter();
     bridge.person_pump();
     bridge.collection_pump();
 }
@@ -61,10 +61,10 @@ fn pump_person_then_collection(bridge: &mut Bridge) {
 /// The first request of a collection opened by its ratingKey is the header read.
 #[test]
 fn a_collection_opened_by_rating_key_admits_its_header_read_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let sid = recording();
-    let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+    let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
     let mut bridge = Bridge::for_test(|| 0);
 
     open(&mut bridge, sid, "50001", 1, 7);
@@ -81,10 +81,10 @@ fn a_collection_opened_by_rating_key_admits_its_header_read_once() {
 /// tag.
 #[test]
 fn a_collection_opened_by_tag_admits_its_tag_resolution_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let sid = recording();
-    let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+    let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
     let mut bridge = Bridge::for_test(|| 0);
 
     open(&mut bridge, sid, "", 4, 77);
@@ -101,7 +101,7 @@ fn a_collection_opened_by_tag_admits_its_tag_resolution_once() {
 /// page reads Failed at once and the next attempt is held off.
 #[test]
 fn a_collection_for_an_unregistered_server_admits_nothing_and_reads_failed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let _ = recording();
     let mut bridge = Bridge::for_test(|| 0);
@@ -122,11 +122,11 @@ fn a_collection_for_an_unregistered_server_admits_nothing_and_reads_failed() {
 /// fixture that carries both.
 #[test]
 fn a_frame_with_a_person_and_a_collection_admits_the_person_first() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let sid = recording();
     assert_eq!(sid.raw(), 0, "the first server registered is slot 0, which the person slots below name");
-    let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+    let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
     let mut bridge = Bridge::for_test(|| 0);
 
     assert!(bridge.person_run(PersonCmd::Open { sid, key: "19".into(), guid: "sf06c144a".into(),

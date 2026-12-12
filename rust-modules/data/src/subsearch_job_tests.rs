@@ -6,7 +6,7 @@
 use super::*;
 use crate::stores::subsearch::SubSearchStore;
 use crate::stores::StoreJob;
-use plx_machine::landgate::Gate;
+use ott_machine::landgate::Gate;
 
 const KEY: ClientKey = ClientKey { instance: 7, token: 3 };
 
@@ -74,10 +74,10 @@ fn an_open_search_emits_one_request_naming_the_client_it_decided_on() {
     let mut rig = Rig::opened("nld");
     let generation = rig.state.generation();
 
-    plx_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
+    ott_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
     assert!(rig.claim_held(), "the request holds the claim while it is out");
 
-    plx_machine::assert_fx!(rig.pump(&holding()), []);
+    ott_machine::assert_fx!(rig.pump(&holding()), []);
 }
 
 /// The request names the item and the work, a pure function of the model and the registry's
@@ -87,21 +87,21 @@ fn an_open_search_emits_one_request_naming_the_client_it_decided_on() {
 fn each_answer_makes_the_next_pump_emit_the_next_request() {
     let mut rig = Rig::opened("nl");
     let generation = rig.state.generation();
-    plx_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
+    ott_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
 
     rig.adapter.land_for_test(generation, Landing::Search(Ok(vec![hit("/library/streams/1")])));
-    plx_machine::assert_fx!(rig.pump(&holding()), []); // the answer is shown; nothing more is owed
+    ott_machine::assert_fx!(rig.pump(&holding()), []); // the answer is shown; nothing more is owed
     assert!(!rig.claim_held(), "the answer released the claim");
 
     assert!(rig.run(SubSearchCmd::Download { gen: generation, hit: 0 }));
-    plx_machine::assert_fx!(rig.pump(&holding()),
+    ott_machine::assert_fx!(rig.pump(&holding()),
         [rig.job(generation, Work::Download { key: "/library/streams/1".into() })]);
 
     // accepted: the install is asynchronous, so the poll waits a beat before it reads
     rig.adapter.land_for_test(generation, Landing::Download(Ok(vec![10])));
-    plx_machine::assert_fx!(rig.pump(&holding()), []);
-    for _ in 1..POLL_FRAMES { plx_machine::assert_fx!(rig.pump(&holding()), []); }
-    plx_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, Work::Refresh)]);
+    ott_machine::assert_fx!(rig.pump(&holding()), []);
+    for _ in 1..POLL_FRAMES { ott_machine::assert_fx!(rig.pump(&holding()), []); }
+    ott_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, Work::Refresh)]);
 }
 
 /// A server that holds no client has nothing to ask: no job, no claim, and the next attempt is
@@ -112,13 +112,13 @@ fn a_server_without_a_client_emits_nothing_and_holds_off() {
     let generation = rig.state.generation();
     let none = ClientKeys::default();
 
-    plx_machine::assert_fx!(rig.pump(&none), []);
+    ott_machine::assert_fx!(rig.pump(&none), []);
     assert!(!rig.claim_held(), "no claim was made");
     assert_eq!(rig.state.retry_for_test(), RETRY_FRAMES);
 
     // The client appears mid-wait: the hold-off still runs its course.
-    for _ in 1..RETRY_FRAMES { plx_machine::assert_fx!(rig.pump(&holding()), []); }
-    plx_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
+    for _ in 1..RETRY_FRAMES { ott_machine::assert_fx!(rig.pump(&holding()), []); }
+    ott_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
 }
 
 /// A refusal hands the request's claim back in the call that refuses it. The pump after it reads
@@ -136,10 +136,10 @@ fn a_refused_request_is_asked_again_only_after_the_backoff() {
     assert!(!rig.adapter.has_mail_for_test(), "a refusal answers nothing");
 
     // The refusal is seen one pump after it is made, and holds the full wait.
-    plx_machine::assert_fx!(rig.pump(&holding()), []);
+    ott_machine::assert_fx!(rig.pump(&holding()), []);
     assert_eq!(rig.state.retry_for_test(), RETRY_FRAMES, "the pump that saw it backed off");
-    for _ in 1..RETRY_FRAMES { plx_machine::assert_fx!(rig.pump(&holding()), []); }
-    plx_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
+    for _ in 1..RETRY_FRAMES { ott_machine::assert_fx!(rig.pump(&holding()), []); }
+    ott_machine::assert_fx!(rig.pump(&holding()), [rig.job(generation, search("nl"))]);
     assert!(rig.claim_held(), "...and the request that follows claims again");
 }
 
@@ -156,7 +156,7 @@ fn a_refusal_backs_off_one_request_and_not_the_one_after() {
     assert_eq!(job.addr.req.0, generation);
 
     rig.adapter.land_for_test(generation, Landing::Search(Ok(vec![hit("/library/streams/1")])));
-    plx_machine::assert_fx!(rig.pump(&holding()), []);
+    ott_machine::assert_fx!(rig.pump(&holding()), []);
     assert_eq!(rig.state.retry_for_test(), 0, "the answered request left no backoff behind");
 }
 
@@ -174,7 +174,7 @@ fn a_refusal_for_a_superseded_request_leaves_the_newer_one_alone() {
 
     old_port.refused(old.addr);
     assert!(rig.claim_held(), "the old request's refusal did not release the claim the new one holds");
-    plx_machine::assert_fx!(rig.pump(&holding()), []);
+    ott_machine::assert_fx!(rig.pump(&holding()), []);
     assert_eq!(rig.state.retry_for_test(), 0, "...nor did it back the new request off");
 }
 

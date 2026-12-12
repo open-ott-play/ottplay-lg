@@ -49,8 +49,8 @@ use std::hash::Hash;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::frame::{Budget, Class};
-use plx_machine::machine::{PosterKey, PresentHandle};
-use plx_machine::present::{PresentEvent, Provenance, ResourceKind};
+use ott_machine::machine::{PosterKey, PresentHandle};
+use ott_machine::present::{PresentEvent, Provenance, ResourceKind};
 
 /// What a prefetch did — which is what lets a caller spend exactly ONE key per frame: a prefetch
 /// loop walks its candidates and stops at the first `Claimed`.
@@ -140,7 +140,7 @@ fn mutate_cache<R>(f: impl FnOnce(&mut TexCache<PosterKey>) -> R) -> R {
     // the cache must hold the global test lock, or it lands in the middle of the test that
     // asserts on the snapshot.
     #[cfg(test)]
-    plx_base::testlock::assert_held("ui::tex PENDING_BYTES");
+    ott_base::testlock::assert_held("ui::tex PENDING_BYTES");
     CACHE.with(|c| {
         let mut cache = c.borrow_mut();
         let result = f(&mut cache);
@@ -199,7 +199,7 @@ pub const TEX_RESIDENT_BYTES_MAX: usize = 44 << 20;
 /// Every byte ceiling derived from a 1080p frame scales by it, or an `n`x backdrop alone breaches.
 #[inline]
 pub fn render_area() -> usize {
-    let n = plx_base::surface::render_scale() as usize;
+    let n = ott_base::surface::render_scale() as usize;
     n * n
 }
 
@@ -784,7 +784,7 @@ impl<K: Copy + Eq + Hash> TexCache<K> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
 
     struct StubUp {
         next: u32,
@@ -829,7 +829,7 @@ mod tests {
 
     #[test]
     fn pending_byte_snapshot_tracks_accept_upload_recycle_and_shutdown() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let old_cache = mutate_cache(|c| std::mem::replace(c, TexCache::with_budget(8, 32)));
         let image = |key, bytes| PosterReady {
             key: PosterKey(key),
@@ -1209,7 +1209,7 @@ mod tests {
     #[test]
     fn has_queued_work_reflects_the_texture_queue() {
         // `accept` republishes this thread's pending total into the process-wide PENDING_BYTES.
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut b = Budget::new();
         b.begin_frame(0);
         note_queued(&mut b);
@@ -1315,7 +1315,7 @@ mod tests {
 #[cfg(test)]
 mod local_art_tests {
     use super::*;
-    use plx_machine::present::Present;
+    use ott_machine::present::Present;
 
     thread_local! {
         static ANSWER: Cell<Option<PosterKey>> = const { Cell::new(None) };
@@ -1390,7 +1390,7 @@ mod local_art_tests {
 
     #[test]
     fn local_art_revalidates_before_reading_even_a_resident_texture() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let _fixture = Fixture::resident();
         let absent = (0, 0.0, 0.0);
         assert_eq!(resolve_local(KEY), absent, "no source cannot expose cached pixels");
@@ -1406,7 +1406,7 @@ mod local_art_tests {
 
     #[test]
     fn local_art_refuses_foreign_keys_and_missing_pixels_without_fallback() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let _fixture = Fixture::resident();
         install(&GATE);
         ANSWER.with(|a| a.set(Some(OTHER)));
@@ -1419,7 +1419,7 @@ mod local_art_tests {
 
     #[test]
     fn local_art_default_source_is_opt_in_even_when_pixels_exist() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let _fixture = Fixture::resident();
         install(&NO_LOCAL);
         assert_eq!(resolve_local(KEY), (0, 0.0, 0.0));
@@ -1428,7 +1428,7 @@ mod local_art_tests {
     #[test]
     fn local_art_card_uses_the_guarded_cache_and_shared_placeholder() {
         use crate::widgets::{Art, art_crop, card, card_art_request, resolve_card_art};
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let _fixture = Fixture::resident();
         install(&GATE);
         let rect = crate::Rect::new(20.0, 30.0, 250.0, 375.0);

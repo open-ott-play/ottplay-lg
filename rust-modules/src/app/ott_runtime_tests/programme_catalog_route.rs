@@ -1,9 +1,9 @@
 //! Real shared HUD/form input over an admitted OTT player. Native engine and
 //! presentation observations use the existing programme fixture; no IO runs.
 use super::*;
-use plx_appkit::player_hud::{self, command::{HudCommand, MorePage}};
-use plx_machine::machine::{InputEvent, Key};
-use plx_screens::player::overlay::{OverlayKind, Panel};
+use ott_appkit::player_hud::{self, command::{HudCommand, MorePage}};
+use ott_machine::machine::{InputEvent, Key};
+use ott_screens::player::overlay::{OverlayKind, Panel};
 
 #[path = "programme_catalog_held_viewport.rs"]
 mod held_viewport;
@@ -37,19 +37,19 @@ fn frame(app: &mut App, mut input: Vec<InputEvent<u32>>) {
     // The real ingress samples HUD visibility before dispatching a fresh bound
     // press. Scripted canonical keys must cross that same SDL-free helper.
     for event in &mut input {
-        let plx_machine::machine::InputKind::Key { key, sym, wcode, edge, .. } = &mut event.kind else { continue; };
+        let ott_machine::machine::InputKind::Key { key, sym, wcode, edge, .. } = &mut event.kind else { continue; };
         if *sym == 0 && *wcode == 0 {
             *sym = match key {
-                Key::Up => plx_ui::consts::SDLK_UP,
-                Key::Down => plx_ui::consts::SDLK_DOWN,
-                Key::Left => plx_ui::consts::SDLK_LEFT,
-                Key::Right => plx_ui::consts::SDLK_RIGHT,
-                Key::Ok => plx_ui::consts::SDLK_RETURN,
-                Key::Back => plx_ui::consts::SDLK_ESCAPE,
+                Key::Up => ott_ui::consts::SDLK_UP,
+                Key::Down => ott_ui::consts::SDLK_DOWN,
+                Key::Left => ott_ui::consts::SDLK_LEFT,
+                Key::Right => ott_ui::consts::SDLK_RIGHT,
+                Key::Ok => ott_ui::consts::SDLK_RETURN,
+                Key::Back => ott_ui::consts::SDLK_ESCAPE,
                 Key::Other => 0,
             };
         }
-        if *edge == plx_machine::machine::Edge::Down {
+        if *edge == ott_machine::machine::Edge::Down {
             crate::app::input::note_global_press(&app.player.session, *sym, *wcode,
                 tick.ms, bridge::player_mut(&mut app.pages).map(|screen| &mut screen.hud),
                 &mut app.ok_armed, &mut app.input.press);
@@ -84,14 +84,14 @@ fn retire_closing_surfaces(app: &mut App) {
     // the closing entries, with the same bounded budget as the modal fixtures.
     for _ in 0..200 {
         if !app.pages.nav.modals.surfaces.iter().any(|surface|
-            surface.phase == plx_ui::containers::modal::Phase::Closing) { return; }
+            surface.phase == ott_ui::containers::modal::Phase::Closing) { return; }
         frame(app, Vec::new());
     }
     panic!("closing surfaces did not retire through the dispatcher within 200 frames");
 }
 
 fn open_more(app: &mut App) {
-    if app.bridge.ui_mode() == plx_machine::machine::UiMode::Classic {
+    if app.bridge.ui_mode() == ott_machine::machine::UiMode::Classic {
         // Classic no longer paints the disc row. Use the real native Menu key
         // through the same SDL-byte ingress and content runner as production.
         // This is native evdev/SDL Yellow (488), not browser keyCode 405.
@@ -102,7 +102,7 @@ fn open_more(app: &mut App) {
                 player: matches!(app.route(), AppArg::Player), present: false,
                 deferred: false, rn: "player" };
             if let Some(screen) = bridge::player_mut(&mut app.pages) { screen.slot = ctrl; }
-            app.ev = crate::app::events::encode_key(0, plx_ui::consts::WCODE_YELLOW, down);
+            app.ev = crate::app::events::encode_key(0, ott_ui::consts::WCODE_YELLOW, down);
             unsafe {
                 run::ingest_sdl_event_with_window(app, &mut fr,
                     |_| panic!("Menu key must not restore a window"));
@@ -142,7 +142,7 @@ fn more_keys(app: &mut App) -> Vec<u32> {
 
 #[test]
 fn playing_ott_more_offers_channel_list_through_the_shared_hud() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     let identity = route::playback_identity(&app.player.session);
@@ -172,15 +172,15 @@ fn choose_catalog(app: &mut App) {
     assert!(ott_surface(app).is_some(), "the real offered row opens the shared OTT surface");
 }
 
-fn input_owner(app: &App) -> plx_machine::machine::InstanceId {
-    let Some(plx_machine::machine::InputOwner::Entry(entry)) = app.pages.nav.input_owner() else {
+fn input_owner(app: &App) -> ott_machine::machine::InstanceId {
+    let Some(ott_machine::machine::InputOwner::Entry(entry)) = app.pages.nav.input_owner() else {
         panic!("screen owns input")
     };
     app.pages.nav.entry(entry).unwrap().inst.as_ref().unwrap().id
 }
 
-fn ott_surface(app: &App) -> Option<plx_machine::machine::InstanceId> {
-    let plx_machine::machine::InputOwner::Entry(entry) = app.pages.nav.input_owner()? else { return None; };
+fn ott_surface(app: &App) -> Option<ott_machine::machine::InstanceId> {
+    let ott_machine::machine::InputOwner::Entry(entry) = app.pages.nav.input_owner()? else { return None; };
     if !app.pages.nav.is_surface(entry) { return None; }
     let entry = app.pages.nav.entry(entry)?;
     matches!(entry.arg, AppArg::Ott).then(|| entry.inst.as_ref().unwrap().id)
@@ -197,9 +197,9 @@ fn surface_action(app: &mut App, action: OttAction) {
 
 #[test]
 fn modern_catalog_menu_and_back_keep_the_same_player_and_decoder() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Modern);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Modern);
     let identity = route::playback_identity(&app.player.session);
     let source = route::external_source(&app.player.session);
     let page = app.pages.top_page();
@@ -241,9 +241,9 @@ fn modern_catalog_menu_and_back_keep_the_same_player_and_decoder() {
 
 #[test]
 fn modern_catalog_categories_and_providers_do_not_cancel_the_admitted_stream() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Modern);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Modern);
     let identity = route::playback_identity(&app.player.session);
     let page = app.pages.top_page();
     let epoch = app.ott.as_ref().unwrap().playback_epoch;
@@ -274,11 +274,11 @@ fn modern_catalog_categories_and_providers_do_not_cancel_the_admitted_stream() {
 
 #[test]
 fn stale_catalog_offer_cannot_open_for_a_replacement_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     open_more(&mut app);
-    let request = plx_screens::registry::PlayerCatalogRequest {
+    let request = ott_screens::registry::PlayerCatalogRequest {
         owner: input_owner(&app), source: route::playback_identity(&app.player.session).unwrap(),
     };
     let page = app.pages.top_page();
@@ -296,8 +296,8 @@ fn stale_catalog_offer_cannot_open_for_a_replacement_source() {
     info.audio_bit_depth = 16;
     info.duration_ns = 600_000_000_000;
     route::request_external_source(&mut app.player.session, &info,
-        plx_media::ff::ExternalSource::Http("https://media.invalid/programme.mkv".into()),
-        "Current file", "Collection", plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_media::ff::ExternalSource::Http("https://media.invalid/programme.mkv".into()),
+        "Current file", "Collection", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&app.player.session);
     app.adapters.player.install(player::engine::engine_after_reload_for_test());
     assert!(player::pause(&mut app.adapters.player));
@@ -329,13 +329,13 @@ fn stale_catalog_offer_cannot_open_for_a_replacement_source() {
 
 #[test]
 fn a_player_instance_cannot_borrow_the_current_more_menu_offer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     let player_owner = app.pages.top_page().unwrap();
     open_more(&mut app);
     assert_ne!(input_owner(&app), player_owner);
-    let request = plx_screens::registry::PlayerCatalogRequest {
+    let request = ott_screens::registry::PlayerCatalogRequest {
         owner: player_owner, source: route::playback_identity(&app.player.session).unwrap(),
     };
     let menu = input_owner(&app);
@@ -349,7 +349,7 @@ fn a_player_instance_cannot_borrow_the_current_more_menu_offer() {
 
 #[test]
 fn foreign_playback_keeps_more_without_catalog_and_stop_still_exits() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     app.ott.as_mut().unwrap().playing = None;
@@ -359,10 +359,10 @@ fn foreign_playback_keeps_more_without_catalog_and_stop_still_exits() {
     key(&mut app, Key::Back);
     assert!(!app.pages.surface_up());
     let tick = Tick { ms: app.loop_t.wrapping_add(16), dt_us: 16_000 };
-    frame(&mut app, vec![InputEvent { at: tick, source: plx_machine::machine::Source::Sdl,
-        kind: plx_machine::machine::InputKind::Key { key: Key::Other,
-            sym: 0, wcode: plx_ui::consts::WCODE_STOP,
-            edge: plx_machine::machine::Edge::Down, at_edge: false } }]);
+    frame(&mut app, vec![InputEvent { at: tick, source: ott_machine::machine::Source::Sdl,
+        kind: ott_machine::machine::InputKind::Key { key: Key::Other,
+            sym: 0, wcode: ott_ui::consts::WCODE_STOP,
+            edge: ott_machine::machine::Edge::Down, at_edge: false } }]);
     idle(&mut app);
     assert!(!route::has_url(&app.player.session));
     assert!(!app.adapters.player.is_live());
@@ -371,7 +371,7 @@ fn foreign_playback_keeps_more_without_catalog_and_stop_still_exits() {
 
 #[test]
 fn explicit_player_exit_retires_the_owned_catalog_surface() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     open_more(&mut app);
@@ -414,7 +414,7 @@ fn placeable_catalog_app() -> App {
     info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     route::request_external(&mut app.player.session, &info,
         "https://media.invalid/placement.mp4", "Current file", "Collection",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     let transaction = route::pending_route_start().expect("real prepared route");
     let attempt = route::claim_route_start_attempt(transaction).expect("native attempt");
     assert!(route::settle_route_start(&mut app.player.session, attempt, route::RouteStartResult::Started));
@@ -434,7 +434,7 @@ fn placeable_catalog_app() -> App {
     playing.entry.media = MediaLocator::Http { url: "https://media.invalid/placement.mp4".into() };
     runtime.catalog.entries[0] = playing.entry.clone();
     // The existing accepted-Saved seam, not a direct renderer mode override.
-    let saved = runtime.interface_mode_candidate(plx_machine::machine::UiMode::Classic);
+    let saved = runtime.interface_mode_candidate(ott_machine::machine::UiMode::Classic);
     runtime.saving = true;
     runtime.save_navigation = SaveNavigation::Preserve;
     runtime.save_playback_epoch = runtime.playback_epoch;
@@ -446,13 +446,13 @@ fn placeable_catalog_app() -> App {
     bridge::player_mut(&mut app.pages).unwrap().hud.extend(now, 60_000);
     app.refresh_hubs = false;
     idle(&mut app);
-    assert_eq!(app.bridge.ui_mode(), plx_machine::machine::UiMode::Classic);
+    assert_eq!(app.bridge.ui_mode(), ott_machine::machine::UiMode::Classic);
     app
 }
 
 #[test]
 fn real_catalog_surface_ack_places_and_restores_the_same_native_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _probe = PlacementProbe;
     let mut app = placeable_catalog_app();
@@ -499,13 +499,13 @@ struct CatalogAcceptedResources { starts: usize }
 
 impl playback::PlaybackResources for CatalogAcceptedResources {
     fn request_movie(&mut self, _: &mut route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
     fn request_episode(&mut self, _: &mut route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
     fn prepare_start(&mut self, _: &mut route::PlaybackSession,
         _: &mut player::adapter::PlayerAdapter, _: i64) -> bool {
         self.starts += 1;
@@ -515,7 +515,7 @@ impl playback::PlaybackResources for CatalogAcceptedResources {
 
 #[test]
 fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
     // The common programme fixture is paused. Resume through the same native
@@ -524,7 +524,7 @@ fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
     let transport_epoch = app.ott.as_ref().unwrap().playback_epoch;
     let player_owner = app.pages.top_page().expect("mounted Player");
     app.pages.emit(MachineId::Instance(player_owner),
-        Fx::App(AppFx::Player(plx_screens::registry::PlayerReq::Transport(Some(true)))));
+        Fx::App(AppFx::Player(ott_screens::registry::PlayerReq::Transport(Some(true)))));
     frame(&mut app, Vec::new());
     assert!(!lifecycle::viewer_paused(), "the native Play request must resume the admitted source");
     assert_eq!(app.ott.as_ref().unwrap().playback_epoch, transport_epoch.wrapping_add(1),
@@ -587,8 +587,8 @@ fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
     let MediaLocator::Http { url } = &entry.media else { panic!("external successor") };
-    let ready = ReadySource::External(plx_media::ff::ExternalSource::Http(
-        plx_data::ott::http_url(url).unwrap()), info, None);
+    let ready = ReadySource::External(ott_media::ff::ExternalSource::Http(
+        ott_data::ott::http_url(url).unwrap()), info, None);
     let _ = runtime.play_ticket.take();
     let _ = runtime.resolver_next.take();
     let mut resources = CatalogAcceptedResources::default();
@@ -617,7 +617,7 @@ mod settings_back;
 
 // Publish the mode through the accepted settings path. The inherited native
 // engine and held metadata/resolver slots remain inert; no writer is admitted.
-fn continuity_catalog_app(mode: plx_machine::machine::UiMode) -> App {
+fn continuity_catalog_app(mode: ott_machine::machine::UiMode) -> App {
     let mut app = catalog_app();
     let runtime = app.ott.as_mut().unwrap();
     let saved = runtime.interface_mode_candidate(mode);
@@ -641,18 +641,18 @@ fn assert_catalog_card_focus(app: &mut App) {
     let focus = app.pages.focus().expect("catalogue focus");
     assert_eq!(app.pages.nav.entry_of_instance(ott_surface(app).unwrap()), Some(focus.entry));
     let parts = app.pages.parts(Tick { ms: app.loop_t, dt_us: 16_000 });
-    let split = plx_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
+    let split = ott_ui::dispatch::Rig::<bridge::AppHost>::split(&mut app.bridge);
     let cx = parts.cx::<bridge::AppHost>(split.views, split.measure);
     let screen = &app.pages.nav.entry(focus.entry).unwrap().inst.as_ref().unwrap().screen;
-    assert_eq!(screen.press_kind(&focus.elem, &cx), Some(plx_ui::screen::ElemKind::Card),
+    assert_eq!(screen.press_kind(&focus.elem, &cx), Some(ott_ui::screen::ElemKind::Card),
         "Enter must address a real media row, not a navigation header");
 }
 
 #[test]
 fn classic_enter_current_row_returns_to_the_retained_player_without_restarting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Classic);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Classic);
     open_more(&mut app);
     choose_catalog(&mut app);
     assert_eq!(app.ott.as_ref().unwrap().selected.as_deref(), Some("c"));
@@ -681,9 +681,9 @@ fn classic_enter_current_row_returns_to_the_retained_player_without_restarting()
 
 #[test]
 fn classic_back_from_a_different_highlight_does_not_play_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Classic);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Classic);
     open_more(&mut app);
     choose_catalog(&mut app);
     assert_catalog_card_focus(&mut app);
@@ -713,9 +713,9 @@ fn classic_back_from_a_different_highlight_does_not_play_it() {
 
 #[test]
 fn classic_enter_a_different_row_queues_the_existing_playback_path_once() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Classic);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Classic);
     open_more(&mut app);
     choose_catalog(&mut app);
     key(&mut app, Key::Down);
@@ -735,9 +735,9 @@ fn classic_enter_a_different_row_queues_the_existing_playback_path_once() {
 
 #[test]
 fn classic_current_favorite_uses_its_bound_source_without_restarting() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Classic);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Classic);
     let runtime = app.ott.as_mut().unwrap();
     let playing = runtime.playing.as_ref().unwrap();
     let favorite = selection::capture(&playing.profile, &playing.entry).expect("portable fixture");
@@ -766,10 +766,10 @@ fn classic_current_favorite_uses_its_bound_source_without_restarting() {
 
 #[test]
 fn classic_current_return_requires_the_current_source_and_panel_owner() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for changed in ["profile", "media", "identity", "pending", "reply", "covered"] {
-        let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Classic);
+        let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Classic);
         open_more(&mut app);
         choose_catalog(&mut app);
         let mut runtime = app.ott.take().unwrap();
@@ -782,8 +782,8 @@ fn classic_current_return_requires_the_current_source_and_panel_owner() {
             "pending" => runtime.play_target = Some(PlaybackRequest::ordinary("a", 0)),
             "reply" => runtime.reply = None,
             "covered" => app.pages.request(MachineId::Nav,
-                plx_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
-                    plx_screens::player::overlay::PlayerOverlayArg { kind: OverlayKind::Info }))),
+                ott_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
+                    ott_screens::player::overlay::PlayerOverlayArg { kind: OverlayKind::Info }))),
             _ => unreachable!(),
         }
         assert!(!player_browse::play_current(&mut runtime, &mut app, "c").unwrap(), "{changed}");
@@ -796,9 +796,9 @@ fn classic_current_return_requires_the_current_source_and_panel_owner() {
 
 #[test]
 fn modern_same_row_retains_the_existing_explicit_play_behavior() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
-    let mut app = continuity_catalog_app(plx_machine::machine::UiMode::Modern);
+    let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Modern);
     open_more(&mut app);
     choose_catalog(&mut app);
     let epoch = app.ott.as_ref().unwrap().playback_epoch;
@@ -812,23 +812,23 @@ fn modern_same_row_retains_the_existing_explicit_play_behavior() {
 struct NativeCatalogRegistry;
 impl Drop for NativeCatalogRegistry {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 
-fn native_catalog_app() -> (App, plx_plex::plex::ServerId) {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
-    let origin = plx_plex::plex::Origin::parse("https://native-catalog.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id("native-catalog", &origin,
+fn native_catalog_app() -> (App, ott_plex::plex::ServerId) {
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    let origin = ott_plex::plex::Origin::parse("https://native-catalog.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id("native-catalog", &origin,
         "synthetic-token", None, "synthetic-client", Default::default());
-    assert!(plx_plex::plex::set_current(sid));
+    assert!(ott_plex::plex::set_current(sid));
     let mut app = app_fixture();
     app.running = true;
     let mut init = app.bridge.snapshot_session_init();
     init.epoch = 31;
-    init.phase = plx_session::auth::Phase::Ready;
+    init.phase = ott_session::auth::Phase::Ready;
     init.apply_pending = false;
     init.pending_commit = None;
     init.persistence_warning = None;
@@ -844,15 +844,15 @@ fn native_catalog_app() -> (App, plx_plex::plex::ServerId) {
     runtime.resolver_busy = true;
     runtime.plex_refresh_pending = true;
     runtime.last_checkpoint_ms = runtime.now_ms();
-    let saved = runtime.interface_mode_candidate(plx_machine::machine::UiMode::Classic);
+    let saved = runtime.interface_mode_candidate(ott_machine::machine::UiMode::Classic);
     runtime.saving = true;
     runtime.save_navigation = SaveNavigation::Preserve;
     runtime.save_playback_epoch = runtime.playback_epoch;
     runtime.tx.send(Job::Saved(Ok(saved), None, false, json!({"status":"ok"})))
         .unwrap_or_else(|_| panic!("fixture receiver disappeared"));
     runtime_tick(&mut app);
-    assert_eq!(app.bridge.ui_mode(), plx_machine::machine::UiMode::Classic);
-    let audio = plx_data::metadata::Stream { codec: "aac".into(), channels: 2,
+    assert_eq!(app.bridge.ui_mode(), ott_machine::machine::UiMode::Classic);
+    let audio = ott_data::metadata::Stream { codec: "aac".into(), channels: 2,
         sampling_rate: 48_000, ..Default::default() };
     route::install_plex_track_fixture_for_test(&mut app.player.session, sid, "42", 77,
         route::CarriedAudio::from_stream(&audio, 0));
@@ -863,9 +863,9 @@ fn native_catalog_app() -> (App, plx_plex::plex::ServerId) {
     player::SHARED.start_queued.store(false, Ordering::Release);
     player::SHARED.seen_frame.store(true, Ordering::Release);
     player::SHARED.playpos_ns.store(7_000_000_000, Ordering::Release);
-    let mut leaf = plx_data::metadata::PlayingItem::with_subs(vec![]);
+    let mut leaf = ott_data::metadata::PlayingItem::with_subs(vec![]);
     leaf.sid = sid; leaf.rk = "42".into(); leaf.kind = "movie".into();
-    assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
+    assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(leaf))));
     land_plex_detail(&mut app, sid, "42", "movie", "Native current film");
     mount_player(&mut app);
     let now = app.loop_t;
@@ -898,7 +898,7 @@ fn native_catalog_rows(app: &mut App) -> (String, String) {
 
 #[test]
 fn classic_native_plex_catalogue_is_explicit_and_never_adopts_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, _) = native_catalog_app();
@@ -930,7 +930,7 @@ fn classic_native_plex_catalogue_is_explicit_and_never_adopts_playback() {
 
 #[test]
 fn classic_native_current_row_closes_panel_without_creating_ott_playing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, _) = native_catalog_app();
@@ -951,7 +951,7 @@ fn classic_native_current_row_closes_panel_without_creating_ott_playing() {
 
 #[test]
 fn classic_native_different_row_uses_normal_pending_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, _) = native_catalog_app();
@@ -969,26 +969,26 @@ fn classic_native_different_row_uses_normal_pending_admission() {
 
 #[test]
 fn classic_native_catalogue_offer_requires_ready_installed_source_without_pending_replacement() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for gate in ["modern", "empty-rk", "request", "session", "stopped", "client", "pending-modal"] {
         let (mut app, sid) = native_catalog_app();
         match gate {
-            "modern" => app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Modern),
+            "modern" => app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern),
             "empty-rk" => route::install_plex_identity_for_test(&mut app.player.session, sid, ""),
             "request" => route::install_plex_request_for_test(&mut app.player.session, sid, "43"),
             "session" => {
                 let mut init = app.bridge.snapshot_session_init();
-                init.phase = plx_session::auth::Phase::Profiles;
+                init.phase = ott_session::auth::Phase::Profiles;
                 app.bridge = bridge::Bridge::for_session_test(init);
-                app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+                app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
             }
             "stopped" => { app.decoder_parked = true; }
-            "client" => plx_plex::plex::client_for(sid).unwrap().disable_data_io(),
+            "client" => ott_plex::plex::client_for(sid).unwrap().disable_data_io(),
             "pending-modal" => app.pages.request(MachineId::Nav,
-                plx_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
-                    plx_screens::player::overlay::PlayerOverlayArg { kind: OverlayKind::Info }))),
+                ott_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
+                    ott_screens::player::overlay::PlayerOverlayArg { kind: OverlayKind::Info }))),
             _ => unreachable!(),
         }
         assert!(player_browse::offer(app.ott.as_ref().unwrap(), &app).is_none(), "{gate}");
@@ -999,7 +999,7 @@ fn classic_native_catalogue_offer_requires_ready_installed_source_without_pendin
 
 #[test]
 fn classic_native_same_item_replacement_cannot_borrow_the_old_panel_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let (mut app, sid) = native_catalog_app();
@@ -1018,7 +1018,7 @@ fn classic_native_same_item_replacement_cannot_borrow_the_old_panel_receipt() {
 
 #[test]
 fn classic_native_episode_catalogue_uses_installed_source_not_parent_detail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for has_playing_metadata in [true, false] {
@@ -1026,15 +1026,15 @@ fn classic_native_episode_catalogue_uses_installed_source_not_parent_detail() {
         // A real show-page episode start installs the episode route while the
         // metadata Detail stays on the show. Neither that Detail nor a missing
         // metadata leaf is authority for the already-installed Player source.
-        let mut episode = plx_data::metadata::PlayingItem::with_subs(vec![]);
+        let mut episode = ott_data::metadata::PlayingItem::with_subs(vec![]);
         episode.sid = sid;
         episode.rk = "42".into();
         episode.kind = "episode".into();
         episode.show_rk = "show-parent".into();
-        assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+        assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
             Some(episode))));
         if !has_playing_metadata {
-            assert!(app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(None)));
+            assert!(app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(None)));
         }
         land_plex_detail(&mut app, sid, "show-parent", "show", "Parent show");
         assert_eq!(app.bridge.metadata_view().current().unwrap().rk, "show-parent");
@@ -1070,7 +1070,7 @@ fn classic_native_episode_catalogue_uses_installed_source_not_parent_detail() {
 
 #[test]
 fn classic_native_pending_display_keeps_only_the_previously_offered_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for change in ["same", "no-prior", "replaced"] {
@@ -1078,8 +1078,8 @@ fn classic_native_pending_display_keeps_only_the_previously_offered_source() {
         let offered = player_browse::offer(app.ott.as_ref().unwrap(), &app).unwrap();
         assert_eq!(app.bridge.ott_catalog_offer(), Some(&offered));
         app.pages.request(MachineId::Nav,
-            plx_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
-                plx_screens::player::overlay::PlayerOverlayArg {
+            ott_machine::machine::NavOp::Present(AppArg::PlayerOverlay(
+                ott_screens::player::overlay::PlayerOverlayArg {
                     kind: OverlayKind::More { page: None },
                 })));
         match change {

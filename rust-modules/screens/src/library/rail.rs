@@ -3,12 +3,12 @@ use std::ffi::CString;
 use super::identity::{KeyRegistry, KeyRegion, region_of_elem};
 use super::layout::{rail_geom, rail_pitch, rail_scroll_target, RAIL_TRACK_W};
 use crate::registry::{LibraryIdentity, LibraryLike, LibrarySectionIdentity};
-use plx_ui::consts::K_SCROLL;
-use plx_ui::frame::Budget;
-use plx_machine::machine::{Canon, Cx, EntryId, FocusKey, GroupId};
-use plx_ui::screen::{Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable,
+use ott_ui::consts::K_SCROLL;
+use ott_ui::frame::Budget;
+use ott_machine::machine::{Canon, Cx, EntryId, FocusKey, GroupId};
+use ott_ui::screen::{Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable,
     GroupKind, GroupSpec, Hover, Part, Placed, Seat, Step, Stop};
-use plx_ui::{Rect, Spring, theme};
+use ott_ui::{Rect, Spring, theme};
 
 /// The focus disc behind a letter: two pixels inside the letter pitch.
 fn focus_disc(pitch: f32) -> f32 { pitch - 2.0 }
@@ -238,11 +238,11 @@ impl RailPart {
             let ink = if focused {
                 let size = focus_disc(self.pitch());
                 let disc = Rect::new(slot.cx() - size * 0.5, slot.cy() - size * 0.5, size, size);
-                q.rect(disc, size * 0.5, plx_ui::palette::color(plx_ui::palette::Role::Selection, plx_ui::ACCENT), plx_ui::palette::color(plx_ui::palette::Role::Selection, plx_ui::ACCENT), 0.0);
-                plx_ui::palette::color(plx_ui::palette::Role::SelectionText, plx_ui::ACCENT_INK)
-            } else if current == Some(index) { plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY) } else { plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY) };
-            plx_ui::label::Label::new(label.as_ptr(), theme::size::MICRO, ink)
-                .h(plx_ui::label::HAlign::Center).draw(q, slot);
+                q.rect(disc, size * 0.5, ott_ui::palette::color(ott_ui::palette::Role::Selection, ott_ui::ACCENT), ott_ui::palette::color(ott_ui::palette::Role::Selection, ott_ui::ACCENT), 0.0);
+                ott_ui::palette::color(ott_ui::palette::Role::SelectionText, ott_ui::ACCENT_INK)
+            } else if current == Some(index) { ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY) } else { ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY) };
+            ott_ui::label::Label::new(label.as_ptr(), theme::size::MICRO, ink)
+                .h(ott_ui::label::HAlign::Center).draw(q, slot);
         }
         self.record_stops(f);
     }
@@ -304,9 +304,9 @@ mod tests {
 
     #[test]
     fn rail_scroll_and_presence_animate_then_settle_outside_the_grid_region() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut rail = model();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| rail.step_motion(Some(39), true, 0.016));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| rail.step_motion(Some(39), true, 0.016));
         assert!(moving, "entering the region reports its scroll and fade motion");
         assert!(rail.scroll.pos > 0.0 && rail.scroll.pos < rail.scroll_target);
         assert!(rail.alpha.pos > 0.0 && rail.alpha.pos < 1.0);
@@ -315,13 +315,13 @@ mod tests {
         assert!((rail.alpha.pos - 1.0).abs() < 0.001 && rail.alpha.vel.abs() < 0.001);
         for _ in 0..400 { rail.step_motion(None, false, 0.016); }
         assert!(rail.alpha.pos.abs() < 0.001 && rail.alpha.vel.abs() < 0.001);
-        let (_, moving) = plx_machine::idle::scoped_motion(|| rail.step_motion(None, false, 0.016));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| rail.step_motion(None, false, 0.016));
         assert!(!moving, "a resting hidden rail requests no further animated presents");
     }
 
     #[test]
     fn quick_letter_steps_place_against_settled_scroll_and_keep_the_fade_margin() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut rail = model();
         rail.step_motion(Some(37), true, 0.016);
         for drive in [38, 39] {
@@ -346,37 +346,37 @@ mod tests {
     struct RailHost;
     #[derive(Clone, Copy)]
     struct NoViews<'a> {
-        listing: plx_data::stores::browse::ListingView<'a>,
-        directory: plx_data::stores::browse::DirectoryView<'a>,
-        hubs: plx_data::stores::browse::HubsView<'a>,
+        listing: ott_data::stores::browse::ListingView<'a>,
+        directory: ott_data::stores::browse::DirectoryView<'a>,
+        hubs: ott_data::stores::browse::HubsView<'a>,
     }
-    impl plx_machine::machine::Host for RailHost {
-        type Arg = plx_ui::fixture::FixtureArg;
+    impl ott_machine::machine::Host for RailHost {
+        type Arg = ott_ui::fixture::FixtureArg;
         type Fx = AppFx;
         type Msg = AppMsg;
         type Elem = u32;
         type Views<'a> = NoViews<'a>;
-        type Init = plx_ui::fixture::FixtureArg;
+        type Init = ott_ui::fixture::FixtureArg;
         type Memory = PageMemory;
     }
     impl LibraryLike for RailHost {
-        fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> { cx.views.listing }
-        fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> { cx.views.directory }
-        fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> { cx.views.hubs }
+        fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> { cx.views.listing }
+        fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> { cx.views.directory }
+        fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> { cx.views.hubs }
     }
 
     #[test]
     fn a_letter_with_no_titles_is_skipped_by_focus_and_dimmed() {
-        use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+        use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
         // A B C D: B and C have no titles (their successors start at the same item).
         let rail = with_starts(&[0, 10, 10, 10]);
         assert!(!rail.letter_empty(0) && rail.letter_empty(1) && rail.letter_empty(2) && !rail.letter_empty(3));
         assert_eq!(EMPTY_LETTER_ALPHA, 0.25);
-        let directory = plx_data::stores::browse::DirectoryView::empty_for_test();
-        let (listing, hubs) = (plx_data::stores::browse::ListingSnapshot::empty_for_test(), plx_data::stores::browse::HubsSnapshot::empty_for_test());
+        let directory = ott_data::stores::browse::DirectoryView::empty_for_test();
+        let (listing, hubs) = (ott_data::stores::browse::ListingSnapshot::empty_for_test(), ott_data::stores::browse::HubsSnapshot::empty_for_test());
         let cx = Cx::<RailHost> {
             views: NoViews { listing: listing.view(), directory, hubs: hubs.view() },
-            tick: Tick::default(), measure: &plx_ui::fixture::FixtureMeasure, press: PressRead::default(),
+            tick: Tick::default(), measure: &ott_ui::fixture::FixtureMeasure, press: PressRead::default(),
             focus: FocusRead::default(), owner: InputOwner::Entry(rail.entry),
         };
         let key = |i: usize| FocusKey { entry: rail.entry, elem: rail.elems[i] };
@@ -458,7 +458,7 @@ mod tests {
             let pitch = rail_pitch(n);
             assert_eq!((x, max), (1844.0, 0.0), "{n} letters: the whole alphabet stands, no scrolling");
             assert!((h - n as f32 * pitch).abs() < 0.01);
-            assert!(y + h + RAIL_CAP_PAD <= plx_ui::consts::SCR_H - plx_ui::consts::MARGIN_Y + 0.01, "{n} letters end inside the bottom margin");
+            assert!(y + h + RAIL_CAP_PAD <= ott_ui::consts::SCR_H - ott_ui::consts::MARGIN_Y + 0.01, "{n} letters end inside the bottom margin");
             assert!((RAIL_MIN_PITCH..=RAIL_PITCH).contains(&pitch));
         }
         assert_eq!(rail_pitch(27), 32.0, "# and A to Z keep the full 32 pitch");
@@ -470,25 +470,25 @@ mod tests {
 
     #[test]
     fn the_letters_stand_bare_regular_and_centred_on_1844_with_no_track() {
-        use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
-        let _guard = plx_base::testlock::serial();
+        use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+        let _guard = ott_base::testlock::serial();
         let mut rail = with_starts(&[0, 1, 2]);
         rail.labels = ["#", "A", "B"].iter().map(|l| CString::new(*l).unwrap()).collect();
         let (y, x, h, _) = rail_geom(3);
         rail.rect = Rect::new(x - RAIL_TRACK_W * 0.5, y, RAIL_TRACK_W, h);
         rail.alpha = Spring::at(1.0);
-        let directory = plx_data::stores::browse::DirectoryView::empty_for_test();
-        let (listing, hubs) = (plx_data::stores::browse::ListingSnapshot::empty_for_test(), plx_data::stores::browse::HubsSnapshot::empty_for_test());
+        let directory = ott_data::stores::browse::DirectoryView::empty_for_test();
+        let (listing, hubs) = (ott_data::stores::browse::ListingSnapshot::empty_for_test(), ott_data::stores::browse::HubsSnapshot::empty_for_test());
         let cx = Cx::<RailHost> {
             views: NoViews { listing: listing.view(), directory, hubs: hubs.view() },
-            tick: Tick::default(), measure: &plx_ui::fixture::FixtureMeasure, press: PressRead::default(),
+            tick: Tick::default(), measure: &ott_ui::fixture::FixtureMeasure, press: PressRead::default(),
             focus: FocusRead::default(), owner: InputOwner::Entry(rail.entry),
         };
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
         let (runs, rects) = {
             let mut rects = Vec::new();
-            let runs = plx_ui::draw_census::capture_runs(|| {
-                rects = plx_ui::draw_census::capture(|| rail.draw_with_current(&mut frame, Rect::new(0.0, 0.0, 1920.0, 1080.0), None));
+            let runs = ott_ui::draw_census::capture_runs(|| {
+                rects = ott_ui::draw_census::capture(|| rail.draw_with_current(&mut frame, Rect::new(0.0, 0.0, 1920.0, 1080.0), None));
             });
             (runs, rects)
         };
@@ -518,10 +518,10 @@ mod tests {
 
     #[test]
     fn a_hidden_rail_at_rest_requests_no_frames() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut rail = model();
         for _ in 0..400 { rail.step_motion(Some(0), RailHint::default().wants_rail(false), 0.016); }
-        let (_, moving) = plx_machine::idle::scoped_motion(|| rail.step_motion(Some(0), false, 0.016));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| rail.step_motion(Some(0), false, 0.016));
         assert!(!moving);
         assert!(rail.alpha.pos.abs() < 0.001);
     }

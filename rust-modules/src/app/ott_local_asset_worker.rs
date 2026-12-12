@@ -1,7 +1,7 @@
 //! IO body for the existing metadata worker. No worker or cache is owned here.
 use super::*;
-use plx_base::task::OffFrame;
-use plx_platform::storage::readonly::{self, EntryKind, ReadError};
+use ott_base::task::OffFrame;
+use ott_platform::storage::readonly::{self, EntryKind, ReadError};
 
 // Optional immediate-directory work is bounded independently of library size.
 const MAX_LOCAL_ASSET_DIRECTORY_ENTRIES: usize = 4096;
@@ -30,14 +30,14 @@ fn metadata(
     check: &mut dyn FnMut() -> bool,
 ) -> Result<(CatalogEntry, Option<String>), ReadError> {
     let bytes = match readonly::read_bounded(root, LOCAL_METADATA_PATH,
-        plx_data::ott::MAX_CATALOG_BYTES, check)
+        ott_data::ott::MAX_CATALOG_BYTES, check)
     {
         Ok(bytes) => bytes,
         Err(ReadError::Aborted) => return Err(ReadError::Aborted),
         // Optional metadata never makes the underlying video unavailable.
         Err(_) => return Ok((entry.clone(), None)),
     };
-    let Ok(map) = plx_data::ott::local_metadata::LocalMetadataMap::parse(&bytes) else {
+    let Ok(map) = ott_data::ott::local_metadata::LocalMetadataMap::parse(&bytes) else {
         return Ok((entry.clone(), None));
     };
     if !check() { return Err(ReadError::Aborted); }

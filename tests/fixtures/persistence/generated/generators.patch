@@ -8,7 +8,7 @@ index 93293ce8..60599d79 100644
  }
 +
 +#[cfg(test)]
-+mod plx_fixture_gen {
++mod ott_fixture_gen {
 +    const ERR_ID: &str = "0123456789abcdef0123456789abcdef";
 +    const SESSION: &str = r#"{"client_id":"synthetic-client-id","account_token":"synthetic-account-token",
 +        "server":{"name":"Server A","machine_id":"aaaa1111","address":"192.0.2.10","port":32400,"token":"synthetic-server-token"},
@@ -54,7 +54,7 @@ index 136e975e..2ee53526 100644
  }
 +
 +#[cfg(test)]
-+mod plx_fixture_gen {
++mod ott_fixture_gen {
 +    #[test]
 +    fn emit() {
 +        let Ok(out) = std::env::var("PLX_FIXTURE_OUT") else { return };
@@ -109,7 +109,7 @@ index 4b58cea6..1282bdc7 100644
 +pub(crate) mod keymanager;
 +
 +#[cfg(test)]
-+mod plx_fixture_gen {
++mod ott_fixture_gen {
 +    use super::state::{self, CanonicalState, Expected, Generation};
 +    use super::wire::{self, *};
 +    use serde_json::Value;
@@ -228,7 +228,7 @@ index 18d60948..f6abf7ab 100644
  }
 +
 +#[cfg(test)]
-+mod plx_fixture_gen {
++mod ott_fixture_gen {
 +    #[test]
 +    fn emit() {
 +        let Ok(out) = std::env::var("PLX_FIXTURE_OUT") else { return };

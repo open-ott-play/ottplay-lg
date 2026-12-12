@@ -5,7 +5,7 @@ use crate::tv::removable::{
     identity::{directory_device, IdentityError, IdentityObservation, StableIdentity},
     MountCandidate, ReadError,
 };
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -238,12 +238,12 @@ impl LocalFixture {
         if line.len() > EVENT_BYTES {
             line = json!({"version":1,"kind":"observer_error","error":"event_size","sequence":sequence}).to_string();
         }
-        plx_base::eventlog::log(&format!("LOCAL_LOOPBACK {line}"));
+        ott_base::eventlog::log(&format!("LOCAL_LOOPBACK {line}"));
     }
 }
 
 fn digest(bytes: &[u8]) -> String {
-    plx_base::sha256::sha256(bytes)
+    ott_base::sha256::sha256(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect()

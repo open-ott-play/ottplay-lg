@@ -37,13 +37,13 @@ fn valid_value(value: &wire::SecretString) -> bool {
 
 fn valid_control_value(value: &wire::SecretString) -> bool {
     if wire::control::is_protected(&value.0) {
-        wire::control::Envelope::parse(&value.0, plx_base::paths::app_id()).is_ok()
+        wire::control::Envelope::parse(&value.0, ott_base::paths::app_id()).is_ok()
     } else { valid_value(value) }
 }
 
 fn valid_state_value(value: &wire::SecretString) -> bool {
     if wire::saved::is_protected(&value.0) {
-        wire::saved::Envelope::parse(&value.0, plx_base::paths::app_id()).is_ok()
+        wire::saved::Envelope::parse(&value.0, ott_base::paths::app_id()).is_ok()
     } else { valid_value(value) }
 }
 
@@ -54,7 +54,7 @@ mod saved_envelope_tests {
     #[test]
     fn generic_snapshot_accepts_state_v2_but_generic_put_cannot_inject_it() {
         let mut envelope = wire::saved::Envelope {
-            version: 2, install: plx_base::paths::app_id().into(), namespace: "state".into(),
+            version: 2, install: ott_base::paths::app_id().into(), namespace: "state".into(),
             cipher: wire::SecretString(String::new()), legacy: None,
         };
         envelope.cipher = wire::SecretString(serde_json::json!({

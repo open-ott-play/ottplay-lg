@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use plx_media::route::SkipInterval;
+use ott_media::route::SkipInterval;
 
 use super::parse::{Object, Package, Val};
 use super::schema::BUILTIN_CLASSIC_ID;

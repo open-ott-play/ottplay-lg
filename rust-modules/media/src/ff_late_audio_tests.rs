@@ -46,7 +46,7 @@
 //! plain suite. It skips (returns, loudly) when the `ffmpeg` / `ffprobe` command line tools are
 //! absent, except under `CI`, where that is a failure. Run it with:
 //! `cd rust-modules && PLX_FFMPEG_DIR=<dir holding libav*-plx.*.dylib> CARGO_INCREMENTAL=0
-//! cargo test --lib -p plx_media ff::late_audio_tests -- --ignored`
+//! cargo test --lib -p ott_media ff::late_audio_tests -- --ignored`
 //! (`make check-ffmpeg` stages the libraries into `pkg/`, which is the default directory).
 
 use super::*;
@@ -201,7 +201,7 @@ impl FileServer {
         let accept_stop = stop.clone();
         std::thread::spawn(move || {
             while !accept_stop.load(Ordering::Acquire) {
-                match plx_base::testnet::accept(&listener) {
+                match ott_base::testnet::accept(&listener) {
                     Ok((mut s, _)) => {
                         let (body, stop) = (body.clone(), accept_stop.clone());
                         std::thread::spawn(move || serve(&mut s, &body, &stop));
@@ -293,15 +293,15 @@ impl DemuxRun {
         let (video_cap, audio_cap) = crate::player::engine::aq_caps();
         let mut video = crate::aq::aq_new(video_cap as c_long);
         let mut audio = crate::aq::aq_new(audio_cap as c_long);
-        let mut hs = plx_net::stream::http_stream_boxed();
+        let mut hs = ott_net::stream::http_stream_boxed();
         let (vp, ap, hp) = (
             SendPtr(&mut *video as *mut AuQueue),
             SendPtr(&mut *audio as *mut AuQueue),
             SendPtr(&mut *hs as *mut HttpStream),
         );
-        let origin = plx_plex::plex::Origin::http("127.0.0.1", port as i32);
+        let origin = ott_plex::plex::Origin::http("127.0.0.1", port as i32);
         let thread = std::thread::spawn(move || {
-            let off = plx_base::task::OffFrame::for_test();
+            let off = ott_base::task::OffFrame::for_test();
             // `acodec` is the Load payload's audio codec: the demuxer feeds the track that matches.
             demux(&off, 0, origin, "/library/parts/1/file.mkv".into(), "eac3".into(), None, None, vp, ap, hp, crate::player::text_style::TextStyle::current(Default::default()))
         });
@@ -361,7 +361,7 @@ impl Drop for DemuxRun {
     fn drop(&mut self) {
         crate::aq::aq_abort(&mut *self.video);
         crate::aq::aq_abort(&mut *self.audio);
-        plx_net::stream::http_shutdown(&mut *self.hs);
+        ott_net::stream::http_shutdown(&mut *self.hs);
         if let Some(t) = self.thread.take() {
             let until = Instant::now() + Duration::from_secs(10);
             while !t.is_finished() && Instant::now() < until {
@@ -489,7 +489,7 @@ fn demux_fixture(tag: &str, audio_delay_s: f64) -> Option<(Observed, f64, u64)> 
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn a_late_audio_track_is_reached_although_the_video_lane_fills_first() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let Some((seen, first_audio_s, video_before)) = demux_fixture("late", LATE_AUDIO_DELAY_S) else {
         return;
     };
@@ -557,7 +557,7 @@ fn assert_lead_in_reached(seen: &Observed, first_pts: i64, video_cap: i64) {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn an_on_time_audio_track_reaches_the_audio_lane_at_once() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let Some((seen, first_audio_s, _)) = demux_fixture("ontime", 0.0) else {
         return;
     };
@@ -585,7 +585,7 @@ fn an_on_time_audio_track_reaches_the_audio_lane_at_once() {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn a_video_lane_filled_to_the_headroom_with_no_audio_fails_the_open() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     // 30 s of delay at 12 Mbit/s is ~45 MB of video before the first audio packet; 32 s of video
     // so the file does not end before the bound is reached.
     let Some(mut p) = prepare("exhausted", 30.0, 32) else {
@@ -626,7 +626,7 @@ fn a_video_lane_filled_to_the_headroom_with_no_audio_fails_the_open() {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn an_ordinary_file_never_raises_the_video_lane_cap() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let Some(mut p) = prepare_with("ordinary", generate_ordinary) else {
         return;
     };
@@ -795,7 +795,7 @@ fn first_video_au(run: &mut DemuxRun, deadline: Duration) -> Option<(i64, i32)> 
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn an_early_audio_track_does_not_park_the_demuxer_before_the_first_video_au() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (_, audio_cap) = crate::player::engine::aq_caps();
     let Some(mut p) = prepare_with("early", |d| {
         generate_early(d, 30, EARLY_AUDIO_LEAD_S, audio_cap as u64 + 256 * 1024)
@@ -822,7 +822,7 @@ fn an_early_audio_track_does_not_park_the_demuxer_before_the_first_video_au() {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn an_audio_lane_filled_to_the_headroom_with_no_video_fails_the_open() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let cap = crate::player::engine::aq_caps().1 + AUDIO_AHEAD_HEADROOM as i64;
     // Audio for the whole headroom and then some, at the encoder's top rate: 640 kbit/s is 80 KB/s.
     let lead_s = (cap / (EARLY_AUDIO_BPS / 8)) as f64 + 20.0;
@@ -873,7 +873,7 @@ fn an_audio_lane_filled_to_the_headroom_with_no_video_fails_the_open() {
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI — see the module doc"]
 fn an_interleaved_file_never_queues_audio_past_the_soft_cap() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let Some(mut p) = prepare_with("early-ordinary", |d| generate_early(d, 4, 0.3, 1024)) else {
         return;
     };
@@ -1108,7 +1108,7 @@ fn drive_consumer(run: &mut DemuxRun, read_to_ns: i64, speed: i64, stall: Durati
 #[test]
 #[ignore = "needs the host build of the bundled FFmpeg and the ffmpeg CLI - see the module doc"]
 fn a_constant_audio_skew_neither_hangs_the_start_nor_starves_video_mid_film() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let Some(mut p) = prepare_with("skew", generate_skew) else {
         return;
     };

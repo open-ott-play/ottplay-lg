@@ -23,20 +23,20 @@ FILE *elogf = NULL;   /* shared event/diagnostic log (extern in app.h); used by 
                        * crash handler here and by the starfish.c seam. Opened "w" each
                        * launch, so it is TRUNCATED on relaunch — do not rely on it to
                        * survive a crash+relaunch (that is what the crash log and `crash_fd` are for). */
-/* The crash log has no `FILE *` any more, only a raw descriptor handed to `plx_crash_install`: the
+/* The crash log has no `FILE *` any more, only a raw descriptor handed to `ott_crash_install`: the
  * signal handler writes through it, and stdio is not usable there. See `src/crashtrace.c`. The
  * boot-time image marker and the Rust panic hook (`app::boot`, through `eventlog::append_record`)
  * also append to the same file. */
 
 extern int plex_run(const char *pms_host, int pms_port);  /* Rust app core (no creds — session or /tmp/plxnative-token) */
-extern int plx_sentry_spool_external(const char *path); /* Sentry daemon's spool-only re-entry */
-extern void plx_crash_write_image_marker(int fd); /* identify this binary in the append-only log */
-extern void plx_launch_args(const char *json); /* SAM's launch payload — see rust-modules/platform/src/tv/launch.rs */
+extern int ott_sentry_spool_external(const char *path); /* Sentry daemon's spool-only re-entry */
+extern void ott_crash_write_image_marker(int fd); /* identify this binary in the append-only log */
+extern void ott_launch_args(const char *json); /* SAM's launch payload — see rust-modules/platform/src/tv/launch.rs */
 
 /* Where this INSTALL's runtime files live — `/tmp/plxnative-events.log` for the app users get,
  * `/tmp/com.beb.plxnative.debug/plxnative-events.log` for a developer build installed beside it.
  *
- * The answer comes from Rust (`plx_runtime_path`, rust-modules/base/src/paths.rs) rather than from a
+ * The answer comes from Rust (`ott_runtime_path`, rust-modules/base/src/paths.rs) rather than from a
  * literal here, and that is the whole point: this file opens three logs before a single line of
  * Rust runs, and `crate::log` and the panic hook then append to two of them. Two definitions of
  * "where" — one in C, one in Rust — is the split-brain paths.rs documents at length: main.c would
@@ -50,14 +50,14 @@ extern void plx_launch_args(const char *json); /* SAM's launch payload — see r
  *
  * Two static buffers are alternated per call. No current call site holds two results at once, so
  * this is cheap insurance for a future one rather than a live hazard. */
-extern int plx_runtime_path(const char *name, char *out, size_t cap);
+extern int ott_runtime_path(const char *name, char *out, size_t cap);
 
 static const char *runtime_path(const char *name) {
     static char buf[2][256];
     static int slot = 0;
     char *b = buf[slot];
     slot ^= 1;
-    if (plx_runtime_path(name, b, sizeof buf[0])) return b;
+    if (ott_runtime_path(name, b, sizeof buf[0])) return b;
     snprintf(b, sizeof buf[0], "/tmp/%s", name);
     return b;
 }
@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
      * process is already beyond saving. Recognise and move it BEFORE opening (and truncating) any
      * ordinary app log, starting SDL, or arming another handler. A lookalike argument returns 0 and
      * proceeds as a normal launch; Rust validates the exact SDK directory, UUID and file type. */
-    if (argc == 2 && plx_sentry_spool_external(argv[1])) return 0;
+    if (argc == 2 && ott_sentry_spool_external(argv[1])) return 0;
     elogf = open_event_log();
     /* The crash handler's own descriptors, both opened BEFORE `install_crash_tracer` arms the
      * handler — so a signal can never reach code that has to open something first, which is the
@@ -176,7 +176,7 @@ int main(int argc, char **argv) {
     int crash_fd = open_fd_log(runtime_path("plxnative-crash.log"), O_APPEND); /* append: keep prior crashes across relaunches */
     /* Written while allocation and ELF parsing are safe. The signal path then needs only numbers,
      * while the next launch can still pair a record with THIS executable after a deploy. */
-    plx_crash_write_image_marker(crash_fd);
+    ott_crash_write_image_marker(crash_fd);
     /* stderr is redirected from the SAME verified descriptor. Re-opening by path with `freopen`
      * would reintroduce the symlink race that `open_fd_log` just closed. */
     int stderr_fd = open_fd_log(runtime_path("plxnative-stderr.log"), O_TRUNC | O_APPEND);
@@ -185,10 +185,10 @@ int main(int argc, char **argv) {
             fcntl(STDERR_FILENO, F_SETFD, FD_CLOEXEC);
         if (stderr_fd != STDERR_FILENO) close(stderr_fd);
     }
-    plx_crash_install(event_fd, crash_fd);
+    ott_crash_install(event_fd, crash_fd);
     /* A launch from SAM carries one argument, its JSON payload (`parameters` = what the launcher
      * passed). Rust keeps it raw and decides what it means once the app has signed in. */
-    if (argc >= 2) plx_launch_args(argv[1]);
+    if (argc >= 2) ott_launch_args(argv[1]);
     /* request BACK key delivery from the webOS access policy (before SDL init) */
     setenv("SDL_WEBOS_ACCESS_POLICY_KEYS_BACK", "true", 1);
     return plex_run(PMS_HOST, PMS_PORT);

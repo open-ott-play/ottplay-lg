@@ -2,13 +2,13 @@
 use super::super::header::{self, Count};
 use super::super::readout::{self, Readout};
 use super::*;
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_machine::machine::Measure as _;
-use plx_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
-use plx_ui::fit::HEADROOM;
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::table::MENU_MAX_W;
-use plx_ui::widgets::{StatusKind, StatusOverlay};
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_machine::machine::Measure as _;
+use ott_platform::i18n::{language_on_this_thread_for_test, msg, Preference, SHIPPED};
+use ott_ui::fit::HEADROOM;
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::table::MENU_MAX_W;
+use ott_ui::widgets::{StatusKind, StatusOverlay};
 use std::ffi::CString;
 
 const LANGUAGES: [Preference; SHIPPED.len()] = SHIPPED;
@@ -105,10 +105,10 @@ fn the_summary_is_the_sort_and_only_the_sort() {
 fn the_control_reads_label_dot_value_with_both_regular() {
     let _g = language_on_this_thread_for_test(Preference::En);
     let row = header::Row::new(&FixtureMeasure, "Date added", None);
-    let log = plx_ui::draw_census::capture(|| row.draw(plx_ui::Painter::recording(), 0.0, &plx_ui::widgets::TabStrip::new(), 1.0, false));
+    let log = ott_ui::draw_census::capture(|| row.draw(ott_ui::Painter::recording(), 0.0, &ott_ui::widgets::TabStrip::new(), 1.0, false));
     // title, then the control's label, separator and value: every run at the regular weight.
     assert_eq!(log.iter().filter(|(t, _)| *t == 100).count(), 4);
-    assert_eq!(plx_platform::i18n::msg::watchlist_page_sort_filter(), "Sort & Filter");
+    assert_eq!(ott_platform::i18n::msg::watchlist_page_sort_filter(), "Sort & Filter");
 }
 
 // ---- the menu: glass ground, morph, geometry ----
@@ -135,7 +135,7 @@ fn the_panel_is_never_narrower_than_the_pill_it_grows_out_of() {
 #[test]
 fn the_menu_is_a_morphing_popover_that_grows_out_of_the_pill_and_ends_on_the_panel_radius() {
     let (mut m, pill, _) = open_menu();
-    assert_eq!(m.popover().open_style(), plx_ui::popover::OpenStyle::Morph);
+    assert_eq!(m.popover().open_style(), ott_ui::popover::OpenStyle::Morph);
     let panel = m.panel_rect(&ShippedMeasure);
     let f0 = m.popover().morph_frame(Some(pill), panel, PANEL_RAD).unwrap();
     assert_eq!(f0.rect, pill, "frame 0 is the focused pill (the plate and its outset), not the panel");
@@ -155,20 +155,20 @@ fn the_menu_is_a_morphing_popover_that_grows_out_of_the_pill_and_ends_on_the_pan
 fn the_panel_hangs_under_the_pill_right_aligned_inside_the_safe_frame() {
     let (m, pill, _) = open_menu();
     let panel = m.panel_rect(&ShippedMeasure);
-    let safe = plx_ui::consts::SAFE;
+    let safe = ott_ui::consts::SAFE;
     assert!((panel.x + panel.w - (pill.x + pill.w)).abs() < 0.5, "right edges align");
     let hung = pill.y + pill.h + theme::space::SM;
     assert_eq!(panel.y, hung.min(safe.y + safe.h - panel.h), "under the pill, or slid up to stay whole");
     assert!(panel.y <= hung);
     assert!(panel.x >= safe.x && panel.y + panel.h <= safe.y + safe.h + 0.01);
-    assert!(panel.w >= plx_ui::table::MENU_MIN_W && panel.w <= MENU_MAX_W);
+    assert!(panel.w >= ott_ui::table::MENU_MIN_W && panel.w <= MENU_MAX_W);
 }
 
 /// **Every row of the ten-row menu lies inside the panel, in every language** (the panel used to
 /// run past the safe frame and clip its last rows).
 #[test]
 fn every_row_lies_inside_the_panel_in_every_language() {
-    let safe = plx_ui::consts::SAFE;
+    let safe = ott_ui::consts::SAFE;
     for lang in LANGUAGES {
         let _g = language_on_this_thread_for_test(lang);
         let (m, _, _) = open_menu();
@@ -224,7 +224,7 @@ fn the_row_is_the_librarys_geometry() {
     assert_eq!(plate.x + plate.w, 1771.0 + 20.0, "the control's text ends on x 1771; its plate overhangs");
     let pill = row.pill();
     assert_eq!(pill.cy(), plate.cy());
-    assert!((pill.w - plate.w - 2.0 * plx_ui::widgets::PILL_FOCUS_OUTSET).abs() < 1.0e-4, "the focused pill is the plate and its outset");
+    assert!((pill.w - plate.w - 2.0 * ott_ui::widgets::PILL_FOCUS_OUTSET).abs() < 1.0e-4, "the focused pill is the plate and its outset");
     assert_eq!(header::GRID_RIGHT, 1771.0);
     assert_eq!(header::HEADER_TOP + header::BLOCK_H, 244.0);
 }
@@ -235,17 +235,17 @@ fn the_row_is_the_librarys_geometry() {
 /// (the design review's S10: "Watchlist" sat on a plate that no sibling shared).
 #[test]
 fn the_title_is_plain_text_with_no_plate_under_it() {
-    use plx_machine::machine::EntryId;
-    use plx_ui::widgets::{CtlPop, TabStrip};
-    let _g = plx_base::testlock::serial();
+    use ott_machine::machine::EntryId;
+    use ott_ui::widgets::{CtlPop, TabStrip};
+    let _g = ott_base::testlock::serial();
     let row = header::Row::new(&ShippedMeasure, "Default", None);
     let (mut capsules, mut pop) = (TabStrip::new(), CtlPop::<1>::new());
     for _ in 0..180 { row.step(EntryId(1), None, &mut capsules, &mut pop, 1.0 / 60.0); }
     let title = row.title_box();
-    let plates = plx_ui::draw_census::capture(|| row.draw(plx_ui::Painter::recording(), 0.0, &capsules, 1.0, false));
+    let plates = ott_ui::draw_census::capture(|| row.draw(ott_ui::Painter::recording(), 0.0, &capsules, 1.0, false));
     let under_title: Vec<_> = plates.iter().filter(|(tag, r)| *tag == 2 && r.x <= title.x + title.w && r.x + r.w >= title.x).collect();
     assert!(under_title.is_empty(), "a plate is drawn under the title: {under_title:?}");
-    let runs = plx_ui::draw_census::capture_runs(|| row.draw(plx_ui::Painter::recording(), 0.0, &capsules, 1.0, false));
+    let runs = ott_ui::draw_census::capture_runs(|| row.draw(ott_ui::Painter::recording(), 0.0, &capsules, 1.0, false));
     let name = runs.iter().find(|r| r.text == msg::watchlist_page_title()).expect("the title is drawn");
     assert_eq!(name.ink, [1.0, 1.0, 1.0, 1.0], "the title is full white, not a resting control's 65%");
 }
@@ -260,10 +260,10 @@ fn the_row_carries_a_readout_only_while_a_filter_narrows_the_list() {
     assert_eq!(narrowed.items().len(), 3);
     let readout = narrowed.items()[1];
     let control = narrowed.items()[2];
-    assert_eq!(control.text.x - (readout.text.x + readout.text.w), plx_ui::page_header::GAP);
+    assert_eq!(control.text.x - (readout.text.x + readout.text.w), ott_ui::page_header::GAP);
     assert!(!readout.focusable && control.focusable);
     assert_eq!(narrowed.plate(), plain.plate(), "the control does not move for the read-out");
-    let log = plx_ui::draw_census::capture(|| narrowed.draw(plx_ui::Painter::recording(), 0.0, &plx_ui::widgets::TabStrip::new(), 1.0, false));
+    let log = ott_ui::draw_census::capture(|| narrowed.draw(ott_ui::Painter::recording(), 0.0, &ott_ui::widgets::TabStrip::new(), 1.0, false));
     assert_eq!(log.iter().filter(|(t, _)| *t == 100).count(), 5);
 }
 
@@ -272,7 +272,7 @@ fn the_row_carries_a_readout_only_while_a_filter_narrows_the_list() {
 #[test]
 fn a_lifted_control_is_left_out_and_the_row_rides_the_scroll() {
     let row = header::Row::new(&FixtureMeasure, "Date added", None);
-    let at = |dy: f32, lifted: bool| plx_ui::draw_census::capture(|| row.draw(plx_ui::Painter::recording(), dy, &plx_ui::widgets::TabStrip::new(), 1.0, lifted));
+    let at = |dy: f32, lifted: bool| ott_ui::draw_census::capture(|| row.draw(ott_ui::Painter::recording(), dy, &ott_ui::widgets::TabStrip::new(), 1.0, lifted));
     assert_eq!(at(0.0, true).iter().filter(|(t, _)| *t == 100).count(), 1, "the title alone");
     let (rest, scrolled) = (at(0.0, false), at(-100.0, false));
     for (a, b) in rest.iter().zip(&scrolled) {
@@ -285,7 +285,7 @@ fn a_lifted_control_is_left_out_and_the_row_rides_the_scroll() {
 fn the_readout_is_the_librarys_sentence_in_every_language() {
     for lang in SHIPPED {
         let _g = language_on_this_thread_for_test(lang);
-        let locale = plx_platform::i18n::current();
+        let locale = ott_platform::i18n::current();
         let want = msg::library_header_filtered_of(&locale.number(1284), &locale.number(2500));
         assert_eq!(Count::Of { shown: 1284, total: 2500 }.readout(), Some(want), "{lang:?}");
         assert_eq!(Count::All(14).readout(), None);
@@ -321,25 +321,25 @@ fn the_readout_paints_the_same_runs_for_a_one_line_and_a_two_line_reason() {
     assert_eq!(reason.y, 540.0 + cap.h + theme::space::SM, "the reason hangs SM under the verdict's box");
     // The reserved slot: one line pitch plus the last line's box, whatever the reason says.
     let (reason_sz, _) = StatusOverlay::reason_face(StatusKind::Failed);
-    let pitch = plx_ui::text_view::TextView::new("", reason_sz, theme::TEXT_SECONDARY).line_h();
+    let pitch = ott_ui::text_view::TextView::new("", reason_sz, theme::TEXT_SECONDARY).line_h();
     assert_eq!(reason.h, pitch + measure.line_h(reason_sz));
     // Painted (the read-out draws with the device's `LegacyMeasure`): the reason's first run starts
     // at the reason band's top, one-line body or two.
-    let (_, painted) = readout::bands(Rect::FULL, &plx_ui::widgets::LegacyMeasure);
+    let (_, painted) = readout::bands(Rect::FULL, &ott_ui::widgets::LegacyMeasure);
     let runs = |r: Readout| {
-        plx_ui::draw_census::capture_runs(|| readout::draw_readout(r, plx_ui::Painter::recording(), Rect::FULL))
+        ott_ui::draw_census::capture_runs(|| readout::draw_readout(r, ott_ui::Painter::recording(), Rect::FULL))
     };
     for r in [Readout::Empty, Readout::Filtered] {
         let runs = runs(r);
         assert!(runs.len() >= 2, "{r:?}: a verdict and at least one reason line");
         let body = CString::new(r.body().unwrap()).unwrap();
         let (reason_sz, ink) = StatusOverlay::reason_face(StatusKind::Failed);
-        let want = plx_ui::draw_census::capture_runs(|| {
-            plx_ui::text_view::TextView::new(body.to_str().unwrap(), reason_sz, ink)
-                .h(plx_ui::label::HAlign::Center)
+        let want = ott_ui::draw_census::capture_runs(|| {
+            ott_ui::text_view::TextView::new(body.to_str().unwrap(), reason_sz, ink)
+                .h(ott_ui::label::HAlign::Center)
                 .max_lines(2)
-                .with_measure(&plx_ui::widgets::LegacyMeasure)
-                .draw(plx_ui::Painter::recording(), Rect::new(painted.x, painted.y, painted.w, 0.0));
+                .with_measure(&ott_ui::widgets::LegacyMeasure)
+                .draw(ott_ui::Painter::recording(), Rect::new(painted.x, painted.y, painted.w, 0.0));
         });
         assert!((runs[1].at.y - want[0].at.y).abs() < 0.5, "{r:?}: the reason starts at {}, want {}", runs[1].at.y, want[0].at.y);
     }
@@ -362,7 +362,7 @@ fn each_readout_has_its_own_verdict_and_only_the_list_ones_have_a_body() {
     assert_eq!(Readout::Unreachable.verdict(), "Can’t reach your Watchlist");
     assert!(Readout::Empty.body().is_some() && Readout::Filtered.body().is_some());
     assert!(Readout::NoToken.body().is_none() && Readout::Unreachable.body().is_none());
-    let log = plx_ui::draw_census::capture(|| readout::draw_readout(Readout::Empty, plx_ui::Painter::recording(), Rect::FULL));
+    let log = ott_ui::draw_census::capture(|| readout::draw_readout(Readout::Empty, ott_ui::Painter::recording(), Rect::FULL));
     assert_eq!(log.iter().filter(|(tag, _)| *tag == 100).count(), 2, "a verdict and a reason");
 }
 
@@ -380,7 +380,7 @@ fn the_menu_pill_and_readouts_fit_in_every_shipped_language() {
         {
             let mut state = default_state();
             (state.sort, state.descending) = (sort, descending);
-            let mut table = plx_ui::table::TableView::new();
+            let mut table = ott_ui::table::TableView::new();
             table.compact = true;
             table.open_sections(sections(&state));
             if let Some(f) = table.menu_cap_failure(&ShippedMeasure, &format!("{tag} sort & filter menu, {sort:?} desc {descending}")) {
@@ -396,7 +396,7 @@ fn the_menu_pill_and_readouts_fit_in_every_shipped_language() {
             for count in [Count::All(88888), Count::Of { shown: 88888, total: 88888 }] {
                 let row = header::Row::new(&ShippedMeasure, &long.summary(), Some(count));
                 let (title_end, cluster) = (row.title_box().x + row.title_box().w, row.cluster_left());
-                if cluster < title_end + plx_ui::page_header::CLUSTER_GAP {
+                if cluster < title_end + ott_ui::page_header::CLUSTER_GAP {
                     bad.push(format!("{tag} {sort:?} {count:?}: the cluster starts at x {cluster:.0}, the title's plate ends {title_end:.0}"));
                 }
             }
@@ -404,8 +404,8 @@ fn the_menu_pill_and_readouts_fit_in_every_shipped_language() {
         // Verdicts: one line inside the page margins; bodies in the reason's two-line slot.
         for r in [Readout::Empty, Readout::Filtered, Readout::NoToken, Readout::Unreachable] {
             let c = CString::new(r.verdict()).unwrap();
-            let w = plx_machine::machine::Measure::width(&ShippedMeasure, &c, theme::size::TITLE, true) / HEADROOM;
-            if w > plx_ui::consts::SCR_W - 2.0 * plx_ui::consts::MARGIN_X {
+            let w = ott_machine::machine::Measure::width(&ShippedMeasure, &c, theme::size::TITLE, true) / HEADROOM;
+            if w > ott_ui::consts::SCR_W - 2.0 * ott_ui::consts::MARGIN_X {
                 bad.push(format!("{tag} verdict {:?} is {w:.0}px", r.verdict()));
             }
             if let Some(b) = r.body() {

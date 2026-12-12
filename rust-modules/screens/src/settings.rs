@@ -30,27 +30,27 @@
 
 use std::borrow::Cow;
 
-use plx_ui::containers::stack::{Instance, NavStack};
-use plx_ui::containers::transition::Immediate;
-use plx_ui::containers::{Life, Minter};
-use plx_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::containers::stack::{Instance, NavStack};
+use ott_ui::containers::transition::Immediate;
+use ott_ui::containers::{Life, Minter};
+use ott_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InstanceId, Key,
     LogicalState, Machine, MachineId, NavOp, PresentHandle, Stamped, Tick,
 };
-use plx_machine::present::Provenance;
-use plx_ui::route_screen::{RouteLayout, RoutePush};
-use plx_ui::route_screen::RouteGround;
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_ui::route_screen::{RouteLayout, RoutePush};
+use ott_ui::route_screen::RouteGround;
+use ott_ui::screen::{
     At, Dir, DrawFrame, ElemKind, Enter, FocusSource, FocusTarget, Focusable, GroupSpec, HitSource, Mounter,
     Placed, RenderStrategy, ReturnState, Screen, ScreenEvent, Step,
 };
-use plx_plex::plex::session::UiResolution;
-use plx_ui::table::Row;
-use plx_ui::table_screen::{BandPart, Header, TableScreen, BAND_BASE};
-use plx_ui::widgets::CtlPop;
-use plx_ui::{theme, Painter, Rect};
+use ott_plex::plex::session::UiResolution;
+use ott_ui::table::Row;
+use ott_ui::table_screen::{BandPart, Header, TableScreen, BAND_BASE};
+use ott_ui::widgets::CtlPop;
+use ott_ui::{theme, Painter, Rect};
 
 use super::family::{form_activate, form_focus, form_right_target, inner_cx, InnerHost, PickerKind, SettingsPage, ALERT_GROUP};
 use super::plaintext_question::{self, AlertStep, PlaintextAlert};
@@ -159,7 +159,7 @@ impl RouteSurface {
             ground: if kind == Family::FirstRunConsent { RouteGround::authored() } else { RouteGround::new() },
             ground_ready: false,
             remembered: Vec::new(),
-            back_labels: [plx_platform::i18n::msg::settings_back_c()],
+            back_labels: [ott_platform::i18n::msg::settings_back_c()],
             back_pop: CtlPop::new(),
             back_armed: None,
         }
@@ -202,8 +202,8 @@ impl RouteSurface {
         if groups.iter().any(|g| g.id == super::family::BAND_GROUP || g.id == ALERT_GROUP) {
             return None;
         }
-        let layout = if H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic {
-            let classic = plx_ui::classic::Layout::new(Rect::FULL, cx.measure, false);
+        let layout = if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic {
+            let classic = ott_ui::classic::Layout::new(Rect::FULL, cx.measure, false);
             let mut layout = classic.route();
             layout.action.w = classic.details.w;
             layout
@@ -219,11 +219,11 @@ impl RouteSurface {
         // Address the same input owner as a physical Back. In particular, do not bypass
         // page first-refusal or the dispatcher's pending_back handling at the root.
         fx.push(Fx::Deliver(MachineId::Instance(self.id), Delivery::Screen(ScreenEvent::Input(
-            plx_machine::machine::InputEvent {
-                at: cx.tick, source: plx_machine::machine::Source::Script,
-                kind: plx_machine::machine::InputKind::Key {
+            ott_machine::machine::InputEvent {
+                at: cx.tick, source: ott_machine::machine::Source::Script,
+                kind: ott_machine::machine::InputKind::Key {
                     key: Key::Back, sym: 0, wcode: 0,
-                    edge: plx_machine::machine::Edge::Down, at_edge: true,
+                    edge: ott_machine::machine::Edge::Down, at_edge: true,
                 },
             },
         ))));
@@ -710,7 +710,7 @@ impl<H: DirectoryLike> Machine<H> for RouteSurface {
                 Handled::Yes
             }
             ScreenEvent::Input(iev) => {
-                use plx_machine::machine::{Edge, InputKind};
+                use ott_machine::machine::{Edge, InputKind};
                 let begins_press = matches!(iev.kind, InputKind::Click { .. }
                     | InputKind::Key { key: Key::Ok, edge: Edge::Down, .. });
                 if begins_press {
@@ -750,9 +750,9 @@ impl<H: DirectoryLike> Machine<H> for RouteSurface {
                 // two ends of that.
                 let back = matches!(
                     iev.kind,
-                    plx_machine::machine::InputKind::Key {
+                    ott_machine::machine::InputKind::Key {
                         key: Key::Back,
-                        edge: plx_machine::machine::Edge::Down,
+                        edge: ott_machine::machine::Edge::Down,
                         ..
                     }
                 );
@@ -932,7 +932,7 @@ impl<H: DirectoryLike> Focusable<H> for RouteSurface {
 
 impl<H: DirectoryLike> Screen<H> for RouteSurface {
     fn locale_changed(&mut self, epoch: u64) {
-        self.back_labels = [plx_platform::i18n::msg::settings_back_c()];
+        self.back_labels = [ott_platform::i18n::msg::settings_back_c()];
         for entry in &mut self.inner.entries {
             if let Some(body) = entry.inst.as_mut() { body.screen.locale_changed(epoch); }
         }
@@ -968,7 +968,7 @@ impl<H: DirectoryLike> Screen<H> for RouteSurface {
                 // opaque ground at rest and what fades out over the host on dismissal
                 let dim = theme::scrim_black(settings_scrim_alpha(a, f.nav_page_alpha));
                 root.rect(Rect::FULL, 0.0, dim, dim, 0.0);
-                plx_ui::profile::phase("st.ground", || self.ground.draw_host(root.alpha(a)));
+                ott_ui::profile::phase("st.ground", || self.ground.draw_host(root.alpha(a)));
             }
             Family::FirstRunConsent => {
                 self.ground.draw_home(root);
@@ -982,7 +982,7 @@ impl<H: DirectoryLike> Screen<H> for RouteSurface {
         self.draw_pages(f, entrance);
         if let Some(mut band) = self.back_band(f.cx) {
             let mut inner = DrawFrame::with_navigation(f.cx, entrance, f.navigation());
-            plx_ui::screen::Part::<H>::draw(&mut band, &mut inner, Rect::FULL);
+            ott_ui::screen::Part::<H>::draw(&mut band, &mut inner, Rect::FULL);
             for stop in inner.into_stops() { f.stop(Painter::root(), stop); }
         }
     }
@@ -1145,14 +1145,14 @@ pub struct RootPage {
     state: RootState,
     /// Plain inputs of the last accepted projection; locale refresh never rereads authority.
     locale_inputs: Option<RootInputs>,
-    session_watch: plx_plex::plex::session::VisibleSessionWatch,
-    session_snapshot: std::sync::Arc<plx_plex::plex::session::Session>,
-    pending_auto: Option<(bool, plx_base::storage_worker::TypedTicket<bool>)>,
+    session_watch: ott_plex::plex::session::VisibleSessionWatch,
+    session_snapshot: std::sync::Arc<ott_plex::plex::session::Session>,
+    pending_auto: Option<(bool, ott_base::storage_worker::TypedTicket<bool>)>,
     /// The hero trailer switch picked here and not yet answered: the value the row shows meanwhile,
     /// and the receipt of its `route::choose` (Confirm) write. A `false` (or dropped) receipt means
     /// the pick was not saved, and the row goes back to the stored value.
     pending_trailer: Option<(bool, std::sync::mpsc::Receiver<bool>)>,
-    /// The servers the signed-in account answered plx_platform::i18n::msg::settings_plaintext_question() for, then the
+    /// The servers the signed-in account answered ott_platform::i18n::msg::settings_plaintext_question() for, then the
     /// ones discovery offers it for and nobody has answered, by row — the `(machine_id, allowed)`
     /// each switch shows.
     plaintext_rows: Vec<(String, bool)>,
@@ -1170,10 +1170,10 @@ struct RootState {
     sel: RowKey,
     auto_sign_in: bool,
     trailer_autoplay: bool,
-    language: plx_platform::i18n::Preference,
+    language: ott_platform::i18n::Preference,
     /// What shows under a poster, as the Under posters row summarises it. Written to the canon only
     /// when it is not the default, so every default root's digest is unchanged.
-    under_posters: plx_plex::plex::session::UnderPosters,
+    under_posters: ott_plex::plex::session::UnderPosters,
     /// Each unencrypted-connection switch, in row order. Written to the canon only when there is
     /// one, so every other root's digest is unchanged.
     plaintext: Vec<bool>,
@@ -1182,7 +1182,7 @@ struct RootState {
 impl LogicalState for RootState {
     fn write(&self, w: &mut Canon) {
         w.u32(self.sel.0).bool(self.auto_sign_in).bool(self.trailer_autoplay).str(self.language.tag());
-        if self.under_posters != plx_plex::plex::session::UnderPosters::DEFAULT {
+        if self.under_posters != ott_plex::plex::session::UnderPosters::DEFAULT {
             w.u8(self.under_posters.pack());
         }
         if !self.plaintext.is_empty() {
@@ -1218,7 +1218,7 @@ struct PlaintextRowInput {
 }
 
 /// Every argument [`root_form`] builds the Settings root's rows from — what [`RootPage::
-/// rebuild`] gathers (mostly from `plx_plex::plex::session::peek_settled()` and its own pending-write
+/// rebuild`] gathers (mostly from `ott_plex::plex::session::peek_settled()` and its own pending-write
 /// state) before calling the pure builder, so the builder itself never reads a global and a test
 /// can drive it directly with a synthesized combination no real session may currently be in.
 struct RootInputs {
@@ -1231,13 +1231,13 @@ struct RootInputs {
     trailer_autoplay: bool,
     resolution: UiResolution,
     /// Whether this set is offered the Interface resolution row at all: webOS 1-3 only
-    /// (`plx_platform::tv::device::ui_resolution_offered`). A plain flag, like the others, so the
+    /// (`ott_platform::tv::device::ui_resolution_offered`). A plain flag, like the others, so the
     /// builder stays pure and a test can state either answer.
     resolution_offered: bool,
-    language: plx_platform::i18n::Preference,
+    language: ott_platform::i18n::Preference,
     /// What shows under a poster (the stored setting, read at the build), which the Under posters
     /// row summarises the way Language shows its name.
-    under_posters: plx_plex::plex::session::UnderPosters,
+    under_posters: ott_plex::plex::session::UnderPosters,
     /// Unencrypted-connection switches, in row order — empty when signed out or when nobody has
     /// an answered/offered plaintext question.
     plaintext: Vec<PlaintextRowInput>,
@@ -1254,33 +1254,33 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
     //
     // The Libraries section is Libraries and the row is Favorite libraries: the switch governs
     // the whole app — Home's shelves, the top tab strip and the Library's Sources picker.
-    let libraries = FormSection::new(plx_platform::i18n::msg::settings_libraries_section())
+    let libraries = FormSection::new(ott_platform::i18n::msg::settings_libraries_section())
         .visible(signed_in)
         .item(
             RootId::Favourites,
             RowKind::Nav(SettingsPage::Favourites),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_libraries_title())
-                .detail(plx_platform::i18n::msg::settings_libraries_detail())
-                .value(plx_platform::i18n::msg::settings_libraries_count(inputs.library_count))
+            Row::new(ott_platform::i18n::msg::settings_libraries_title())
+                .detail(ott_platform::i18n::msg::settings_libraries_detail())
+                .value(ott_platform::i18n::msg::settings_libraries_count(inputs.library_count))
                 .chevron(true),
         )
         .item(
             RootId::UnderPosters,
             RowKind::Nav(SettingsPage::UnderPosters),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::under_posters_title())
-                .detail(plx_platform::i18n::msg::under_posters_detail())
+            Row::new(ott_platform::i18n::msg::under_posters_title())
+                .detail(ott_platform::i18n::msg::under_posters_detail())
                 .value(under_posters::summary(inputs.under_posters))
                 .chevron(true),
         );
-    let playback = FormSection::new(plx_platform::i18n::msg::settings_playback_section())
+    let playback = FormSection::new(ott_platform::i18n::msg::settings_playback_section())
         .item(
             RootId::Playback,
             RowKind::Nav(SettingsPage::Playback),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_playback_title())
-                .detail(plx_platform::i18n::msg::settings_playback_detail())
+            Row::new(ott_platform::i18n::msg::settings_playback_title())
+                .detail(ott_platform::i18n::msg::settings_playback_detail())
                 .chevron(true),
         )
         .item_if(
@@ -1288,17 +1288,17 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             RootId::AudioSubtitles,
             RowKind::Nav(SettingsPage::AudioSubtitles),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_audio_title())
-                .detail(plx_platform::i18n::msg::settings_audio_detail())
+            Row::new(ott_platform::i18n::msg::settings_audio_title())
+                .detail(ott_platform::i18n::msg::settings_audio_detail())
                 .chevron(true),
         );
-    let system = FormSection::new(plx_platform::i18n::msg::settings_system_section())
+    let system = FormSection::new(ott_platform::i18n::msg::settings_system_section())
         .item(
             RootId::Language,
             RowKind::Nav(SettingsPage::Language),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_language_title())
-                .detail(plx_platform::i18n::msg::settings_language_detail())
+            Row::new(ott_platform::i18n::msg::settings_language_title())
+                .detail(ott_platform::i18n::msg::settings_language_detail())
                 .value(preference_name(inputs.language))
                 .chevron(true),
         )
@@ -1307,8 +1307,8 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             RootId::AutoSignIn,
             RowKind::Toggle,
             Action::AutoSignIn,
-            Row::new(plx_platform::i18n::msg::settings_auto_sign_in_title())
-                .detail(plx_platform::i18n::msg::settings_auto_sign_in_detail())
+            Row::new(ott_platform::i18n::msg::settings_auto_sign_in_title())
+                .detail(ott_platform::i18n::msg::settings_auto_sign_in_detail())
                 .toggle(inputs.auto_sign_in),
         )
         .item_if(
@@ -1316,8 +1316,8 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             RootId::TrailerAutoplay,
             RowKind::Toggle,
             Action::TrailerAutoplay,
-            Row::new(plx_platform::i18n::msg::settings_trailers_title())
-                .detail(plx_platform::i18n::msg::settings_trailers_detail())
+            Row::new(ott_platform::i18n::msg::settings_trailers_title())
+                .detail(ott_platform::i18n::msg::settings_trailers_detail())
                 .toggle(inputs.trailer_autoplay),
         )
         // Signed in AND on webOS 1-3 only (`resolution_offered`), like the switches above for the
@@ -1330,13 +1330,13 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             RootId::Resolution,
             RowKind::Nav(SettingsPage::Picker(PickerKind::UiResolution)),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_resolution_title())
-                .detail(plx_platform::i18n::msg::settings_resolution_detail())
+            Row::new(ott_platform::i18n::msg::settings_resolution_title())
+                .detail(ott_platform::i18n::msg::settings_resolution_detail())
                 .value(super::preferences::resolution_label(inputs.resolution))
                 .chevron(true),
         );
     let has_plaintext = signed_in && !inputs.plaintext.is_empty();
-    let mut plaintext = FormSection::new(plx_platform::i18n::msg::settings_plaintext_section()).visible(has_plaintext);
+    let mut plaintext = FormSection::new(ott_platform::i18n::msg::settings_plaintext_section()).visible(has_plaintext);
     if has_plaintext {
         for (i, row) in inputs.plaintext.iter().enumerate() {
             let label = Row::new(&row.name);
@@ -1352,29 +1352,29 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
             );
         }
     }
-    let privacy = FormSection::new(plx_platform::i18n::msg::settings_privacy_section())
+    let privacy = FormSection::new(ott_platform::i18n::msg::settings_privacy_section())
         .item(
             RootId::Privacy,
             RowKind::Nav(SettingsPage::Privacy),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_privacy_title())
-                .detail(plx_platform::i18n::msg::settings_privacy_detail())
+            Row::new(ott_platform::i18n::msg::settings_privacy_title())
+                .detail(ott_platform::i18n::msg::settings_privacy_detail())
                 .chevron(true),
         )
         .item(
             RootId::Legal,
             RowKind::Nav(SettingsPage::Legal),
             Action::Door,
-            Row::new(plx_platform::i18n::msg::settings_legal_title())
-                .detail(plx_platform::i18n::msg::settings_legal_detail())
+            Row::new(ott_platform::i18n::msg::settings_legal_title())
+                .detail(ott_platform::i18n::msg::settings_legal_detail())
                 .chevron(true),
         );
-    let about = FormSection::new(plx_platform::i18n::msg::settings_about_section()).item(
+    let about = FormSection::new(ott_platform::i18n::msg::settings_about_section()).item(
         RootId::About,
         RowKind::Nav(SettingsPage::About),
         Action::Door,
-        Row::new(plx_platform::i18n::msg::settings_about_title())
-            .detail(plx_platform::i18n::msg::settings_about_detail())
+        Row::new(ott_platform::i18n::msg::settings_about_title())
+            .detail(ott_platform::i18n::msg::settings_about_detail())
             .chevron(true),
     );
     Form::new()
@@ -1387,7 +1387,7 @@ fn root_form(inputs: &RootInputs) -> Form<RootId, Action, SettingsPage> {
 }
 
 impl RootPage {
-    fn new(entry: EntryId, directory: plx_data::stores::browse::DirectoryView<'_>) -> Self {
+    fn new(entry: EntryId, directory: ott_data::stores::browse::DirectoryView<'_>) -> Self {
         let mut s = Self {
             entry,
             form: FormTable::new(super::registry::BAND),
@@ -1398,13 +1398,13 @@ impl RootPage {
             plaintext_rows: Vec::new(),
             pending_plaintext: None,
             alert: PlaintextAlert::new(ALERT_GROUP, super::registry::ALERT, super::registry::ALERT + 1),
-            grant_seen: plx_plex::plex::grant::revision(),
+            grant_seen: ott_plex::plex::grant::revision(),
             state: RootState {
                 sel: RowKey(0),
                 auto_sign_in: false,
                 trailer_autoplay: true,
-                language: plx_platform::i18n::Preference::System,
-                under_posters: plx_plex::plex::session::UnderPosters::DEFAULT,
+                language: ott_platform::i18n::Preference::System,
+                under_posters: ott_plex::plex::session::UnderPosters::DEFAULT,
                 plaintext: Vec::new(),
             },
         };
@@ -1414,25 +1414,25 @@ impl RootPage {
 
     /// Re-derive the rows from the session, keeping focus on the row it is on BY IDENTITY (a
     /// vanished row falls to its next, else previous, neighbour — `FormTable::set`).
-    fn rebuild(&mut self, directory: plx_data::stores::browse::DirectoryView<'_>) {
-        if let Some(snapshot) = plx_plex::plex::session::peek_settled() {
+    fn rebuild(&mut self, directory: ott_data::stores::browse::DirectoryView<'_>) {
+        if let Some(snapshot) = ott_plex::plex::session::peek_settled() {
             self.session_snapshot = snapshot;
         }
         let sess = &self.session_snapshot;
-        let signed_in = sess.account(plx_plex::plex::session::current().as_ref()).signed_in;
+        let signed_in = sess.account(ott_plex::plex::session::current().as_ref()).signed_in;
         let auto_sign_in = self.pending_auto.as_ref().map_or_else(|| sess.auto_sign_in(), |(value, _)| *value);
         // The SEATED profile's own switch, else the TV's older key, else on (`stored_effective`).
         let trailer_autoplay = self.pending_trailer.as_ref().map_or_else(|| {
-            plx_plex::plex::session::stored_effective::<plx_plex::plex::session::TrailerAutoplayPref>(
-                sess, &plx_plex::plex::session::current_seat())
+            ott_plex::plex::session::stored_effective::<ott_plex::plex::session::TrailerAutoplayPref>(
+                sess, &ott_plex::plex::session::current_seat())
         }, |(value, _)| *value);
         let resolution = sess.ui_resolution();
-        let resolution_offered = plx_platform::tv::device::ui_resolution_offered();
+        let resolution_offered = ott_platform::tv::device::ui_resolution_offered();
         let multi_user = sess.home_users.len() > 1;
         self.state.auto_sign_in = auto_sign_in;
         self.state.trailer_autoplay = trailer_autoplay;
-        self.state.language = plx_platform::i18n::saved_preference();
-        self.state.under_posters = plx_media::route::under_posters();
+        self.state.language = ott_platform::i18n::saved_preference();
+        self.state.under_posters = ott_media::route::under_posters();
         let plaintext = if signed_in { self.plaintext_inputs() } else { Vec::new() };
         let inputs = RootInputs {
             signed_in, multi_user, library_count: directory.pinned_count() as i64,
@@ -1452,7 +1452,7 @@ impl RootPage {
     }
 
     /// **Unencrypted connections**: one input per server the signed-in account answered
-    /// plx_platform::i18n::msg::settings_plaintext_question() for (`grant::choices` — this session's answers over the
+    /// ott_platform::i18n::msg::settings_plaintext_question() for (`grant::choices` — this session's answers over the
     /// session file's, for THIS account only), so an allowed one is here to turn off again — and,
     /// switched off, one per server discovery offers the question for that nobody has answered
     /// (`grant::offers`), so a signed-in person whose server went plaintext-only has a place to
@@ -1462,15 +1462,15 @@ impl RootPage {
     /// what it returns is the plain [`PlaintextRowInput`]s [`root_form`] (a pure builder) turns
     /// into rows and [`Action::Plaintext`] entries.
     fn plaintext_inputs(&mut self) -> Vec<PlaintextRowInput> {
-        use plx_plex::plex::session::PlaintextChoice;
+        use ott_plex::plex::session::PlaintextChoice;
         let sess = &self.session_snapshot;
-        let answered = plx_plex::plex::grant::choices(&sess.prefs.plaintext_consent, &sess.account_token);
+        let answered = ott_plex::plex::grant::choices(&sess.prefs.plaintext_consent, &sess.account_token);
         let mut rows: Vec<(String, bool)> = answered
             .iter()
             .filter(|(_, choice)| *choice != PlaintextChoice::Undecided)
             .map(|(machine, choice)| (machine.clone(), choice.allows()))
             .collect();
-        for offer in plx_plex::plex::grant::offers() {
+        for offer in ott_plex::plex::grant::offers() {
             if plaintext_question::asks(Some(&offer)) && !rows.iter().any(|(m, _)| *m == offer.machine_id) {
                 rows.push((offer.machine_id, false));
             }
@@ -1485,7 +1485,7 @@ impl RootPage {
         }
         self.plaintext_rows = rows.clone();
         self.state.plaintext = rows.iter().map(|(_, on)| *on).collect();
-        let offers = plx_plex::plex::grant::offers();
+        let offers = ott_plex::plex::grant::offers();
         rows.into_iter()
             .map(|(machine, on)| {
                 // An offered server was never reached, so the session file does not know it yet:
@@ -1498,8 +1498,8 @@ impl RootPage {
                         .find(|s| s.machine_id == machine && !s.name.is_empty())
                         .map(|s| s.name.clone()));
                 let named = real_name.is_some();
-                let name = real_name.unwrap_or_else(|| plx_platform::i18n::msg::settings_plaintext_server().to_string());
-                let connected = on && plx_plex::plex::grant::granted_origin(&machine).is_some();
+                let name = real_name.unwrap_or_else(|| ott_platform::i18n::msg::settings_plaintext_server().to_string());
+                let connected = on && ott_plex::plex::grant::granted_origin(&machine).is_some();
                 PlaintextRowInput { machine: ServerMachineId(machine), name, named, on, connected }
             })
             .collect()
@@ -1510,8 +1510,8 @@ impl RootPage {
             Header::new(
                 RouteLayout::screen(),
                 None,
-                plx_platform::i18n::msg::settings_title(),
-                plx_platform::i18n::msg::settings_root_copy(),
+                ott_platform::i18n::msg::settings_title(),
+                ott_platform::i18n::msg::settings_root_copy(),
             ),
             &self.form.table,
             GroupId(0),
@@ -1521,7 +1521,7 @@ impl RootPage {
     }
 
     /// Activate the row whose focus key is `key` (an `Activate` element or the RIGHT rule's).
-    fn activate(&mut self, key: u32, directory: plx_data::stores::browse::DirectoryView<'_>,
+    fn activate(&mut self, key: u32, directory: ott_data::stores::browse::DirectoryView<'_>,
         fx: &mut Effects<'_, InnerHost>) {
         let Some(action) = form_activate(&self.form, key, fx) else {
             return;
@@ -1530,7 +1530,7 @@ impl RootPage {
             Action::Door => {}
             Action::AutoSignIn => {
                 let on = !self.state.auto_sign_in;
-                if let Ok(ticket) = plx_plex::plex::session::queue_update_ticket(move |current|
+                if let Ok(ticket) = ott_plex::plex::session::queue_update_ticket(move |current|
                     (current.auto_sign_in() != on).then(|| current.with_auto_sign_in(on))) {
                     self.pending_auto = Some((on, ticket));
                 }
@@ -1542,27 +1542,27 @@ impl RootPage {
                 let on = !self.state.trailer_autoplay;
                 let (reply, receipt) = std::sync::mpsc::channel();
                 fx.push(Fx::App(AppFx::Preferences(super::registry::PreferenceCmd::Choose(
-                    plx_media::route::Choice::TrailerAutoplay(on), reply))));
+                    ott_media::route::Choice::TrailerAutoplay(on), reply))));
                 self.pending_trailer = Some((on, receipt));
                 self.rebuild(directory);
             }
             Action::Plaintext(ServerMachineId(machine)) => {
-                use plx_plex::plex::session::PlaintextChoice;
+                use ott_plex::plex::session::PlaintextChoice;
                 let Some(on) = self.plaintext_rows.iter().find(|(m, _)| *m == machine).map(|(_, on)| *on) else {
                     return;
                 };
                 if !on {
                     // ON asks first — the same question the sign-in and the failure read-outs
                     // put, seated on *Not now*; only its *Connect* allows (`alert_answer`).
-                    let sid = plx_plex::plex::id_of_machine(&machine);
+                    let sid = ott_plex::plex::id_of_machine(&machine);
                     self.alert.open(&machine, sid, MachineId::Instance(InstanceId(0)), fx);
                     return;
                 }
                 // OFF is immediate: `grant::record` withdraws the grant NOW, before the
                 // preferences write lands, and records the revocation for this account.
-                plx_base::eventlog::log("settings: unencrypted connections turned off for one server");
-                let account = plx_plex::plex::grant::account_key(&self.session_snapshot.account_token);
-                if plx_plex::plex::grant::record(&account, &machine, PlaintextChoice::Revoked).is_ok() {
+                ott_base::eventlog::log("settings: unencrypted connections turned off for one server");
+                let account = ott_plex::plex::grant::account_key(&self.session_snapshot.account_token);
+                if ott_plex::plex::grant::record(&account, &machine, PlaintextChoice::Revoked).is_ok() {
                     self.pending_plaintext = Some((machine, false));
                 }
                 self.rebuild(directory);
@@ -1574,10 +1574,10 @@ impl RootPage {
 impl RootPage {
     /// The question was answered: send the one command it became (a *Connect* shows the switch
     /// on at once; Session records it and re-finds the server), and hand focus back to the table.
-    fn alert_answer(&mut self, cmd: Option<plx_session::auth::SessionCmd>, directory: plx_data::stores::browse::DirectoryView<'_>,
+    fn alert_answer(&mut self, cmd: Option<ott_session::auth::SessionCmd>, directory: ott_data::stores::browse::DirectoryView<'_>,
         fx: &mut Effects<'_, InnerHost>) {
         if let Some(cmd) = cmd {
-            if let plx_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. } = &cmd {
+            if let ott_session::auth::SessionCmd::AnswerPlaintext { machine_id, choice, .. } = &cmd {
                 if choice.allows() {
                     self.pending_plaintext = Some((machine_id.clone(), true));
                 }
@@ -1619,7 +1619,7 @@ impl Machine<InnerHost> for RootPage {
                     // Read AFTER the receipt: the worker may have installed Locked/Blocked
                     // while this Tick was polling. Retain a consumed receipt's local value
                     // until authority settles; subsequent polls see Disconnected.
-                    if let Some(snapshot) = plx_plex::plex::session::peek_settled() {
+                    if let Some(snapshot) = ott_plex::plex::session::peek_settled() {
                         self.session_snapshot = snapshot;
                         self.pending_auto = None;
                         landed = true;
@@ -1630,14 +1630,14 @@ impl Machine<InnerHost> for RootPage {
                     // Answered (saved, refused or dropped): the row reads the stored value again,
                     // which holds the pick only if the write was durable. Same wait for a settled
                     // session as above.
-                    if let Some(snapshot) = plx_plex::plex::session::peek_settled() {
+                    if let Some(snapshot) = ott_plex::plex::session::peek_settled() {
                         self.session_snapshot = snapshot;
                         self.pending_trailer = None;
                         landed = true;
                     }
                 }
                 // An offer or an answer landed (`grant::revision`): the switches re-read.
-                let revision = plx_plex::plex::grant::revision();
+                let revision = ott_plex::plex::grant::revision();
                 if revision != self.grant_seen {
                     self.grant_seen = revision;
                     landed = true;
@@ -1648,9 +1648,9 @@ impl Machine<InnerHost> for RootPage {
                     self.alert.withdraw();
                 }
                 self.alert.update(t.dt());
-                if landed { self.rebuild(cx.views.directory); fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Session)); }
+                if landed { self.rebuild(cx.views.directory); fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Session)); }
 
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -1664,9 +1664,9 @@ impl Machine<InnerHost> for RootPage {
                 self.activate(*e, cx.views.directory, fx);
                 Handled::Yes
             }
-            ScreenEvent::Input(plx_machine::machine::InputEvent {
+            ScreenEvent::Input(ott_machine::machine::InputEvent {
                 kind:
-                    plx_machine::machine::InputKind::Key {
+                    ott_machine::machine::InputKind::Key {
                         key: Key::Right,
                         at_edge: true,
                         ..
@@ -1732,7 +1732,7 @@ impl Screen<InnerHost> for RootPage {
         self.alert.relabel();
         if let Some(inputs) = &mut self.locale_inputs {
             for row in &mut inputs.plaintext {
-                if !row.named { row.name = plx_platform::i18n::msg::settings_plaintext_server().to_owned(); }
+                if !row.named { row.name = ott_platform::i18n::msg::settings_plaintext_server().to_owned(); }
             }
             self.form.refresh(root_form(inputs));
         }
@@ -1750,7 +1750,7 @@ impl Screen<InnerHost> for RootPage {
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
         let mut v = self.view();
-        plx_ui::screen::Part::<InnerHost>::draw(&mut v, f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut v, f, Rect::FULL);
         self.alert.draw(f, self.entry);
     }
     fn render(&self) -> RenderStrategy {
@@ -1802,20 +1802,20 @@ mod nav_structure_tests;
 
 // The application acknowledges durable saving and live locale publication separately.
 // Choosing a language never remounts a screen or resets playback.
-fn preference_name(preference: plx_platform::i18n::Preference) -> &'static str {
-    if preference == plx_platform::i18n::Preference::System {
-        plx_platform::i18n::msg::settings_language_system()
+fn preference_name(preference: ott_platform::i18n::Preference) -> &'static str {
+    if preference == ott_platform::i18n::Preference::System {
+        ott_platform::i18n::msg::settings_language_system()
     } else {
         preference.native_name()
     }
 }
 
 /// System, then every shipped language in the registry's (display) order.
-const LANGUAGES: [plx_platform::i18n::Preference; plx_platform::i18n::SHIPPED.len() + 1] = {
-    let mut all = [plx_platform::i18n::Preference::System; plx_platform::i18n::SHIPPED.len() + 1];
+const LANGUAGES: [ott_platform::i18n::Preference; ott_platform::i18n::SHIPPED.len() + 1] = {
+    let mut all = [ott_platform::i18n::Preference::System; ott_platform::i18n::SHIPPED.len() + 1];
     let mut i = 0;
-    while i < plx_platform::i18n::SHIPPED.len() {
-        all[i + 1] = plx_platform::i18n::SHIPPED[i];
+    while i < ott_platform::i18n::SHIPPED.len() {
+        all[i + 1] = ott_platform::i18n::SHIPPED[i];
         i += 1;
     }
     all
@@ -1824,7 +1824,7 @@ const LANGUAGES: [plx_platform::i18n::Preference; plx_platform::i18n::SHIPPED.le
 /// A Language row's identity: the preference a `Choice` row saves, or the contribution guide.
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum LangId {
-    Choice(plx_platform::i18n::Preference),
+    Choice(ott_platform::i18n::Preference),
     Contribute,
 }
 
@@ -1842,7 +1842,7 @@ impl FormId for LangId {
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum LangAction {
     /// Save this preference (a `Choice` row).
-    Pick(plx_platform::i18n::Preference),
+    Pick(ott_platform::i18n::Preference),
     /// The contribution row's slot: opening its page is [`RowKind::Nav`]'s job, so nothing
     /// dispatches this.
     Open,
@@ -1850,7 +1850,7 @@ enum LangAction {
 
 /// The Language page's rows from plain inputs: one checked `Choice` per language, then the
 /// contribution guide as a `Nav` row in its own section.
-fn language_form(selected: plx_platform::i18n::Preference, busy: bool) -> Form<LangId, LangAction, SettingsPage> {
+fn language_form(selected: ott_platform::i18n::Preference, busy: bool) -> Form<LangId, LangAction, SettingsPage> {
     let mut choices = FormSection::new("");
     for language in LANGUAGES {
         choices = choices.item(
@@ -1864,8 +1864,8 @@ fn language_form(selected: plx_platform::i18n::Preference, busy: bool) -> Form<L
         LangId::Contribute,
         RowKind::Nav(SettingsPage::Contribute),
         LangAction::Open,
-        Row::new(plx_platform::i18n::msg::settings_language_contribute())
-            .detail(plx_platform::i18n::msg::settings_language_help())
+        Row::new(ott_platform::i18n::msg::settings_language_contribute())
+            .detail(ott_platform::i18n::msg::settings_language_help())
             .chevron(true),
     );
     Form::new().section(choices).section(contribution)
@@ -1875,12 +1875,12 @@ struct LanguagePage {
     entry: EntryId,
     form: FormTable<LangId, LangAction, SettingsPage>,
     state: LanguageState,
-    save: Option<(plx_platform::i18n::Preference, std::sync::mpsc::Receiver<super::registry::LanguageApplyResult>)>,
+    save: Option<(ott_platform::i18n::Preference, std::sync::mpsc::Receiver<super::registry::LanguageApplyResult>)>,
 }
 
 struct LanguageState {
     restart_required: bool,
-    selected: plx_platform::i18n::Preference,
+    selected: ott_platform::i18n::Preference,
     /// The focused row's key — an identity, not a position.
     sel: RowKey,
     failed: bool,
@@ -1900,13 +1900,13 @@ impl LogicalState for LanguageState {
 /// How to restart, under the Language page's copy: hold BACK. Many LG remotes have no EXIT key,
 /// and BACK at a root only hands the screen to the television (`Key::Exit`'s doc). Holding BACK
 /// closes the app on the owner's set (reported 2026-10-06), which every remote can do.
-fn restart_hint() -> plx_ui::widgets::KeyHint<'static> {
-    plx_ui::widgets::KeyHint::translated(plx_platform::i18n::msg::settings_language_restart_hint("\u{fffc}"), c"BACK")
+fn restart_hint() -> ott_ui::widgets::KeyHint<'static> {
+    ott_ui::widgets::KeyHint::translated(ott_platform::i18n::msg::settings_language_restart_hint("\u{fffc}"), c"BACK")
 }
 
 impl LanguagePage {
     fn new(entry: EntryId) -> Self {
-        let selected = plx_platform::i18n::saved_preference();
+        let selected = ott_platform::i18n::saved_preference();
         let sel = LangId::Choice(selected).key();
         let mut page = Self { entry, form: FormTable::new(super::registry::BAND), state: LanguageState { selected, sel, failed: false, busy: false, restart_required: false }, save: None };
         page.rebuild();
@@ -1914,7 +1914,7 @@ impl LanguagePage {
     }
 
     fn pending(&self) -> bool {
-        self.state.restart_required || self.state.selected != plx_platform::i18n::current().preference()
+        self.state.restart_required || self.state.selected != ott_platform::i18n::current().preference()
     }
 
     /// Re-derive the rows, keeping the cursor on its row by identity (the saved language on the
@@ -1928,16 +1928,16 @@ impl LanguagePage {
 
     fn view(&self) -> TableScreen<'_> {
         let copy = if self.state.busy {
-            plx_platform::i18n::msg::settings_language_saving()
+            ott_platform::i18n::msg::settings_language_saving()
         } else if self.state.failed {
-            plx_platform::i18n::msg::settings_language_save_failed()
+            ott_platform::i18n::msg::settings_language_save_failed()
         } else if self.pending() {
-            plx_platform::i18n::msg::settings_language_pending()
+            ott_platform::i18n::msg::settings_language_pending()
         } else {
-            plx_platform::i18n::msg::settings_language_copy()
+            ott_platform::i18n::msg::settings_language_copy()
         };
-        let header = Header::new(RouteLayout::screen(), Some(plx_platform::i18n::msg::settings_title()),
-            plx_platform::i18n::msg::settings_language_title(), copy);
+        let header = Header::new(RouteLayout::screen(), Some(ott_platform::i18n::msg::settings_title()),
+            ott_platform::i18n::msg::settings_language_title(), copy);
         let header = if self.pending() && !self.state.busy { header.with_hint(restart_hint()) } else { header };
         TableScreen::new(header, &self.form.table, GroupId(0), self.entry).keyed(&self.form)
     }
@@ -1997,8 +1997,8 @@ impl Machine<InnerHost> for LanguagePage {
                 Handled::Yes
             }
             ScreenEvent::Tick(t) => {
-                if self.poll_save() { fx.invalidate(plx_machine::present::Provenance::Input); }
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                if self.poll_save() { fx.invalidate(ott_machine::present::Provenance::Input); }
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -2007,7 +2007,7 @@ impl Machine<InnerHost> for LanguagePage {
                 Handled::Yes
             }
             ScreenEvent::Activate(key) => { self.activate(*key, fx); Handled::Yes }
-            ScreenEvent::Input(plx_machine::machine::InputEvent { kind: plx_machine::machine::InputKind::Key {
+            ScreenEvent::Input(ott_machine::machine::InputEvent { kind: ott_machine::machine::InputKind::Key {
                 key: Key::Right, at_edge: true, .. }, .. }) => {
                 if let Some(key) = cx.focus.current.and_then(|k| form_right_target(&self.form, k.elem)) {
                     self.activate(key, fx);
@@ -2019,7 +2019,7 @@ impl Machine<InnerHost> for LanguagePage {
     }
 }
 
-plx_ui::focusable_via_view!(LanguagePage, InnerHost, view);
+ott_ui::focusable_via_view!(LanguagePage, InnerHost, view);
 
 impl Screen<InnerHost> for LanguagePage {
     fn locale_changed(&mut self, _epoch: u64) {
@@ -2028,10 +2028,10 @@ impl Screen<InnerHost> for LanguagePage {
 
     fn name(&self) -> &'static str { "language" }
     fn state(&self) -> &dyn LogicalState { &self.state }
-    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(plx_platform::i18n::msg::settings_title())) }
+    fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> { Some(Cow::Borrowed(ott_platform::i18n::msg::settings_title())) }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        plx_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
     }
     fn render(&self) -> RenderStrategy { RenderStrategy::Page }
     fn focus_source(&self) -> FocusSource { FocusSource::Engine }
@@ -2052,7 +2052,7 @@ mod language_schema_tests {
         let mut hashes = Vec::new();
         for restart_required in [false, true] {
             let state = LanguageState {
-                restart_required, selected: plx_platform::i18n::Preference::System,
+                restart_required, selected: ott_platform::i18n::Preference::System,
                 sel: RowKey(7), failed: false, busy: true,
             };
             let mut expected = Canon::new();

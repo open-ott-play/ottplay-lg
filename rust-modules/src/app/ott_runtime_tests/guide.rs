@@ -3,8 +3,8 @@
 //! catalogue, metadata and resolver producer slots stay held, so no IO starts.
 use super::*;
 use crate::app::ott_metadata::{Event, Guide};
-use plx_base::task::time::ClockSample;
-use plx_data::ott::{
+use ott_base::task::time::ClockSample;
+use ott_data::ott::{
     epg::Programme,
     guide::{ChannelMetadata, Context, Coverage, Query, Request, ResultSet},
 };
@@ -114,7 +114,7 @@ fn assert_rejected(app: &mut App, sample: ClockSample, reply: Guide) {
 
 #[test]
 fn exact_typed_guide_reply_enriches_only_the_current_catalogue_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let mut unrelated = synthetic_entry();
     unrelated.id = "other-channel".into();
@@ -141,7 +141,7 @@ fn exact_typed_guide_reply_enriches_only_the_current_catalogue_entry() {
 
 #[test]
 fn self_consistent_old_now_reply_cannot_replace_the_current_query() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let Query::CurrentNext { now } = reply.request.query else { panic!("current/next fixture"); };
     reply.request.query = Query::CurrentNext { now: now - 1 };
@@ -151,7 +151,7 @@ fn self_consistent_old_now_reply_cannot_replace_the_current_query() {
 
 #[test]
 fn self_consistent_old_generation_reply_is_not_published() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     reply.generation -= 1;
     reply.request.context.generation = reply.generation;
@@ -161,7 +161,7 @@ fn self_consistent_old_generation_reply_is_not_published() {
 
 #[test]
 fn reply_for_the_previous_selected_id_is_not_published() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let runtime = app.ott.as_mut().unwrap();
     runtime.selected = Some("new-selection".into());
@@ -171,7 +171,7 @@ fn reply_for_the_previous_selected_id_is_not_published() {
 
 #[test]
 fn reply_for_the_previous_profile_is_not_published() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     app.ott
         .as_mut()
@@ -185,7 +185,7 @@ fn reply_for_the_previous_profile_is_not_published() {
 
 #[test]
 fn cancelled_typed_reply_does_not_enrich_or_schedule_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     app.ott
         .as_ref()
@@ -197,7 +197,7 @@ fn cancelled_typed_reply_does_not_enrich_or_schedule_refresh() {
 
 #[test]
 fn result_context_cannot_borrow_an_otherwise_current_outer_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     reply.result.as_mut().unwrap().context.entry_id = "another-resolved-channel".into();
     assert_rejected(&mut app, sample, reply);
@@ -205,7 +205,7 @@ fn result_context_cannot_borrow_an_otherwise_current_outer_request() {
 
 #[test]
 fn favorite_guide_retains_outer_selection_and_enriches_its_resolved_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let favorite = selection::capture(
         &app.ott.as_ref().unwrap().saved.profiles.profiles[0],
@@ -242,7 +242,7 @@ fn favorite_guide_retains_outer_selection_and_enriches_its_resolved_entry() {
 
 #[test]
 fn obsolete_favorite_reply_cannot_replace_the_current_favorite_preview() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     reply.entry_id = "favorite:previous-selection".into();
     let runtime = app.ott.as_mut().unwrap();
@@ -254,7 +254,7 @@ fn obsolete_favorite_reply_cannot_replace_the_current_favorite_preview() {
 
 #[test]
 fn classic_selected_guide_retains_now_next_only_for_its_row() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let now = (sample.unix_ms() / 1000) as i64;
     reply.result.as_mut().unwrap().programmes.push(Programme {
@@ -280,7 +280,7 @@ fn classic_selected_guide_retains_now_next_only_for_its_row() {
 
 #[test]
 fn classic_empty_guide_replaces_the_previous_selected_programme() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let mut empty = Guide { row_guide: None,
         generation: reply.generation, profile_id: reply.profile_id.clone(),
@@ -298,7 +298,7 @@ fn classic_empty_guide_replaces_the_previous_selected_programme() {
 
 #[test]
 fn classic_guide_checks_dispatch_profile_not_just_current_profile_id() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     app.ott.as_mut().unwrap().saved.profiles.profiles[0].source = "https://media.invalid/changed-source.m3u".into();
     assert_rejected(&mut app, sample, reply);
@@ -307,7 +307,7 @@ fn classic_guide_checks_dispatch_profile_not_just_current_profile_id() {
 
 #[test]
 fn classic_day_reply_does_not_become_a_selected_now_next_projection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let now = (sample.unix_ms() / 1000) as i64;
     let query = Query::Day { start: now - 60, end: now + 3600 };
@@ -319,7 +319,7 @@ fn classic_day_reply_does_not_become_a_selected_now_next_projection() {
 
 #[test]
 fn classic_cancelled_owner_does_not_expose_retained_guide_facts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     deliver(&mut app, sample, reply);
     app.ott.as_mut().unwrap().metadata_cancel.store(true, Ordering::Release);
@@ -328,7 +328,7 @@ fn classic_cancelled_owner_does_not_expose_retained_guide_facts() {
 
 #[test]
 fn classic_nonactive_favorite_source_change_retires_aba_guide_reply() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let source = reply.source_profile.clone();
     let favorite = selection::capture(&source, &reply.entry).unwrap();
@@ -370,7 +370,7 @@ fn copy_guide(reply: &Guide) -> Guide {
 
 #[test]
 fn classic_current_and_stale_errors_keep_still_current_admitted_facts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let mut current_error = copy_guide(&reply); current_error.result = Err("Fixture guide unavailable");
     let mut stale_error = copy_guide(&current_error); stale_error.generation -= 1;
@@ -386,7 +386,7 @@ fn classic_current_and_stale_errors_keep_still_current_admitted_facts() {
 
 #[test]
 fn classic_same_target_refresh_keeps_description_during_pending_and_failed_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let mut failed = copy_guide(&reply);
     failed.result = Err("Fixture refresh unavailable");
@@ -416,7 +416,7 @@ fn classic_same_target_refresh_keeps_description_during_pending_and_failed_work(
 
 #[test]
 fn classic_retained_refresh_facts_cannot_cross_source_or_selection_boundaries() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..8 {
         let (mut app, sample, reply) = fixture();
         deliver(&mut app, sample, reply);
@@ -440,7 +440,7 @@ fn classic_retained_refresh_facts_cannot_cross_source_or_selection_boundaries() 
 
 #[test]
 fn classic_failed_refresh_cannot_keep_an_expired_programme() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = fixture();
     let mut failed = copy_guide(&reply);
     failed.result = Err("Fixture expired guide unavailable");
@@ -455,7 +455,7 @@ fn classic_failed_refresh_cannot_keep_an_expired_programme() {
 
 #[test]
 fn classic_guide_uses_wall_clock_boundary_without_mutating_retained_facts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = fixture();
     let now = (sample.unix_ms() / 1000) as i64;
     reply.result.as_mut().unwrap().programmes.push(Programme {

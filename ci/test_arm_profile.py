@@ -251,7 +251,7 @@ class DeviceControlGoalsKeepTheBuild(ScratchTree):
 
 
 class HostOnlyGoalsKeepTheBuild(ScratchTree):
-    """`make test-crate C=plx_gfx` after a `make ARM_PROFILE=release` build deleted `pkg/plxnative` and
+    """`make test-crate C=ott_gfx` after a `make ARM_PROFILE=release` build deleted `pkg/plxnative` and
     rewrote the stamp to `features:+profile:tvdev+tel:...` (2026-10-24). It builds and runs one crate's lib
     tests in `rust-modules/target-fast` and never produces or reads `pkg/plxnative`; `test-hostsim` and
     `check-nodef` were exempt and it had been missed. The rule is "does the goal build, read or ship an

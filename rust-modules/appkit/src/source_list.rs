@@ -21,12 +21,12 @@
 //! would read as a bug on whichever screen you saw second.
 //!
 //! Pure over its inputs, so it is host-testable without a live section table (which is also why
-//! `browse` hands out owned [`SrcGroup`](plx_data::browse::SrcGroup)/[`SrcRow`](plx_data::browse::SrcRow)
+//! `browse` hands out owned [`SrcGroup`](ott_data::browse::SrcGroup)/[`SrcRow`](ott_data::browse::SrcRow)
 //! projections rather than borrows of its statics).
-use plx_data::browse::{SourceState, SrcGroup};
-use plx_plex::plex::probe::Location;
-use plx_ui::form::{Form, FormId, FormSection, RowKey, RowKind};
-use plx_ui::table::{Row, Section};
+use ott_data::browse::{SourceState, SrcGroup};
+use ott_plex::plex::probe::Location;
+use ott_ui::form::{Form, FormId, FormSection, RowKey, RowKind};
+use ott_ui::table::{Row, Section};
 use std::convert::Infallible;
 
 /// The two levels of the Sources list — **one per surface now, and not swappable from either.**
@@ -114,9 +114,9 @@ fn state_word(s: SourceState) -> Option<&'static str> {
 /// a router for something no router was ever part of. The remedy is in this same panel, one row
 /// down: *Check for shared libraries* is the `/api/v2/resources` refetch that reissues the per-(user,
 /// server) `accessToken`, which is why this run does not have to carry an instruction as well.
-fn unauthorized() -> &'static str { plx_platform::i18n::msg::widgets_source_unauthorized() }
+fn unauthorized() -> &'static str { ott_platform::i18n::msg::widgets_source_unauthorized() }
 /// Did not answer at all — refused, timed out, or unresolvable.
-fn unreachable() -> &'static str { plx_platform::i18n::msg::widgets_source_unreachable() }
+fn unreachable() -> &'static str { ott_platform::i18n::msg::widgets_source_unreachable() }
 /// Answered, verified as the right machine, but only over a transport this build may not put a
 /// credential on without the person's consent (issue #95, PLX-NATIVE-10). A different kind of fault from [`unreachable`] again — the server IS
 /// there, it is the connection to it that has to change (HTTPS), not the server itself.
@@ -124,7 +124,7 @@ fn unreachable() -> &'static str { plx_platform::i18n::msg::widgets_source_unrea
 /// Deliberately NOT the consent flow's "without encryption" wording: this row names a state no
 /// question can change (the server was ineligible, or not yet offered); an eligible server is
 /// asked through `screens::plaintext_question`, and a granted one reads as connected.
-fn insecure_only() -> &'static str { plx_platform::i18n::msg::widgets_source_insecure() }
+fn insecure_only() -> &'static str { ott_platform::i18n::msg::widgets_source_insecure() }
 
 /// The word a WORKING group's connection tier is said in — `None` when there is nothing worth
 /// saying.
@@ -142,8 +142,8 @@ fn insecure_only() -> &'static str { plx_platform::i18n::msg::widgets_source_ins
 fn tier_word(t: Location) -> Option<&'static str> {
     match t {
         Location::Local => None,
-        Location::Remote => Some(plx_platform::i18n::msg::widgets_source_remote()),
-        Location::Relay => Some(plx_platform::i18n::msg::widgets_source_relay()),
+        Location::Remote => Some(ott_platform::i18n::msg::widgets_source_remote()),
+        Location::Relay => Some(ott_platform::i18n::msg::widgets_source_relay()),
     }
 }
 
@@ -228,8 +228,8 @@ fn header_accessory(sec: Section, g: &SrcGroup) -> Section {
 /// separator above the roster-refresh row an inert slot.
 pub fn form(
     level: Level,
-    groups: &[plx_data::browse::SrcGroup],
-    rows: &[plx_data::browse::SrcRow],
+    groups: &[ott_data::browse::SrcGroup],
+    rows: &[ott_data::browse::SrcRow],
     tail: Tail,
 ) -> SrcForm {
     let mut out: Vec<FormSection<SrcTarget, SrcTarget, Infallible>> = Vec::new();
@@ -252,7 +252,7 @@ pub fn form(
         let shared_pick = level == Level::Browse && !g.handle.is_empty();
         let head = if shared_pick {
             let (words, _) = accessory_parts(g);
-            let sec = Section::new(plx_platform::i18n::msg::widgets_source_shared_with_you());
+            let sec = Section::new(ott_platform::i18n::msg::widgets_source_shared_with_you());
             (if words.is_empty() { sec } else { sec.accessory(words) }).dim(!usable(g))
         } else {
             header_accessory(Section::new(g.name.clone()).server_header(), g).dim(!usable(g))
@@ -277,7 +277,7 @@ pub fn form(
                         // is the library that works.
                         .value_dim(r.last_pinned)
                         .detail(if r.last_pinned {
-                            plx_platform::i18n::msg::widgets_source_needs_library().to_string()
+                            ott_platform::i18n::msg::widgets_source_needs_library().to_string()
                         } else {
                             r.count_line.clone()
                         });
@@ -299,7 +299,7 @@ pub fn form(
                 SrcTarget::Recheck,
                 RowKind::Button,
                 SrcTarget::Recheck,
-                Row::new(plx_platform::i18n::msg::widgets_source_new_shares()),
+                Row::new(ott_platform::i18n::msg::widgets_source_new_shares()),
             ));
         }
     }
@@ -309,18 +309,18 @@ pub fn form(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::browse::{SourceState, SrcGroup};
-    use plx_ui::form::FormTable;
+    use ott_data::browse::{SourceState, SrcGroup};
+    use ott_ui::form::FormTable;
 
     /// The built list as a table sees it: the drawn sections, and the target of every FOCUSABLE row
     /// in layout order (separators and notes have none).
     fn sections(
         level: Level,
         groups: &[SrcGroup],
-        rows: &[plx_data::browse::SrcRow],
+        rows: &[ott_data::browse::SrcRow],
         tail: Tail,
     ) -> (Vec<Section>, Vec<SrcTarget>) {
-        let mut built = FormTable::<SrcTarget, SrcTarget, Infallible>::new(plx_ui::table_screen::BAND_BASE);
+        let mut built = FormTable::<SrcTarget, SrcTarget, Infallible>::new(ott_ui::table_screen::BAND_BASE);
         built.set(form(level, groups, rows, tail), None);
         let targets = (0..built.table.n_rows() as usize)
             .filter_map(|i| built.id_at(i).copied())
@@ -453,11 +453,11 @@ mod tests {
     /// table width (`RouteLayout::screen().sectioned_table()`, `screens::onboard`).
     #[test]
     fn every_app_owned_run_fits_its_column_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        use plx_ui::route_screen::RouteLayout;
-        use plx_ui::table::TableView;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_ui::route_screen::RouteLayout;
+        use ott_ui::table::TableView;
         let widths = [
-            ("library panel", plx_ui::table::MENU_MAX_W),
+            ("library panel", ott_ui::table::MENU_MAX_W),
             ("favourites editor", RouteLayout::screen().sectioned_table().w),
         ];
         let groups = vec![
@@ -467,11 +467,11 @@ mod tests {
             SrcGroup { name: "friends-server".into(), handle: "friend".into(), state: SourceState::Reachable, tier: Some(Location::Relay) },
         ];
         let rows = vec![
-            plx_data::browse::SrcRow { src: 0, section: 0, title: "Movies".into(), count_line: "185 films".into(),
+            ott_data::browse::SrcRow { src: 0, section: 0, title: "Movies".into(), count_line: "185 films".into(),
                 pinned: false, last_pinned: false, current: false },
-            plx_data::browse::SrcRow { src: 1, section: 1, title: "TV Shows".into(), count_line: "40 shows".into(),
+            ott_data::browse::SrcRow { src: 1, section: 1, title: "TV Shows".into(), count_line: "40 shows".into(),
                 pinned: true, last_pinned: true, current: false },
-            plx_data::browse::SrcRow { src: 2, section: 2, title: "Home Videos".into(), count_line: "12 films".into(),
+            ott_data::browse::SrcRow { src: 2, section: 2, title: "Home Videos".into(), count_line: "12 films".into(),
                 pinned: true, last_pinned: false, current: true },
         ];
         let mut out = Vec::new();
@@ -488,11 +488,11 @@ mod tests {
                 }
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     fn one_group_sections(g: SrcGroup) -> Vec<Section> {
-        let rows = vec![plx_data::browse::SrcRow { src: 0, section: 0, title: "Movies".into(), count_line: "1 film".into(),
+        let rows = vec![ott_data::browse::SrcRow { src: 0, section: 0, title: "Movies".into(), count_line: "1 film".into(),
             pinned: true, last_pinned: false, current: false }];
         sections(Level::OnHome, &[g], &rows, Tail::None).0
     }
@@ -502,7 +502,7 @@ mod tests {
     /// report still checks it.
     #[test]
     fn a_handleless_accessory_is_app_text_and_a_handle_keeps_its_app_lead_checked() {
-        use plx_ui::table::Origin;
+        use ott_ui::table::Origin;
         let bare = &one_group_sections(group(SourceState::Unreachable, None, ""))[0];
         assert_eq!(bare.accessory_origin, Origin::App);
         let owned = &one_group_sections(group(SourceState::Unreachable, None, "friend"))[0];
@@ -516,8 +516,8 @@ mod tests {
     /// the app's state words, with and without a handle, must still fit it in every language.
     #[test]
     fn the_state_words_fit_beside_a_long_machine_name_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        use plx_ui::table::TableView;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_ui::table::TableView;
         let name = "a-very-long-shared-server-machine-name-that-keeps-going";
         let mut out = Vec::new();
         for language in SHIPPED {
@@ -530,11 +530,11 @@ mod tests {
                         let mut table = TableView::new();
                         table.compact = false;
                         table.set_sections(one_group_sections(g), 0, false);
-                        out.extend(table.app_fit_failures(plx_ui::table::MENU_MAX_W, &format!("{} {state:?} {handle:?}", language.tag())));
+                        out.extend(table.app_fit_failures(ott_ui::table::MENU_MAX_W, &format!("{} {state:?} {handle:?}", language.tag())));
                     }
                 }
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }

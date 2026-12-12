@@ -9,8 +9,8 @@
 use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
-use plx_net::net::{RequestError, RequestFailure};
-use plx_platform::i18n::msg;
+use ott_net::net::{RequestError, RequestFailure};
+use ott_platform::i18n::msg;
 
 /// What one scripted address does when dialled.
 #[derive(Clone, Copy)]
@@ -260,7 +260,7 @@ impl ScriptedIo {
 
 impl ProfileWorkIo for ScriptedIo {
     fn switch(&mut self, _: &AccountClient, _: &str, _: Option<&str>) -> SwitchOutcome {
-        SwitchOutcome::Switched(plx_plex::plex::account::SwitchedUser {
+        SwitchOutcome::Switched(ott_plex::plex::account::SwitchedUser {
             uuid: "u-kid".into(), title: "Kid".into(), auth_token: "kid-account-token".into(), ..Default::default()
         })
     }
@@ -332,11 +332,11 @@ fn one_untrusted_server_among_silent_or_refusing_ones_names_the_certificate() {
 
 /// The lines the events log gained while `run` ran.
 fn log_lines_during(run: impl FnOnce()) -> Vec<String> {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // A private log: the shared `/tmp` one is appended to by every other `make check` on the machine.
-    plx_base::eventlog::with_private_log(|| {
+    ott_base::eventlog::with_private_log(|| {
         run();
-        let all = std::fs::read(plx_base::eventlog::events_log()).unwrap_or_default();
+        let all = std::fs::read(ott_base::eventlog::events_log()).unwrap_or_default();
         String::from_utf8_lossy(&all).lines().map(str::to_owned).collect()
     })
 }

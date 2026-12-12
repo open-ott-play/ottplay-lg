@@ -2,18 +2,18 @@
 //! owns their labels, capabilities, selections and opaque playback identity.
 
 use super::*;
-use plx_media::ff::inspect::{InspectedTrack, TrackKind};
-use plx_media::route::{ExternalTracks, LocalSubtitleTrack, TrackAvailability};
+use ott_media::ff::inspect::{InspectedTrack, TrackKind};
+use ott_media::route::{ExternalTracks, LocalSubtitleTrack, TrackAvailability};
 
 fn language(raw: &str) -> String {
     let raw = raw.trim();
     if raw.is_empty() || raw.eq_ignore_ascii_case("und") || raw.eq_ignore_ascii_case("zxx") {
-        return plx_platform::i18n::msg::widgets_tracks_unknown().to_string();
+        return ott_platform::i18n::msg::widgets_tracks_unknown().to_string();
     }
     let Some(key) = metadata::lang_key(raw) else {
         return raw.to_string();
     };
-    let label = plx_plex::plex::languages::label(&key);
+    let label = ott_plex::plex::languages::label(&key);
     if label == key.as_ref() {
         raw.to_string()
     } else {
@@ -22,7 +22,7 @@ fn language(raw: &str) -> String {
 }
 
 pub(super) fn track_row(track: &InspectedTrack, selected: bool, available: bool) -> Row {
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let mut details = Vec::new();
     if !track.title.trim().is_empty() {
         details.push(track.title.trim().to_string());
@@ -113,7 +113,7 @@ impl TrackMenuState {
         self.enhance_shown = None;
         self.enhance_route = None;
         self.enhance_disabled = None;
-        self.enhance_subtitle_effect = plx_media::route::SubtitleEffect::None;
+        self.enhance_subtitle_effect = ott_media::route::SubtitleEffect::None;
         self.sticky_audio_target = None;
         self.external = Some(catalog);
     }
@@ -122,10 +122,10 @@ impl TrackMenuState {
     /// A new catalog, including a reopen of the same URL, invalidates pushed pages.
     pub(super) fn poll_external_catalog(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
     ) -> bool {
-        let live = plx_media::route::external_tracks(ps);
+        let live = ott_media::route::external_tracks(ps);
         let same = match (self.external.as_ref(), live) {
             (Some(old), Some(new)) => {
                 old.same_session(new)
@@ -183,7 +183,7 @@ impl TrackMenuState {
     }
 
     pub(super) fn external_form(&self, tab: c_int) -> TrackForm {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         let Some(catalog) = self.external.as_ref() else {
             return Form::new();
         };
@@ -339,16 +339,16 @@ mod tests {
 
     #[test]
     fn admitted_external_audio_is_visible_without_plex_metadata() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _globals = Globals::capture();
-        let mut session = plx_media::route::PlaybackSession::IDLE;
-        plx_media::route::reset_player_control_for_test(&session);
-        let info = plx_media::ff::inspect::MediaInfo {
+        let mut session = ott_media::route::PlaybackSession::IDLE;
+        ott_media::route::reset_player_control_for_test(&session);
+        let info = ott_media::ff::inspect::MediaInfo {
             resolved_source: None,
             hls_playback: None,
-            tracks: plx_media::ff::inspect::TrackInventory::from_partial(
-                vec![plx_media::ff::inspect::InspectedTrack {
-                    kind: plx_media::ff::inspect::TrackKind::Audio,
+            tracks: ott_media::ff::inspect::TrackInventory::from_partial(
+                vec![ott_media::ff::inspect::InspectedTrack {
+                    kind: ott_media::ff::inspect::TrackKind::Audio,
                     stream_index: 1,
                     ordinal: 0,
                     codec: "aac".into(),
@@ -375,19 +375,19 @@ mod tests {
             audio_bit_depth: 16,
             dovi: metadata::Dovi::NONE,
         };
-        let admitted = plx_media::route::request_external_source(
+        let admitted = ott_media::route::request_external_source(
             &mut session,
             &info,
-            plx_media::ff::ExternalSource::Local("/media/example.mp4".into()),
+            ott_media::ff::ExternalSource::Local("/media/example.mp4".into()),
             "Example",
             "Local",
-            plx_platform::devcaps::assumed_shared(),
+            ott_platform::devcaps::assumed_shared(),
         );
         assert!(
             admitted.is_ok(),
             "fixture must enter a real admitted external route"
         );
-        let metadata = plx_data::stores::metadata::MetadataStore::default();
+        let metadata = ott_data::stores::metadata::MetadataStore::default();
         assert!(
             metadata.view().playing().is_none(),
             "external sources have no Plex item"
@@ -396,15 +396,15 @@ mod tests {
         let audio_rows = (0..menu.form.table.n_rows() as usize)
             .filter(|&i| matches!(menu.form.id_at(i), Some(TrackRow::Audio(_))))
             .count();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
         assert_eq!(
             audio_rows, 1,
             "an admitted AAC track must be visible without a Plex item"
         );
     }
 
-    use plx_media::ff::inspect::{InspectedTrack, MediaInfo, TrackInventory, TrackKind};
-    use plx_media::route::{ExternalTrackApplyError, ExternalTrackChoice, ExternalTrackError};
+    use ott_media::ff::inspect::{InspectedTrack, MediaInfo, TrackInventory, TrackKind};
+    use ott_media::route::{ExternalTrackApplyError, ExternalTrackChoice, ExternalTrackError};
     use std::sync::atomic::Ordering::Relaxed;
 
     struct Globals {
@@ -417,31 +417,31 @@ mod tests {
     }
     impl Globals {
         fn capture() -> Self {
-            let shared = &plx_media::player::SHARED;
+            let shared = &ott_media::player::SHARED;
             let bitmaps = std::mem::take(&mut *shared.sub_bitmaps.lock().unwrap());
             Self {
                 audio: shared.desired_audio_idx.load(Relaxed),
                 subtitle: shared.desired_sub_idx.load(Relaxed),
                 audio_switch: shared.audio_switch.load(Relaxed),
                 audio_pick_ms: shared.audio_pick_ms.load(Relaxed),
-                offset: plx_media::player::subtitle_offset_ms(),
+                offset: ott_media::player::subtitle_offset_ms(),
                 restore_bitmaps: Some(Box::new(move || {
-                    *plx_media::player::SHARED.sub_bitmaps.lock().unwrap() = bitmaps;
+                    *ott_media::player::SHARED.sub_bitmaps.lock().unwrap() = bitmaps;
                 })),
             }
         }
     }
     impl Drop for Globals {
         fn drop(&mut self) {
-            plx_media::route::reset_player_control_for_test(
-                &plx_media::route::PlaybackSession::IDLE,
+            ott_media::route::reset_player_control_for_test(
+                &ott_media::route::PlaybackSession::IDLE,
             );
-            let shared = &plx_media::player::SHARED;
+            let shared = &ott_media::player::SHARED;
             shared.desired_audio_idx.store(self.audio, Relaxed);
             shared.desired_sub_idx.store(self.subtitle, Relaxed);
             shared.audio_switch.store(self.audio_switch, Relaxed);
             shared.audio_pick_ms.store(self.audio_pick_ms, Relaxed);
-            plx_media::player::restore_subtitle_offset(self.offset);
+            ott_media::player::restore_subtitle_offset(self.offset);
             if let Some(restore) = self.restore_bitmaps.take() {
                 restore();
             }
@@ -495,28 +495,28 @@ mod tests {
         }
     }
 
-    fn admit(info: &MediaInfo, hls: bool) -> plx_media::route::PlaybackSession {
-        let mut ps = plx_media::route::PlaybackSession::IDLE;
-        plx_media::route::reset_player_control_for_test(&ps);
+    fn admit(info: &MediaInfo, hls: bool) -> ott_media::route::PlaybackSession {
+        let mut ps = ott_media::route::PlaybackSession::IDLE;
+        ott_media::route::reset_player_control_for_test(&ps);
         let source = if hls {
-            plx_media::ff::ExternalSource::Hls("https://example.invalid/media.m3u8".into())
+            ott_media::ff::ExternalSource::Hls("https://example.invalid/media.m3u8".into())
         } else {
-            plx_media::ff::ExternalSource::Local("/media/example.mkv".into())
+            ott_media::ff::ExternalSource::Local("/media/example.mkv".into())
         };
         assert_eq!(
-            plx_media::route::request_external_source(
+            ott_media::route::request_external_source(
                 &mut ps,
                 info,
                 source,
                 "Native film",
                 "Local",
-                plx_platform::devcaps::assumed_shared()
+                ott_platform::devcaps::assumed_shared()
             ),
             Ok(())
         );
         // Settle the pure controller only. No engine, file read or network request is launched.
-        plx_media::route::reset_player_control_for_test(&ps);
-        assert!(plx_media::route::external_tracks(&ps).is_some());
+        ott_media::route::reset_player_control_for_test(&ps);
+        assert!(ott_media::route::external_tracks(&ps).is_some());
         ps
     }
 
@@ -550,19 +550,19 @@ mod tests {
     }
     fn tick(
         menu: &mut TrackMenuState,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         meta: metadata::MetadataView<'_>,
     ) {
-        menu.update(0.016, &plx_ui::fixture::FixtureMeasure, ps, meta);
+        menu.update(0.016, &ott_ui::fixture::FixtureMeasure, ps, meta);
     }
-    fn apply(ps: &mut plx_media::route::PlaybackSession, choice: &ExternalTrackChoice) {
-        plx_media::route::reset_player_control_for_test(ps);
-        assert_eq!(plx_media::route::apply_external_track(ps, choice), Ok(true));
+    fn apply(ps: &mut ott_media::route::PlaybackSession, choice: &ExternalTrackChoice) {
+        ott_media::route::reset_player_control_for_test(ps);
+        assert_eq!(ott_media::route::apply_external_track(ps, choice), Ok(true));
     }
 
     #[test]
     fn external_catalog_wins_over_stale_plex_metadata_and_unknown_dispositions() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let ps = admit(&multitrack(), false);
         let mut item = metadata::PlayingItem::with_subs(vec![metadata::Stream {
@@ -576,9 +576,9 @@ mod tests {
             lang: "Stale Plex audio".into(),
             ..Default::default()
         }];
-        let mut store = plx_data::stores::metadata::MetadataStore::default();
+        let mut store = ott_data::stores::metadata::MetadataStore::default();
         assert!(
-            store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+            store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
                 Some(item)
             ))
         );
@@ -615,11 +615,11 @@ mod tests {
 
     #[test]
     fn same_catalog_audio_acknowledgement_refreshes_checkmark_without_stealing_focus() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
-        let store = plx_data::stores::metadata::MetadataStore::default();
-        let initial = plx_media::route::external_tracks(&ps).unwrap().clone();
+        let store = ott_data::stores::metadata::MetadataStore::default();
+        let initial = ott_media::route::external_tracks(&ps).unwrap().clone();
         let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         let requested = choice(press(&mut menu, TrackRow::Audio(1), store.view()));
         assert_eq!(requested.kind(), TrackKind::Audio);
@@ -629,7 +629,7 @@ mod tests {
             "a request does not pretend to be admitted"
         );
         apply(&mut ps, &requested);
-        assert!(plx_media::route::external_tracks(&ps)
+        assert!(ott_media::route::external_tracks(&ps)
             .unwrap()
             .same_session(&initial));
         menu.focus_row(menu.form.index_of(&TrackRow::Audio(0)).unwrap() as c_int);
@@ -646,10 +646,10 @@ mod tests {
 
     #[test]
     fn external_subtitle_off_and_renderer_capabilities_follow_admitted_selection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
         assert!(row(&menu, TrackRow::SubOff).checked);
         assert!(menu.form.index_of(&TrackRow::Style).is_none());
@@ -706,10 +706,10 @@ mod tests {
 
     #[test]
     fn reopening_same_source_invalidates_old_choice_and_style_page() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
         let subtitles = choice(press(&mut menu, TrackRow::Sub(0), store.view()));
         apply(&mut ps, &subtitles);
@@ -721,7 +721,7 @@ mod tests {
         let stale = choice(menu.pick_external_track(TrackKind::Audio, Some(1)));
         let mut replacement = admit(&multitrack(), false);
         assert_eq!(
-            plx_media::route::apply_external_track(&mut replacement, &stale),
+            ott_media::route::apply_external_track(&mut replacement, &stale),
             Err(ExternalTrackApplyError::InvalidChoice(
                 ExternalTrackError::StaleSession
             ))
@@ -734,10 +734,10 @@ mod tests {
 
     #[test]
     fn known_hls_aac_audio_uses_shared_picker_and_keeps_subtitles_unavailable() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let ps = admit(&multitrack(), true);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         assert!(!row(&menu, TrackRow::Audio(1)).dim);
         let pick = choice(press(&mut menu, TrackRow::Audio(1), store.view()));
@@ -750,13 +750,13 @@ mod tests {
 
     #[test]
     fn unsupported_hls_switches_show_disabled_rows_without_dead_style_actions() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut info = multitrack();
         info.tracks.audio[1].language = info.tracks.audio[0].language.clone();
         info.tracks.audio[1].title = info.tracks.audio[0].title.clone();
         let ps = admit(&info, true);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 0, Vec::new());
         assert!(
             row(&menu, TrackRow::Audio(0)).checked,
@@ -775,10 +775,10 @@ mod tests {
     }
 
     fn local(
-        format: plx_media::route::SidecarFormat,
+        format: ott_media::route::SidecarFormat,
         title: &str,
-    ) -> plx_media::route::LocalSubtitleTrack {
-        plx_media::route::LocalSubtitleTrack {
+    ) -> ott_media::route::LocalSubtitleTrack {
+        ott_media::route::LocalSubtitleTrack {
             target: Default::default(),
             format,
             title: title.into(),
@@ -786,13 +786,13 @@ mod tests {
         }
     }
     fn publish_local(
-        ps: &mut plx_media::route::PlaybackSession,
-        rows: Vec<plx_media::route::LocalSubtitleTrack>,
+        ps: &mut ott_media::route::PlaybackSession,
+        rows: Vec<ott_media::route::LocalSubtitleTrack>,
         complete: bool,
     ) {
-        let identity = plx_media::route::playback_identity(ps).unwrap();
-        let catalog = plx_media::route::external_tracks(ps).unwrap().clone();
-        plx_media::route::install_external_local_subtitles(
+        let identity = ott_media::route::playback_identity(ps).unwrap();
+        let catalog = ott_media::route::external_tracks(ps).unwrap().clone();
+        ott_media::route::install_external_local_subtitles(
             ps, &identity, &catalog, rows, complete, 128, 64,
         )
         .unwrap();
@@ -800,12 +800,12 @@ mod tests {
 
     #[test]
     fn local_subtitle_has_distinct_row_and_off_remains_effective_during_incomplete_discovery() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
-        let local = local(plx_media::route::SidecarFormat::Srt, "Film English");
+        let local = local(ott_media::route::SidecarFormat::Srt, "Film English");
         publish_local(&mut ps, vec![local.clone()], false);
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
         assert!(menu.form.index_of(&TrackRow::Sub(0)).is_some());
         assert!(menu.form.index_of(&TrackRow::LocalSub(0)).is_some());
@@ -834,20 +834,20 @@ mod tests {
         apply(&mut ps, &off);
         tick(&mut menu, &ps, store.view());
         assert!(row(&menu, TrackRow::SubOff).checked);
-        plx_media::route::forget_external_source(&mut ps);
+        ott_media::route::forget_external_source(&mut ps);
     }
 
     #[test]
     fn local_ass_uses_existing_renderer_controls_and_replacement_rejects_old_choice() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
         publish_local(
             &mut ps,
-            vec![local(plx_media::route::SidecarFormat::Ass, "Film Styled")],
+            vec![local(ott_media::route::SidecarFormat::Ass, "Film Styled")],
             true,
         );
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
         let selected = choice(press(&mut menu, TrackRow::LocalSub(0), store.view()));
         apply(&mut ps, &selected);
@@ -861,10 +861,10 @@ mod tests {
             press(&mut menu, TrackRow::Style, store.view()),
             TrackOk::Navigated
         );
-        let replacement = local(plx_media::route::SidecarFormat::Srt, "Film Plain");
+        let replacement = local(ott_media::route::SidecarFormat::Srt, "Film Plain");
         publish_local(&mut ps, vec![replacement.clone()], true);
         assert_eq!(
-            plx_media::route::apply_external_track(&mut ps, &selected),
+            ott_media::route::apply_external_track(&mut ps, &selected),
             Err(ExternalTrackApplyError::InvalidChoice(
                 ExternalTrackError::StaleSession
             ))
@@ -876,25 +876,25 @@ mod tests {
             choice(press(&mut menu, TrackRow::LocalSub(0), store.view())).local_target(),
             Some(&replacement.target)
         );
-        plx_media::route::forget_external_source(&mut ps);
+        ott_media::route::forget_external_source(&mut ps);
     }
 
     #[test]
     fn removed_local_rows_cannot_be_selected_by_old_menu_index() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _globals = Globals::capture();
         let mut ps = admit(&multitrack(), false);
         publish_local(
             &mut ps,
-            vec![local(plx_media::route::SidecarFormat::Vtt, "Film Web")],
+            vec![local(ott_media::route::SidecarFormat::Vtt, "Film Web")],
             true,
         );
-        let store = plx_data::stores::metadata::MetadataStore::default();
+        let store = ott_data::stores::metadata::MetadataStore::default();
         let mut menu = TrackMenuState::new(&ps, store.view(), 1, Vec::new());
         publish_local(&mut ps, Vec::new(), true);
         tick(&mut menu, &ps, store.view());
         assert!(menu.form.index_of(&TrackRow::LocalSub(0)).is_none());
         assert_eq!(menu.pick_local_subtitle(0), TrackOk::Inert);
-        plx_media::route::forget_external_source(&mut ps);
+        ott_media::route::forget_external_source(&mut ps);
     }
 }

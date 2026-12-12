@@ -86,7 +86,7 @@ mod multiview_admission_tests;
 #[cfg(all(test, feature = "hostsim"))]
 #[path = "ott_multiview_v1_bridge_tests.rs"]
 mod multiview_v1_bridge_tests;
-pub(super) fn multiview_player_action(app: &mut App, event: plx_appkit::multiview_chrome::Event) {
+pub(super) fn multiview_player_action(app: &mut App, event: ott_appkit::multiview_chrome::Event) {
     multiview_ui::player_action(app, event);
 }
 pub(super) fn multiview_picture_owned(app: &App) -> bool {
@@ -102,7 +102,7 @@ pub(super) fn local_multiview_active(app: &App) -> bool {
 pub(super) fn local_multiview_draw(app: &mut App) {
     multiview_local_present::draw(app);
 }
-pub(super) fn local_multiview_player_request(app: &mut App, request: &plx_screens::registry::PlayerReq) -> bool {
+pub(super) fn local_multiview_player_request(app: &mut App, request: &ott_screens::registry::PlayerReq) -> bool {
     multiview_local::player_request(app, request)
 }
 fn local_volume_owned(runtime: &Runtime) -> bool {
@@ -115,8 +115,8 @@ fn player_volume_ready(runtime: &Runtime, app: &App) -> bool {
     } else { commands::playback_ready(app) }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum VolumeDestination<I = plx_media::route::PlaybackIdentity,
-    T = plx_media::route::PlayRequestTicket> {
+pub(crate) enum VolumeDestination<I = ott_media::route::PlaybackIdentity,
+    T = ott_media::route::PlayRequestTicket> {
     Local { runtime: String, scene: String },
     Native { identity: I, ticket: T },
 }
@@ -127,8 +127,8 @@ fn capture_volume_destination(runtime: &Runtime, app: &App) -> Option<VolumeDest
         Some(VolumeDestination::Local { runtime: scene.runtime, scene: scene.scene })
     } else {
         Some(VolumeDestination::Native {
-            identity: plx_media::route::playback_identity(&app.player.session)?,
-            ticket: plx_media::route::play_request_ticket(),
+            identity: ott_media::route::playback_identity(&app.player.session)?,
+            ticket: ott_media::route::play_request_ticket(),
         })
     }
 }
@@ -143,13 +143,13 @@ fn with_volume_destination<I: PartialEq, T: PartialEq, C>(
 }
 // The local actuator's refusal/defer must never fall through to an older native
 // object. Keep this choice explicit and testable without invoking either sink.
-fn dispatch_player_volume<C>(context: &mut C, desired: plx_media::player::volume::DesiredVolume,
-    local_owned: bool, local: impl FnOnce(&mut C, plx_media::player::volume::DesiredVolume) -> bool,
-    native: impl FnOnce(&mut C, plx_media::player::volume::DesiredVolume) -> bool) -> bool {
+fn dispatch_player_volume<C>(context: &mut C, desired: ott_media::player::volume::DesiredVolume,
+    local_owned: bool, local: impl FnOnce(&mut C, ott_media::player::volume::DesiredVolume) -> bool,
+    native: impl FnOnce(&mut C, ott_media::player::volume::DesiredVolume) -> bool) -> bool {
     if local_owned { local(context, desired) } else { native(context, desired) }
 }
 fn set_player_volume_with_runtime(runtime: &mut Runtime, app: &mut App,
-    desired: plx_media::player::volume::DesiredVolume) -> bool {
+    desired: ott_media::player::volume::DesiredVolume) -> bool {
     let local_owned = local_volume_owned(runtime);
     dispatch_player_volume(&mut (runtime, app), desired, local_owned,
         |(runtime, app), desired| {
@@ -157,14 +157,14 @@ fn set_player_volume_with_runtime(runtime: &mut Runtime, app: &mut App,
             app.player.volume.forget_pipeline();
             multiview_local_present::apply_volume(runtime, app)
         },
-        |(_, app), desired| plx_media::player::volume::set_volume(
+        |(_, app), desired| ott_media::player::volume::set_volume(
             &mut app.adapters.player, &mut app.player.volume, desired))
 }
 
 #[cfg(test)]
 mod volume_destination_tests {
     use super::{dispatch_player_volume, with_volume_destination, VolumeDestination};
-    use plx_media::player::volume::{DesiredVolume, VolumeState};
+    use ott_media::player::volume::{DesiredVolume, VolumeState};
     #[test]
     fn deferred_local_gain_keeps_the_single_desired_level_and_mute_without_native_fallback() {
         let mut context = (VolumeState::new(), 0usize);
@@ -377,15 +377,15 @@ mod kiosk_usb;
 use super::ott_catalog::{self, Event as CatalogEvent};
 use super::ott_local_session::OwnerToken;
 use super::ott_remote::{Invocation, Remote};
-use plx_data::ott::favorites::{Document, Favorite};
-use plx_data::ott::{
+use ott_data::ott::favorites::{Document, Favorite};
+use ott_data::ott::{
     Catalog, CatalogEntry, MediaLocator, ProviderKind, ProviderProfile, ProviderProfiles,
 };
-use plx_machine::machine::{Delivery, Fx, InstanceId, MachineId};
-use plx_platform::storage::{private, CommitReceipt};
-use plx_platform::tv::secure::Namespace;
-use plx_screens::ott::{OttAction, OttEditor, OttOut, OttPoster, OttRow, OttTextPolicy, OttView};
-use plx_screens::registry::AppMsg;
+use ott_machine::machine::{Delivery, Fx, InstanceId, MachineId};
+use ott_platform::storage::{private, CommitReceipt};
+use ott_platform::tv::secure::Namespace;
+use ott_screens::ott::{OttAction, OttEditor, OttOut, OttPoster, OttRow, OttTextPolicy, OttView};
+use ott_screens::registry::AppMsg;
 pub(super) use selection::{
     attachment_profile, legacy_id_collision, matches_entry, LocalFavoritePermit,
 };
@@ -411,12 +411,12 @@ struct Saved {
         deserialize_with = "favorite_item_ids::present"
     )]
     favorite_items: Option<favorite_item_ids::RowIds>,
-    reminders: plx_data::ott::reminders::Document,
+    reminders: ott_data::ott::reminders::Document,
     local_favorite_proofs: selection::LocalFavoriteProofs,
     category: String,
     settings: BTreeMap<String, Value>,
     favorites_selected: bool,
-    receipts: Vec<plx_data::ott::favorites_wire::DurableStatus>,
+    receipts: Vec<ott_data::ott::favorites_wire::DurableStatus>,
     resume: BTreeMap<String, SavedResume>,
 }
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -434,7 +434,7 @@ impl Default for Saved {
             profiles: ProviderProfiles::default(),
             favorites: Document::default(),
             favorite_items: None,
-            reminders: plx_data::ott::reminders::Document::default(),
+            reminders: ott_data::ott::reminders::Document::default(),
             local_favorite_proofs: selection::LocalFavoriteProofs::default(),
             category: String::new(),
             settings: BTreeMap::new(),
@@ -445,8 +445,8 @@ impl Default for Saved {
     }
 }
 impl Saved {
-    fn plex_sources(&self) -> Result<Vec<plx_plex::plex::session::SourceRef>, &'static str> {
-        let sources: Vec<plx_plex::plex::session::SourceRef> =
+    fn plex_sources(&self) -> Result<Vec<ott_plex::plex::session::SourceRef>, &'static str> {
+        let sources: Vec<ott_plex::plex::session::SourceRef> =
             match self.settings.get("nativePlexSources") {
                 Some(value) => serde_json::from_value(value.clone())
                     .map_err(|_| "Invalid stored Plex sources")?,
@@ -567,7 +567,7 @@ enum Job {
     PlexPrepared(
         OwnerToken,
         transient::plex_remote::PreparationId,
-        Result<super::ott_plex_prepare::Proposal, super::ott_plex_queue::WireError>,
+        Result<super::plex_prepare::Proposal, super::plex_queue::WireError>,
     ),
     FavoriteCommit(favorites::CommitResult),
     FavoriteRecovery(favorites_recovery::Completion),
@@ -579,7 +579,7 @@ struct PlaybackRequest {
     transient_owner: Option<OwnerToken>,
     local_selection: Option<transient::LocalSelection>,
     // Present only for an explicitly owned continuation, never inferred from the URL.
-    continuation: Option<plx_media::route::PlaybackIdentity>,
+    continuation: Option<ott_media::route::PlaybackIdentity>,
     id: String,
     position_ms: u64,
     advance_on_failure: bool,
@@ -615,8 +615,8 @@ impl PlaybackRequest {
 /// start_resolved call may produce Some(receipt); it is never retained.
 pub(super) struct NativeStartReceipt {
     pub generation: u64,
-    pub before: plx_media::route::PlayRequestTicket,
-    pub after: plx_media::route::PlayRequestTicket,
+    pub before: ott_media::route::PlayRequestTicket,
+    pub after: ott_media::route::PlayRequestTicket,
 }
 struct ResolveRequest {
     local_read: Option<transient::LocalSourceRead>,
@@ -639,8 +639,8 @@ enum MetadataSelection {
 enum ReadySource {
     PreparedPlex(transient::plex_remote::NativeChoice),
     External(
-        plx_media::ff::ExternalSource,
-        plx_media::ff::inspect::MediaInfo,
+        ott_media::ff::ExternalSource,
+        ott_media::ff::inspect::MediaInfo,
         Option<super::ott_vportal_lease::Lease>,
     ),
     Plex {
@@ -655,11 +655,11 @@ struct Playing {
     archive: Option<archive_play::Intent>,
     transient_owner: Option<OwnerToken>,
     local_selection: Option<transient::LocalSelection>,
-    identity: Option<plx_media::route::PlaybackIdentity>,
+    identity: Option<ott_media::route::PlaybackIdentity>,
     profile: ProviderProfile,
     entry: CatalogEntry,
     selection_id: String,
-    source: Option<plx_media::ff::ExternalSource>,
+    source: Option<ott_media::ff::ExternalSource>,
     // Source-owned policy survives the outer RPC's successful dispatch reply.
     advance_on_failure: bool,
     // Immutable fact of this source, even after its lease moves to a worker.
@@ -744,7 +744,7 @@ pub(super) struct Runtime {
     multiview_menu: multiview_local_menu::State,
     multiview: Box<multiview::Coordinator>,
     multiview_effects: std::collections::VecDeque<multiview::SceneEffect>,
-    multiview_picture: Option<plx_media::route::PlaybackIdentity>,
+    multiview_picture: Option<ott_media::route::PlaybackIdentity>,
     // A content hash cannot fence remove/re-add. This stamp observes accepted
     // source-policy images without invalidating them for ordinary UI changes.
     multiview_authority_epoch: u64,
@@ -776,25 +776,25 @@ pub(super) struct Runtime {
     local_inventory: transient::Inventory,
     saved: Saved,
     reminders: reminders::State,
-    reminder_save: Option<plx_data::ott::reminders::CommitToken>,
+    reminder_save: Option<ott_data::ott::reminders::CommitToken>,
     m3u_attachments: crate::app::ott_m3u_attachment::Authorities,
     play_attachment: Option<crate::app::ott_m3u_attachment::Receipt>,
     playing_attachment: Option<crate::app::ott_m3u_attachment::Receipt>,
     metadata_attachment: Option<crate::app::ott_m3u_attachment::Receipt>,
     write_permit: private::WritePermit,
-    clock_sample: Option<plx_base::task::time::ClockSample>,
+    clock_sample: Option<ott_base::task::time::ClockSample>,
     classic_clock: classic_clock::State,
     /// Presentation accepted only after verified load or durable save/apply.
     /// An uncertain visible Saved image must not update the player HUD.
     osd_display: (
-        plx_appkit::player_hud::model::OsdOpacity,
-        plx_appkit::player_hud::model::PermanentClock,
+        ott_appkit::player_hud::model::OsdOpacity,
+        ott_appkit::player_hud::model::PermanentClock,
     ),
     /// Only accepted settings may change list geometry or input routing.
-    classic_preferences: plx_appkit::classic_settings::Preferences,
+    classic_preferences: ott_appkit::classic_settings::Preferences,
     /// Per-provider display flags from the same accepted settings publication.
     classic_display: BTreeMap<&'static str, [u8; 5]>,
-    clock_anchor: Option<plx_base::task::time::ClockSample>,
+    clock_anchor: Option<ott_base::task::time::ClockSample>,
     wall_clock_ms: u64,
     catalog: Catalog,
     catalog_diagnostics: catalog_diagnostics::State,
@@ -820,7 +820,7 @@ pub(super) struct Runtime {
     saving: bool,
     pending_profile_rename: Option<profile_rename::Plan>,
     playback_epoch: u64,
-    initial_native_ticket: plx_media::route::PlayRequestTicket,
+    initial_native_ticket: ott_media::route::PlayRequestTicket,
     save_playback_epoch: u64,
     navigation_epoch: u64,
     save_navigation: SaveNavigation,
@@ -863,12 +863,12 @@ pub(super) struct Runtime {
     resolver_launches_for_test: u64,
     resolver_next: Option<ResolveRequest>,
     play_cancel: Arc<AtomicBool>,
-    play_ticket: Option<plx_media::route::PlayRequestTicket>,
+    play_ticket: Option<ott_media::route::PlayRequestTicket>,
     playing: Option<Playing>,
     // A rare receipt must not add another full Playing to every Runtime stack copy.
     failed_playback: Option<Box<failed_playback::FailedPlayback>>,
     pending_play: Option<Invocation>,
-    favorites: plx_data::ott::favorites_wire::Protocol,
+    favorites: ott_data::ott::favorites_wire::Protocol,
     favorites_recovery_done: Arc<AtomicBool>,
     remote_snapshot: Value,
     catalog_loading: bool,
@@ -888,7 +888,7 @@ pub(super) struct Runtime {
     managed: managed::State,
     classic_source: classic_source::State,
     continuity: continuity::Continuity,
-    live_health: live_health::Tracker<plx_media::route::PlaybackIdentity>,
+    live_health: live_health::Tracker<ott_media::route::PlaybackIdentity>,
     live_stall: Option<live_health::PresentationWatch>,
     continuity_retry_log: Option<continuity_diagnostics::Pending>,
     play_target: Option<PlaybackRequest>,
@@ -903,7 +903,7 @@ pub(super) struct Runtime {
     live_retry_generation: Option<u64>,
     /// Preroll protection belongs to the admitted logical playback, not its
     /// resolver generation or a later decoder reload of the same item.
-    resume_floor: Option<(plx_media::route::PlaybackIdentity, continuity::ResumeFloor)>,
+    resume_floor: Option<(ott_media::route::PlaybackIdentity, continuity::ResumeFloor)>,
     resume_pending: Option<PlaybackRequest>,
     checkpoints: BTreeMap<String, SavedResume>,
     last_checkpoint_ms: u64,
@@ -922,14 +922,14 @@ pub(super) struct Runtime {
     metadata_rx: Receiver<super::ott_metadata::Event>,
     metadata_cancel: Arc<AtomicBool>,
     metadata_generation: u64,
-    hosted_epg_config: Option<plx_data::ott::hosted_epg::Config>,
+    hosted_epg_config: Option<ott_data::ott::hosted_epg::Config>,
     metadata_target: Option<(String, String)>,
-    metadata_query: Option<plx_data::ott::guide::Query>,
+    metadata_query: Option<ott_data::ott::guide::Query>,
     metadata_guide: Option<selected_guide::Retained>,
     row_guide: Option<row_guide::Retained>,
     row_guide_attempt: Option<row_guide::Attempt>,
     row_guide_coverage: Option<row_guide::Coverage>,
-    metadata_playback_identity: Option<plx_media::route::PlaybackIdentity>,
+    metadata_playback_identity: Option<ott_media::route::PlaybackIdentity>,
     programme_metadata_generation: Option<u32>,
     programme_leaf: Option<ProgrammeLeaf>,
     live_hud: live_hud::State,
@@ -974,13 +974,13 @@ impl Runtime {
             .map(profile_fingerprint)
     }
 
-    pub(super) fn reminder_contains(&self, key: &plx_data::ott::reminders::Key) -> bool {
+    pub(super) fn reminder_contains(&self, key: &ott_data::ott::reminders::Key) -> bool {
         self.reminders.contains(key)
     }
 
     pub(super) fn toggle_reminder(
         &mut self,
-        record: plx_data::ott::reminders::Record,
+        record: ott_data::ott::reminders::Record,
         source_generation: u64,
     ) -> Result<(), &'static str> {
         if let Some(error) = self.settings_write_refusal() {
@@ -1023,8 +1023,8 @@ impl Runtime {
         }
     }
 
-    fn reminder_effects(&mut self, app: &mut App, effects: Vec<plx_data::ott::reminders::Fx>) {
-        use plx_data::ott::reminders::Fx as ReminderFx;
+    fn reminder_effects(&mut self, app: &mut App, effects: Vec<ott_data::ott::reminders::Fx>) {
+        use ott_data::ott::reminders::Fx as ReminderFx;
         let now = app.player.now_ms;
         for effect in effects {
             let token = match &effect {
@@ -1065,7 +1065,7 @@ impl Runtime {
         match self.reminders.finish_save(token, result) {
             Ok(finished) => {
                 self.reminder_effects(app, finished.effects);
-                (finished.outcome == plx_data::ott::reminders::CommitOutcome::Unknown)
+                (finished.outcome == ott_data::ott::reminders::CommitOutcome::Unknown)
                     .then_some("Reminder storage must be reloaded before editing")
             }
             Err(error) => {
@@ -1090,7 +1090,7 @@ impl Runtime {
 
     fn poll_reminders(&mut self, app: &mut App, active: bool) {
         let source = self.reminder_source_id().unwrap_or_default();
-        let context = plx_data::ott::reminders::Context {
+        let context = ott_data::ott::reminders::Context {
             source_id: &source,
             revision: self.generation,
             active: active && !source.is_empty(),
@@ -1131,7 +1131,7 @@ impl Runtime {
     fn answer_reminder(
         &mut self,
         app: &mut App,
-        token: plx_data::ott::reminders::PromptToken,
+        token: ott_data::ott::reminders::PromptToken,
         accept: bool,
     ) -> Result<(), &'static str> {
         if !accept {
@@ -1155,7 +1155,7 @@ impl Runtime {
                         entry.id == key.channel_id && guide_ui::is_live(profile, entry)
                     })
             });
-        let context = plx_data::ott::reminders::Context {
+        let context = ott_data::ott::reminders::Context {
             source_id: &source,
             revision: self.generation,
             active: self.reminders_active(app),
@@ -1189,10 +1189,10 @@ impl Runtime {
 
     fn start_state_load(&mut self) -> bool {
         self.start_state_load_with(|sender, write_permit| {
-            plx_base::task::spawn_off_frame("ott-state", move |worker| {
+            ott_base::task::spawn_off_frame("ott-state", move |worker| {
                 let preferences = public_preferences::load();
                 let _ = sender.send(Job::PublicLoaded(preferences));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     private::load(Namespace::OttState)
                         .map_err(|_| "Could not read protected OTT state")
@@ -1205,7 +1205,7 @@ impl Runtime {
                         .and_then(|state: Saved| {
                             state.validate()?;
                             let state = favorites::recover(state, &write_permit)?;
-                            let entropy = plx_platform::storage::state::Generation::random()
+                            let entropy = ott_platform::storage::state::Generation::random()
                                 .map_err(|_| "Could not generate operation identities")?
                                 .0;
                             let (state, uncertain) = favorite_item_ids::migrate_with(
@@ -1222,7 +1222,7 @@ impl Runtime {
                     other => Job::Loaded(other.map(|(state, entropy, _)| (state, entropy))),
                 };
                 let _ = sender.send(job);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             })
         })
     }
@@ -1326,7 +1326,7 @@ impl Runtime {
             saving: false,
             pending_profile_rename: None,
             playback_epoch: 0,
-            initial_native_ticket: plx_media::route::play_request_ticket(),
+            initial_native_ticket: ott_media::route::play_request_ticket(),
             save_playback_epoch: 0,
             navigation_epoch: 0,
             save_navigation: SaveNavigation::Preserve,
@@ -1374,7 +1374,7 @@ impl Runtime {
             playing: None,
             failed_playback: None,
             pending_play: None,
-            favorites: plx_data::ott::favorites_wire::Protocol::default(),
+            favorites: ott_data::ott::favorites_wire::Protocol::default(),
             favorites_recovery_done: Arc::new(AtomicBool::new(true)),
             remote_snapshot: Value::Null,
             catalog_loading: false,
@@ -1501,13 +1501,13 @@ impl Runtime {
             return Err(error);
         }
         let tx = self.tx.clone();
-        let started = plx_base::task::spawn_off_frame("ott-plex-verify", move |worker| {
+        let started = ott_base::task::spawn_off_frame("ott-plex-verify", move |worker| {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 super::ott_import::verify_profile(worker, &profile)
             }))
             .unwrap_or(Err("Plex verification worker failed"));
             let _ = tx.send(Job::PlexVerified(invocation, result));
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         });
         if !started {
             return Err("Could not start Plex verifier");
@@ -1574,7 +1574,7 @@ impl Runtime {
         }
     }
     fn profile_edit_context(&self, profile: &ProviderProfile) -> String {
-        plx_data::ott::favorites_wire::hash(
+        ott_data::ott::favorites_wire::hash(
             json!([
                 self.remote.runtime(),
                 self.profile_edit_epoch,
@@ -1660,7 +1660,7 @@ impl Runtime {
     fn changed(&mut self) {
         self.reconcile_search();
         self.revision = self.revision.wrapping_add(1);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     fn cancel_catalog(&mut self) {
         self.catalog_diagnostics.clear();
@@ -1760,7 +1760,7 @@ impl Runtime {
         let MediaLocator::Local { relative_path } = &playing.entry.media else {
             return None;
         };
-        if !plx_data::ott::valid_local_relative_path(relative_path) || relative_path.contains('/') {
+        if !ott_data::ott::valid_local_relative_path(relative_path) || relative_path.contains('/') {
             return None;
         }
         let selection = playing
@@ -1769,7 +1769,7 @@ impl Runtime {
             .or_else(|| self.local_profile_selection(&playing.profile))?;
         let root = self.current_local_root(&selection)?;
         if root.canonical_path.as_deref() != Some(playing.profile.source.as_str())
-            || !plx_data::ott::valid_local_source_label(&root.name)
+            || !ott_data::ott::valid_local_source_label(&root.name)
         {
             return None;
         }
@@ -1830,7 +1830,7 @@ impl Runtime {
             // Keep retirement above this guard: a cleared active slot must not
             // publish a late batch from its previous source or start a new one.
             if profile.source.is_empty() {
-                self.page = if self.interface_mode() == plx_machine::machine::UiMode::Classic {
+                self.page = if self.interface_mode() == ott_machine::machine::UiMode::Classic {
                     self.catalog_page()
                 } else if self.saved.favorites_selected { "favorites" } else { "profiles" };
                 self.continuity.suppress_unrequested_start();
@@ -1846,8 +1846,8 @@ impl Runtime {
             };
             self.catalog_dirty = true;
             if profile.kind == ProviderKind::M3u
-                && plx_data::ott::m3u_source_kind(&profile.source)
-                    == Ok(plx_data::ott::M3uSourceKind::PortalOnly)
+                && ott_data::ott::m3u_source_kind(&profile.source)
+                    == Ok(ott_data::ott::M3uSourceKind::PortalOnly)
             {
                 // Media-only M3U parents have no television catalogue. The
                 // existing Favorite attachment resolver fetches media lazily.
@@ -2085,7 +2085,7 @@ impl Runtime {
                 .saved
                 .receipts
                 .iter()
-                .any(|receipt| receipt.outcome == plx_data::ott::favorites_wire::Outcome::Unknown)
+                .any(|receipt| receipt.outcome == ott_data::ott::favorites_wire::Outcome::Unknown)
             {
                 return Err("A Favorites operation needs reconciliation");
             }
@@ -2158,7 +2158,7 @@ impl Runtime {
                 .expect("clock sampled before save")
                 .deadline_at_unix_ms(request.deadline_ms)
         });
-        let started = plx_base::task::spawn_off_frame("ott-save", move |off_frame| {
+        let started = ott_base::task::spawn_off_frame("ott-save", move |off_frame| {
             if let Some(patch) = public_patch {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     if deadline.is_some_and(|deadline| deadline.expired(off_frame)) {
@@ -2168,7 +2168,7 @@ impl Runtime {
                 }))
                 .unwrap_or(Err(public_preferences::WriteFailure::Uncertain));
                 let _ = sender.send(Job::PublicSaved(result, invocation, response));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 return;
             }
             let panic_invocation = invocation.clone();
@@ -2219,7 +2219,7 @@ impl Runtime {
             }))
             .unwrap_or(Job::Uncertain(None, panic_invocation));
             let _ = sender.send(job);
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         });
         if !started {
             return Err("Could not start settings writer");
@@ -2253,13 +2253,13 @@ impl Runtime {
         let tx = self.tx.clone();
         let cancel = self.begin_plex_restore();
         self.plex_refresh_pending =
-            plx_base::task::spawn_off_frame("ott-plex-restore", move |worker| {
+            ott_base::task::spawn_off_frame("ott-plex-restore", move |worker| {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     super::ott_import::restore_verified_sources(worker, sources, &cancel)
                 }))
                 .unwrap_or_else(|_| vec![Err("Plex restoration worker failed")]);
                 let _ = tx.send(Job::PlexRestored(cancel, result));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
         if !self.plex_refresh_pending {
             self.status = "Could not restore Plex sources".into();
@@ -2311,8 +2311,8 @@ impl Runtime {
                     advance_on_failure: playing.advance_on_failure,
                 });
             }
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
         }
         self.changed();
     }
@@ -2344,10 +2344,10 @@ impl Runtime {
             self.checkpoint_at(app, true, Some(&exit));
             self.retire_catalog_playback(app);
             let reason = match exit.cause {
-                plx_media::player::machine::ExitCause::RequestedExit => {
+                ott_media::player::machine::ExitCause::RequestedExit => {
                     continuity_diagnostics::Reason::RequestedExit
                 }
-                plx_media::player::machine::ExitCause::Other => {
+                ott_media::player::machine::ExitCause::Other => {
                     continuity_diagnostics::Reason::Changed
                 }
             };
@@ -2410,7 +2410,7 @@ impl Runtime {
             self.failed_playback = None;
             self.playback_failure.clear();
         }
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         self.playback_failure.reconcile_owner(identity.as_ref());
         // An explicit OTT selection made after the retained native request is
         // now the pending owner. Its admission fence lasts only for the resolve;
@@ -2419,7 +2419,7 @@ impl Runtime {
             && self.restore_play_generation.is_none()
             && self
                 .play_ticket
-                .is_some_and(plx_media::route::play_request_is_current)
+                .is_some_and(ott_media::route::play_request_is_current)
         {
             return;
         }
@@ -2433,14 +2433,14 @@ impl Runtime {
     /// Renew recovery only from real progress of the exact admitted live decoder.
     /// A loading/held/cancelled or replaced owner supplies no health evidence.
     fn observe_live_health(&mut self, app: &mut App) {
-        let identity = plx_media::route::playback_identity(&app.player.session);
-        let position = plx_media::player::playpos_ns();
+        let identity = ott_media::route::playback_identity(&app.player.session);
+        let position = ott_media::player::playpos_ns();
         let eligible = app.running && playback_allowed(app)
             && !self.multiview_local.active() && !self.transient.owns_playback()
             && self.play_target.is_none() && !lifecycle::viewer_paused()
-            && !plx_media::route::play_pending()
-            && plx_media::player::state(&app.player.session) == plx_media::player::PlaybackState::Playing
-            && plx_media::player::seen_frame() && position >= 0;
+            && !ott_media::route::play_pending()
+            && ott_media::player::state(&app.player.session) == ott_media::player::PlaybackState::Playing
+            && ott_media::player::seen_frame() && position >= 0;
         let sample = self.playing.as_ref().filter(|playing| eligible
             && playing.archive.is_none() && playing_matches(playing, app)
             && guide_ui::is_live(&playing.profile, &playing.entry)
@@ -2454,17 +2454,17 @@ impl Runtime {
         let epoch = app.adapters.player.engine().map(|engine| engine.native_epoch);
         let stall_sample = sample.as_ref().zip(epoch).filter(|(sample, epoch)| {
             *epoch != 0 && self.continuity.accepts_end(sample.generation, sample.selection_id)
-                && !plx_media::player::rebuffering() && !retained_request_replaces_installed(app)
+                && !ott_media::player::rebuffering() && !retained_request_replaces_installed(app)
                 && !multiview_output::owns_picture(self, app)
         }).map(|(sample, epoch)| live_health::PresentationSample {
             generation: sample.generation, play_generation: sample.play_generation, epoch,
-            now_ms: sample.now_ms, position_ms: sample.position_ms, callbacks: plx_media::player::frames(),
+            now_ms: sample.now_ms, position_ms: sample.position_ms, callbacks: ott_media::player::frames(),
         });
         self.continuity.observe_live_progress(&mut self.live_health, sample);
         if live_health::PresentationWatch::stopped(&mut self.live_stall, stall_sample)
             && self.play_work_allowed()
             && matches!(self.track_selection_kiosk(), Ok(crate::app::ott_kiosk_policy::State::Off))
-            && plx_media::player::report::video_evidence_now(
+            && ott_media::player::report::video_evidence_now(
                 &app.player.session, &mut app.adapters.player,
             ).is_some()
         {
@@ -2483,11 +2483,11 @@ impl Runtime {
         self.playing = None;
         self.resume_floor = None;
         self.release_active_lease();
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
         if let Some(page) = bridge::player_mut(&mut app.pages) {
             page.transport_reset(false);
         }
-        plx_media::route::cancel_play(&mut app.player.session);
+        ott_media::route::cancel_play(&mut app.player.session);
         self.status = message.into();
         self.apply_continuity(decision);
         self.changed();
@@ -2501,8 +2501,8 @@ impl Runtime {
         }
         if !playback_allowed(app)
             || self.play_target.is_some()
-            || plx_media::player::state(&app.player.session)
-                != plx_media::player::PlaybackState::Error
+            || ott_media::player::state(&app.player.session)
+                != ott_media::player::PlaybackState::Error
         {
             return;
         }
@@ -2515,8 +2515,8 @@ impl Runtime {
         else {
             return;
         };
-        let kind = plx_media::player::error_now(&app.player.session).kind;
-        let details = plx_media::player::report::failure_details_now(
+        let kind = ott_media::player::error_now(&app.player.session).kind;
+        let details = ott_media::player::report::failure_details_now(
             &app.player.session,
             &mut app.adapters.player,
         );
@@ -2537,11 +2537,11 @@ impl Runtime {
         self.playing = None;
         self.resume_floor = None;
         self.release_active_lease();
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
         if let Some(page) = bridge::player_mut(&mut app.pages) {
             page.transport_reset(false);
         }
-        plx_media::route::cancel_play(&mut app.player.session);
+        ott_media::route::cancel_play(&mut app.player.session);
         self.status = "Native playback failed".into();
         if live_retry && !plex_failure {
             // Only attributed transient transport evidence may reopen a live
@@ -2750,8 +2750,8 @@ impl Runtime {
         self.catalog_revision = self.catalog_revision.wrapping_add(1);
         self.release_active_lease();
         if self.playing.take().is_some() {
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
         }
     }
     fn resume_is_current(&self, value: &SavedResume) -> bool {
@@ -2817,8 +2817,8 @@ impl Runtime {
         #[derive(Deserialize)]
         #[serde(deny_unknown_fields)]
         struct Identity {
-            origin: plx_data::ott::favorites::Origin,
-            locator: plx_data::ott::favorites::Locator,
+            origin: ott_data::ott::favorites::Origin,
+            locator: ott_data::ott::favorites::Locator,
         }
         let Some(encoded) = playing.selection_id.strip_prefix("favorite:") else {
             return false;
@@ -2861,7 +2861,7 @@ impl Runtime {
         &mut self,
         app: &App,
         force: bool,
-        exit: Option<&plx_media::player::machine::ExitReceipt>,
+        exit: Option<&ott_media::player::machine::ExitReceipt>,
     ) {
         if self.continuity.pending_restore().is_some()
             || self.restore_play_generation == Some(self.play_generation)
@@ -2884,7 +2884,7 @@ impl Runtime {
                                     rating_key,
                                 } => {
                                     *rating_key == exit.rating_key
-                                        && plx_plex::plex::id_of_machine(server_id)
+                                        && ott_plex::plex::id_of_machine(server_id)
                                             == Some(exit.sid)
                                 }
                                 _ => playing.source.is_some() && playing.source == exit.source,
@@ -2918,10 +2918,10 @@ impl Runtime {
                 // may be a pending target, so it can never discharge this floor.
                 // Neither can intended_pos while the initial seek is pending.
                 let observed = exit.is_none()
-                    && plx_media::player::seen_frame()
-                    && !plx_media::route::play_pending();
-                let duration_ns = plx_media::player::duration_ns();
-                let raw_ns = plx_media::player::playpos_ns();
+                    && ott_media::player::seen_frame()
+                    && !ott_media::route::play_pending();
+                let duration_ns = ott_media::player::duration_ns();
+                let raw_ns = ott_media::player::playpos_ns();
                 let observed_ms =
                     (observed && raw_ns >= 0 && (duration_ns <= 0 || raw_ns <= duration_ns))
                         .then_some(raw_ns.max(0) as u64 / 1_000_000);
@@ -3030,7 +3030,7 @@ impl Runtime {
         self.metadata_cancel = Arc::new(AtomicBool::new(false));
         self.metadata_generation = self.metadata_generation.wrapping_add(1);
         self.metadata_target = Some(target);
-        self.metadata_query = Some(plx_data::ott::guide::Query::CurrentNext {
+        self.metadata_query = Some(ott_data::ott::guide::Query::CurrentNext {
             now: (self.wall_clock_ms / 1000) as i64,
         });
         self.metadata_refresh_ms = 0;
@@ -3100,7 +3100,7 @@ impl Runtime {
             .as_ref()
             .map_or_else(|| profile.id.clone(), |receipt| receipt.parent().id.clone());
         self.metadata_target = Some((owner_id, id.into()));
-        self.metadata_query = Some(plx_data::ott::guide::Query::CurrentNext {
+        self.metadata_query = Some(ott_data::ott::guide::Query::CurrentNext {
             now: (self.wall_clock_ms / 1000) as i64,
         });
         self.metadata_refresh_ms = 0;
@@ -3322,11 +3322,11 @@ impl Runtime {
             return None;
         }
         if self.view_selection().1 {
-            return Some(plx_platform::i18n::msg::ott_favorites().into());
+            return Some(ott_platform::i18n::msg::ott_favorites().into());
         }
         let selected = self.effective_category();
         if selected.is_empty() {
-            return Some(plx_platform::i18n::msg::browse_library_all().into());
+            return Some(ott_platform::i18n::msg::browse_library_all().into());
         }
         let id = self.organization_category_id(selected);
         self.organization_categories()
@@ -3336,7 +3336,7 @@ impl Runtime {
     }
 
     fn view(&self) -> OttView {
-        plx_base::diag::spans::span("ott_view", || {
+        ott_base::diag::spans::span("ott_view", || {
             let mut view = menu_settings::view(self)
                 .unwrap_or_else(|| settings_groups::view(self, self.raw_view()));
             view.startup_pending = boot_resume::pending(self);
@@ -3881,7 +3881,7 @@ impl Runtime {
             rows.extend(organization_ui::entry(self));
         }
         rows.extend(companion_adapter::rows(self));
-        if self.page == "channels" && self.interface_mode() == plx_machine::machine::UiMode::Classic
+        if self.page == "channels" && self.interface_mode() == ott_machine::machine::UiMode::Classic
             && self.loaded && rows.is_empty()
             && self.effective_profile().is_none_or(|profile| profile.source.is_empty())
         {
@@ -3908,8 +3908,8 @@ impl Runtime {
         if self.page == "settings" {
             let visible = menu_visibility::visibility(self);
             rows.retain(|row| match row.id.as_str() {
-                "native.audio" => visible.visible(plx_appkit::menu_visibility::Item::Audio),
-                "native.subtitles" => visible.visible(plx_appkit::menu_visibility::Item::Subtitles),
+                "native.audio" => visible.visible(ott_appkit::menu_visibility::Item::Audio),
+                "native.subtitles" => visible.visible(ott_appkit::menu_visibility::Item::Subtitles),
                 _ => true,
             });
         }
@@ -4180,7 +4180,7 @@ impl Runtime {
                 MachineId::Nav,
                 Fx::Deliver(
                     MachineId::Instance(capture.owner),
-                    Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditorRetired {
+                    Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditorRetired {
                         session: editor.id,
                     })),
                 ),
@@ -4307,24 +4307,24 @@ impl Runtime {
 
     /// Read the same credential-eligible registry snapshot for UI and remote setup.
     /// This returns profile metadata only; no token, origin or authorization is changed.
-    fn native_plex_setup_servers(&self) -> Vec<super::ott_plex_setup::PlexSetupServer> {
-        use super::ott_plex_setup::PlexSetupServer;
-        let servers: Vec<_> = plx_plex::plex::server_ids()
+    fn native_plex_setup_servers(&self) -> Vec<super::plex_setup::PlexSetupServer> {
+        use super::plex_setup::PlexSetupServer;
+        let servers: Vec<_> = ott_plex::plex::server_ids()
             .into_iter()
             .filter_map(|sid| {
-                let client = plx_plex::plex::client_for(sid)?;
+                let client = ott_plex::plex::client_for(sid)?;
                 let machine_id = client.machine_id();
                 if self.managed.temporary_machine() == Some(machine_id) {
                     return None;
                 }
                 if machine_id.is_empty()
-                    || !plx_plex::plex::grant::credential_allowed_for(machine_id, client.origin())
+                    || !ott_plex::plex::grant::credential_allowed_for(machine_id, client.origin())
                 {
                     return None;
                 }
                 Some(PlexSetupServer {
                     machine_id: machine_id.into(),
-                    name: plx_plex::plex::server_facts(sid)
+                    name: ott_plex::plex::server_facts(sid)
                         .map(|facts| facts.name.clone())
                         .unwrap_or_default(),
                     id_hint: sid.raw(),
@@ -4338,7 +4338,7 @@ impl Runtime {
         if !explicit && managed::browse_active(self, app) {
             return Ok(());
         }
-        use super::ott_plex_setup::{self, PlexSetupPlan};
+        use super::plex_setup::{self, PlexSetupPlan};
         self.profile_focus = None;
         self.plex_omitted_servers = 0;
         // The registry is a source snapshot, not evidence of current connectivity.
@@ -4358,7 +4358,7 @@ impl Runtime {
         if let Some(error) = self.settings_write_refusal() {
             return Err(error);
         }
-        match ott_plex_setup::plan(&self.saved.profiles, &servers)? {
+        match plex_setup::plan(&self.saved.profiles, &servers)? {
             PlexSetupPlan::Login if !explicit && self.managed.has_candidate() => {}
             PlexSetupPlan::Login => auth_return::request(self, app)?,
             PlexSetupPlan::Profiles {
@@ -4457,7 +4457,7 @@ impl Runtime {
             MachineId::Nav,
             Fx::Deliver(
                 MachineId::Instance(session.owner),
-                Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditorResult {
+                Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditorResult {
                     session: session.id,
                     error,
                 })),
@@ -4471,7 +4471,7 @@ impl Runtime {
                 MachineId::Nav,
                 Fx::Deliver(
                     MachineId::Instance(instance),
-                    Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttSnapshot(
+                    Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttSnapshot(
                         Arc::new(self.view()),
                     ))),
                 ),
@@ -4772,7 +4772,7 @@ impl Runtime {
                     }
                     Some(selection::SelectionOwner::Profile(owner))
                         if owner == &profile && profile.kind == ProviderKind::Local
-                            && plx_data::ott::http_url(&profile.source).is_none()
+                            && ott_data::ott::http_url(&profile.source).is_none()
                             && request.local_selection.is_some() =>
                     {
                         // An addressed handoff may already hold a Folder receipt.
@@ -4910,7 +4910,7 @@ impl Runtime {
         preplay::cancel(self, preplay::CancelReason::Superseded);
         self.cancel_play_request();
         self.play_cancel = Arc::new(AtomicBool::new(false));
-        self.play_ticket = Some(plx_media::route::play_request_ticket());
+        self.play_ticket = Some(ott_media::route::play_request_ticket());
         if select {
             self.selected = Some(request.id.clone());
         }
@@ -4978,7 +4978,7 @@ impl Runtime {
         archive.validate(profile, entry, now)?;
         if !matches!(
             source,
-            ReadySource::External(plx_media::ff::ExternalSource::Http(_), _, None)
+            ReadySource::External(ott_media::ff::ExternalSource::Http(_), _, None)
         ) {
             return Err("Archive requires a direct HTTP source");
         }
@@ -5072,17 +5072,17 @@ impl Runtime {
         let worker_lease = previous_lease.clone();
         #[cfg(all(test, feature = "hostsim"))]
         { self.resolver_launches_for_test += 1; }
-        let started = plx_base::task::spawn_off_frame("ott-media", move |worker| {
+        let started = ott_base::task::spawn_off_frame("ott-media", move |worker| {
             reporter.phase(preplay::Phase::Resolving);
             if let Some(work) = plex {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     transient::plex_remote::run(worker, &work)
                 }))
-                .unwrap_or(Err(super::ott_plex_queue::WireError::Queue(
-                    super::ott_plex_queue::QueueError::Unavailable,
+                .unwrap_or(Err(super::plex_queue::WireError::Queue(
+                    super::plex_queue::QueueError::Unavailable,
                 )));
                 let _ = sender.send(Job::PlexPrepared(work.owner, work.purpose.key(), result));
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 return;
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -5179,7 +5179,7 @@ impl Runtime {
                             _ => resolved,
                         };
                         (
-                            plx_media::ff::ExternalSource::Http(resolved.url),
+                            ott_media::ff::ExternalSource::Http(resolved.url),
                             resolved.lease,
                         )
                     };
@@ -5217,7 +5217,7 @@ impl Runtime {
                 ),
             };
             let _ = sender.send(job);
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         });
         self.resolver_busy = started;
         if started {
@@ -5255,7 +5255,7 @@ pub(crate) fn current_ui_owner(app: &App) -> Option<InstanceId> {
 
 pub(super) fn open_player_catalog(
     app: &mut App,
-    request: plx_screens::registry::PlayerCatalogRequest,
+    request: ott_screens::registry::PlayerCatalogRequest,
 ) -> Result<(), &'static str> {
     let Some(mut runtime) = app.ott.take() else {
         return Err("Playback changed before continuation");
@@ -5267,7 +5267,7 @@ pub(super) fn open_player_catalog(
 
 pub(super) fn open_player_settings(
     app: &mut App,
-    request: plx_screens::registry::PlayerCatalogRequest,
+    request: ott_screens::registry::PlayerCatalogRequest,
 ) -> Result<(), &'static str> {
     let Some(mut runtime) = app.ott.take() else {
         return Err("Playback changed before opening Settings");
@@ -5289,7 +5289,7 @@ pub(super) fn player_startup_pending(app: &App) -> bool {
 pub(super) fn pending_channel_display_stamp(app: &App) -> Option<(u64, u64, u64, bool)> {
     player_startup::display_stamp(app)
 }
-pub(super) fn pending_channel_display(app: &App) -> Option<plx_data::metadata::NowPlaying> {
+pub(super) fn pending_channel_display(app: &App) -> Option<ott_data::metadata::NowPlaying> {
     player_startup::display(app)
 }
 
@@ -5310,8 +5310,8 @@ pub(super) fn publish_remote_player_offer(app: &mut App) {
 
 pub(super) fn player_menu_action(
     app: &mut App,
-    request: plx_screens::registry::PlayerMenuRequest,
-) -> Result<Option<plx_screens::registry::PlayerReq>, &'static str> {
+    request: ott_screens::registry::PlayerMenuRequest,
+) -> Result<Option<ott_screens::registry::PlayerReq>, &'static str> {
     let result = if let Some(mut runtime) = app.ott.take() {
         let result = playback_menu::perform(&mut runtime, app, &request);
         app.ott = Some(runtime);
@@ -5327,8 +5327,8 @@ pub(super) fn player_menu_action(
 
 pub(super) fn remote_player_action(
     app: &mut App,
-    request: plx_screens::registry::OttPlayerRequest,
-) -> Result<Option<plx_screens::registry::PlayerReq>, &'static str> {
+    request: ott_screens::registry::OttPlayerRequest,
+) -> Result<Option<ott_screens::registry::PlayerReq>, &'static str> {
     let Some(mut runtime) = app.ott.take() else {
         return Err("Playback changed before continuation");
     };
@@ -5401,9 +5401,9 @@ fn recoverable_live_preparation(reason: &str) -> bool {
 
 /// Closed, current-native evidence only. A window slip needs positive server-state
 /// attribution; unknown/malformed/refused sources and decoder failures stay terminal.
-fn recoverable_live_transport(details: Option<plx_media::player::report::FailureDetails>) -> bool {
-    use plx_media::player::report::IoFailureDetails;
-    use plx_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome, TransportClass};
+fn recoverable_live_transport(details: Option<ott_media::player::report::FailureDetails>) -> bool {
+    use ott_media::player::report::IoFailureDetails;
+    use ott_telemetry::telemetry::classes::{DemuxExitClass, TraceOutcome, TransportClass};
     matches!(details.filter(|details| details.pipeline_error == 0).and_then(|details| details.io_failure), Some(IoFailureDetails::SourceIo {
         transport: TransportClass::Partial | TransportClass::RecvError | TransportClass::SendError
             | TransportClass::GotNothing | TransportClass::Timeout | TransportClass::Http2,
@@ -5444,12 +5444,12 @@ pub(super) fn resume(app: &mut App) {
 /// Teardown has left the frame loop. Cancel producers, retain the last playhead,
 /// and bound waiting for already admitted source cleanup with one allowance.
 pub(super) fn shutdown(app: &mut App) {
-    plx_appkit::menu_visibility::project(Default::default());
+    ott_appkit::menu_visibility::project(Default::default());
     shutdown_with_budget(app, std::time::Duration::from_secs(40));
 }
 
 fn shutdown_with_budget(app: &mut App, allowance: std::time::Duration) {
-    use plx_base::task::time::{drain_for, ClockSample};
+    use ott_base::task::time::{drain_for, ClockSample};
     use std::time::Duration;
 
     fn collect(runtime: &mut Runtime, leases: &mut Vec<super::ott_vportal_lease::Lease>, job: Job) {
@@ -5626,13 +5626,13 @@ fn shutdown_with_budget(app: &mut App, allowance: std::time::Duration) {
         || runtime.multiview_connection.shutdown_pending()
         || multiview_output::shutdown_pending(&mut runtime);
     if composite_unconfirmed {
-        plx_base::eventlog::log("ott: multiview shutdown cleanup unconfirmed");
+        ott_base::eventlog::log("ott: multiview shutdown cleanup unconfirmed");
     }
     while let Ok(job) = rx.try_recv() {
         collect(&mut runtime, &mut leases, job);
     }
     if runtime.resolver_busy {
-        plx_base::eventlog::log("ott: shutdown source cleanup deadline expired");
+        ott_base::eventlog::log("ott: shutdown source cleanup deadline expired");
     }
     if runtime.loaded
         && !runtime.saving
@@ -5641,7 +5641,7 @@ fn shutdown_with_budget(app: &mut App, allowance: std::time::Duration) {
             .saved
             .receipts
             .iter()
-            .any(|receipt| receipt.outcome == plx_data::ott::favorites_wire::Outcome::Unknown)
+            .any(|receipt| receipt.outcome == ott_data::ott::favorites_wire::Outcome::Unknown)
     {
         let mut saved = runtime.saved.clone();
         transient::revoke_unavailable_proofs(&runtime, &mut saved);
@@ -5666,7 +5666,7 @@ fn shutdown_with_budget(app: &mut App, allowance: std::time::Duration) {
     }
     for lease in leases {
         if lease.finish_after_loop(remaining(app)).is_err() {
-            plx_base::eventlog::log(
+            ott_base::eventlog::log(
                 "ott: shutdown session stop did not finish within its allowance",
             );
         }
@@ -5692,14 +5692,14 @@ pub(super) fn viewer_action(app: &mut App, action: playback::ViewerTransport) {
 
 pub(super) fn track_request(
     app: &mut App,
-    request: plx_screens::registry::PlayerReq,
-) -> Option<plx_screens::registry::PlayerReq> {
+    request: ott_screens::registry::PlayerReq,
+) -> Option<ott_screens::registry::PlayerReq> {
     hls_tracks::player_request(app, request)
         .and_then(|request| subtitle_settings::player_request(app, request))
 }
 
 /// Trusted developer commands use the same persistent-setting owner as the UI.
-pub(super) fn commit_track(app: &mut App, commit: plx_appkit::track_menu::TrackCommit) {
+pub(super) fn commit_track(app: &mut App, commit: ott_appkit::track_menu::TrackCommit) {
     if let Err(commit) = hls_tracks::trusted_commit(app, commit) {
         subtitle_settings::trusted_commit(app, commit);
     }
@@ -5718,7 +5718,7 @@ pub(super) fn before_playback_tick(app: &mut App) {
     let Some(mut runtime) = app.ott.take() else {
         return;
     };
-    let now = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let now = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .ok()
         .zip(runtime.clock_anchor)
         .map(|(sample, anchor)| sample.steady_from(anchor).unix_ms());
@@ -5726,7 +5726,7 @@ pub(super) fn before_playback_tick(app: &mut App) {
     app.ott = Some(runtime);
 }
 
-pub(super) fn tick(app: &mut App, clock_sample: plx_base::task::time::ClockSample) {
+pub(super) fn tick(app: &mut App, clock_sample: ott_base::task::time::ClockSample) {
     tick_with_start(app, clock_sample, |runtime, app, profile, entry, source| {
         runtime.start_resolved_with_kiosk(app, profile, entry, source)
     });
@@ -5736,7 +5736,7 @@ pub(super) fn tick(app: &mut App, clock_sample: plx_base::task::time::ClockSampl
 // decoder resource preparation, never request validation or Favorite evidence.
 fn tick_with_start(
     app: &mut App,
-    clock_sample: plx_base::task::time::ClockSample,
+    clock_sample: ott_base::task::time::ClockSample,
     mut start: impl FnMut(
         &mut Runtime,
         &mut App,
@@ -5748,7 +5748,7 @@ fn tick_with_start(
     let programme_changed = observe_programme(app, clock_sample.unix_ms());
     let Some(mut runtime) = app.ott.take() else {
         app.bridge.publish_ott_catalog_offer(None);
-        plx_appkit::menu_visibility::project(Default::default());
+        ott_appkit::menu_visibility::project(Default::default());
         return;
     };
     let anchor = *runtime.clock_anchor.get_or_insert(clock_sample);
@@ -5856,7 +5856,7 @@ fn tick_with_start(
                                 }
                             } else if runtime.navigation_epoch == 0
                                 && (runtime.saved.favorites_selected
-                                    || runtime.interface_mode() == plx_machine::machine::UiMode::Classic)
+                                    || runtime.interface_mode() == ott_machine::machine::UiMode::Classic)
                             {
                                 // Global Favorites is a browse preference even when no
                                 // persistent profile is active. Targets still require
@@ -5896,7 +5896,7 @@ fn tick_with_start(
                 runtime.changed();
             }
             job @ (Job::Saved(..) | Job::SaveRejected(..)) => {
-                use plx_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
+                use ott_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
                 use std::borrow::Cow;
                 // Both outcomes settle the same admitted write and addressed editor.
                 // Only the new diagnostic carries owned text; legacy static errors stay borrowed.
@@ -6261,8 +6261,8 @@ fn tick_with_start(
                 if let Some(pending) = subtitle_save {
                     pending.finish(
                         app,
-                        plx_appkit::track_menu::TrackCommitOutcome::Rejected(
-                            plx_appkit::track_menu::TrackCommitFailure::SaveUncertain,
+                        ott_appkit::track_menu::TrackCommitOutcome::Rejected(
+                            ott_appkit::track_menu::TrackCommitFailure::SaveUncertain,
                         ),
                     );
                 }
@@ -6315,7 +6315,7 @@ fn tick_with_start(
                         return Err("Plex configuration request expired");
                     }
                     let mut saved = runtime.saved.clone();
-                    let mut sources: Vec<plx_plex::plex::session::SourceRef> = saved
+                    let mut sources: Vec<ott_plex::plex::session::SourceRef> = saved
                         .settings
                         .get("nativePlexSources")
                         .cloned()
@@ -6332,7 +6332,7 @@ fn tick_with_start(
                     );
                     let id = format!(
                         "plex-import-{}",
-                        &plx_data::ott::favorites_wire::hash(verified.source.machine_id.as_bytes())
+                        &ott_data::ott::favorites_wire::hash(verified.source.machine_id.as_bytes())
                             [..16]
                     );
                     if let Some(profile) = saved.profiles.profiles.iter_mut().find(|p| {
@@ -6403,7 +6403,7 @@ fn tick_with_start(
                 let superseded = runtime
                     .play_ticket
                     .take()
-                    .is_some_and(|ticket| !plx_media::route::play_request_is_current(ticket));
+                    .is_some_and(|ticket| !ott_media::route::play_request_is_current(ticket));
                 let expired = runtime.pending_play.as_ref().is_some_and(|request| {
                     request.deadline_ms <= runtime.now_ms()
                         || !runtime.remote.invocation_is_current(request)
@@ -6490,7 +6490,7 @@ fn tick_with_start(
                             .and_then(|favorite| {
                                 selection::ChannelCapture::resolved(favorite, &entry)
                             });
-                        let before = plx_media::route::play_request_ticket();
+                        let before = ott_media::route::play_request_ticket();
                         // Carry the resolver's reason only through synchronous
                         // admission. Pre-admission refusal keeps its old policy.
                         runtime.restore_play_generation = automatic_resume.then_some(generation);
@@ -6506,7 +6506,7 @@ fn tick_with_start(
                         native_start = Some(NativeStartReceipt {
                             generation,
                             before,
-                            after: plx_media::route::play_request_ticket(),
+                            after: ott_media::route::play_request_ticket(),
                         });
                         result
                     })
@@ -6765,7 +6765,7 @@ fn tick_with_start(
             .catalog_diagnostics
             .merge_attempted(runtime.generation);
         if let Err(error) =
-            plx_base::diag::spans::span("ott_merge", || runtime.catalog.merge(incoming))
+            ott_base::diag::spans::span("ott_merge", || runtime.catalog.merge(incoming))
         {
             runtime.status = "Catalogue limit reached".into();
             let generation = runtime.generation;
@@ -7071,7 +7071,7 @@ fn tick_with_start(
                 request.position_ms,
             );
             let result = if request.continuation.as_ref().is_some_and(|identity| {
-                !plx_media::route::playback_identity_matches(&app.player.session, identity)
+                !ott_media::route::playback_identity_matches(&app.player.session, identity)
             }) {
                 // A new native play may have the same URL. Never resolve or stop it
                 // on behalf of the older parked application request.
@@ -7298,7 +7298,7 @@ fn tick_with_start(
             "native_companion" | "torrent_indexer"
         ) {
             companion_adapter::command(&mut runtime, app, &invocation)
-        } else if plx_data::ott::favorites_wire::Protocol::accepts_action(&invocation.action) {
+        } else if ott_data::ott::favorites_wire::Protocol::accepts_action(&invocation.action) {
             favorites::command(&mut runtime, &invocation, now)
         } else {
             commands::command(&mut runtime, app, &invocation)
@@ -7404,9 +7404,9 @@ fn tick_with_start(
     // An uncertain document is never projected. Recovery reveals menus, while
     // the independent settings and kiosk gates continue to deny unsafe actions.
     if !runtime.loaded || runtime.persistence_uncertain {
-        plx_appkit::menu_visibility::project(Default::default());
+        ott_appkit::menu_visibility::project(Default::default());
     }
-    if !plx_appkit::menu_visibility::projected().is_default() {
+    if !ott_appkit::menu_visibility::projected().is_default() {
         app.rec
             .refuse("Nondefault menu visibility is not bound in this recording format");
     }
@@ -8188,7 +8188,7 @@ fn handle_action(
             runtime.open_setting_editor(
                 app,
                 OttEditor {
-                    kind: plx_screens::ott::OttEditorKind::Setting,
+                    kind: ott_screens::ott::OttEditorKind::Setting,
                     session: 0,
                     title: title.into(),
                     key: actual_key,
@@ -8311,7 +8311,7 @@ fn handle_action(
                     let original = runtime.edit_profile_original.clone();
                     if key == "profile.source"
                         && profile.kind == ProviderKind::Local
-                        && plx_data::ott::http_url(&profile.source).is_none()
+                        && ott_data::ott::http_url(&profile.source).is_none()
                         && !runtime.usb_folder_path(&profile.source)?
                     {
                         local_profile::begin(runtime, app, request.clone(), profile, original)?;
@@ -8365,7 +8365,7 @@ pub(super) fn finish_catalog_playback(app: &mut App) -> bool {
     };
     // EOF is consumed before the ordinary failure tick. Keep an owned error
     // for that tick (including kiosk recovery), never commit it as completion.
-    if plx_media::player::state(&app.player.session) == plx_media::player::PlaybackState::Error {
+    if ott_media::player::state(&app.player.session) == ott_media::player::PlaybackState::Error {
         app.ott = Some(runtime);
         return true;
     }
@@ -8387,8 +8387,8 @@ pub(super) fn finish_catalog_playback(app: &mut App) -> bool {
         // another channel or restart the live source. Preserve a newer candidate.
         if runtime.play_target.is_none() {
             runtime.retire_catalog_playback(app);
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            plx_media::route::cancel_play(&mut app.player.session);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::route::cancel_play(&mut app.player.session);
             runtime.status = "Archive ended".into();
         }
         app.ott = Some(runtime);
@@ -8466,7 +8466,7 @@ pub(super) fn finish_catalog_playback(app: &mut App) -> bool {
     runtime.release_active_lease();
     // Retire the old decoder and server lease once, including while waiting for
     // a not-yet-discovered successor. Only catalogue completion permits wrapping.
-    plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+    ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
     runtime.apply_continuity(decision);
     app.ott = Some(runtime);
     true
@@ -8479,27 +8479,27 @@ fn playing_superseded(playing: &Playing, app: &App) -> bool {
     if !same_logical_playback(playing, app) {
         return true;
     }
-    if let Some((sid, rk)) = plx_media::route::playback_request_identity(&app.player.session) {
+    if let Some((sid, rk)) = ott_media::route::playback_request_identity(&app.player.session) {
         !matches!(&playing.entry.media, MediaLocator::Plex { server_id, rating_key }
-            if rating_key == rk && plx_plex::plex::id_of_machine(server_id) == Some(sid))
+            if rating_key == rk && ott_plex::plex::id_of_machine(server_id) == Some(sid))
     } else {
-        plx_media::route::external_source(&app.player.session)
+        ott_media::route::external_source(&app.player.session)
             .is_some_and(|source| playing.source.as_ref() != Some(&source))
     }
 }
 
 fn retained_request_replaces_installed(app: &App) -> bool {
-    plx_media::route::playback_request_identity(&app.player.session).is_some_and(|(sid, rk)| {
-        plx_media::route::external_source(&app.player.session).is_some()
-            || sid != plx_media::route::cur_sid(&app.player.session)
-            || rk != plx_media::route::cur_rk(&app.player.session)
+    ott_media::route::playback_request_identity(&app.player.session).is_some_and(|(sid, rk)| {
+        ott_media::route::external_source(&app.player.session).is_some()
+            || sid != ott_media::route::cur_sid(&app.player.session)
+            || rk != ott_media::route::cur_rk(&app.player.session)
     })
 }
 
 fn same_logical_playback(playing: &Playing, app: &App) -> bool {
     match (
         &playing.identity,
-        plx_media::route::playback_identity(&app.player.session),
+        ott_media::route::playback_identity(&app.player.session),
     ) {
         (Some(expected), Some(actual)) => *expected == actual,
         // Legacy untagged development sources keep their existing comparison.
@@ -8518,13 +8518,13 @@ fn playing_matches(playing: &Playing, app: &App) -> bool {
             rating_key,
             server_id,
         } => {
-            plx_media::route::cur_rk(&app.player.session) == *rating_key
-                && plx_plex::plex::id_of_machine(server_id)
-                    == Some(plx_media::route::cur_sid(&app.player.session))
+            ott_media::route::cur_rk(&app.player.session) == *rating_key
+                && ott_plex::plex::id_of_machine(server_id)
+                    == Some(ott_media::route::cur_sid(&app.player.session))
         }
         _ => {
             playing.source.is_some()
-                && plx_media::route::external_source(&app.player.session) == playing.source
+                && ott_media::route::external_source(&app.player.session) == playing.source
         }
     }
 }
@@ -8582,7 +8582,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
         return Err(error);
     }
     if request.continuation.as_ref().is_some_and(|identity| {
-        !plx_media::route::playback_identity_matches(&app.player.session, identity)
+        !ott_media::route::playback_identity_matches(&app.player.session, identity)
             || !matches!(&source, ReadySource::External(_, _, _))
     }) {
         // Retire a rejected candidate lease through the existing cleanup owner.
@@ -8597,7 +8597,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
         { return Err("Plex source changed before native admission"); }
     }
     let requires_server_lease = matches!(&source, ReadySource::External(_, _, Some(_)));
-    if plx_media::route::has_url(&app.player.session) || matches!(app.route(), AppArg::Player) {
+    if ott_media::route::has_url(&app.player.session) || matches!(app.route(), AppArg::Player) {
         playback::replace_player_in_place(
             &mut app.player,
             &mut app.adapters.player,
@@ -8605,7 +8605,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             &mut app.pages,
         );
     } else {
-        plx_media::route::cancel_play(&mut app.player.session);
+        ott_media::route::cancel_play(&mut app.player.session);
     }
     let retained_resume_floor = runtime
         .resume_floor
@@ -8623,7 +8623,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             let item = choice.item().ok_or("Plex metadata is unavailable")?;
             let media = item.media.first().ok_or("Plex media is unavailable")?;
             let part = media.part.first().ok_or("Plex part is unavailable")?;
-            if !plx_media::route::request_play(
+            if !ott_media::route::request_play(
                 &mut app.player.session,
                 app.bridge.metadata_mut(),
                 playback::start_caps(),
@@ -8640,7 +8640,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             }
             app.bridge.start_store_jobs();
             if position_ms > 0 {
-                plx_media::route::arm_play_resume(
+                ott_media::route::arm_play_resume(
                     &mut app.player.session,
                     position_ms.saturating_mul(1_000_000).min(i64::MAX as u64) as i64,
                 );
@@ -8649,12 +8649,12 @@ fn start_resolved_with<R: playback::PlaybackResources>(
         ReadySource::External(source, info, lease) => {
             runtime.active_lease = lease.map(HeldLease::Playback);
             app.bridge
-                .metadata_run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(
+                .metadata_run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(
                     None,
                 ));
             app.bridge
-                .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
-                    Some(plx_data::metadata::NowPlaying {
+                .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
+                    Some(ott_data::metadata::NowPlaying {
                         ott: None,
                         is_episode: false,
                         is_real_episode: false,
@@ -8671,7 +8671,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                     }),
                 ));
             let admission = if let Some(identity) = request.continuation.as_ref() {
-                plx_media::route::continue_external_source(
+                ott_media::route::continue_external_source(
                     &mut app.player.session,
                     &info,
                     source,
@@ -8681,7 +8681,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                     identity,
                 )
             } else {
-                plx_media::route::request_external_source(
+                ott_media::route::request_external_source(
                     &mut app.player.session,
                     &info,
                     source,
@@ -8692,7 +8692,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             };
             admission.map_err(|_| "The native decoder cannot open this source")?;
             subtitle_settings::Stored::read(&runtime.saved)?.apply(app, true);
-            owned_source = plx_media::route::external_source(&app.player.session);
+            owned_source = ott_media::route::external_source(&app.player.session);
             let resume_ns = if info.duration_ns > 0 {
                 (position_ms
                     .min((info.duration_ns / 1_000_000).max(0) as u64)
@@ -8707,7 +8707,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                 &mut app.adapters.player,
                 resume_ns,
                 playback::Origin::Here,
-                plx_screens::player::input::HudStart::Ordinary,
+                ott_screens::player::input::HudStart::Ordinary,
                 None,
                 &mut app.pages,
                 &mut app.bridge,
@@ -8720,9 +8720,9 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             server_id,
             rating_key,
         } => {
-            let sid = plx_plex::plex::id_of_machine(&server_id)
+            let sid = ott_plex::plex::id_of_machine(&server_id)
                 .ok_or("Favorite Plex server is not connected")?;
-            let accepted = plx_media::route::request_play(
+            let accepted = ott_media::route::request_play(
                 &mut app.player.session,
                 app.bridge.metadata_mut(),
                 playback::start_caps(),
@@ -8740,7 +8740,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
                 return Err("Plex playback request was refused");
             }
             if position_ms > 0 {
-                plx_media::route::arm_play_resume(
+                ott_media::route::arm_play_resume(
                     &mut app.player.session,
                     position_ms.saturating_mul(1_000_000).min(i64::MAX as u64) as i64,
                 );
@@ -8767,7 +8767,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
         channel_capture,
         kiosk_selection: request.kiosk_selection,
         archive: request.archive,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         transient_owner: request.transient_owner,
         local_selection: request.local_selection,
         profile,
@@ -8822,29 +8822,29 @@ fn start_resolved_with<R: playback::PlaybackResources>(
 /// Only a committed, presented source may start the calendar label. The callback
 /// latch is reset by native stop/reload; pending admission must not reuse it.
 fn observe_programme(app: &mut App, wall_clock_ms: u64) -> bool {
-    use plx_media::player::PlaybackState;
+    use ott_media::player::PlaybackState;
     let ps = &app.player.session;
-    let identity = plx_media::route::playback_identity(ps);
+    let identity = ott_media::route::playback_identity(ps);
     let presented = app.running
         && playback_allowed(app)
-        && plx_media::route::has_url(ps)
-        && !plx_media::route::play_pending()
+        && ott_media::route::has_url(ps)
+        && !ott_media::route::play_pending()
         && matches!(
-            plx_media::player::state(ps),
+            ott_media::player::state(ps),
             PlaybackState::Playing
                 | PlaybackState::Paused
                 | PlaybackState::Buffering
                 | PlaybackState::Seeking
         )
-        && plx_media::player::seen_frame();
+        && ott_media::player::seen_frame();
     app.player
         .programme
         .observe(identity, presented, i64::try_from(wall_clock_ms).ok())
 }
 
 fn same_programme(
-    a: &plx_data::metadata::OttNowPlaying,
-    b: &plx_data::metadata::OttNowPlaying,
+    a: &ott_data::metadata::OttNowPlaying,
+    b: &ott_data::metadata::OttNowPlaying,
 ) -> bool {
     a.live == b.live
         && a.archive == b.archive
@@ -8863,10 +8863,10 @@ fn same_programme(
 /// The witness was established from the exact installed Plex leaf. Absolute
 /// HTTP artwork keeps a credential-free fetch owner; only server paths use Plex.
 fn programme_leaf_art(
-    leaf: &plx_data::metadata::NowPlaying,
-    sid: plx_plex::plex::ServerId,
+    leaf: &ott_data::metadata::NowPlaying,
+    sid: ott_plex::plex::ServerId,
 ) -> Option<OttPoster> {
-    if let Some(url) = plx_data::ott::http_url(&leaf.thumb) {
+    if let Some(url) = ott_data::ott::http_url(&leaf.thumb) {
         return Some(OttPoster::Http { url });
     }
     let key = &leaf.thumb;
@@ -8883,10 +8883,10 @@ fn programme_leaf_art(
 /// One presentation projection witnessed by an exact accepted Plex lifetime.
 /// It is never populated from the store's retained, potentially unrelated NowPlaying.
 struct ProgrammeLeaf {
-    identity: plx_media::route::PlaybackIdentity,
+    identity: ott_media::route::PlaybackIdentity,
     server_id: String,
     rating_key: String,
-    value: Option<plx_data::metadata::NowPlaying>,
+    value: Option<ott_data::metadata::NowPlaying>,
 }
 
 fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
@@ -8905,7 +8905,7 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
     if live_hud::publish(runtime, app, changed || metadata_changed) {
         return;
     }
-    use plx_data::metadata::{NowPlaying, OttNextPlaying, OttNowPlaying};
+    use ott_data::metadata::{NowPlaying, OttNextPlaying, OttNowPlaying};
     let Some(playing) = runtime.playing.as_ref().filter(|playing| {
         playing_matches(playing, app)
             && matches!(
@@ -8923,7 +8923,7 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
         {
             now.ott = None;
             app.bridge
-                .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
+                .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
                     Some(now),
                 ));
         }
@@ -8958,7 +8958,7 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
             });
     }
     let current = app.bridge.metadata_view().now_playing();
-    let native_duration = plx_media::player::duration_ns().max(0) / 1_000_000;
+    let native_duration = ott_media::player::duration_ns().max(0) / 1_000_000;
     let duration = if native_duration > 0 {
         Some(native_duration)
     } else {
@@ -9041,8 +9041,8 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
     };
     let fresh_leaf = if playing.profile.kind == ProviderKind::Plex {
         app.bridge.metadata_view().current_leaf_now_playing(
-            plx_media::route::cur_sid(&app.player.session),
-            &plx_media::route::cur_rk(&app.player.session),
+            ott_media::route::cur_sid(&app.player.session),
+            &ott_media::route::cur_rk(&app.player.session),
         )
     } else {
         None
@@ -9064,7 +9064,7 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
     } else {
         entry_poster(entry).or_else(|| {
             leaf_owner.and_then(|_| leaf.as_ref()).and_then(|leaf| {
-                programme_leaf_art(leaf, plx_media::route::cur_sid(&app.player.session))
+                programme_leaf_art(leaf, ott_media::route::cur_sid(&app.player.session))
             })
         })
     };
@@ -9122,7 +9122,7 @@ fn publish_programme(runtime: &mut Runtime, app: &mut App, changed: bool) {
     }
     now.ott = Some(projection);
     app.bridge
-        .metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(
+        .metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(
             Some(now),
         ));
     runtime.programme_metadata_generation = Some(app.bridge.metadata_mut().gen());
@@ -9138,8 +9138,8 @@ pub(super) fn performance_snapshot(app: &App, runtime: &Runtime) -> Value {
     })
 }
 
-fn performance_frame(snapshot: plx_base::diag::heartbeat::TimingSnapshot) -> Value {
-    use plx_base::diag::{heartbeat::Phase, spans::SpanLabel};
+fn performance_frame(snapshot: ott_base::diag::heartbeat::TimingSnapshot) -> Value {
+    use ott_base::diag::{heartbeat::Phase, spans::SpanLabel};
     let legs: serde_json::Map<String, Value> = Phase::TIMED
         .into_iter()
         .zip(snapshot.legs)
@@ -9180,7 +9180,7 @@ fn performance_frame(snapshot: plx_base::diag::heartbeat::TimingSnapshot) -> Val
 #[cfg(test)]
 mod performance_snapshot_tests {
     use super::performance_frame;
-    use plx_base::diag::{
+    use ott_base::diag::{
         heartbeat::{LegTiming, Phase, SpanTiming, TimingSnapshot},
         spans::SpanLabel,
     };
@@ -9280,8 +9280,8 @@ mod performance_snapshot_tests {
 }
 
 fn state(app: &App, runtime: &Runtime) -> Value {
-    use plx_media::player::PlaybackState;
-    let current = plx_media::player::state(&app.player.session);
+    use ott_media::player::PlaybackState;
+    let current = ott_media::player::state(&app.player.session);
     let failed = failed_playback::current(runtime, app);
     let active = current != PlaybackState::Idle || failed.is_some();
     let state = if app.ott_standby {
@@ -9300,7 +9300,7 @@ fn state(app: &App, runtime: &Runtime) -> Value {
             PlaybackState::Error => "error",
             PlaybackState::Paused => "paused",
             PlaybackState::Playing => {
-                if plx_media::player::transport::paused() {
+                if ott_media::player::transport::paused() {
                     "paused"
                 } else {
                     "playing"
@@ -9323,29 +9323,29 @@ fn state(app: &App, runtime: &Runtime) -> Value {
 }
 
 fn profile_fingerprint(profile: &ProviderProfile) -> String {
-    plx_data::ott::favorites_wire::hash(&serde_json::to_vec(profile).unwrap_or_default())
+    ott_data::ott::favorites_wire::hash(&serde_json::to_vec(profile).unwrap_or_default())
 }
 
 fn entry_poster(entry: &CatalogEntry) -> Option<OttPoster> {
     if let MediaLocator::Plex { server_id, .. } = &entry.media {
-        plx_plex::plex::id_of_machine(server_id)
+        ott_plex::plex::id_of_machine(server_id)
             .filter(|_| !entry.poster.is_empty())
             .map(|sid| OttPoster::Plex {
                 server: sid.raw(),
                 key: entry.poster.clone(),
             })
     } else {
-        plx_data::ott::http_url(&entry.poster).map(|url| OttPoster::Http { url })
+        ott_data::ott::http_url(&entry.poster).map(|url| OttPoster::Http { url })
     }
 }
 fn enrich_entry(entry: &mut CatalogEntry, details: &Value) {
     if let Some(text) = details["description"]
         .as_str()
-        .filter(|v| !v.is_empty() && v.len() <= plx_data::ott::MAX_METADATA_BYTES)
+        .filter(|v| !v.is_empty() && v.len() <= ott_data::ott::MAX_METADATA_BYTES)
     {
         entry.description = text.into();
     }
-    if let Some(url) = details["poster"].as_str().and_then(plx_data::ott::http_url) {
+    if let Some(url) = details["poster"].as_str().and_then(ott_data::ott::http_url) {
         entry.poster = url;
     }
 }
@@ -9360,7 +9360,7 @@ pub(super) fn kiosk_user_keys_blocked(app: &App) -> bool {
         .as_ref()
         .is_some_and(|r| input_policy::pending(r) || input_policy::strict(r))
 }
-pub(super) fn kiosk_player_request(app: &App, request: &plx_screens::registry::PlayerReq) -> bool {
+pub(super) fn kiosk_player_request(app: &App, request: &ott_screens::registry::PlayerReq) -> bool {
     app.ott
         .as_ref()
         .is_none_or(|r| input_policy::player(r, request))
@@ -9370,11 +9370,11 @@ pub(super) fn foreign_content_allowed(app: &mut App) -> bool {
         .as_ref()
         .is_none_or(|runtime| input_policy::replace_source(runtime).is_ok())
 }
-pub(super) fn foreign_play_allowed(app: &mut App, sid: plx_plex::plex::ServerId, rating_key: &str) -> bool {
+pub(super) fn foreign_play_allowed(app: &mut App, sid: ott_plex::plex::ServerId, rating_key: &str) -> bool {
     parental_foreign::allowed(app, sid, rating_key)
 }
 
-pub(super) fn foreign_ui_play_allowed(app: &mut App, sid: plx_plex::plex::ServerId, rating_key: &str) -> bool {
+pub(super) fn foreign_ui_play_allowed(app: &mut App, sid: ott_plex::plex::ServerId, rating_key: &str) -> bool {
     parental_foreign::ui_allowed(app, sid, rating_key)
 }
 #[cfg(test)]
@@ -9418,9 +9418,9 @@ pub(super) fn newer_native_selection_pending(app: &App) -> bool {
 /// explicitly verified disabled policy. Bare app() remains unqualified so
 /// missing-Runtime and controlled-start denial regressions retain their fence.
 #[cfg(all(test, feature = "hostsim"))]
-pub(super) fn install_legacy_lifecycle_test_runtime(app: &mut App, sid: plx_plex::plex::ServerId) {
-    assert!(plx_plex::plex::client_for(sid).is_some_and(|client| !client.data_io_disabled()));
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
+pub(super) fn install_legacy_lifecycle_test_runtime(app: &mut App, sid: ott_plex::plex::ServerId) {
+    assert!(ott_plex::plex::client_for(sid).is_some_and(|client| !client.data_io_disabled()));
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()).unwrap();
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.loaded = true;
     runtime.state_load = StateLoad::Idle;

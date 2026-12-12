@@ -1,6 +1,6 @@
 use super::*;
 use crate::ott::navigation;
-use plx_machine::machine::{PressId, UiMode};
+use ott_machine::machine::{PressId, UiMode};
 
 struct ModeHost;
 impl Host for ModeHost {
@@ -16,11 +16,11 @@ impl Host for ModeHost {
 
 fn step(screen: &mut OttScreen, mode: UiMode, focus: Option<u32>, event: ScreenEvent<ModeHost>) -> Vec<OttAction> {
     let mut cx = Cx::<ModeHost> { views: mode, tick: Default::default(),
-        measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     cx.focus.current = focus.map(|elem| FocusKey { entry: EntryId(1), elem });
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     screen.step(&event, &cx, &mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
     assert_eq!(screen.classic_mode, mode == UiMode::Classic);
     output.into_iter().filter_map(|event| match event.fx {
@@ -31,7 +31,7 @@ fn step(screen: &mut OttScreen, mode: UiMode, focus: Option<u32>, event: ScreenE
 fn focus(screen: &mut OttScreen, mode: UiMode, row: &str) -> u32 {
     let key = screen.keys[&format!("item:{row}")];
     assert!(step(screen, mode, Some(key), ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir }).is_empty());
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir }).is_empty());
     key
 }
 
@@ -79,15 +79,15 @@ fn screen(view: OttView, mode: UiMode) -> OttScreen {
 }
 
 fn painted_numbers(screen: &OttScreen) -> Vec<String> {
-    plx_ui::draw_census::capture_runs(|| screen.form.table.draw(plx_ui::Painter::recording(),
-        screen.table_frame(), &plx_ui::fixture::FixtureMeasure))
+    ott_ui::draw_census::capture_runs(|| screen.form.table.draw(ott_ui::Painter::recording(),
+        screen.table_frame(), &ott_ui::fixture::FixtureMeasure))
         .into_iter().filter(|run| run.align == 2 && !run.text.is_empty()
             && run.text.bytes().all(|b| b.is_ascii_digit())).map(|run| run.text).collect()
 }
 
 #[test]
 fn torrent_classic_content_uses_shared_compact_rows_and_content_only_ordinals() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for files in [false, true] {
         let view = fixture(files);
         let expected: Vec<_> = view.rows.iter().filter(|row| torrent_catalogue_row(&view.page_id, row))
@@ -112,7 +112,7 @@ fn torrent_classic_content_uses_shared_compact_rows_and_content_only_ordinals() 
 
 #[test]
 fn torrent_classic_disabled_content_keeps_its_ordinal_but_cannot_activate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut view = fixture(true);
     view.rows[0].enabled = false;
     let mut screen = screen(view, UiMode::Classic);
@@ -127,7 +127,7 @@ fn torrent_classic_disabled_content_keeps_its_ordinal_but_cannot_activate() {
 
 #[test]
 fn torrent_classic_browse_keeps_the_selected_file_and_description_without_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = screen(fixture(true), UiMode::Classic);
     let key = focus(&mut screen, UiMode::Classic, "torrent.file:23:lease-1:19");
     assert!(step(&mut screen, UiMode::Classic, Some(key), ScreenEvent::PressHold(PressId(1))).is_empty());
@@ -144,8 +144,8 @@ fn torrent_classic_browse_keeps_the_selected_file_and_description_without_favori
     assert!(step(&mut screen, UiMode::Classic, Some(description), ScreenEvent::Activate(description)).is_empty());
     assert!(screen.reading && !screen.browse);
     assert_eq!(screen.media.map(|index| screen.snapshot.rows[index].description.as_str()), Some("2 MiB"));
-    assert!(step(&mut screen, UiMode::Classic, None, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Default::default(), source: plx_machine::machine::Source::Script,
+    assert!(step(&mut screen, UiMode::Classic, None, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Default::default(), source: ott_machine::machine::Source::Script,
         kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
     })).is_empty());
     assert!(!screen.reading);
@@ -156,7 +156,7 @@ fn torrent_classic_browse_keeps_the_selected_file_and_description_without_favori
 
 #[test]
 fn torrent_classic_mode_switch_preserves_identity_and_modern_row_presentation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let view = fixture(false);
     let mut screen = screen(view.clone(), UiMode::Classic);
     let key = focus(&mut screen, UiMode::Classic, "torznab:23:source:31");
@@ -181,7 +181,7 @@ fn torrent_classic_mode_switch_preserves_identity_and_modern_row_presentation() 
 
 #[test]
 fn torrent_classic_number_admission_requires_visible_compact_owned_content() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for files in [false, true] {
         let mut screen = screen(fixture(files), UiMode::Classic);
         assert!(screen.accepts_channel_number());
@@ -214,7 +214,7 @@ fn torrent_classic_number_admission_requires_visible_compact_owned_content() {
 
 #[test]
 fn torrent_favorite_exclusion_does_not_change_ordinary_playable_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen((*snapshot(1, &["ordinary"])).clone(), mode);
         let key = screen.keys["item:ordinary"];

@@ -7,9 +7,9 @@ use std::path::Path;
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -100,7 +100,7 @@ fn scan_with_loss(app: &mut App, root: &crate::app::ott_local_session::BoundSour
 
 #[test]
 fn exhausted_local_scan_with_skipped_subtree_warns_and_wraps_at_eof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     scan_with_loss(&mut app, &root, false);
@@ -123,7 +123,7 @@ fn exhausted_local_scan_with_skipped_subtree_warns_and_wraps_at_eof() {
 
 #[test]
 fn missing_local_root_is_not_promoted_to_completed_scan() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     std::fs::remove_dir_all(root.canonical_path.as_deref().unwrap()).unwrap();
@@ -138,7 +138,7 @@ fn missing_local_root_is_not_promoted_to_completed_scan() {
 
 #[test]
 fn cancelled_local_scan_does_not_publish_completion_or_autoplay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     files(&root);
@@ -151,7 +151,7 @@ fn cancelled_local_scan_does_not_publish_completion_or_autoplay() {
 
 #[test]
 fn provider_error_is_still_incomplete_and_does_not_gain_wrap_permission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, _root) = local_integration::setup();
     let runtime = app.ott.as_mut().unwrap();
@@ -165,7 +165,7 @@ fn provider_error_is_still_incomplete_and_does_not_gain_wrap_permission() {
 
 #[test]
 fn completed_warning_never_overrides_a_revoked_source_at_eof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     scan_with_loss(&mut app, &root, false);
@@ -190,7 +190,7 @@ fn completed_warning_never_overrides_a_revoked_source_at_eof() {
 
 #[test]
 fn depth_cutoff_is_incomplete_even_when_some_videos_were_readable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     files(&root);
@@ -208,7 +208,7 @@ fn depth_cutoff_is_incomplete_even_when_some_videos_were_readable() {
 
 #[test]
 fn root_loss_after_first_batch_is_not_an_exhausted_warning() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, mut app, root) = local_integration::setup();
     scan_with_loss(&mut app, &root, true);
@@ -222,7 +222,7 @@ fn root_loss_after_first_batch_is_not_an_exhausted_warning() {
 
 #[test]
 fn cancellation_from_the_last_partial_batch_cannot_publish_terminal_success() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_temp, app, root) = local_integration::setup();
     files(&root);

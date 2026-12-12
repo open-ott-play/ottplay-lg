@@ -135,9 +135,9 @@ pub fn root() -> PathBuf {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
     if let Some(root) = secure::fixture::records_root() { return root; }
     if cfg!(any(feature = "hostsim", test, feature = "test-support")) {
-        plx_base::paths::persistent_state_root().join("ott-state")
+        ott_base::paths::persistent_state_root().join("ott-state")
     } else {
-        plx_base::paths::in_app_dir("ott-state")
+        ott_base::paths::in_app_dir("ott-state")
     }
 }
 
@@ -207,10 +207,10 @@ fn ensure_parent() -> Result<(), Error> {
         return if secure::fixture::check() { Ok(()) } else { Err(Error::ProtectionUnavailable) };
     }
     if cfg!(any(feature = "hostsim", test, feature = "test-support")) {
-        plx_base::paths::ensure_persistent_state_root().map_err(|_| Error::Invalid)?;
+        ott_base::paths::ensure_persistent_state_root().map_err(|_| Error::Invalid)?;
         // The host state root itself may just have been created. Persist its name
         // too; syncing only the later ott-state child would leave an ancestor gap.
-        let state = JsonStore::new(plx_base::paths::persistent_state_root())?;
+        let state = JsonStore::new(ott_base::paths::persistent_state_root())?;
         let parent = super::open_at(
             &state.directory,
             "..",
@@ -309,7 +309,7 @@ pub fn erase_owned_pending() -> Vec<String> {
     if let Err(error) = ensure_parent() {
         return vec![format!("OTT private root: {error:?}")];
     }
-    erase_pending_at(&root(), plx_base::paths::app_dir())
+    erase_pending_at(&root(), ott_base::paths::app_dir())
 }
 
 /// Release the pending barrier only after the caller has proved every owned
@@ -564,7 +564,7 @@ fn decode_payload(namespace: Namespace, payload: &str,
     }
     let plain: Plain = serde_json::from_slice(&bytes).map_err(|_| Error::Invalid)?;
     if plain.version != 1
-        || plain.install != plx_base::paths::app_id()
+        || plain.install != ott_base::paths::app_id()
         || plain.namespace != label(namespace)
     {
         return Err(Error::Invalid);
@@ -593,7 +593,7 @@ pub fn validate_value(namespace: Namespace, value: &Value) -> Result<(), Error> 
 fn encode_plain(namespace: Namespace, value: &Value) -> Result<Vec<u8>, Error> {
     let plain = Plain {
         version: 1,
-        install: plx_base::paths::app_id().to_owned(),
+        install: ott_base::paths::app_id().to_owned(),
         namespace: label(namespace).to_owned(),
         value: value.clone(),
     };
@@ -681,16 +681,16 @@ mod tests {
             backend: secure::Backend::Keymanager3,
             key: namespace.key_name(),
             iv: "fixture".into(),
-            data: plx_base::b64::encode(bytes),
+            data: ott_base::b64::encode(bytes),
         })
     }
     fn open(namespace: Namespace, sealed: &Sealed) -> Option<Vec<u8>> {
         (namespace.key_name() == sealed.key)
-            .then(|| plx_base::b64::decode(&sealed.data))
+            .then(|| ott_base::b64::decode(&sealed.data))
             .flatten()
     }
     fn directory(tag: &str) -> PathBuf {
-        plx_base::testscratch::process_dir(tag).join("private")
+        ott_base::testscratch::process_dir(tag).join("private")
     }
     #[test]
     fn independent_namespaces_roundtrip_and_have_private_permissions() {

@@ -1,6 +1,6 @@
 //! Resource boundary for the controlled content domain: the record/replay tape the Metadata,
 //! Person and Collection stores call through. It lives with the stores it serves (and names only
-//! data modules, `plex` and `plx_machine::landgate`), so the data layer reaches no application module.
+//! data modules, `plex` and `ott_machine::landgate`), so the data layer reaches no application module.
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
@@ -118,7 +118,7 @@ fn person_completion(t: &mut Tape, slot: u32, data: &Value) -> Result<(), &'stat
 /// claim by call site.
 #[track_caller]
 pub fn take_store_landing<T: serde::Serialize + serde::de::DeserializeOwned>(
-    gate: &plx_machine::landgate::Gate, id: super::StoreId, store: &str, slot: u32,
+    gate: &ott_machine::landgate::Gate, id: super::StoreId, store: &str, slot: u32,
     fetch: &super::Fetch<T>, gen_of: fn(&T) -> u32) -> Option<T> {
     if active() {
         let reply = poll(store, slot, || fetch.take_current(gen_of));
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn p2_person_slot_kinds_are_exhaustive_and_duplicate_mail_is_rejected() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         // the recorded layout (0..48, then the two globals) and the range past it (50.., sixteen
         // servers on): see `person::fx`
         let last_local = crate::person::F_PROFILE as u32;
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn p2_person_null_variant_mutation_cannot_be_graded() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let slot = crate::person::F_CREDITS as u32;
         let request = json!({"store":"person","slot":slot,"gen":7,"arg":["person"],"guid":"guid"});
         let admission = json!({"content_resource":true,"request":request,"admitted":true});

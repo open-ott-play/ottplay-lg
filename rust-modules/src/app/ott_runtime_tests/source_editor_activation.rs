@@ -5,7 +5,7 @@ use super::*;
 
 fn editor_visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 fn setup_app() -> App {
@@ -41,7 +41,7 @@ fn assert_editor(app: &App, session: &EditorSession) {
 
 #[test]
 fn successful_remote_profile_activation_retires_only_its_captured_source_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for key in ["profile.source", "profile.add"] {
         let mut app = setup_app();
         let _session = open(&mut app, key);
@@ -59,7 +59,7 @@ fn successful_remote_profile_activation_retires_only_its_captured_source_editor(
 
 #[test]
 fn remote_activation_retires_local_source_and_m3u_media_editors() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for media in [false, true] {
         let mut app = setup_app();
         if media {
@@ -86,7 +86,7 @@ fn remote_activation_retires_local_source_and_m3u_media_editors() {
 
 #[test]
 fn remote_activation_retires_structured_setup_and_its_optional_scalar_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for field in [false, true] {
         let mut app = setup_app();
         ui(&mut app, OttAction::SelectProvider("xtream".into()));
@@ -106,7 +106,7 @@ fn remote_activation_retires_structured_setup_and_its_optional_scalar_editor() {
 
 #[test]
 fn rejected_or_unapplied_remote_activation_preserves_source_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for apply_failure in [false, true] {
         let mut app = setup_app();
         let session = open(&mut app, "profile.source");
@@ -126,7 +126,7 @@ fn rejected_or_unapplied_remote_activation_preserves_source_editor() {
 
 #[test]
 fn late_remote_completion_preserves_newer_same_key_editor_and_setup_field() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for structured in [false, true] {
         let mut app = setup_app();
         let key = if structured {
@@ -148,7 +148,7 @@ fn late_remote_completion_preserves_newer_same_key_editor_and_setup_field() {
 
 #[test]
 fn metadata_only_save_and_snapshot_preserve_unsubmitted_source_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup_app();
     // profile_settings follows the effective Local adapter when Local is active.
     // Keep M3U slot 1 inactive, with its draft open under a supported provider context.
@@ -179,7 +179,7 @@ fn metadata_only_save_and_snapshot_preserve_unsubmitted_source_draft() {
 
 #[test]
 fn remote_activation_preserves_ordinary_setting_and_search_editors() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for search_editor in [false, true] {
         let mut app = setup_app();
         if search_editor {
@@ -203,7 +203,7 @@ fn remote_activation_preserves_ordinary_setting_and_search_editors() {
 
 #[test]
 fn old_owner_completion_cannot_retire_replacement_owner_source_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = setup_app();
     let old = open(&mut app, "profile.source");
     let pending = admit(&mut app, "profile", json!({"number":1}));

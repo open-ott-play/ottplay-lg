@@ -47,11 +47,11 @@ use super::*;
 #[allow(unused_imports)]
 use super::test_support::*;
 use crate::registry::{self, AppFx, AppMsg};
-use plx_ui::containers::modal::{Phase, Style};
-use plx_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
-use plx_ui::fixture::{key, tick, FixtureMeasure};
-use plx_machine::machine::{InputOwner, TimerId};
-use plx_machine::present::Present;
+use ott_ui::containers::modal::{Phase, Style};
+use ott_ui::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
+use ott_ui::fixture::{key, tick, FixtureMeasure};
+use ott_machine::machine::{InputOwner, TimerId};
+use ott_machine::present::Present;
 
 /// The dispatcher's own mounter: the surface for anything but [`SettingsPage::About`],
 /// which stands in for whatever page the application has UNDER Settings. The root stack
@@ -87,8 +87,8 @@ impl Mounter<InnerHost> for SurfaceMounter {
 pub struct SurfaceRig {
     mounter: SurfaceMounter,
     measure: FixtureMeasure,
-    stores: plx_data::stores::Stores,
-    directory: plx_data::stores::browse::DirectorySnapshot,
+    stores: ott_data::stores::Stores,
+    directory: ott_data::stores::browse::DirectorySnapshot,
     /// How many times BACK reached the root of the ROOT stack (the platform's Home).
     roots: u32,
     privacy_actions: usize,
@@ -100,7 +100,7 @@ impl SurfaceRig {
         Self {
             mounter: SurfaceMounter,
             measure: FixtureMeasure,
-            stores: plx_data::stores::Stores::default(),
+            stores: ott_data::stores::Stores::default(),
             directory: Default::default(),
             roots: 0,
             privacy_actions: 0,
@@ -170,7 +170,7 @@ pub fn frame(
     d: &mut Dispatcher<InnerHost>,
     rig: &mut SurfaceRig,
     ms: u32,
-    inputs: Vec<plx_machine::machine::InputEvent<u32>>,
+    inputs: Vec<ott_machine::machine::InputEvent<u32>>,
 ) {
     d.frame_with(rig, tick(ms), inputs, vec![], &mut NoTap, false);
 }
@@ -240,8 +240,8 @@ fn consent_opened_on(
 
 #[test]
 fn composed_owner_unavailable_consent_keeps_policy_first_through_full_frames() {
-    let _g = plx_base::testlock::serial();
-    assert!(!plx_telemetry::telemetry::sender::configured());
+    let _g = ott_base::testlock::serial();
+    assert!(!ott_telemetry::telemetry::sender::configured());
     for stage in [0, 1, 17] {
         let (mut d, mut rig, id) = consent_opened(SettingsPage::ConsentStage(stage));
         assert_eq!(d.focus(), Some(FocusKey { entry: id, elem: 4 }), "stage {stage} opens on Policy");
@@ -261,7 +261,7 @@ fn composed_owner_unavailable_consent_keeps_policy_first_through_full_frames() {
 
 #[test]
 fn composed_owner_privacy_policy_opens_and_back_restores_safe_focus() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut d, mut rig, id) = consent_opened(SettingsPage::Privacy);
     assert_eq!(d.focus().unwrap().elem, 4, "Privacy opens on Policy, never Delete");
     frame(&mut d, &mut rig, 32, vec![key(Key::Ok, tick(32))]);
@@ -278,9 +278,9 @@ fn composed_owner_privacy_policy_opens_and_back_restores_safe_focus() {
 
 #[test]
 fn composed_owner_pointer_validates_privacy_rows_without_consent_or_deletion() {
-    use plx_machine::machine::{InputEvent, InputKind, PressId, Source};
-    use plx_ui::screen::{Activate, Hover, Stop};
-    let _g = plx_base::testlock::serial();
+    use ott_machine::machine::{InputEvent, InputKind, PressId, Source};
+    use ott_ui::screen::{Activate, Hover, Stop};
+    let _g = ott_base::testlock::serial();
     for stage in [0, 1] {
         let (mut d, mut rig, id) = consent_opened(SettingsPage::ConsentStage(stage));
         for (round, elem) in [4, 7].into_iter().enumerate() {
@@ -315,18 +315,18 @@ fn composed_owner_pointer_validates_privacy_rows_without_consent_or_deletion() {
 
 #[test]
 fn composed_owner_favourites_footer_survives_left_down_and_idle_frames() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _session = scratch_session("composed-owner-favourites");
     struct ResetSources;
     impl Drop for ResetSources {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _reset = ResetSources;
-    plx_plex::plex::reset_servers_for_test();
-    let a = plx_plex::plex::register_for_test("focus-a", "127.0.0.1", 9, "synthetic", "focus-test");
-    let b = plx_plex::plex::register_for_test("focus-b", "127.0.0.1", 9, "synthetic", "focus-test");
+    ott_plex::plex::reset_servers_for_test();
+    let a = ott_plex::plex::register_for_test("focus-a", "127.0.0.1", 9, "synthetic", "focus-test");
+    let b = ott_plex::plex::register_for_test("focus-b", "127.0.0.1", 9, "synthetic", "focus-test");
     // The existing fixture pins client identities and marks sections/counts complete:
     // the real Onboard Tick can poll discovery without spawning network work.
     let mut rig = SurfaceRig::new();
@@ -362,7 +362,7 @@ fn composed_owner_favourites_footer_survives_left_down_and_idle_frames() {
 /// and lands back on the Settings root with the surface still up and still owning input.
 #[test]
 fn left_inside_the_family_pops_the_inner_stack_and_never_dismisses_the_surface() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("composed-left-inner");
     let (mut d, mut rig, id) = opened();
     assert!(
@@ -411,7 +411,7 @@ fn left_inside_the_family_pops_the_inner_stack_and_never_dismisses_the_surface()
 /// container's answer to a root BACK can be more than a dismissal.
 #[test]
 fn left_at_the_surfaces_own_root_dismisses_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("composed-left-root");
     let (mut d, mut rig, id) = opened();
     seat(&mut d, id, root_key(RootId::Playback));
@@ -458,7 +458,7 @@ fn left_at_the_surfaces_own_root_dismisses_it() {
 /// and moves Legal down, which would still prove the same thing but is not what `opened()` boots.
 #[test]
 fn a_real_push_seats_the_new_page_fresh_and_a_pop_restores_the_row_that_opened_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("composed-push-seat-regression");
     let (mut d, mut rig, id) = opened();
     assert!(
@@ -517,12 +517,12 @@ fn a_real_push_seats_the_new_page_fresh_and_a_pop_restores_the_row_that_opened_i
 /// cannot observe either leak.
 #[test]
 fn playback_picker_seats_the_saved_option_and_restores_its_parent_row() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("composed-playback-picker-seat");
-    let previous_quality = plx_media::route::quality();
-    let previous_mode = plx_media::route::direct_play_mode();
-    plx_media::route::restore_quality(plx_media::route::Quality::P480);
-    plx_media::route::restore_direct_play_mode(plx_media::route::DirectPlayMode::Auto);
+    let previous_quality = ott_media::route::quality();
+    let previous_mode = ott_media::route::direct_play_mode();
+    ott_media::route::restore_quality(ott_media::route::Quality::P480);
+    ott_media::route::restore_direct_play_mode(ott_media::route::DirectPlayMode::Auto);
     for back in [Key::Back, Key::Left] {
         let (mut d, mut rig, id) = consent_opened(SettingsPage::Playback);
         // A real DOWN/UP gives the engine an explicit parent cursor at Default quality.
@@ -538,11 +538,11 @@ fn playback_picker_seats_the_saved_option_and_restores_its_parent_row() {
         assert_eq!(d.focus(), Some(FocusKey { entry: id, elem: 0 }),
             "{back:?} restores Default quality, not the picker's remembered row 6");
         assert_eq!(d.nav.input_owner(), Some(InputOwner::Entry(id)));
-        assert_eq!(plx_media::route::quality(), plx_media::route::Quality::P480,
+        assert_eq!(ott_media::route::quality(), ott_media::route::Quality::P480,
             "leaving the picker does not change the saved preference");
     }
-    plx_media::route::restore_quality(previous_quality);
-    plx_media::route::restore_direct_play_mode(previous_mode);
+    ott_media::route::restore_quality(previous_quality);
+    ott_media::route::restore_direct_play_mode(previous_mode);
 }
 
 
@@ -550,21 +550,21 @@ fn playback_picker_seats_the_saved_option_and_restores_its_parent_row() {
 /// success (or a failed load's Retry row) must work without a direction key seating the engine.
 #[test]
 fn account_preference_landing_seats_the_first_rows_and_retry_landing() {
-    use plx_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest};
+    use ott_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest};
     use registry::{AccountPreferenceReply, PreferenceCmd};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = scratch_session("composed-preference-load-seat");
-    let previous = plx_plex::plex::session::current_snapshot();
-    struct RestoreProfile(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+    let previous = ott_plex::plex::session::current_snapshot();
+    struct RestoreProfile(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
     impl Drop for RestoreProfile {
         fn drop(&mut self) {
-            plx_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
+            ott_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
         }
     }
     let _restore = RestoreProfile(previous);
-    let user = plx_plex::plex::session::UserRef { id: 7, uuid: "preference-seat-fixture".into(),
+    let user = ott_plex::plex::session::UserRef { id: 7, uuid: "preference-seat-fixture".into(),
         ..Default::default() };
-    plx_plex::plex::session::publish_profile_for_test(Some(user.clone()), 71);
+    ott_plex::plex::session::publish_profile_for_test(Some(user.clone()), 71);
     let (request, snapshot) = PreferenceRequest::fixture_for_test(user, 71, AudioPreferences::default());
     for fail_first in [false, true] {
         let (mut d, mut rig, id) = consent_opened(SettingsPage::AudioSubtitles);
@@ -621,11 +621,11 @@ fn account_preference_landing_seats_the_first_rows_and_retry_landing() {
 /// down/up pair must confirm its focused answer, after entering through the real table flow.
 #[test]
 fn force_warning_engine_focus_confirms_only_the_chosen_answer() {
-    use plx_machine::machine::{Edge, InputKind};
-    let _g = plx_base::testlock::serial();
+    use ott_machine::machine::{Edge, InputKind};
+    let _g = ott_base::testlock::serial();
     let _sess = seated_scratch_session("composed-force-warning");
-    let previous = plx_media::route::direct_play_mode();
-    plx_media::route::restore_direct_play_mode(plx_media::route::DirectPlayMode::Auto);
+    let previous = ott_media::route::direct_play_mode();
+    ott_media::route::restore_direct_play_mode(ott_media::route::DirectPlayMode::Auto);
     let ok = |ms| {
         let down = key(Key::Ok, tick(ms));
         let mut up = down.clone();
@@ -654,15 +654,15 @@ fn force_warning_engine_focus_confirms_only_the_chosen_answer() {
         assert!(!path(&d, id).contains("confirm=true"), "the chosen answer closes the warning");
         if confirm {
             assert!(matches!(rig.preference_commands.pop(), Some(registry::PreferenceCmd::Choose(
-                plx_media::route::Choice::DirectPlay(plx_media::route::DirectPlayMode::Forced), _)
+                ott_media::route::Choice::DirectPlay(ott_media::route::DirectPlayMode::Forced), _)
             )), "Enable Force emits the admitted persistence request");
         } else {
             assert!(rig.preference_commands.is_empty(), "Cancel must never request persistence");
         }
-        assert_eq!(plx_media::route::direct_play_mode(), plx_media::route::DirectPlayMode::Auto,
+        assert_eq!(ott_media::route::direct_play_mode(), ott_media::route::DirectPlayMode::Auto,
             "the composed fixture executes no live persistence");
     }
-    plx_media::route::restore_direct_play_mode(previous);
+    ott_media::route::restore_direct_play_mode(previous);
 }
 
 /// Owner report: entering Audio & Subtitles from the Settings root landed focus on the LAST row
@@ -673,21 +673,21 @@ fn force_warning_engine_focus_confirms_only_the_chosen_answer() {
 /// the new table's last row. Drive the real push from the real root row.
 #[test]
 fn audio_subtitles_pushed_from_the_root_seats_its_first_row_when_rows_land() {
-    use plx_plex::plex::account::{AudioPreferences, PreferenceRequest};
+    use ott_plex::plex::account::{AudioPreferences, PreferenceRequest};
     use registry::{AccountPreferenceReply, PreferenceCmd};
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("composed-audio-push-first-row");
-    let previous = plx_plex::plex::session::current_snapshot();
-    struct RestoreProfile(std::sync::Arc<plx_plex::plex::session::CurrentProfile>);
+    let previous = ott_plex::plex::session::current_snapshot();
+    struct RestoreProfile(std::sync::Arc<ott_plex::plex::session::CurrentProfile>);
     impl Drop for RestoreProfile {
         fn drop(&mut self) {
-            plx_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
+            ott_plex::plex::session::publish_profile_for_test(self.0.user.clone(), self.0.generation);
         }
     }
     let _restore = RestoreProfile(previous);
-    let user = plx_plex::plex::session::UserRef { id: 7, uuid: "audio-push-fixture".into(),
+    let user = ott_plex::plex::session::UserRef { id: 7, uuid: "audio-push-fixture".into(),
         ..Default::default() };
-    plx_plex::plex::session::publish_profile_for_test(Some(user.clone()), 72);
+    ott_plex::plex::session::publish_profile_for_test(Some(user.clone()), 72);
     let (request, snapshot) = PreferenceRequest::fixture_for_test(user, 72, AudioPreferences::default());
     let (mut d, mut rig, id) = opened();
     // Audio & Subtitles is the signed-in root's fourth row (Favorite libraries, Under posters,
@@ -747,12 +747,12 @@ fn sel_of(d: &Dispatcher<InnerHost>, id: EntryId) -> u32 {
 }
 
 fn sign_out() {
-    plx_plex::plex::session::save(&plx_plex::plex::session::Session::default());
+    ott_plex::plex::session::save(&ott_plex::plex::session::Session::default());
 }
 
 #[test]
 fn a_sign_out_that_drops_the_focused_row_lands_the_engine_on_the_next_survivor() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("composed-reseat-signout");
     let (mut d, mut rig, id) = opened();
     let mut ms = settle_frames(&mut d, &mut rig, 16);
@@ -767,17 +767,17 @@ fn a_sign_out_that_drops_the_focused_row_lands_the_engine_on_the_next_survivor()
 
 #[test]
 fn a_dropped_plaintext_row_never_leaves_the_engine_on_a_neighbour_that_took_its_key() {
-    use plx_plex::plex::session::PlaintextChoice;
-    let _g = plx_base::testlock::serial();
+    use ott_plex::plex::session::PlaintextChoice;
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("composed-reseat-plaintext");
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
-    let account = plx_plex::plex::grant::account_key(&plx_plex::plex::session::peek().account_token);
-    let mut saved: plx_plex::plex::session::Session = (*plx_plex::plex::session::peek()).clone();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    let account = ott_plex::plex::grant::account_key(&ott_plex::plex::session::peek().account_token);
+    let mut saved: ott_plex::plex::session::Session = (*ott_plex::plex::session::peek()).clone();
     for m in ["m-a", "m-b", "m-c"] {
         saved = saved.with_plaintext_choice(&account, m, PlaintextChoice::Allowed);
     }
-    plx_plex::plex::session::save(&saved);
+    ott_plex::plex::session::save(&saved);
     let (mut d, mut rig, id) = opened();
     let mut ms = settle_frames(&mut d, &mut rig, 16);
     let (a, b, c) = (PLAINTEXT_KEY_BASE, PLAINTEXT_KEY_BASE + 1, PLAINTEXT_KEY_BASE + 2);
@@ -785,23 +785,23 @@ fn a_dropped_plaintext_row_never_leaves_the_engine_on_a_neighbour_that_took_its_
     assert_eq!(d.focus().map(|k| k.elem), Some(b), "premise: focus on the second server");
     let _ = (a, c);
     // the first server's answer is withdrawn: B is now the FIRST switch, key 1000
-    plx_plex::plex::session::save(&plx_plex::plex::session::peek().with_plaintext_choice(&account, "m-a", PlaintextChoice::Undecided));
+    ott_plex::plex::session::save(&ott_plex::plex::session::peek().with_plaintext_choice(&account, "m-a", PlaintextChoice::Undecided));
     ms = settle_frames(&mut d, &mut rig, ms);
     assert_eq!(d.focus().map(|k| k.elem), Some(PLAINTEXT_KEY_BASE),
         "focus stays on m-b, which moved to the first switch; the stale key 1001 now names m-c");
     assert_eq!(sel_of(&d, id), PLAINTEXT_KEY_BASE);
     frame(&mut d, &mut rig, ms + 16, vec![key(Key::Ok, tick(ms + 16))]);
-    plx_base::storage_worker::drain_for_test();
-    let after = plx_plex::plex::session::peek();
+    ott_base::storage_worker::drain_for_test();
+    let after = ott_plex::plex::session::peek();
     assert_eq!(after.plaintext_choice(&account, "m-b"), PlaintextChoice::Revoked, "OK toggled the focused server");
     assert_eq!(after.plaintext_choice(&account, "m-c"), PlaintextChoice::Allowed, "and not the one that took its key");
-    plx_plex::plex::grant::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_pop_after_the_list_changed_reseats_on_the_row_the_page_landed_on() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let _sess = multi_user_session("composed-reseat-pop");
     let (mut d, mut rig, id) = opened();
     let mut ms = settle_frames(&mut d, &mut rig, 16);
@@ -827,24 +827,24 @@ fn a_pop_after_the_list_changed_reseats_on_the_row_the_page_landed_on() {
 /// `u-1`'s record and leaves the TV's old key off: the screen never writes the legacy key).
 #[test]
 fn the_trailer_toggle_is_the_seated_profiles_and_claims_nothing_until_saved() {
-    use plx_plex::plex::session::{put_own, TrailerAutoplayPref};
+    use ott_plex::plex::session::{put_own, TrailerAutoplayPref};
     /// Puts the cell and the profile mirror back even when an assertion fails mid-test.
     struct Restore;
     impl Drop for Restore {
         fn drop(&mut self) {
-            plx_media::route::unseed_profile_prefs_for_test();
-            plx_media::player::preview::restore_trailer_autoplay(true);
+            ott_media::route::unseed_profile_prefs_for_test();
+            ott_media::player::preview::restore_trailer_autoplay(true);
         }
     }
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let sess = multi_user_session("composed-trailer-toggle");
     let _restore = Restore;
     let stamp = sess.seated("u-1", "acct");
-    let mut saved: plx_plex::plex::session::Session = (*plx_plex::plex::session::peek()).clone();
+    let mut saved: ott_plex::plex::session::Session = (*ott_plex::plex::session::peek()).clone();
     saved.prefs.trailer_autoplay = false; // the TV's old, frozen key
     assert!(put_own::<TrailerAutoplayPref>(&mut saved.prefs.profile_prefs, "u-1", &stamp, true));
-    plx_plex::plex::session::save(&saved);
-    plx_media::route::seed_profile_prefs_for_test(&plx_plex::plex::session::peek());
+    ott_plex::plex::session::save(&saved);
+    ott_media::route::seed_profile_prefs_for_test(&ott_plex::plex::session::peek());
     let (mut d, mut rig, id) = opened();
     let mut ms = settle_frames(&mut d, &mut rig, 16);
     assert!(path(&d, id).contains("trailer_autoplay=true"), "u-1's own ON over the TV's off: {}", path(&d, id));
@@ -852,7 +852,7 @@ fn the_trailer_toggle_is_the_seated_profiles_and_claims_nothing_until_saved() {
 
     // A refused write: the row shows the pick meanwhile, then goes back.
     frame(&mut d, &mut rig, ms + 16, vec![key(Key::Ok, tick(ms + 16))]);
-    let Some(registry::PreferenceCmd::Choose(plx_media::route::Choice::TrailerAutoplay(false), reply)) =
+    let Some(registry::PreferenceCmd::Choose(ott_media::route::Choice::TrailerAutoplay(false), reply)) =
         rig.preference_commands.pop() else { panic!("OK on the switch asks the host to choose it OFF") };
     assert!(path(&d, id).contains("trailer_autoplay=false"), "the pick shows while the write is out: {}", path(&d, id));
     reply.send(false).unwrap();
@@ -862,30 +862,30 @@ fn the_trailer_toggle_is_the_seated_profiles_and_claims_nothing_until_saved() {
 
     // A durable one: the host's door persists for the seated profile, then replies true.
     frame(&mut d, &mut rig, ms + 16, vec![key(Key::Ok, tick(ms + 16))]);
-    let Some(registry::PreferenceCmd::Choose(plx_media::route::Choice::TrailerAutoplay(false), reply)) =
+    let Some(registry::PreferenceCmd::Choose(ott_media::route::Choice::TrailerAutoplay(false), reply)) =
         rig.preference_commands.pop() else { panic!("the second OK asks again") };
-    assert!(plx_media::route::confirm::<TrailerAutoplayPref>(false), "the door saves it for u-1");
+    assert!(ott_media::route::confirm::<TrailerAutoplayPref>(false), "the door saves it for u-1");
     reply.send(true).unwrap();
     ms = settle_frames(&mut d, &mut rig, ms + 16);
     assert!(path(&d, id).contains("trailer_autoplay=false"), "a durable write keeps the pick: {}", path(&d, id));
-    plx_base::storage_worker::drain_for_test();
-    let after = plx_plex::plex::session::peek();
+    ott_base::storage_worker::drain_for_test();
+    let after = ott_plex::plex::session::peek();
     assert!(!after.prefs.trailer_autoplay, "the TV's key is as it was");
-    let own = plx_plex::plex::session::own_prefs(&after.prefs.profile_prefs, "u-1", &stamp).expect("u-1's record");
+    let own = ott_plex::plex::session::own_prefs(&after.prefs.profile_prefs, "u-1", &stamp).expect("u-1's record");
     assert_eq!(own.trailer_autoplay, Some(false));
 
     // A third press picks ON, which differs from the TV's old OFF key: a write of the legacy key
     // from the screen would now show there, so this is what pins "the top-level key is never written".
     frame(&mut d, &mut rig, ms + 16, vec![key(Key::Ok, tick(ms + 16))]);
-    let Some(registry::PreferenceCmd::Choose(plx_media::route::Choice::TrailerAutoplay(true), reply)) =
+    let Some(registry::PreferenceCmd::Choose(ott_media::route::Choice::TrailerAutoplay(true), reply)) =
         rig.preference_commands.pop() else { panic!("the third OK asks to choose it ON") };
-    assert!(plx_media::route::confirm::<TrailerAutoplayPref>(true), "the door saves it for u-1");
+    assert!(ott_media::route::confirm::<TrailerAutoplayPref>(true), "the door saves it for u-1");
     reply.send(true).unwrap();
     settle_frames(&mut d, &mut rig, ms + 16);
-    plx_base::storage_worker::drain_for_test();
+    ott_base::storage_worker::drain_for_test();
     assert!(path(&d, id).contains("trailer_autoplay=true"), "the third pick is kept: {}", path(&d, id));
-    let after = plx_plex::plex::session::peek();
+    let after = ott_plex::plex::session::peek();
     assert!(!after.prefs.trailer_autoplay, "the TV's key is still off: the Settings toggle never writes it");
-    let own = plx_plex::plex::session::own_prefs(&after.prefs.profile_prefs, "u-1", &stamp).expect("u-1's record");
+    let own = ott_plex::plex::session::own_prefs(&after.prefs.profile_prefs, "u-1", &stamp).expect("u-1's record");
     assert_eq!(own.trailer_autoplay, Some(true));
 }

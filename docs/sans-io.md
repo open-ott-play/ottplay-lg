@@ -75,7 +75,7 @@ widening recorded the 17 forks that were already there (three in `screens/`: `le
   uses (`session::peek_settled` when qualified, `peek_settled` when bare). Widening the rule to them
   was a coverage expansion: it recorded 57 reads that were already there (`globals` 57 to 114) and
   deleted none. Not in the list on purpose: `i18n::current` (a display read) and the
-  `plx_media::route::*()` settings getters, which the architecture board kept out of this gate; and the
+  `ott_media::route::*()` settings getters, which the architecture board kept out of this gate; and the
   other registry accessors (`server_facts`, `server_count`, `describe_server`, ...), which the rule does
   not name yet.
 - `task::beside` is not a `workers` site: its scoped sibling is joined before the IO body that asked for
@@ -225,23 +225,23 @@ worker start and the `client_for` read inside that worker are gone too. The hous
 "The view-state write lane"): the worker start and all five `client_for` reads are gone from
 `data/src/viewstate.rs`, and its two `data-viewstate` ledger files are deleted.
 
-- **The shape.** `plx_machine::job` holds `Job<R>` (an `Addr` and a request that carries everything
+- **The shape.** `ott_machine::job` holds `Job<R>` (an `Addr` and a request that carries everything
   the worker needs), `Port<T>` (where the one answer goes: exactly one `done` or `refused` per job)
   and `assert_fx!` (a step test reads the jobs it emitted instead of waiting on a thread). A store
-  keeps its own job enum, request types and port: `plx_data::stores::StoreJob`,
-  `MetadataStore::take_jobs`, `plx_data::metadata::{DetailReq, DetailPort}`,
-  `plx_data::collection::{CollectionReq, CollectionPort}`,
-  `plx_data::person::{PersonReq, PersonPort}` and
-  `plx_data::stores::catalog::{CatalogReq, CatalogPort}`,
-  `plx_data::pms::{HubRequest, HubsPort}`,
-  `plx_data::search::{SearchReq, SearchPort}`,
-  `plx_data::search::recents::{SaveRecentsReq, SaveRecentsPort}`,
-  `plx_data::browse::section_hubs::{BrowseHubsReq, BrowseHubsPort}`,
-  `plx_data::browse::listing_jobs::{BrowseDirectoryReq, BrowseDirectoryPort}`,
-  `plx_data::browse::listing_jobs::{BrowsePageReq, BrowsePagePort}`,
-  `plx_data::browse::discovery_job::{BrowseDiscoveryReq, BrowseDiscoveryPort}` (`BrowseStore::take_jobs`) and
-  `plx_data::metadata::{MetaSeasonReq, MetaSeasonPort, MetaEpisodesReq, MetaEpisodesPort}` and
-  `plx_data::metadata::{MetaRelatedReq, MetaRelatedPort}`. The app's `StoreRunner`
+  keeps its own job enum, request types and port: `ott_data::stores::StoreJob`,
+  `MetadataStore::take_jobs`, `ott_data::metadata::{DetailReq, DetailPort}`,
+  `ott_data::collection::{CollectionReq, CollectionPort}`,
+  `ott_data::person::{PersonReq, PersonPort}` and
+  `ott_data::stores::catalog::{CatalogReq, CatalogPort}`,
+  `ott_data::pms::{HubRequest, HubsPort}`,
+  `ott_data::search::{SearchReq, SearchPort}`,
+  `ott_data::search::recents::{SaveRecentsReq, SaveRecentsPort}`,
+  `ott_data::browse::section_hubs::{BrowseHubsReq, BrowseHubsPort}`,
+  `ott_data::browse::listing_jobs::{BrowseDirectoryReq, BrowseDirectoryPort}`,
+  `ott_data::browse::listing_jobs::{BrowsePageReq, BrowsePagePort}`,
+  `ott_data::browse::discovery_job::{BrowseDiscoveryReq, BrowseDiscoveryPort}` (`BrowseStore::take_jobs`) and
+  `ott_data::metadata::{MetaSeasonReq, MetaSeasonPort, MetaEpisodesReq, MetaEpisodesPort}` and
+  `ott_data::metadata::{MetaRelatedReq, MetaRelatedPort}`. The app's `StoreRunner`
   (`app/adapters/stores.rs`) executes a job and owns what `data/` must not: the tape's admission
   record, the thread and the `client_for` read. It is `Live` or `Held` (a test parks the job and
   runs it on the test thread), chosen when the `Bridge` is constructed; a newer Detail request
@@ -272,7 +272,7 @@ worker start and the `client_for` read inside that worker are gone too. The hous
   loopback request; each failed with the page parked, and every suite is green with the directory
   read parked.
 - **A registry read is an input.** A step that decides from "which client does this server slot
-  hold" is handed `plx_plex::plex::ClientKeys` (one `ClientKey { instance, token }` per server) as
+  hold" is handed `ott_plex::plex::ClientKeys` (one `ClientKey { instance, token }` per server) as
   an argument. The Bridge owns one buffer and refills it in place
   (`adapters::stores::refill_client_keys`, the only loop over `client_for` that feeds a step)
   immediately before the step, so a pump that runs every frame allocates nothing for it. The job
@@ -369,7 +369,7 @@ worker start and the `client_for` read inside that worker are gone too. The hous
   reads are made as; a `globals` site of its own, in `ci/allow/globals/data-person.txt`), the session watch, the
   refused-discover check (`discover::person_profile_refused` / `person_credits_refused`, which
   lands the refusal in the step with no job, because routing it through the runner would release
-  and respawn it every ~2 s), `plx_base::devtrig::read("personcredits")` (dev-trigger builds only:
+  and respawn it every ~2 s), `ott_base::devtrig::read("personcredits")` (dev-trigger builds only:
   `seed_dev_credits` reads it on every pump while a person is open and no tape is armed),
   `server_ids()` (the source roster) and `server_roster_gen()`. Its
   two fetch bodies, `fetch_profile` and `fetch_credits`, stay in `data/person.rs`, so their `forks`
@@ -431,9 +431,9 @@ worker start and the `client_for` read inside that worker are gone too. The hous
 - **Subtitle search and the view-state read-back** are the fifth and sixth stores on the lane. The
   worker start and the `client_for` read are gone from `data/src/subsearch.rs` and
   `data/src/stores/viewreconcile.rs`, and their four ledger lines are deleted. Each step reads
-  `plx_plex::plex::ClientKeys` as an argument and emits a `StoreJob`
-  (`plx_data::subsearch::{SubSearchReq, SubSearchPort}` and
-  `plx_data::stores::viewreconcile::{ReconcileReq, ReconcilePort}`); the runner starts the job
+  `ott_plex::plex::ClientKeys` as an argument and emits a `StoreJob`
+  (`ott_data::subsearch::{SubSearchReq, SubSearchPort}` and
+  `ott_data::stores::viewreconcile::{ReconcileReq, ReconcilePort}`); the runner starts the job
   only if `client_for` still answers the key the step decided on. `Bridge::subsearch_pump` refills
   the keys, steps, then runs `Bridge::start_store_jobs_of` for its own store in the same call;
   `Bridge::reconcile_pump` drains `Stores::RECONCILE_FILLS` with `Bridge::start_store_jobs_in`,
@@ -744,7 +744,7 @@ worker start and the `client_for` read inside that worker are gone too. The hous
     that moves with the token swap.
   - **The fan-out reaches other servers through the snapshot.** The job carries the whole
     `ClientKeys` the step decided under, and the worker (`finish_view_write_job`) builds
-    `plx_plex::plex::KeyedClients` from it, with the registry read the runner passes in as a `fn`
+    `ott_plex::plex::KeyedClients` from it, with the registry read the runner passes in as a `fn`
     pointer, so no data-layer line names `client_for`. `fan_out` and `ask_sources` ask it for each
     other source, and a source whose client no longer carries the key (re-tokened by a switch after
     the press) is sent neither the lookup nor the write. The origin's client is resolved once, at the

@@ -2,10 +2,10 @@
 //! preparation paths. Dummy temporary files are never decoded; no network or
 //! protected-state worker starts. No private proof is constructed by a fixture.
 use super::*;
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 
 fn catalogue(root: &local::BoundSource) -> Catalog {
-    plx_data::ott::catalog_from_local_files(&[plx_data::ott::LocalFile {
+    ott_data::ott::catalog_from_local_files(&[ott_data::ott::LocalFile {
         relative_path: "same.mp4".into(), size: 1, duration_ms: None,
     }], &transient::source_profile(root).unwrap()).unwrap()
 }
@@ -61,13 +61,13 @@ fn prepare(runtime: &mut Runtime, id: &str) -> (PlaybackRequest, ProviderProfile
     assert!(selection::matches_entry(favorite, &resolved));
     let opened = transient::open_video_source(&OffFrame::for_test(), Some(&read),
         &resolve.profile, &resolved, &AtomicBool::new(false)).unwrap();
-    assert!(matches!(opened, plx_media::ff::ExternalSource::HeldLocal(ref held) if held.is_live()));
+    assert!(matches!(opened, ott_media::ff::ExternalSource::HeldLocal(ref held) if held.is_live()));
     (request, resolve.profile.clone(), read)
 }
 
 #[test]
 fn multi_root_favorites_with_identical_filenames_keep_their_own_grants() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, roots, catalogs, ids) = pair();
     let runtime = app.ott.as_mut().unwrap();
@@ -81,7 +81,7 @@ fn multi_root_favorites_with_identical_filenames_keep_their_own_grants() {
         assert!(!read.source.same_grant(&runtime.local_inventory.sources[1 - index]));
         let opened = transient::open_video_source(&OffFrame::for_test(), Some(&read),
             &profile, &catalogs[index].entries[0], &AtomicBool::new(false)).unwrap();
-        assert!(matches!(opened, plx_media::ff::ExternalSource::HeldLocal(ref held) if held.is_live()));
+        assert!(matches!(opened, ott_media::ff::ExternalSource::HeldLocal(ref held) if held.is_live()));
         assert_eq!(runtime.transient.accepted.as_ref().unwrap().root().unwrap().id, roots[0].id,
             "borrowing a Favorite must not replace the temporary folder");
     }
@@ -90,7 +90,7 @@ fn multi_root_favorites_with_identical_filenames_keep_their_own_grants() {
 
 #[test]
 fn one_local_root_grant_cannot_open_another_roots_favorite() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, _roots, catalogs, ids) = pair();
     let runtime = app.ott.as_mut().unwrap();
@@ -104,7 +104,7 @@ fn one_local_root_grant_cannot_open_another_roots_favorite() {
     let open = |read: &transient::LocalSourceRead, profile: &ProviderProfile, entry: &CatalogEntry| {
         let opened = transient::open_video_source(&OffFrame::for_test(), Some(read), profile,
             entry, &AtomicBool::new(false)).unwrap();
-        let plx_media::ff::ExternalSource::HeldLocal(held) = opened else { panic!("held fixture file"); };
+        let ott_media::ff::ExternalSource::HeldLocal(held) = opened else { panic!("held fixture file"); };
         held
     };
     let held_a = open(&read_a, &profile_a, &catalogs[0].entries[0]);
@@ -119,7 +119,7 @@ fn one_local_root_grant_cannot_open_another_roots_favorite() {
 
 #[test]
 fn unrelated_local_inventory_refresh_fences_old_request_without_reusing_a_grant() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (directory, mut app, _roots, _catalogs, ids) = pair();
     let runtime = app.ott.as_mut().unwrap();
@@ -142,7 +142,7 @@ fn unrelated_local_inventory_refresh_fences_old_request_without_reusing_a_grant(
 
 #[test]
 fn replacing_one_authorized_root_retires_its_grant_without_affecting_the_other() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, roots, catalogs, ids) = pair();
     let runtime = app.ott.as_mut().unwrap();
@@ -170,7 +170,7 @@ fn replacing_one_authorized_root_retires_its_grant_without_affecting_the_other()
 
 #[test]
 fn duplicate_local_alias_blocks_only_ambiguous_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (directory, mut app, roots, _catalogs, ids) = pair();
     let runtime = app.ott.as_mut().unwrap();
@@ -190,7 +190,7 @@ fn duplicate_local_alias_blocks_only_ambiguous_favorites() {
 
 #[test]
 fn portable_multi_root_favorites_import_creates_neither_root_nor_file_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_directory, mut app, roots, _catalogs, ids) = pair();
     let sender = app.ott.as_mut().unwrap();

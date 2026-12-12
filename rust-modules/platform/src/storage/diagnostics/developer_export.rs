@@ -7,7 +7,7 @@ fn denied() -> io::Error {
 }
 
 fn child_name(app_id: &str) -> io::Result<CString> {
-    let stable = plx_base::paths::STABLE_APP_ID;
+    let stable = ott_base::paths::STABLE_APP_ID;
     if app_id != stable && !matches!(app_id.strip_prefix(stable), Some(".debug" | ".nightly")) {
         return Err(denied());
     }
@@ -84,7 +84,7 @@ pub(super) fn publish_changed(snapshot: &Snapshot, published: &mut Option<Publis
     if DISABLED.load(Ordering::Acquire) || *published == Some(snapshot.semantic()) { return; }
     if let Ok(parent) = shared_parent() {
         // Best effort only: export failure cannot turn Save success into failure or vice versa.
-        let _ = publish_at(&parent, plx_base::paths::app_id(), snapshot, published);
+        let _ = publish_at(&parent, ott_base::paths::app_id(), snapshot, published);
     }
 }
 
@@ -95,7 +95,7 @@ pub(super) fn publish_canary(
 ) -> io::Result<()> {
     let _block = guard();
     let parent = shared_parent()?;
-    publish_canary_at(&parent, plx_base::paths::app_id(), version, request_id, elapsed_ms, result)
+    publish_canary_at(&parent, ott_base::paths::app_id(), version, request_id, elapsed_ms, result)
 }
 
 fn publish_canary_at(
@@ -136,7 +136,7 @@ pub(super) fn remove_at(parent: &File, app_id: &str) -> io::Result<()> {
 #[cfg(all(feature = "devtriggers", target_os = "linux", target_arch = "arm", not(feature = "hostsim")))]
 pub(super) fn remove() -> io::Result<()> {
     match shared_parent() {
-        Ok(parent) => remove_at(&parent, plx_base::paths::app_id()),
+        Ok(parent) => remove_at(&parent, ott_base::paths::app_id()),
         Err(error) if error.raw_os_error() == Some(libc::ENOENT) => Ok(()),
         Err(error) => Err(error),
     }
@@ -167,7 +167,7 @@ mod tests {
         }
         fn parent(&self) -> File { directory(&self.0).unwrap() }
         fn slot(&self) -> PathBuf {
-            self.0.join(child_name(plx_base::paths::STABLE_APP_ID).unwrap().to_str().unwrap())
+            self.0.join(child_name(ott_base::paths::STABLE_APP_ID).unwrap().to_str().unwrap())
         }
     }
     impl Drop for Fixture {
@@ -183,7 +183,7 @@ mod tests {
 
     #[test]
     fn developer_export_is_typed_capped_group_readable_and_independent_of_private_sink() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         let mut snapshot = super::super::tests::fixture();
@@ -191,7 +191,7 @@ mod tests {
         snapshot.publish_changed(&f.0.join("missing-runtime"), &mut private);
         assert!(private.is_none());
         let mut exported = None;
-        publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
+        publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
         let path = f.slot().join(NAME);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), snapshot.format());
         assert_eq!(std::fs::metadata(f.slot()).unwrap().mode() & 0o7777, 0o750);
@@ -201,45 +201,45 @@ mod tests {
             (unsafe { libc::geteuid() }, unsafe { libc::getegid() }, 1));
         assert!(meta.len() <= LIMIT as u64);
         let inode = meta.ino();
-        publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
+        publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
         assert_eq!(std::fs::metadata(path).unwrap().ino(), inode, "unchanged state is not rewritten");
     }
 
     #[test]
     fn developer_export_refuses_directory_and_leaf_aliases_without_touching_targets() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         let other = Fixture::new();
         symlink(&other.0, f.slot()).unwrap();
         let snapshot = super::super::tests::fixture();
-        assert!(publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
+        assert!(publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
         assert_eq!(std::fs::read_dir(&other.0).unwrap().count(), 0);
         std::fs::remove_file(f.slot()).unwrap();
-        let dir = owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).unwrap();
+        let dir = owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).unwrap();
         let target = other.0.join("untouched");
         std::fs::write(&target, b"sentinel").unwrap();
         symlink(&target, f.slot().join(NAME)).unwrap();
-        assert!(publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
-        assert!(remove_at(&f.parent(), plx_base::paths::STABLE_APP_ID).is_err());
+        assert!(publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
+        assert!(remove_at(&f.parent(), ott_base::paths::STABLE_APP_ID).is_err());
         assert_eq!(std::fs::read(&target).unwrap(), b"sentinel");
         std::fs::remove_file(f.slot().join(NAME)).unwrap();
         std::fs::hard_link(&target, f.slot().join(NAME)).unwrap();
-        assert!(publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
-        assert!(remove_at(&f.parent(), plx_base::paths::STABLE_APP_ID).is_err());
+        assert!(publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut None).is_err());
+        assert!(remove_at(&f.parent(), ott_base::paths::STABLE_APP_ID).is_err());
         assert_eq!(std::fs::read(target).unwrap(), b"sentinel");
         drop(dir);
     }
 
     #[test]
     fn developer_export_refuses_unsafe_existing_mode_and_unknown_identity() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         std::fs::create_dir(f.slot()).unwrap();
         for mode in [0o777, 0o700] {
             std::fs::set_permissions(f.slot(), std::fs::Permissions::from_mode(mode)).unwrap();
-            assert!(owned_directory(&f.parent(), plx_base::paths::STABLE_APP_ID, true).is_err());
+            assert!(owned_directory(&f.parent(), ott_base::paths::STABLE_APP_ID, true).is_err());
             assert_eq!(std::fs::metadata(f.slot()).unwrap().mode() & 0o7777, mode);
         }
         for bad in ["../other", "com.openottplay.player.native/other", "other", "com.openottplay.player.native.extra"] {
@@ -252,35 +252,35 @@ mod tests {
 
     #[test]
     fn developer_export_erase_prevents_republication_and_preserves_unrelated_files() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         let mut exported = None;
         let mut snapshot = super::super::tests::fixture();
-        publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
+        publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut exported).unwrap();
         let unrelated = f.slot().join("unrelated");
         std::fs::write(&unrelated, b"sentinel").unwrap();
         disable();
         {
             let _publication = PUBLICATION.lock().unwrap_or_else(|e| e.into_inner());
-            remove_at(&f.parent(), plx_base::paths::STABLE_APP_ID).unwrap();
+            remove_at(&f.parent(), ott_base::paths::STABLE_APP_ID).unwrap();
         }
         snapshot.helper.seen = true;
-        assert_eq!(publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut exported)
+        assert_eq!(publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut exported)
             .unwrap_err().raw_os_error(), Some(libc::ECANCELED));
         assert!(!f.slot().join(NAME).exists());
         assert_eq!(std::fs::read(unrelated).unwrap(), b"sentinel");
     }
     #[test]
     fn canary_export_is_synchronous_separate_and_erased_with_diagnostics() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         let snapshot = super::super::tests::fixture();
-        publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut None).unwrap();
+        publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut None).unwrap();
         let ordinary = std::fs::read(f.slot().join(NAME)).unwrap();
         let request = "0123456789abcdef0123456789abcdef";
-        publish_canary_at(&f.parent(), plx_base::paths::STABLE_APP_ID, "0.3.0", request, 31,
+        publish_canary_at(&f.parent(), ott_base::paths::STABLE_APP_ID, "0.3.0", request, 31,
             &Err(super::super::super::client::ClientError::Unavailable)).unwrap();
         let path = f.slot().join(CANARY_NAME);
         let value: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
@@ -297,12 +297,12 @@ mod tests {
         disable();
         {
             let _publication = PUBLICATION.lock().unwrap_or_else(|e| e.into_inner());
-            remove_at(&f.parent(), plx_base::paths::STABLE_APP_ID).unwrap();
+            remove_at(&f.parent(), ott_base::paths::STABLE_APP_ID).unwrap();
         }
         assert!(!path.exists());
         assert!(!f.slot().join(NAME).exists());
         assert_eq!(std::fs::read(unrelated).unwrap(), b"sentinel");
-        assert_eq!(publish_canary_at(&f.parent(), plx_base::paths::STABLE_APP_ID, "0.3.0", request, 31,
+        assert_eq!(publish_canary_at(&f.parent(), ott_base::paths::STABLE_APP_ID, "0.3.0", request, 31,
             &Err(super::super::super::client::ClientError::Unavailable))
             .unwrap_err().raw_os_error(), Some(libc::ECANCELED));
         assert!(!path.exists());
@@ -310,20 +310,20 @@ mod tests {
 
     #[test]
     fn canary_export_refuses_aliases_and_never_touches_normal_snapshot() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _enabled = Enabled::new();
         let f = Fixture::new();
         let other = Fixture::new();
         let target = other.0.join("target");
         std::fs::write(&target, b"sentinel").unwrap();
         let snapshot = super::super::tests::fixture();
-        publish_at(&f.parent(), plx_base::paths::STABLE_APP_ID, &snapshot, &mut None).unwrap();
+        publish_at(&f.parent(), ott_base::paths::STABLE_APP_ID, &snapshot, &mut None).unwrap();
         let ordinary = std::fs::read(f.slot().join(NAME)).unwrap();
         let path = f.slot().join(CANARY_NAME);
         for hard_link in [false, true] {
             if hard_link { std::fs::hard_link(&target, &path).unwrap(); }
             else { symlink(&target, &path).unwrap(); }
-            assert!(publish_canary_at(&f.parent(), plx_base::paths::STABLE_APP_ID, "0.3.0",
+            assert!(publish_canary_at(&f.parent(), ott_base::paths::STABLE_APP_ID, "0.3.0",
                 "0123456789abcdef0123456789abcdef", 0,
                 &Err(super::super::super::client::ClientError::Unavailable)).is_err());
             assert_eq!(std::fs::read(&target).unwrap(), b"sentinel");

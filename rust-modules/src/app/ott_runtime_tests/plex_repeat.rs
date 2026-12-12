@@ -2,7 +2,7 @@
 //! fixture only; no PMS, decoder, writer or process is launched. Unrun.
 use super::*;
 
-fn fixture() -> (App, plx_plex::plex::ServerId) {
+fn fixture() -> (App, ott_plex::plex::ServerId) {
     let mut app = setup();
     app.running = true;
     app.ott.as_mut().unwrap().resume_source_work();
@@ -31,21 +31,21 @@ fn params(mode: &str, version: u8) -> Value {
 
 #[test]
 fn ordinary_repeat_command_changes_only_repeat_and_replies_in_negotiated_version() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for version in [1, 2] {
         for paused in [false, true] {
             let (mut app, _) = fixture();
             if paused {
-                plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Paused);
+                ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Paused);
                 let Some(transient::TransientMedia::Plex(session)) = app.ott.as_mut().unwrap().transient.accepted.as_mut() else { panic!("Plex fixture"); };
                 assert!(session.queue.observe(session.queue.owner(), session.queue.playback().unwrap(), queue::PlaybackPhase::Paused));
             }
             let saved = saved_value(&app);
             let pending = work(&app);
-            let identity = plx_media::route::playback_identity(&app.player.session);
-            let ticket = plx_media::route::play_request_ticket();
-            let state = plx_media::player::state(&app.player.session);
+            let identity = ott_media::route::playback_identity(&app.player.session);
+            let ticket = ott_media::route::play_request_ticket();
+            let state = ott_media::player::state(&app.player.session);
             let before = queue_value(&app);
             for mode in ["all", "all", "none"] {
                 let response = command(&mut app, "plex_queue", params(mode, version)).expect("synchronous state reply");
@@ -57,9 +57,9 @@ fn ordinary_repeat_command_changes_only_repeat_and_replies_in_negotiated_version
                 assert_eq!(response["data"], expected, "existing complete queue snapshot");
                 assert_eq!(saved_value(&app), saved);
                 assert_eq!(work(&app), pending);
-                assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
-                assert_eq!(plx_media::route::play_request_ticket(), ticket);
-                assert_eq!(plx_media::player::state(&app.player.session), state);
+                assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
+                assert_eq!(ott_media::route::play_request_ticket(), ticket);
+                assert_eq!(ott_media::player::state(&app.player.session), state);
             }
         }
     }
@@ -67,7 +67,7 @@ fn ordinary_repeat_command_changes_only_repeat_and_replies_in_negotiated_version
 
 #[test]
 fn ordinary_repeat_command_controls_last_eos_without_preemptively_advancing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for mode in ["all", "none"] {
         let (mut app, _) = fixture();
@@ -87,7 +87,7 @@ fn ordinary_repeat_command_controls_last_eos_without_preemptively_advancing() {
 
 #[test]
 fn ordinary_repeat_refuses_absent_stopped_busy_foreign_and_kiosk_queues_without_effects() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for case in ["absent", "stopped", "busy", "parked", "foreign-native", "changed-profile", "replaced-token", "stale-invocation", "kiosk", "runtime", "expired"] {
         let (mut app, sid) = fixture();
@@ -107,7 +107,7 @@ fn ordinary_repeat_refuses_absent_stopped_busy_foreign_and_kiosk_queues_without_
             "changed-profile" => {
                 app.ott.as_mut().unwrap().saved.profiles.profiles.retain(|p| p.kind != ProviderKind::Plex);
             }
-            "replaced-token" => { plx_plex::plex::client_for(sid).unwrap().set_token("replacement-token"); }
+            "replaced-token" => { ott_plex::plex::client_for(sid).unwrap().set_token("replacement-token"); }
             "stale-invocation" => {
                 let runtime = app.ott.as_mut().unwrap();
                 let device = runtime.remote.device_id().to_owned();
@@ -125,7 +125,7 @@ fn ordinary_repeat_refuses_absent_stopped_busy_foreign_and_kiosk_queues_without_
         let saved = saved_value(&app);
         let pending = work(&app);
         let before = (case != "absent").then(|| queue_value(&app));
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         if case == "runtime" { invocation.params["runtime"] = json!("retired-runtime"); }
         if case == "expired" { invocation.deadline_ms = app.ott.as_ref().unwrap().now_ms(); }
         let mut runtime = app.ott.take().unwrap();
@@ -146,14 +146,14 @@ fn ordinary_repeat_refuses_absent_stopped_busy_foreign_and_kiosk_queues_without_
         }
         assert_eq!(saved_value(&app), saved, "{case}");
         assert_eq!(work(&app), pending, "{case}");
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), identity, "{case}");
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), identity, "{case}");
         if let Some(before) = before { assert_eq!(queue_value(&app), before, "{case}"); }
     }
 }
 
 #[test]
 fn ordinary_repeat_preflights_large_queue_reply_before_mutating() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, sid) = fixture();
     let ids = vec!["41"; 1000];
@@ -166,7 +166,7 @@ fn ordinary_repeat_preflights_large_queue_reply_before_mutating() {
     let before = snapshot(&app);
     let saved = saved_value(&app);
     let pending = work(&app);
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let rejected = command(&mut app, "plex_queue", params("all", 1)).unwrap();
     assert_eq!(rejected["status"], "rejected");
     assert!(rejected["data"]["error"].as_str().unwrap().contains("state_version: 2"));
@@ -179,12 +179,12 @@ fn ordinary_repeat_preflights_large_queue_reply_before_mutating() {
     assert_eq!(snapshot(&app), expected);
     assert_eq!(saved_value(&app), saved);
     assert_eq!(work(&app), pending);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
 }
 
 #[test]
 fn ordinary_repeat_capability_is_separate_and_native_probe_stays_empty() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, _) = fixture();
     for probe in [json!({}), json!({"plex_queue_repeat":true})] {
@@ -207,7 +207,7 @@ fn ordinary_repeat_capability_is_separate_and_native_probe_stays_empty() {
 
 #[test]
 fn kiosk_off_restores_the_requested_repeat_without_changing_the_accepted_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for requested in [queue::RepeatPolicy::None, queue::RepeatPolicy::All] {
         let (mut app, _) = fixture();
@@ -223,7 +223,7 @@ fn kiosk_off_restores_the_requested_repeat_without_changing_the_accepted_queue()
         app.ott = Some(runtime);
         assert_eq!(queue_value(&app)["repeat"], "all");
         let before = queue_value(&app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         let pending = work(&app);
         let mut runtime = app.ott.take().unwrap();
         runtime.saved.settings.remove("nativeKiosk");
@@ -235,19 +235,19 @@ fn kiosk_off_restores_the_requested_repeat_without_changing_the_accepted_queue()
         assert_eq!(queue_value(&app), expected);
         assert_eq!(saved_value(&app), expected_saved);
         assert_eq!(work(&app), pending);
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
     }
 }
 
 #[test]
 fn ordinary_repeat_cannot_modify_a_superseded_or_borrowed_queue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for case in ["same-item-new-identity", "foreign-request", "borrowed", "changed-origin", "duplicate-source"] {
         let (mut app, sid) = fixture();
         match case {
             "same-item-new-identity" => install_native_identity(&mut app, sid, "41"),
-            "foreign-request" => plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "99"),
+            "foreign-request" => ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "99"),
             "borrowed" => {
                 let runtime = app.ott.as_mut().unwrap();
                 let mut playing = runtime.playing.clone().unwrap();
@@ -269,24 +269,24 @@ fn ordinary_repeat_cannot_modify_a_superseded_or_borrowed_queue() {
         let before = queue_value(&app);
         let saved = saved_value(&app);
         let pending = work(&app);
-        let identity = plx_media::route::playback_identity(&app.player.session);
+        let identity = ott_media::route::playback_identity(&app.player.session);
         let response = command(&mut app, "plex_queue", params("all", 1)).unwrap();
         assert_eq!(response["status"], "ok", "{case}: {response}");
         assert_eq!(response["data"]["error"], queue::QueueError::ContextChanged.message(), "{case}");
         assert_eq!(queue_value(&app), before, "{case}");
         assert_eq!(saved_value(&app), saved, "{case}");
         assert_eq!(work(&app), pending, "{case}");
-        assert_eq!(plx_media::route::playback_identity(&app.player.session), identity, "{case}");
+        assert_eq!(ott_media::route::playback_identity(&app.player.session), identity, "{case}");
     }
 }
 
 #[test]
 fn durable_queue_policy_forces_repeat_without_deferred_activation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (mut app, _) = fixture();
     let pending = work(&app);
-    let identity = plx_media::route::playback_identity(&app.player.session);
+    let identity = ott_media::route::playback_identity(&app.player.session);
     let mut runtime = app.ott.take().unwrap();
     let pin = transient::kiosk_queue(&runtime, &app).unwrap().unwrap();
     let stored = crate::app::ott_kiosk_stored::Stored::queue(pin.entries, false).unwrap().encode().unwrap();
@@ -299,7 +299,7 @@ fn durable_queue_policy_forces_repeat_without_deferred_activation() {
     assert_eq!(queue_value(&app)["repeat"], "all");
     assert_eq!(saved_value(&app), saved);
     assert_eq!(work(&app), pending);
-    assert_eq!(plx_media::route::playback_identity(&app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&app.player.session), identity);
 
     let mut runtime = app.ott.take().unwrap();
     let Some(transient::TransientMedia::Plex(session)) = runtime.transient.accepted.as_mut() else { panic!("Plex fixture"); };

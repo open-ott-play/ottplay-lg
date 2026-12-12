@@ -1,6 +1,6 @@
 # Module layers: getting rust-modules out of one big cycle
 
-The standalone LG consumer adds `shared_core`, the leaf crate `plx_shared_core`
+The standalone LG consumer adds `shared_core`, the leaf crate `ott_shared_core`
 under `rust-modules/shared-core`. It evaluates the pinned canonical OttPlay ES5
 distribution in an isolated QuickJS runtime and converts typed arguments/results.
 It depends on no native layer and installs no I/O or application callbacks. The
@@ -19,8 +19,8 @@ entries are gone, and the gate fails on any reference from outside the port to a
 is not done in the sense of its own goal. L15b, the OS-neutral port, is open (below). Neither holds
 up the split. **Thirteen of the fourteen layers, `base`, `machine`, `platform`, `gfx`, `net`, `ui`,
 `plex`, `telemetry`, `data`, `session`, `media`, `appkit` and `screens`, are their own crates,
-`plx_base`, `plx_machine`, `plx_platform`, `plx_gfx`, `plx_net`, `plx_ui`, `plx_plex`, `plx_telemetry`,
-`plx_data`, `plx_session`, `plx_media`, `plx_appkit` and `plx_screens`** (`rust-modules/base/`,
+`ott_base`, `ott_machine`, `ott_platform`, `ott_gfx`, `ott_net`, `ott_ui`, `ott_plex`, `ott_telemetry`,
+`ott_data`, `ott_session`, `ott_media`, `ott_appkit` and `ott_screens`** (`rust-modules/base/`,
 `machine/`, `platform/`, `gfx/`, `net/`, `ui/`, `plex/`, `telemetry/`, `data/`, `session/`, `media/`,
 `appkit/` and `screens/`; "Split 1: base" to "Split 13 (screens)" below, and "Splits 9 and 10
 together" for how those two were combined). **The split is finished.** What is left in
@@ -29,7 +29,7 @@ loop, its adapters, every dev and diagnostic surface, and the application's side
 (`port`, `system`, and the other `[port webos]` members that are not in a layer crate). They are
 the one `staticlib` the Makefile links and the one place that may name every other layer, so there
 is nothing below it to split off. **Decision: the `[port webos]` members stay where they are**
-(`webos`, `keymanager` and `system` are modules of `plx_platform`, `player::ffi` of `plx_media`, and
+(`webos`, `keymanager` and `system` are modules of `ott_platform`, `player::ffi` of `ott_media`, and
 `port` of the top crate) **until a second TV OS exists.** A port crate now would have one
 customer and a boundary drawn from guesses about the second; the fence in `ci/check-module-layers.py`
 (a reference from outside `[port webos]` to a member of it fails) already holds the line a crate
@@ -139,7 +139,7 @@ of the payoff is. L10 took the player widgets out of `ui` (66k lines at baseline
 
 The Watchlist adds two data modules and no new edge. `watchlist` (rows, match table, `TileState`,
 intent ledger, comparator; with `stores::watchlist`) and `catalog` (the Discover-only item page; with
-`stores::catalog`) name only layers below data, chiefly `plx_plex`: `plex::watchlist`, `Client::find_by_guids`, `plex::session`
+`stores::catalog`) name only layers below data, chiefly `ott_plex`: `plex::watchlist`, `Client::find_by_guids`, `plex::session`
 for the plex.tv credential, and `plex::servers` for the roster, reachability and `facts_gen`
 epochs. Neither names `net` or `media`; the screens (`watchlist`, `catalog`) and the tab pulse sit
 above them, and the application alone routes between them (`docs/watchlist.md`).
@@ -208,7 +208,7 @@ forming between modules this config puts in one layer. This gate is the fine one
 reference against the target graph. They agree on direction. When a step shrinks the cycle, run
 `ci/check-module-cycle.py --update-baseline` in the same change. After L14 its baseline held 13
 modules (44 at baseline), and `ci/module-cycle-baseline.json` has the current set. It sees `diag` as one node, so the base-layer parts of `diag` still close a cycle there with the
-layers that may name them (`ui` was the other such node until it became `plx_ui` and left that graph). This gate, which sees the members, finds no upward reference.
+layers that may name them (`ui` was the other such node until it became `ott_ui` and left that graph). This gate, which sees the members, finds no upward reference.
 
 Test code is gated too. After the split a crate's `#[cfg(test)]` code sees only that crate and its
 dependencies. A test that assembles `Bridge`, `AppHost` or a screen from a low layer is an
@@ -394,7 +394,7 @@ of the item named or impl coherence. Extract bottom-up: `base`, then `machine`, 
 on. Each extraction:
 
 - creates `rust-modules/<layer>/` as a workspace member (the storage helper in `storage/` is the
-  existing example), moves the files, and turns `crate::x::` into `plx_<layer>::x::` in the layers
+  existing example), moves the files, and turns `crate::x::` into `ott_<layer>::x::` in the layers
   above. `pub(crate)` items named from another layer become `pub`;
 - keeps `plxnative-modules` as the top crate and the one `staticlib` the Makefile links. The layer
   crates are `rlib`s it depends on. `ci/test_no_host_staticlib.py` and the `$(RUST_LIB)` rule
@@ -427,7 +427,7 @@ on. Each extraction:
   look in each for a path under `rust-modules/src/` that the moved files left, a `cargo` command
   without the full `-p` list, and a `--src` list missing the new crate. Splits 4 and 5 shipped red
   on two such steps: `tools/font-hint-audit.py` still opened `rust-modules/src/gfx/tokens.rs`
-  (cross-build job), and the build-budget graph step counted `plx_net`'s `test-support` optional
+  (cross-build job), and the build-budget graph step counted `ott_net`'s `test-support` optional
   dependencies because `cargo metadata` unifies features across dependency kinds (host-lint job;
   the tool now reads `cargo tree`). Then
   `grep -rn "rust-modules/src/" tools ci tests Makefile .github` for each moved module name.
@@ -438,12 +438,12 @@ on. Each extraction:
 
 ### Split 1: base
 
-`base` was extracted first: `rust-modules/base/` is the workspace member `plx_base` (an `rlib`, in
+`base` was extracted first: `rust-modules/base/` is the workspace member `ott_base` (an `rlib`, in
 the workspace beside the storage helper), `plxnative-modules` depends on it by path and is still
 the one crate the Makefile links as a `staticlib`. Its members are the `[base]` list in
-`ci/module-layers.ini`; `diag::{heartbeat, spans, zlib}` left `diag` and are `plx_base::diag::*`
+`ci/module-layers.ini`; `diag::{heartbeat, spans, zlib}` left `diag` and are `ott_base::diag::*`
 (`base/src/diag.rs` holds only those three, and the application's own `diag` is a different module
-of the same name). Every `crate::<member>::` in the application became `plx_base::<member>::`,
+of the same name). Every `crate::<member>::` in the application became `ott_base::<member>::`,
 written by a script, not by hand; the only hand edits were `lib.rs`'s two simulator accessors.
 What the extraction taught, beyond what the recipe above predicted:
 
@@ -451,7 +451,7 @@ What the extraction taught, beyond what the recipe above predicted:
   in `base` too: the watchdog disarms itself (`task::watchdog`), `assert_may_block` panics instead of
   aborting (`task::blocking`), `persistent_state_root` resolves to a per-process scratch directory
   (`paths`), `diag::heartbeat` stubs the two SDL clock calls so a test binary links no SDL, and
-  `devtrig` arms its readers. A dependent's tests build `plx_base` without `cfg(test)`, so all of
+  `devtrig` arms its readers. A dependent's tests build `ott_base` without `cfg(test)`, so all of
   those would have silently run in their shipping form. Each is now `cfg(any(test, feature =
   "test-support"))` (and `cfg(not(...))` for the shipping arm), so a dependent that enables the
   feature gets the behaviour its tests had before. The gate cannot see this class: it reads
@@ -466,13 +466,13 @@ What the extraction taught, beyond what the recipe above predicted:
   `../src` (it would otherwise have stopped reading the application, silently, and still passed:
   every later layer must be added to its root list); `paths` and `fontcov` climb one more `..`.
 - **No orphan-rule hazard appeared**: no `impl` in the application has both its trait and its type
-  in `plx_base` (`ShippedMeasure`'s impl is `machine`'s trait on a `plx_base` type, which is
-  legal in the application crate and is legal in the `plx_machine` crate; Split 2 below).
+  in `ott_base` (`ShippedMeasure`'s impl is `machine`'s trait on a `ott_base` type, which is
+  legal in the application crate and is legal in the `ott_machine` crate; Split 2 below).
 - **The tooling that knew the tree's shape**: `ci/module_graph.py` reads every sibling
-  `rust-modules/<layer>/` package named `plx_*` as part of the same module tree (so the layer gate
+  `rust-modules/<layer>/` package named `ott_*` as part of the same module tree (so the layer gate
   and `check-module-cycle` keep one graph and `base uses nothing` is still enforced; the cycle
   baseline shrank by `diag`, which was in the big cycle only through `diag::heartbeat`), the
-  `cargo test/check` recipes pass `-p plxnative-modules -p plx_base` (a bare `cargo test --lib`
+  `cargo test/check` recipes pass `-p plxnative-modules -p ott_base` (a bare `cargo test --lib`
   would run the application's tests only), `ci/check-deps.sh` and `ci/check-build-budgets.py`
   scan `base/src` as well, `tools/cargo-seed.py` keys on the layer's manifest, and
   `ci/test_no_host_staticlib.py` holds the layer to `rlib`. The remaining layers each need the
@@ -482,7 +482,7 @@ What the extraction taught, beyond what the recipe above predicted:
 Measured effect (`make build-bench`, same machine, 3 interleaved runs, median; the baseline runs
 logged a host load above the core count, the later ones did not, so read single seconds as noise):
 an edit that only touches the application crate went from 34.9 s (the old one-crate "leaf" edit)
-to 31.9 s with `plx_base` fresh, an edit inside `plx_base` costs 33.2 s (it rebuilds the layer and
+to 31.9 s with `ott_base` fresh, an edit inside `ott_base` costs 33.2 s (it rebuilds the layer and
 then the application behind it), the hub edit 35.5 s to 34.2 s, and the unit suite 59.8 s to 61.8 s
 with the same 5603 tests. That is the expected size: `base` is 6.7k of 450k lines, so the split
 buys about the 2-3 s that crate cost per edit. The leverage is in the layers above it, which are
@@ -490,18 +490,18 @@ the other crates' worth of lines an edit stops recompiling.
 
 ### Split 2: machine
 
-`machine` was extracted second: `rust-modules/machine/` is the workspace member `plx_machine` (an
+`machine` was extracted second: `rust-modules/machine/` is the workspace member `ott_machine` (an
 `rlib`, `uses = base`), holding what was `ui::machine`, `ui::present`, `ui::idle`, `ui::landgate`,
 `ui::landing` and `ui::motion`. They are top-level modules of that crate, so a path
-`crate::ui::machine::Host` is `plx_machine::machine::Host`; `ci/module-layers.ini` lists them as
+`crate::ui::machine::Host` is `ott_machine::machine::Host`; `ci/module-layers.ini` lists them as
 `machine present idle landgate landing motion`, and `ci/module_graph.py` read the new crate with no
-change (it picks up every sibling `plx_*` package). The module-cycle baseline did not move: none of
+change (it picks up every sibling `ott_*` package). The module-cycle baseline did not move: none of
 the six was on the cycle. There is no re-export in `ui`: the 234 files that named the modules were
-rewritten by a script (`crate::ui::<m>` to `plx_machine::<m>`, `use` groups split so the machine
-items get their own `use plx_machine::{..}`), and the two things it could not resolve were
+rewritten by a script (`crate::ui::<m>` to `ott_machine::<m>`, `use` groups split so the machine
+items get their own `use ott_machine::{..}`), and the two things it could not resolve were
 `super::super::machine`/`::idle` in a nested test module (`ui/dispatch.rs`, `ui/runtime_warning.rs`)
-and the `$crate::ui::machine` inside `focusable_via_*!`, which became `plx_machine::…` (a macro body
-that names another crate's path expands in the caller, which depends on `plx_machine` anyway).
+and the `$crate::ui::machine` inside `focusable_via_*!`, which became `ott_machine::…` (a macro body
+that names another crate's path expands in the caller, which depends on `ott_machine` anyway).
 `pub(crate)` and `pub(super)` became `pub` across the moved files; `machine` has one
 `macro_rules!`, `newtype!`, used only inside `machine.rs`. Features: `devtriggers` and `hostsim`
 are forwarded (`motion`'s held phase clock, `idle`'s simulator settle clock) and `test-support`
@@ -510,7 +510,7 @@ is new. What it taught beyond the recipe:
 - **`--report` listed 11 items, and the first thing it missed was behaviour.** `Present::new()`
   hands every gate a *private* wake door under `cfg(test)`, so that parallel tests cannot wake each
   other's dispatcher, and `idle::invalidate` bumps a per-thread `LOCAL_DAMAGE` counter that
-  `take_local_damage` reads. A dependent's tests build `plx_machine` without `cfg(test)`, so every
+  `take_local_damage` reads. A dependent's tests build `ott_machine` without `cfg(test)`, so every
   gate in the `ui`, `screens` and `app` tests would have shared the one global door and every
   quiet-frame assertion would have read a counter nothing incremented: no compile error, just
   tests that pass or fail at random. Both are `cfg(any(test, feature = "test-support"))` now, as
@@ -518,13 +518,13 @@ is new. What it taught beyond the recipe:
   `idle::{take_local_damage, reset_for_test}`, `BareArg`, `BareMeasure`). The private
   `landgate::phase` wrapper and `Present::global` stay `cfg(test)`: only this crate's tests call
   them, and under `test-support` alone they would be dead code.
-- **The `Measure` impl for `fontcov::advances::ShippedMeasure` lives in `plx_machine`.** The trait
-  is the machine crate's and the type is `plx_base`'s, so the impl may sit in either crate; it
+- **The `Measure` impl for `fontcov::advances::ShippedMeasure` lives in `ott_machine`.** The trait
+  is the machine crate's and the type is `ott_base`'s, so the impl may sit in either crate; it
   cannot sit in a third (E0117), which is why it could not stay in `ui` for the layers above.
   The machine crate is the lowest one that names both. It is `test-support` only, and
-  `plx_machine/test-support` enables `plx_base/test-support`, because `fontcov::advances` is
+  `ott_machine/test-support` enables `ott_base/test-support`, because `fontcov::advances` is
   itself behind that feature. No other orphan-rule hazard appeared (the compiler is the checker:
-  an `impl` of a `plx_machine` trait for a `plx_base` type in the application would be the next
+  an `impl` of a `ott_machine` trait for a `ott_base` type in the application would be the next
   one, and there is none).
 - **Moving a trait to another crate changes dead-code analysis.** `app/recorder.rs`'s
   `RecordedInit` is constructed only by the `cfg(test)` header builder; with `LogicalState` local,
@@ -538,21 +538,21 @@ is new. What it taught beyond the recipe:
   one-door gate for `present`) are pointed at `SRC_MACHINE` too, and `wholly_test_files` classifies
   the crate's `landing/stream_tests.rs` as test code. Without that the move would have removed six
   files from six gates and every gate would have stayed green.
-- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p plx_base -p
-  plx_machine`) in the Makefile, the workflow, `tools/build-bench.py` and the tests that pin them;
+- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p ott_base -p
+  ott_machine`) in the Makefile, the workflow, `tools/build-bench.py` and the tests that pin them;
   `--src rust-modules/machine/src` for the line budget; `RUST_INPUTS`; `tools/cargo-seed.py` keys on
   the new manifest; the eventlog scrub test's root list gained `../machine/src`;
   `ci/test_no_host_staticlib.py` holds the crate to `rlib`; the release-configuration hook treats
   an edit in `machine/src` as a shipping-feature risk; and `make build-bench` has a `machine`
-  scenario ("Edit leaf (plx_machine landgate.rs)").
+  scenario ("Edit leaf (ott_machine landgate.rs)").
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs, median; the
 host was loaded unevenly, a few runs of both sets took twice as long as their siblings, so the
 medians below are noisy and the minimum is the better guide). Before, on `b1bfa1f2`: an edit in
-`plx_base` 37.4 s (min 35.4), an edit of the application crate 38.1 s (min 36.9), the hub edit
-45.8 s (min 33.6), the unit suite 60.8 s. After: an edit in `plx_base` 37.9 s (min 31.9), an edit
-in `plx_machine` 53.3 s (min 34.6, it rebuilds the machine crate and the application behind it),
-an edit of the application crate 47.2 s (min 31.2, `plx_base` and `plx_machine` fresh), the hub
+`ott_base` 37.4 s (min 35.4), an edit of the application crate 38.1 s (min 36.9), the hub edit
+45.8 s (min 33.6), the unit suite 60.8 s. After: an edit in `ott_base` 37.9 s (min 31.9), an edit
+in `ott_machine` 53.3 s (min 34.6, it rebuilds the machine crate and the application behind it),
+an edit of the application crate 47.2 s (min 31.2, `ott_base` and `ott_machine` fresh), the hub
 edit 39.0 s (min 33.4), and the unit suite 60.9 s with the same 5603 tests (157 + 66 + 5380).
 That is the expected size, and it is small: `machine` is 4.1k of 450k lines, so the split buys the
 couple of seconds that crate cost per edit to everything above it. The gain is in the minima (the
@@ -561,13 +561,13 @@ application edit is 5.7 s faster), not in the noisy medians; the crates that car
 
 ### Split 3: platform
 
-`platform` was extracted third: `rust-modules/platform/` is the workspace member `plx_platform` (an
+`platform` was extracted third: `rust-modules/platform/` is the workspace member `ott_platform` (an
 `rlib`, `uses = base machine`), holding `webos storage keymanager devcaps imgcache i18n labcfg tv`
 and the `storage_service/` files that `storage` and the storage helper both include by `#[path]`
 (they are not a module of their own). `webos` and `keymanager` are still `[port webos]` members, and
-the port fence reads `plx_platform::webos::` exactly as it read `crate::webos::`: a probe naming
+the port fence reads `ott_platform::webos::` exactly as it read `crate::webos::`: a probe naming
 either from `coldstart.rs` still fails the gate for both. The 1828 `crate::<member>::` references in
-150 application files were rewritten by a script to `plx_platform::<member>::`; `pub(crate)` became
+150 application files were rewritten by a script to `ott_platform::<member>::`; `pub(crate)` became
 `pub` across the moved files and in what the two generators emit (`Flavor`, the `i18n::msg`
 accessors). Features: `devtriggers`, `hostsim` and `lab-diagnostics` are forwarded, `test-support`
 is new and enables the two lower layers'. The 218 tests of the layer run in their own binary: the
@@ -578,7 +578,7 @@ suite is 5603 tests before and after (157 + 66 + 218 + 5162). What it taught bey
   `locales/` and the language registry `locales/languages.json`) and the install-identity generator (`rust-modules/build_support/install_identities.rs`,
   which stays where it is because the storage helper's build script calls it too). It reads no
   `PLX_*` variable and emits no `rustc-link-*`, so it is never dirty on a second run:
-  `ci/test_build_not_always_dirty.py` now fails on `plx_platform` as well as on the application
+  `ci/test_build_not_always_dirty.py` now fails on `ott_platform` as well as on the application
   crate. The application's `build.rs` kept the version, the build SHA, the host link configuration
   and the nanosvg object, lost its `serde`/`serde_json` build-dependencies, and the application
   manifest lost the `icu_*` crates, which only `i18n` used.
@@ -626,26 +626,26 @@ suite is 5603 tests before and after (157 + 66 + 218 + 5162). What it taught bey
 - **Gates scoped by the path of a moved file stopped seeing it, and some by its spelling.**
   `ci/check-deps.sh` reads `SRC_PLATFORM` where it read `SRC_MACHINE`; the `frame` and `uistorage`
   rules name a moved module as `crate::tv::window::` and `crate::storage::`, which would have kept
-  passing while matching nothing, so they accept `plx_platform::` too; the `sink` gate exempts
+  passing while matching nothing, so they accept `ott_platform::` too; the `sink` gate exempts
   `$SRC_PLATFORM/tv*`; the `fpflags` rule and the harness's private tree copy include the new
   `Cargo.toml` and `build.rs`. `ci/check-localization.py` named `webos.rs`, `tv/device.rs` and
   `devcaps/dv.rs` under `rust-modules/src` and skips a missing path without a word: it reads
   `platform/src` for them and for the constants table now. Grep the gate scripts for
   `crate::<member>` as well as for directory names.
-- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p plx_base -p
-  plx_machine -p plx_platform`) in the Makefile, the workflow, `tools/build-bench.py` and the tests
+- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p ott_base -p
+  ott_machine -p ott_platform`) in the Makefile, the workflow, `tools/build-bench.py` and the tests
   that pin them; `--src rust-modules/platform/src` for the line budget; `RUST_INPUTS` and
   `STORAGE_INPUTS` (the helper's `#[path]` files are under `platform/`); `tools/cargo-seed.py` keys
   on the new manifest; the eventlog scrub test's root list gained `../platform/src`;
   `ci/test_no_host_staticlib.py` holds the crate to `rlib`; the release-configuration hook treats an
   edit in `platform/src` as a shipping-feature risk; and `make build-bench` has a `platform`
-  scenario ("Edit leaf (plx_platform devcaps.rs)").
+  scenario ("Edit leaf (ott_platform devcaps.rs)").
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs; the host was quiet for
-both sets, and the figures are non-incremental). Before, on `b131c181`: an edit in `plx_base` 31.3 s
-(min 31.2), in `plx_machine` 31.4 s (min 31.3), of the application crate 32.0 s (min 31.0), the hub
-edit 32.3 s (min 31.4), the unit suite 60.5 s. After: an edit in `plx_base` 30.6 s (min 30.5), in
-`plx_machine` 30.9 s (min 30.5), in `plx_platform` 31.2 s (min 30.1, it rebuilds the platform crate
+both sets, and the figures are non-incremental). Before, on `b131c181`: an edit in `ott_base` 31.3 s
+(min 31.2), in `ott_machine` 31.4 s (min 31.3), of the application crate 32.0 s (min 31.0), the hub
+edit 32.3 s (min 31.4), the unit suite 60.5 s. After: an edit in `ott_base` 30.6 s (min 30.5), in
+`ott_machine` 30.9 s (min 30.5), in `ott_platform` 31.2 s (min 30.1, it rebuilds the platform crate
 and the application behind it), of the application crate 30.8 s (min 28.4, the three layer crates
 fresh), the hub edit 30.8 s (min 28.2), and the unit suite 61.1 s with the same 5603 tests. The gain
 is the 1 to 3 s that `platform` (11k of 450k lines) cost every application edit, and no more: the
@@ -654,13 +654,13 @@ and above, which carry the line count.
 
 ### Split 4 (gfx)
 
-`gfx` was extracted fourth: `rust-modules/gfx/` is the workspace member `plx_gfx` (an `rlib`,
-`uses = base machine platform`; the manifest depends on `plx_base` and `plx_machine` only), holding `gfx` (with `backdrop`, `geom`, `profile`, `tokens`), `egl`, `text`,
+`gfx` was extracted fourth: `rust-modules/gfx/` is the workspace member `ott_gfx` (an `rlib`,
+`uses = base machine platform`; the manifest depends on `ott_base` and `ott_machine` only), holding `gfx` (with `backdrop`, `geom`, `profile`, `tokens`), `egl`, `text`,
 `img`, `svg`, `gpu_timer`, `hwcnt` and `overdraw` (which was `ui::overdraw`), and the `shaders/`
-directory the renderer embeds. The module paths are `plx_gfx::<member>::` (a path
-`plx_gfx::gfx::draw_rect` names module `gfx`), so `ci/module-layers.ini` lists `overdraw` where it
-listed `ui::overdraw`. A script wrote the rewrite (`crate::<member>::` to `plx_gfx::<member>::` in
-the application, `crate::ui::overdraw` to `plx_gfx::overdraw`, `pub(crate)` to `pub` in the moved
+directory the renderer embeds. The module paths are `ott_gfx::<member>::` (a path
+`ott_gfx::gfx::draw_rect` names module `gfx`), so `ci/module-layers.ini` lists `overdraw` where it
+listed `ui::overdraw`. A script wrote the rewrite (`crate::<member>::` to `ott_gfx::<member>::` in
+the application, `crate::ui::overdraw` to `ott_gfx::overdraw`, `pub(crate)` to `pub` in the moved
 files except the `glsl!` re-export, which names a non-exported `macro_rules!` and must stay
 `pub(crate)`); the application's `lib.rs` and `ui/mod.rs` lost the six `mod` lines and the
 `pub mod overdraw;`. Features: `devtriggers` and `hostsim` are forwarded to the lower layers, `devtools`
@@ -669,7 +669,7 @@ own `devtools`), and `test-support` is new and enables the two lower layers'. Th
 layer run in their own binary. What it taught beyond the recipe:
 
 - **A layer that holds `extern "C"` blocks has a test binary that has to link them.** Splits 1 to 3
-  moved no code whose own tests reach SDL, GL or nanosvg. `plx_gfx`'s `--test` binary does (the
+  moved no code whose own tests reach SDL, GL or nanosvg. `ott_gfx`'s `--test` binary does (the
   drawing tests make `gfx` and `text` live), and with the link lines left in the application's
   `build.rs` it fails on undefined symbols (observed: it did, with the call to the shared emitter
   removed). A `cargo:rustc-link-lib` line reaches the package that prints it and the packages that
@@ -686,7 +686,7 @@ layer run in their own binary. What it taught beyond the recipe:
   residency in a ledger instead of calling `text_tex` (no GL context on a host), and
   `gfx::delete_tex` skips `glDeleteTextures` under `cfg(not(test))` because the host driver's
   dispatch table is a null vtable and the call is an immediate SIGSEGV (`screens::login`'s
-  `unmount_frees_the_qr_texture` is the test that proves it). A dependent's tests build `plx_gfx`
+  `unmount_frees_the_qr_texture` is the test that proves it). A dependent's tests build `ott_gfx`
   without `cfg(test)`, so all three would have run in their shipping form: the last one as a crash
   of the whole `plxnative-modules` test binary. A fourth was nested, `cfg(all(debug_assertions,
   not(test)))` on `video_plane_refuses`' panic, and a grep for `cfg(not(test))` did not find it: the
@@ -705,7 +705,7 @@ layer run in their own binary. What it taught beyond the recipe:
 - **A gate that spells a moved item's path goes silent, not red.** `ci/check-deps.sh`'s
   `textmeasure` rule greps `crate::text::(text_width|elide|cap_h)(` and exempts `$SRC/text.rs`; after
   the rewrite no file contains that spelling, so the zero-tolerance gate would have matched
-  nothing and stayed green. It accepts `(crate|plx_gfx)::text::` now and exempts
+  nothing and stayed green. It accepts `(crate|ott_gfx)::text::` now and exempts
   `$SRC_GFX/text.rs`. The libm allowlist (`ci/allow/libm.txt`) names `gfx.rs` by path and failed
   loudly, which is the better way to be wrong. `ci/check-localization.py` read `ui/overdraw.rs`
   as part of `ui/` and now reads it as `gfx/src/overdraw.rs`.
@@ -714,39 +714,39 @@ layer run in their own binary. What it taught beyond the recipe:
   it was the one thing `gfx.rs`'s header said the renderer named of `ui`, so it moves down with
   the renderer. The rules scoped to `$SRC/ui` stopped reading the file; it holds no clock, store
   or session call, and the whole-tree rules read `$SRC_GFX`.
-- **The crate does not depend on `plx_platform`.** The layer's `uses` ceiling includes `platform`
-  and nothing in the moved files names it, so the manifest depends on `plx_base` and `plx_machine`
-  only. An edit in `plx_platform` therefore does not rebuild `plx_gfx`, which a declared-but-unused
+- **The crate does not depend on `ott_platform`.** The layer's `uses` ceiling includes `platform`
+  and nothing in the moved files names it, so the manifest depends on `ott_base` and `ott_machine`
+  only. An edit in `ott_platform` therefore does not rebuild `ott_gfx`, which a declared-but-unused
   dependency would have caused.
 - **No orphan-rule hazard and no dead code appeared.** No `impl` in the application has both its
-  trait and its type in `plx_gfx`; the compiler is the checker.
-- **Tooling that knows the tree's shape**: the `-p` lists (`... -p plx_platform -p plx_gfx -p plx_net`, with Split 5) in the
+  trait and its type in `ott_gfx`; the compiler is the checker.
+- **Tooling that knows the tree's shape**: the `-p` lists (`... -p ott_platform -p ott_gfx -p ott_net`, with Split 5) in the
   Makefile, the workflow, `tools/build-bench.py` and the tests that pin them;
   `--src rust-modules/gfx/src` for the line budget; `RUST_INPUTS`; `tools/cargo-seed.py` keys on the
   new manifest; the eventlog scrub test's root list gained `../gfx/src` (a log call in `gfx` would
   otherwise be unread); `ci/test_no_host_staticlib.py` holds the crate to `rlib`;
-  `ci/test_build_not_always_dirty.py` fails on `plx_gfx` as well (and its throwaway-repository half
+  `ci/test_build_not_always_dirty.py` fails on `ott_gfx` as well (and its throwaway-repository half
   copies `build.rs` alone, so it has to copy `build_support/host_link.rs` too, or the script it
   grades does not compile) (its build script prints
   `rerun-if-changed` lines and reads no environment variable of ours); the
   release-configuration hook treats an edit in `gfx/src` as a shipping-feature risk; the harness's
   private tree copy and the `fpflags` rule include the new `Cargo.toml` and `build.rs`; and
-  `make build-bench` has a `gfx` scenario ("Edit leaf (plx_gfx overdraw.rs)"). The `--no-default-features`
+  `make build-bench` has a `gfx` scenario ("Edit leaf (ott_gfx overdraw.rs)"). The `--no-default-features`
   and `cargo check --target arm-unknown-linux-gnueabi --lib` gates pass.
 
 ### Split 5 (net)
 
-`net` was extracted fifth: `rust-modules/net/` is the workspace member `plx_net` (an `rlib`), holding
+`net` was extracted fifth: `rust-modules/net/` is the workspace member `ott_net` (an `rlib`), holding
 `net` (`net.rs`, `net/origin.rs`, the HTTP/2 reset fixture script `net/h2_reset_fixture.py`) and
 `stream` (`stream.rs`, `stream_redirect.rs` and the six `stream_*_tests.rs` files plus
-`stream_test_support.rs`, all declared by `#[path]` from `stream.rs`). It depends on `plx_base` and
+`stream_test_support.rs`, all declared by `#[path]` from `stream.rs`). It depends on `ott_base` and
 nothing else: `[net] uses = base platform` still allows `platform`, but no line of the layer names
 it, so the crate does not depend on it. It has no build script and links nothing (libcurl is
-`dlopen`ed through `plx_base::dynlib!`; the final link line stays the application crate's and the
+`dlopen`ed through `ott_base::dynlib!`; the final link line stays the application crate's and the
 Makefile's `LIBS_REAL`; `ci/expected-dt-needed.txt` did not change). The references were rewritten
-by script (`crate::net` and `crate::stream` to `plx_net::net` and `plx_net::stream`, 44 files) and
+by script (`crate::net` and `crate::stream` to `ott_net::net` and `ott_net::stream`, 44 files) and
 `pub(crate)` became `pub` across the moved files. Features: `devtriggers` and `lab-diagnostics` are
-forwarded, `test-support` is new and enables `plx_base`'s. The 128 tests of the layer run in their
+forwarded, `test-support` is new and enables `ott_base`'s. The 128 tests of the layer run in their
 own binary: the suite is 5603 before and after (with Split 4 landed in the same change: 157 + 66 +
 218 + 94 + 128 + 4940). What it taught beyond
 the recipe and Splits 1 to 3:
@@ -778,7 +778,7 @@ the recipe and Splits 1 to 3:
   own, `wire_fixtures`, gated like the wrappers; `request_tests` imports them back.
 - **Fixtures that need crates make those crates dependencies.** `loopback_pms` mints certificates
   (`rcgen`) and runs a TLS server (`rustls`), and the H2 fixture reads its startup line as JSON
-  (`serde_json`). They left the application's `[dev-dependencies]`; in `plx_net` they are
+  (`serde_json`). They left the application's `[dev-dependencies]`; in `ott_net` they are
   `optional` dependencies behind `test-support` (`dep:`) *and* ordinary dev-dependencies, because
   the crate's own tests build with `cfg(test)` and without the feature. No shipped build sees them.
 - **A gate that recognised one spelling of "this is test code".** The `threads` rule in
@@ -802,13 +802,13 @@ the recipe and Splits 1 to 3:
   together, and the cycle itself is the same 8 modules (no moved module was on it; the smaller
   `gfx`/`text`/`ui` component the baseline also listed is gone with `gfx`);
   `ci/check-module-cycle.py --update-baseline` records it.
-- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p plx_base -p
-  plx_machine -p plx_platform -p plx_gfx -p plx_net`) in the Makefile, the workflow, `tools/build-bench.py` and
+- **Tooling that knows the tree's shape**: the `-p` lists (`-p plxnative-modules -p ott_base -p
+  ott_machine -p ott_platform -p ott_gfx -p ott_net`) in the Makefile, the workflow, `tools/build-bench.py` and
   the tests that pin them; `--src rust-modules/net/src` for the line budget; `RUST_INPUTS`;
   `tools/cargo-seed.py` keys on the new manifest; `ci/test_no_host_staticlib.py` holds the crate to
   `rlib`; the release-configuration hook treats an edit in `net/src` as a shipping-feature risk; the
   `fw-compat-reviewer` prompt names the moved file; and `make build-bench` has a `net` scenario
-  ("Edit leaf (plx_net stream_redirect.rs)").
+  ("Edit leaf (ott_net stream_redirect.rs)").
 - **FFI moved byte for byte.** `net.rs` has no `#[link]` and no plain `extern "C"` block; its
   libcurl table is one `dynlib!` invocation, whose only change is the `pub` in front of `curl`, and
   its two `extern "C"` callbacks (`write_cb`, `legacy_crypto_lock`)
@@ -825,12 +825,12 @@ The two splits were made in parallel from the same commit and landed as one chan
   `[dev-dependencies]`, where one side added a line and the other removed two). Both rewrite
   scripts were re-run on the result and on a `main` that had moved meanwhile, and changed nothing.
 - **Both gates still fire.** Proven by a temporary violating edit, not by reading: a
-  `plx_gfx::text::text_width(` call in `coldstart.rs` fails `textmeasure`; a `thread::spawn`, an
+  `ott_gfx::text::text_width(` call in `coldstart.rs` fails `textmeasure`; a `thread::spawn`, an
   `SDL_GetTicks(` and a `/tmp/plxnative-` literal in `net/src/stream_redirect.rs` fail `threads`,
   `ticks` and `tmppath`; `SDL_GetTicks(` and `Effect::` in `gfx/src/overdraw.rs` fail `ticks` and
   `effect`; and a `log(&format!(.., d.title))` in either crate fails the eventlog scrub scan.
 - **The `pub` `dynlib!` table stands.** The alternative, a narrower wrapper API exported from
-  `plx_net`, is not a small cut: `curlio` is a second libcurl client that drives the easy handle
+  `ott_net`, is not a small cut: `curlio` is a second libcurl client that drives the easy handle
   directly (two dozen `curl_easy_setopt_{ptr,long}` calls with its own option set, slists and
   callbacks), so the wrapper would be either a pass-through with the same surface or a redesign of
   the media transport. A second `dynlib!` table in the application would bind the same library
@@ -840,30 +840,30 @@ The two splits were made in parallel from the same commit and landed as one chan
   `dynlib_wrapper!` is unchanged, and an existing table cannot select the `pub` arm.
 - **`uses` is a ceiling.** `ci/module-layers.ini` keeps `gfx uses base machine platform` and `net
   uses base platform`; neither crate names `platform`, so neither manifest depends on
-  `plx_platform`, and an edit there rebuilds neither (the bench rows below show it).
+  `ott_platform`, and an edit there rebuilds neither (the bench rows below show it).
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs, no load warning in either
 set; non-incremental). Before, on `464ceb33` (the commit before `main`'s current tip, which
-differs from it by a Home change only): an edit in `plx_base` 30.7 s (min 30.4), in `plx_machine`
-30.4 s (min 30.1), in `plx_platform` 30.3 s (min 30.1), of the application crate 28.4 s (min 28.1),
+differs from it by a Home change only): an edit in `ott_base` 30.7 s (min 30.4), in `ott_machine`
+30.4 s (min 30.1), in `ott_platform` 30.3 s (min 30.1), of the application crate 28.4 s (min 28.1),
 the hub edit 29.2 s (min 28.1), the unit suite 62.3 s (min 61.7) with 5603 tests. After: an edit in
-`plx_base` 29.3 s (min 29.3), in `plx_machine` 29.2 s (min 29.2), in `plx_platform` 28.9 s (min
-28.6), in `plx_gfx` 27.7 s (min 27.6), in `plx_net` 27.3 s (min 27.1), of the application crate
+`ott_base` 29.3 s (min 29.3), in `ott_machine` 29.2 s (min 29.2), in `ott_platform` 28.9 s (min
+28.6), in `ott_gfx` 27.7 s (min 27.6), in `ott_net` 27.3 s (min 27.1), of the application crate
 26.7 s (min 26.6), the hub edit 26.8 s (min 26.6), and the unit suite 67.7 s (min 67.5) with 5606
 tests (the base moved: 3 new Home tests). Every edit is 1.4 to 2.4 s faster, which is what 25k of
 450k lines leaving the application crate buys; the application crate is still about 27 s of every
 row. The unit suite is 5 s slower: six test binaries are linked and started where four were, and
-the two new ones link SDL/GL (`plx_gfx`) and build the TLS fixtures (`plx_net`).
+the two new ones link SDL/GL (`ott_gfx`) and build the TLS fixtures (`ott_net`).
 
 ### Split 6 (ui)
 
-`ui` was extracted sixth: `rust-modules/ui/` is the workspace member `plx_ui` (an `rlib`,
+`ui` was extracted sixth: `rust-modules/ui/` is the workspace member `ott_ui` (an `rlib`,
 `uses = base machine platform gfx`; the manifest depends on all four), holding everything that was
 `rust-modules/src/ui/`: 59k lines, about sixty modules, the widgets, containers, frame, focus engine,
 recorder and the fixtures they are tested against. Nothing under `ui/` belongs to a layer above it
 (`appkit` and `screens` are top-level modules), so nothing stayed behind and the application has no
 `mod ui;` any more. `ui/mod.rs` is `rust-modules/ui/src/lib.rs`, and `crate::ui::theme` is
-`plx_ui::theme` (153 application files, by script). The crate owns the QR encoder, so
+`ott_ui::theme` (153 application files, by script). The crate owns the QR encoder, so
 `qrcodegen` left the application's manifest; its features are `devtriggers` and `threadcheck`
 (forwarded) and `test-support` (new, enables the four lower layers').
 What it taught beyond the recipe and Splits 1 to 5:
@@ -874,7 +874,7 @@ What it taught beyond the recipe and Splits 1 to 5:
   `Zoom`, ...) that belong to the `ui` layer, and listing 63 top-level members instead would have
   moved those items into `crate`, the application's layer. The manifest now says
   `[package.metadata.plx] mount = "ui"`; the analyzer resolves `crate::`/`$crate::` inside the crate
-  and `plx_ui::` outside it under module `ui`, so `[ui] members = ui` is unchanged and `--report`
+  and `ott_ui::` outside it under module `ui`, so `[ui] members = ui` is unchanged and `--report`
   lists `ui::table::assert_no_fit_failures`, not `table::...`. `ci/test_module_graph.py` pins it.
   A later layer whose crate is one module (`session`'s `auth`, if it splits alone) uses the same key.
 - **`--report`'s 12 items were again a fraction of the `cfg(test)` surface.** The compiler found the
@@ -891,8 +891,8 @@ What it taught beyond the recipe and Splits 1 to 5:
   and are `test-support` too (the application's screen tests are built on `FixtureHost`).
 - **A layer's test binary has to link what it reaches.** As in `gfx`, the drawing tests make GL, SDL
   and nanosvg symbols live, and a `cargo:rustc-link-arg` reaches only the package that prints it,
-  so `plx_ui` has its own `build.rs` that includes the shared `build_support/host_link.rs`. Without
-  it `cargo test -p plx_ui` fails to link on `_svg_rasterize_rgba`. It links nothing on the television.
+  so `ott_ui` has its own `build.rs` that includes the shared `build_support/host_link.rs`. Without
+  it `cargo test -p ott_ui` fails to link on `_svg_rasterize_rgba`. It links nothing on the television.
 - **Six tests read sources through `CARGO_MANIFEST_DIR`, and the manifest directory moved a level
   down.** Five failed loudly on the first run (`fixture`'s video-plane and loop-source pins,
   `press`'s ownership test, `containers::tests::no_surface_states_its_own_dim_weight`,
@@ -903,50 +903,50 @@ What it taught beyond the recipe and Splits 1 to 5:
   `../ui/src` for the same reason. Grep for `CARGO_MANIFEST_DIR` and `read_dir` in every moved file.
   A seventh is a string rather than a path: `press`'s "App owns Input" assertion greps
   `app/mod.rs` for the spelling `input: crate::input::Input`, which the script rewrote in the
-  assertion (to `crate::input`, wrong) and in the application (to `plx_ui::input`, right).
+  assertion (to `crate::input`, wrong) and in the application (to `ott_ui::input`, right).
 - **`$crate` and the two exported macros.** `focusable_via_composed!` and `focusable_via_view!`
-  are `#[macro_export]`, so they live at the root of `plx_ui` and the six invocations in the
-  application spell `plx_ui::focusable_via_view!`; a `crate::focusable_via_view!` left in the application is
+  are `#[macro_export]`, so they live at the root of `ott_ui` and the six invocations in the
+  application spell `ott_ui::focusable_via_view!`; a `crate::focusable_via_view!` left in the application is
   "cannot find macro in the crate root" plus six unsatisfied `Focusable` bounds. Their bodies name
-  `$crate::screen::...` and `plx_machine::machine::...`: the second works because every crate that
-  invokes them depends on `plx_machine`, which `ci/module-layers.ini` guarantees for `appkit` and
+  `$crate::screen::...` and `ott_machine::machine::...`: the second works because every crate that
+  invokes them depends on `ott_machine`, which `ci/module-layers.ini` guarantees for `appkit` and
   `screens`. `include_str!("../../../assets/icons/...")` needed no change: `rust-modules/src/ui/`
   and `rust-modules/ui/src/` are the same depth below the repository root.
 - **`pub(crate)` became `pub` across the crate, including `pub mod` for every module** (a private
   module of a `pub` item is still dead code to rustc once the item has no outside caller), and
-  `cargo check -p plx_ui --features test-support` is clean, so no `pub` item hides dead code under
+  `cargo check -p ott_ui --features test-support` is clean, so no `pub` item hides dead code under
   the feature. No `#[expect(dead_code)]` became unfulfilled and no orphan-rule hazard appeared:
-  the traits in `plx_ui` (`Focusable`, `Part`, `Screen`, `Adapters`) are implemented in the
+  the traits in `ott_ui` (`Focusable`, `Part`, `Screen`, `Adapters`) are implemented in the
   application for application types, which is legal.
 - **Intra-doc links to layers above lose their brackets.** The `[`crate::appkit::...`]` and
-  `[`crate::screens::...`]` links in the moved comments name modules `plx_ui` cannot see; the script
+  `[`crate::screens::...`]` links in the moved comments name modules `ott_ui` cannot see; the script
   strips the brackets (the gfx split did the same) so the names stay readable.
 - **Gates scoped by the path or the spelling of the moved files.** `ci/check-deps.sh` has
   `SRC_UI`: the `wall`, `mutators`, `sessionwrite`, `uistorage`, `ladder` and `textmeasure`-seam
   rules named `$SRC/ui`, and the whole-tree rules (`libm`, `ticks`, `effect`, `legacy`, `frame`,
   `threads`, `tmppath`, `dt`, `sink`, `route`) scanned `$SRC` and now also `$SRC_UI`. Two of them
   would have gone silent rather than red: `nav` grepped for `crate::ui::nav::` in `screens/` (the
-  spelling is `plx_ui::nav::` now) and `mutators` masks a screen's own `crate::ui::x::y(` call
+  spelling is `ott_ui::nav::` now) and `mutators` masks a screen's own `crate::ui::x::y(` call
   before matching. Both accept either spelling. Proven by planting a violation in a copy of the
   file and reading the gate go red, then restoring it byte for byte: `wall` (an `Instant::now()` in
-  `ui/src/dwell.rs`), `uistorage` (`plx_platform::storage::` in `fmt.rs`), `nav`
-  (`plx_ui::nav::` in `screens/about_panel.rs`), `textmeasure` (`plx_gfx::text::text_width(` in
+  `ui/src/dwell.rs`), `uistorage` (`ott_platform::storage::` in `fmt.rs`), `nav`
+  (`ott_ui::nav::` in `screens/about_panel.rs`), `textmeasure` (`ott_gfx::text::text_width(` in
   `fmt.rs`), `sessionwrite` and `ticks`. `ci/check-statics.sh` named `$SRC/ui` for its gated paths
   and fails loudly on a missing one (it did not need the fix to be noticed, which is the better way
   to be wrong); `ci/check-localization.py` read `screens`, `ui` and `appkit` under `rust-modules/src`
   and would have scanned 63 files fewer without a word, so it reads `rust-modules/ui/src` as a
   layer source (and the constants table); `ci/allow/{libm,statics}.txt` name the new paths.
-- **Tooling that knows the tree's shape**: the `-p` lists (`... -p plx_gfx -p plx_net -p plx_ui`)
+- **Tooling that knows the tree's shape**: the `-p` lists (`... -p ott_gfx -p ott_net -p ott_ui`)
   in the Makefile, the workflow, `tools/build-bench.py` and the tests that pin them;
   `--src rust-modules/ui/src` for the line budget (and the budget's description);
   `RUST_INPUTS`; `tools/cargo-seed.py` keys on the new manifest; `ci/test_no_host_staticlib.py` holds
-  the crate to `rlib`; `ci/test_build_not_always_dirty.py` fails on `plx_ui` as well (its build
+  the crate to `rlib`; `ci/test_build_not_always_dirty.py` fails on `ott_ui` as well (its build
   script prints `rerun-if-changed` only); the release-configuration hook treats an edit in `ui/src`
   as a shipping-feature risk; the harness's private tree copy and the `fpflags` rule include the
   crate's `Cargo.toml` and `build.rs`; `tests/test_harness.py`'s `rec.rs` schema read follows the
   file; `ui/src/CLAUDE.md` moved with the code and `AGENTS.md`/`docs/agent-reference.md` point at
-  it. `make build-bench` has a `ui` scenario ("Edit leaf (plx_ui dwell.rs)") and its `hub`
-  scenario, which appended a line to `ui/mod.rs`, appends to `plx_ui`'s `lib.rs` now, so it
+  it. `make build-bench` has a `ui` scenario ("Edit leaf (ott_ui dwell.rs)") and its `hub`
+  scenario, which appended a line to `ui/mod.rs`, appends to `ott_ui`'s `lib.rs` now, so it
   measures the same dependency (everything in the application names the crate root).
 - **The module-cycle baseline is re-recorded with the wave.** The cycle is the same 8 modules; `ui`
   left the application's graph (with `plex` and `http` of Split 7: 23 modules outside the cycle,
@@ -955,13 +955,13 @@ What it taught beyond the recipe and Splits 1 to 5:
 ### Split 7 (plex)
 
 `plex` was extracted seventh (Split 6 is `ui`, above; the two were made in parallel): `rust-modules/plex/` is the
-workspace member `plx_plex` (an `rlib`, `uses = base machine platform net`), holding `plex` (the
+workspace member `ott_plex` (an `rlib`, `uses = base machine platform net`), holding `plex` (the
 typed Plex API, the session store, `grant`, `probe`, `identity`, with its `CLAUDE.md`) and `http`
-(the one request door). The members kept their names, so a path is `plx_plex::plex::session::load`
-and `plx_plex::http::...`, and every `crate::plex::` *inside* the moved files stayed valid; only the
+(the one request door). The members kept their names, so a path is `ott_plex::plex::session::load`
+and `ott_plex::http::...`, and every `crate::plex::` *inside* the moved files stayed valid; only the
 3 897 references in 213 application files changed, by `split-plex-rewrite.py` (`crate::plex` and
-`crate::http` to `plx_plex::plex` and `plx_plex::http`, `pub(crate)` to `pub`). The crate
-depends on `plx_base`, `plx_machine`, `plx_platform` and `plx_net`, owns no build script and links
+`crate::http` to `ott_plex::plex` and `ott_plex::http`, `pub(crate)` to `pub`). The crate
+depends on `ott_base`, `ott_machine`, `ott_platform` and `ott_net`, owns no build script and links
 nothing. Features: `devtriggers` and `hostsim` are forwarded, `test-support` is new and enables the
 four lower layers'. Its 458 tests run in their own binary. What it taught beyond the recipe:
 
@@ -969,7 +969,7 @@ four lower layers'. Its 458 tests run in their own binary. What it taught beyond
   behaviour hangs on `cfg(test)`: the redirected store file (`TEST_FILE`, `auth_paths`,
   `fallback_file`), the per-thread cache read and clock hooks, the `cfg(not(test))` shipping arms
   beside them (`read_live_locked`, `Instant::now`, the migration candidates) and the test-mode
-  `testlock` assertions in `grant` and `servers`. A dependent's tests build `plx_plex` without
+  `testlock` assertions in `grant` and `servers`. A dependent's tests build `ott_plex` without
   `cfg(test)`, so every one of them would have run in its shipping form: a test through
   `TempSession` would have written the real credential store. The rule applied is mechanical, not
   per item: **every `test` inside any `cfg(..)` or `cfg!(..)` of the layer's non-test files became
@@ -980,7 +980,7 @@ four lower layers'. Its 458 tests run in their own binary. What it taught beyond
   `#[cfg(all(` attributes in `session/persistence.rs` whose `not(test)` sits alone on its own line,
   which a per-line rewrite cannot see. After any such rewrite, grep for a bare `not(test)`.
 - **This is the security-relevant seam, so the shipping build was checked for it.** With the
-  feature off, `cargo check -p plx_plex --lib` and the application's `--lib` (default features and
+  feature off, `cargo check -p ott_plex --lib` and the application's `--lib` (default features and
   `--no-default-features`, host and `arm-unknown-linux-gnueabi`) compile and the `*_for_test` seams
   do not exist: the symbols are absent from the rlib (`TempSession`, `redirect_for_test`,
   `CACHE_READ_FOR_TEST` found by `strings` only in the `test-support` build). The feature is enabled
@@ -997,7 +997,7 @@ four lower layers'. Its 458 tests run in their own binary. What it taught beyond
   `identity.rs` reported `env!("PLX_VERSION")` as `X-Plex-Version` and in the `User-Agent`.
   Re-deriving the rule in a second build script would be a third copy of it (`build.rs`,
   `ci/version_rule.py`). The application hands it in as Split 3 did for `storage::diagnostics`:
-  `plx_plex::plex::identity::set_version(env!("PLX_VERSION"))`, the first line of
+  `ott_plex::plex::identity::set_version(env!("PLX_VERSION"))`, the first line of
   `enter_application`, and `identity::VERSION` is `identity::version()`. Unset, a `test-support`
   build answers `0.0.0-test` and a shipping build panics in every profile (the television's build is
   `--release`, where a `debug_assert!` is compiled out), so a missed wiring cannot report a
@@ -1007,8 +1007,8 @@ four lower layers'. Its 458 tests run in their own binary. What it taught beyond
   (`version_is_the_package_or_the_next_minor_dev`, with its `RELEASE_LINE` reader) moved to
   `release_line::tests`, because `CARGO_PKG_VERSION` and `PLX_RELEASE` are the application crate's.
 - **A hidden dependency on a dependency's default features.** `plex::session`'s key-mode tests call
-  `plx_net::net::keypin::is_latched`, which `plx_net` gates `any(test, feature = "devtriggers")`.
-  The application's tests always had `devtriggers` (a default feature); `plx_plex` has none, so
+  `ott_net::net::keypin::is_latched`, which `ott_net` gates `any(test, feature = "devtriggers")`.
+  The application's tests always had `devtriggers` (a default feature); `ott_plex` has none, so
   its own tests did not compile. The two keypin readers are `test-support` too now. Expect this
   whenever a layer's tests reach a lower layer's dev-trigger readers.
 - **Fixtures by relative path.** `session/migration_tests.rs` `include_str!`s
@@ -1020,15 +1020,15 @@ four lower layers'. Its 458 tests run in their own binary. What it taught beyond
   crate's test files. Proven by temporary violating edits rather than by reading: an
   `SDL_GetTicks(` in `plex/src/http.rs` fails `ticks`, and a `log(&format!(.., d.title))` in
   `plex/src/plex/retry.rs` fails the eventlog scrub scan (its root list gained `../plex/src`; these
-  are the files that handle tokens and URLs). The `-p` lists gained `-p plx_plex` (Makefile,
+  are the files that handle tokens and URLs). The `-p` lists gained `-p ott_plex` (Makefile,
   workflow, `tools/build-bench.py` and the tests that pin them, the docs that quote them);
   the budget step gained `--src rust-modules/plex/src`; `RUST_INPUTS`, the harness's `TREE_INPUTS`
   and the `fpflags` file list, `tools/cargo-seed.py`, `ci/test_no_host_staticlib.py`, the
-  release-configuration hook and `make build-bench` (scenario "Edit leaf (plx_plex retry.rs)")
+  release-configuration hook and `make build-bench` (scenario "Edit leaf (ott_plex retry.rs)")
   know the crate. `module-cycle` is the same 8-module cycle; with Split 6 the baseline records 23 modules outside it,
-  and the `http`/`plex` pair left its list of smaller cycles (both are inside `plx_plex`).
+  and the `http`/`plex` pair left its list of smaller cycles (both are inside `ott_plex`).
 - **FFI and the final link are untouched.** The layer has no `extern "C"`, `#[link]` or `dynlib!`;
-  `plx_plex` compiles for the ARM target (`cargo check --target arm-unknown-linux-gnueabi --lib`
+  `ott_plex` compiles for the ARM target (`cargo check --target arm-unknown-linux-gnueabi --lib`
   with and without default features).
 
 ### Splits 6 and 7 together: what the combination needed, and the measurement
@@ -1040,18 +1040,18 @@ that moved twice meanwhile (four changes, three of them to Home). Combining them
   and 5 plus 20 source files in which one lane rewrote `crate::ui::` and the other `crate::plex::`
   on the same line (and three doc comments in the moved `plex` files that named `crate::ui`). The
   token-level three-way merge resolved all but two prose hunks; it left two list joins that were
-  not valid TOML (`"plx_ui/devtriggers",\n, "plx_plex/devtriggers"]`), so read every merged
+  not valid TOML (`"ott_ui/devtriggers",\n, "ott_plex/devtriggers"]`), so read every merged
   manifest. Both rewrite scripts were re-run on the result and again after each move of `main`: they
   rewrote the `crate::ui`/`crate::plex` paths `main` had added to `screens/home/mod.rs` since, and
   where `main` conflicted with the rewritten file its version was taken and rewritten again.
-- **The gates still fire in the combination**, proven by temporary violating edits: `plx_ui`
-  naming `plx_plex`, `plx_plex` naming `plx_ui`, and `plx_platform::webos`/`::keymanager` named
+- **The gates still fire in the combination**, proven by temporary violating edits: `ott_ui`
+  naming `ott_plex`, `ott_plex` naming `ott_ui`, and `ott_platform::webos`/`::keymanager` named
   from `ui/src`, `plex/src` and `coldstart.rs` each fail `ci/check-module-layers.py` (the mounted
   crate is reported as `[ui]`); `nav`, `textmeasure` (in `ui/src` and in the application), `wall`,
   `uistorage`, `ticks`, `threads`, `tmppath` and `effect` fail `ci/check-deps.sh` from the new
   crates; an English literal in `ui/src/dwell.rs` fails `ci/check-localization.py`; a
   `log(&format!(.., d.title))` in `ui/src`, `plex/src` or `screens/home` fails the eventlog scrub
-  scan. A reference from `plx_ui` to the application is not the layer gate's to catch: the crate
+  scan. A reference from `ott_ui` to the application is not the layer gate's to catch: the crate
   has no such dependency, so it does not compile.
 - **One gate had gone quiet, and it was neither lane's own.** `ci/check-localization.py` reads a
   fixed list of product files, and `route/decision.rs` was on it for the quality row's text. The
@@ -1066,7 +1066,7 @@ that moved twice meanwhile (four changes, three of them to Home). Combining them
   `redirect_for_test`, `with_io_for_test`, `invalidate_for_test`, `reads_for_test`,
   `store_for_test`, `loopback_pms`, `test_ca_bundle`, `is_latched` or `keypin::holds`; with default
   features only the two keypin readers exist (they are the `tls-selftest` dev trigger's, as before
-  the split); a `--features test-support` build of `plx_plex` has all of them, which is what shows
+  the split); a `--features test-support` build of `ott_plex` has all of them, which is what shows
   the search can find them. `cargo tree -e normal -f '{p} [{f}]'` lists no `test-support` on any
   crate for either feature set (`-e normal,dev` lists it 28 times): with `resolver = "2"` a
   `[dev-dependencies]` feature reaches test and `--tests` builds only.
@@ -1081,33 +1081,33 @@ that moved twice meanwhile (four changes, three of them to Home). Combining them
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs each, non-incremental; other
 lanes were building, both sets carry load warnings, so read the minima). Before, on `cab5834f`: an
-edit in `plx_base` 35.3 s (min 35.1), in `plx_machine` 34.6 s (min 34.6), in `plx_platform` 34.6 s
-(min 34.0), in `plx_gfx` 33.0 s (min 32.8), in `plx_net` 33.0 s (min 32.0), of the application
+edit in `ott_base` 35.3 s (min 35.1), in `ott_machine` 34.6 s (min 34.6), in `ott_platform` 34.6 s
+(min 34.0), in `ott_gfx` 33.0 s (min 32.8), in `ott_net` 33.0 s (min 32.0), of the application
 crate 32.4 s (min 31.5), the hub edit (`ui/mod.rs`) 32.3 s (min 31.8), the unit suite 76.0 s (min
-75.2) with 5613 tests. After (measured before `main`'s second move, which adds Home tests): an edit in `plx_base` 30.9 s (min 27.8), in `plx_machine` 27.9 s
-(min 27.2), in `plx_platform` 28.1 s (min 26.7), in `plx_gfx` 25.3 s (min 24.2), in `plx_net`
-26.3 s (min 24.2), in `plx_ui` 24.4 s (min 23.7), in `plx_plex` 24.7 s (min 24.1), of the
-application crate 21.8 s (min 21.6), the hub edit (`plx_ui`'s `lib.rs`) 23.8 s (min 23.6), and the
+75.2) with 5613 tests. After (measured before `main`'s second move, which adds Home tests): an edit in `ott_base` 30.9 s (min 27.8), in `ott_machine` 27.9 s
+(min 27.2), in `ott_platform` 28.1 s (min 26.7), in `ott_gfx` 25.3 s (min 24.2), in `ott_net`
+26.3 s (min 24.2), in `ott_ui` 24.4 s (min 23.7), in `ott_plex` 24.7 s (min 24.1), of the
+application crate 21.8 s (min 21.6), the hub edit (`ott_ui`'s `lib.rs`) 23.8 s (min 23.6), and the
 unit suite 72.0 s (min 71.7) with 5614 tests (the one added is the hand-in order test). An
 application edit is about 10 s faster and an edit in a layer 6 to 8 s: 92k of 450k lines (`ui` 59k, `plex` 33k) no longer
 recompile behind it. The unit suite did not grow this time, with eight test binaries where there
 were six: the row is the run of a built suite, cargo runs the binaries one after another, and the
 time is the tests themselves (per binary, one run: the application 59.9 s before and 43.8 s after,
-`plx_plex` 9.3 s, `plx_gfx` 6.1 s, `plx_ui` 5.3 s, the other four under 3 s together), not linking
+`ott_plex` 9.3 s, `ott_gfx` 6.1 s, `ott_ui` 5.3 s, the other four under 3 s together), not linking
 or starting them.
 
 ### Split 8 (telemetry)
 
 `telemetry` was extracted eighth, alone (no parallel lane): `rust-modules/telemetry/` is the
-workspace member `plx_telemetry` (an `rlib`, `uses = base machine platform net plex`; the manifest
-depends on `plx_base`, `plx_platform`, `plx_net` and `plx_plex`, because no line of the crate names
+workspace member `ott_telemetry` (an `rlib`, `uses = base machine platform net plex`; the manifest
+depends on `ott_base`, `ott_platform`, `ott_net` and `ott_plex`, because no line of the crate names
 `machine`), holding `telemetry` (consent, the Sentry and PostHog wire formats, the spool and the
 worker) and `diag` (the typed usage-event schema; `diag::{heartbeat, spans, zlib}` are not here, they
-are `plx_base::diag::*`). The members kept their names, so a path is
-`plx_telemetry::telemetry::consent::current` and `plx_telemetry::diag::schema::EVENT_SPECS`, every
+are `ott_base::diag::*`). The members kept their names, so a path is
+`ott_telemetry::telemetry::consent::current` and `ott_telemetry::diag::schema::EVENT_SPECS`, every
 `crate::telemetry::` *inside* the moved files stayed valid, and only the references in 33
 application files changed, by `split-telemetry-rewrite.py` (`crate::telemetry` and `crate::diag` to
-`plx_telemetry::telemetry` and `plx_telemetry::diag`, `pub(crate)` to `pub`). Nothing stayed behind:
+`ott_telemetry::telemetry` and `ott_telemetry::diag`, `pub(crate)` to `pub`). Nothing stayed behind:
 `diag` and `telemetry` named each other and nothing above them, so the pair that was one module cycle
 is inside one crate and left the cycle baseline. Features: `devtriggers` and `hostsim` are
 forwarded, `test-support` is new and enables the four lower layers'. Its 235 tests run in their own
@@ -1115,7 +1115,7 @@ binary: the suite is 5620 tests before and after the split (5630 on the tip it l
 taught is mostly about what would have gone quiet:
 
 - **A `cargo:rustc-env` reaches one crate, and the version needed it six times; the application
-  hands it in, as it does to `plx_plex`.** Six files read `env!("PLX_VERSION")` (13 sites: the
+  hands it in, as it does to `ott_plex`.** Six files read `env!("PLX_VERSION")` (13 sites: the
   Sentry `release` and SDK version of the crash, panic, incident and playback envelope builders, the
   auth header, the consent preview, the native SDK's release, `diag::schema`'s `app_version`
   dimension and one test assertion). They read `telemetry::release()` and `telemetry::app_version()`
@@ -1123,32 +1123,32 @@ taught is mostly about what would have gone quiet:
   statement, right behind `plex::identity::set_version`, passes `concat!("plxnative@",
   env!("PLX_VERSION"))`. Unset, a shipping build panics (it never reports a placeholder), a
   `test-support` build answers `plxnative@0.0.0-test`, and `app::boot::seam_order_tests` pins both
-  hand-ins' order. **Why a second hand-in and not `plx_plex::plex::identity::version()`, which the
+  hand-ins' order. **Why a second hand-in and not `ott_plex::plex::identity::version()`, which the
   first version of this change read: the release gate.** `ci/check-package.py` greps the packaged
   binary for the contiguous `plxnative@<version>` that `concat!` composes at compile time, in the
-  crate that can see `PLX_VERSION`. Composed at run time in `plx_telemetry` (`format!("plxnative@{}",
+  crate that can see `PLX_VERSION`. Composed at run time in `ott_telemetry` (`format!("plxnative@{}",
   ..)`) the prefix and the number sit in different places in `.rodata`, and the gate, which no host
   check runs, would have failed on the first real package. Both hand-ins are the same `env!` on
   adjacent lines, so they cannot disagree; one version source for both would need the store to move
-  into `plx_base` and the release string to be composed there, which cannot see the variable
+  into `ott_base` and the release string to be composed there, which cannot see the variable
   either. The two entry points `src/main.c` calls before `enter_application`
-  (`plx_sentry_spool_external`, `plx_crash_write_image_marker`) read no version, which the fw-compat
+  (`ott_sentry_spool_external`, `ott_crash_write_image_marker`) read no version, which the fw-compat
   review confirmed by reading their call graph. `env!("PLX_VERSION")` cannot come back into the
   crate: it is a compile error where the build script does not publish it.
 - **The credentials are not a `rustc-env` and needed nothing.** `telemetry::sender` reads
   `option_env!("PLX_SENTRY_DSN")`, `PLX_POSTHOG_KEY` and the two `_DEV` names from the PROCESS
   environment of the compile (the Makefile's `TELEMETRY_ENV` words, the release workflow's `env:`),
-  which cargo hands to every crate it compiles, so they reach `plx_telemetry` unchanged, no build
+  which cargo hands to every crate it compiles, so they reach `ott_telemetry` unchanged, no build
   script is involved and nothing secret is in a tracked file. Proven with dummy values, not the real
   ones: a `--no-default-features` release build with a dummy DSN and key carries both in the
-  `plx_telemetry` rlib (`strings`), the same build without them carries neither.
+  `ott_telemetry` rlib (`strings`), the same build without them carries neither.
 - **`cfg!(feature = "devtriggers")` is a compile-time guard here, and the forward is what keeps it
   alive.** `sender` refuses to compile a build that holds the production credentials and still has
   the dev-trigger surface (`const _: () = { if HAS_PROD && cfg!(feature = "devtriggers") { panic!(..) } }`).
   In a crate that does not receive the feature the condition is a constant `false`, the guard would
-  stay green and a production build with dev triggers would ship. `plx_telemetry/devtriggers` is
+  stay green and a production build with dev triggers would ship. `ott_telemetry/devtriggers` is
   forwarded from the application's `devtriggers`. Proven both ways: dummy production credentials
-  with the default features fail with E0080 from `plx_telemetry` (also with `-p plx_telemetry
+  with the default features fail with E0080 from `ott_telemetry` (also with `-p ott_telemetry
   --features devtriggers`), the same credentials with `--no-default-features` compile, and the
   development credentials compile with either.
 - **`--report`'s 8 items were again a fraction of the seam, and the shipping arms switch too.**
@@ -1156,7 +1156,7 @@ taught is mostly about what would have gone quiet:
   redirected one (`candidates`, `load_from`), the dev `state_override` read of `capture_initial`,
   the one-off transport's stub, `persistence`'s redirected root and thread probe, the spool's test
   path, and the ARM arms that select the storage helper over the file store. A dependent's tests
-  build `plx_telemetry` without `cfg(test)`, so each would have run its shipping form, and the
+  build `ott_telemetry` without `cfg(test)`, so each would have run its shipping form, and the
   nearest consequence is a test writing the real consent file. The rule applied is the one of Split
   7, mechanical: every `test` inside any `cfg(..)` of the layer's non-test files became `any(test,
   feature = "test-support")` (73 lines by `split-telemetry-gate.py`, which skips `mod tests` and
@@ -1165,11 +1165,11 @@ taught is mostly about what would have gone quiet:
   because under `test-support` alone it is dead code (`persistence`'s helper-store arms and their
   `cfg(any(<ARM>, test))` gates, `spool::on_append_for_test`, `diag`'s `record_stamp_used`), and the
   `cfg_attr(test, allow(dead_code))` on `consent::state_override` is gone, since a `pub` function
-  is never dead. `cargo check -p plx_telemetry --features test-support` is clean with no new
+  is never dead. `cargo check -p ott_telemetry --features test-support` is clean with no new
   `allow`.
 - **The shipping build was checked for the seams, in the artifact.** `cargo tree -e normal -f '{p}
   [{f}]'` for `plxnative-modules` lists no `test-support` on any crate, with the default features
-  and with `--no-default-features` (`-e normal,dev` lists it 34 times). In the `plx_telemetry` rlib
+  and with `--no-default-features` (`-e normal,dev` lists it 34 times). In the `ott_telemetry` rlib
   of a `--no-default-features` release build, `strings` finds none of `redirect_for_test`,
   `redirect_root_for_test`, `set_test_path`, `last_call_thread`, `test_events`, `deferred_len`,
   `claims_neutral_format`, `privacy_table`, `privacy_context_table`, `TEST_FILE`, `AFTER_APPEND`,
@@ -1185,9 +1185,9 @@ taught is mostly about what would have gone quiet:
   the version read above. The new build script does not exist; the final link is the Makefile's
   (`libsentry.a` after `$(RUST_LIB)`), and `ci/expected-dt-needed.txt` and `LIBS_REAL` are
   untouched. A `#[no_mangle]` item of an rlib dependency reaches the application's staticlib, as
-  `plx_base`'s `plx_runtime_path` already does, and that was observed, not assumed: the ARM
-  shipping archive from this tree and the one from `main` export the same `plx_*` symbols
-  (`plx_sentry_spool_external`, `plx_crash_write_image_marker`, `plx_runtime_path`) and leave the same
+  `ott_base`'s `ott_runtime_path` already does, and that was observed, not assumed: the ARM
+  shipping archive from this tree and the one from `main` export the same `ott_*` symbols
+  (`ott_sentry_spool_external`, `ott_crash_write_image_marker`, `ott_runtime_path`) and leave the same
   395 non-Rust symbols undefined for the final link. The `fw-compat-reviewer` verdict is "safe on
   source review, ELF ungraded": no DT_NEEDED input or import changed, and the firmware matrix that
   grades the built binary is CI's. `cargo check --target arm-unknown-linux-gnueabi --lib` passes with
@@ -1209,30 +1209,30 @@ taught is mostly about what would have gone quiet:
   `diag`/`telemetry` pair. Proven by temporary violating edits, reverted byte for byte: an
   `SDL_GetTicks(` in `telemetry/src/telemetry/window.rs` fails `ticks` in `ci/check-deps.sh`, and a
   `log(&format!(.., d.title))` there fails `no_log_call_site_interpolates_viewing_content` in
-  `plx_base` with the new file's path in the message. `ci/check-module-layers.py` reports the layer as
+  `ott_base` with the new file's path in the message. `ci/check-module-layers.py` reports the layer as
   ready and the `--report` count of `cfg(test)` items named across layers went from 52 to 44.
 - **No orphan-rule hazard, no inherent `impl` in a higher layer, and no dead code from `pub`.** The
   compiler was the checker: `cargo check --lib --tests` of all nine crates passed on the first try
   after the move, and the `test-support` build needed only the three reverts above. Nothing named
   `crate::telemetry` or `crate::diag` except the application's own references, which the script
   rewrote.
-- **Tooling that knows the tree's shape**: the `-p` lists (`... -p plx_plex -p plx_telemetry`) in the
+- **Tooling that knows the tree's shape**: the `-p` lists (`... -p ott_plex -p ott_telemetry`) in the
   Makefile, the workflow, `tools/build-bench.py` and the tests that pin them, and in the docs that
   quote them; `--src rust-modules/telemetry/src` for the line budget (450,644 lines counted, limit
   485,000); `RUST_INPUTS`; `ci/test_no_host_staticlib.py` holds the crate to `rlib`; and `make
-  build-bench` has a `telemetry` scenario ("Edit leaf (plx_telemetry window.rs)").
+  build-bench` has a `telemetry` scenario ("Edit leaf (ott_telemetry window.rs)").
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs each, non-incremental, medians
 with the minimum after the slash). The "before" set, on `a23ddee1`, ran while this lane was also
 running cargo and other lanes were building (the log warns of a load of 16 to 18 on 10 cores in
-three runs), so its medians for the first rows (`plx_base` 57.5 s, `plx_platform` 40.7 s) are
+three runs), so its medians for the first rows (`ott_base` 57.5 s, `ott_platform` 40.7 s) are
 noise and the minima are the guide; the "after" set, on the same base plus this change, ran with no
-load warning. Before: an edit in `plx_base` 57.5 s / 29.4 s, in `plx_machine` 30.9 / 29.3, in
-`plx_platform` 40.7 / 28.8, in `plx_gfx` 29.0 / 26.6, in `plx_net` 26.6 / 25.7, in `plx_ui` 25.6 /
-25.0, in `plx_plex` 26.2 / 26.1, of the application crate 23.7 / 23.0, the hub edit 25.7 / 25.6, the
-unit suite 81.0 / 80.8 with 5620 tests. After: `plx_base` 26.9 / 25.6, `plx_machine` 26.3 / 25.1,
-`plx_platform` 25.9 / 24.7, `plx_gfx` 22.9 / 22.4, `plx_net` 23.7 / 22.9, `plx_ui` 22.4 / 21.6,
-`plx_plex` 22.8 / 22.5, `plx_telemetry` 20.7 / 20.5 (new row: it rebuilds the telemetry crate and the
+load warning. Before: an edit in `ott_base` 57.5 s / 29.4 s, in `ott_machine` 30.9 / 29.3, in
+`ott_platform` 40.7 / 28.8, in `ott_gfx` 29.0 / 26.6, in `ott_net` 26.6 / 25.7, in `ott_ui` 25.6 /
+25.0, in `ott_plex` 26.2 / 26.1, of the application crate 23.7 / 23.0, the hub edit 25.7 / 25.6, the
+unit suite 81.0 / 80.8 with 5620 tests. After: `ott_base` 26.9 / 25.6, `ott_machine` 26.3 / 25.1,
+`ott_platform` 25.9 / 24.7, `ott_gfx` 22.9 / 22.4, `ott_net` 23.7 / 22.9, `ott_ui` 22.4 / 21.6,
+`ott_plex` 22.8 / 22.5, `ott_telemetry` 20.7 / 20.5 (new row: it rebuilds the telemetry crate and the
 application behind it), the application crate 19.8 / 19.7, the hub edit 21.6 / 21.5, the unit suite
 72.7 / 70.9 with the same 5620 tests (157 + 66 + 218 + 94 + 128 + 752 + 458 + 235 + 3512). The
 minima are the honest comparison: every edit is 2.5 to 3.5 s faster, which is what 15.8k of the
@@ -1243,14 +1243,14 @@ binary and is no slower.
 ### Split 9 (data)
 
 `data` was extracted ninth, in parallel with the `session` lane: `rust-modules/data/` is the
-workspace member `plx_data` (an `rlib`, `uses = base machine platform net plex telemetry`; the
-manifest depends on `plx_base`, `plx_machine`, `plx_platform`, `plx_plex` and `plx_telemetry`, and
-on `plx_net` as a dev-dependency only, because one fixture test calls it), holding `stores` (one
+workspace member `ott_data` (an `rlib`, `uses = base machine platform net plex telemetry`; the
+manifest depends on `ott_base`, `ott_machine`, `ott_platform`, `ott_plex` and `ott_telemetry`, and
+on `ott_net` as a dev-dependency only, because one fixture test calls it), holding `stores` (one
 command vocabulary and one machine per data store), `pms` (the Home catalog), `browse`, `metadata`,
 `person`, `collection`, `search` and `viewstate`. The members kept their names, so a path is
-`plx_data::pms::seed_for_test` and every `crate::<member>::` *inside* the moved files stayed valid;
+`ott_data::pms::seed_for_test` and every `crate::<member>::` *inside* the moved files stayed valid;
 only the references in 135 application files changed, by `split-data-rewrite.py` (`crate::<member>`
-to `plx_data::<member>`, `pub(crate)` to `pub`, the eight `mod` lines out of `lib.rs`). The root-level
+to `ott_data::<member>`, `pub(crate)` to `pub`, the eight `mod` lines out of `lib.rs`). The root-level
 files the members include by `#[path]` (`pms_*_tests.rs`, `pms_test_support.rs`, `metadata_*`,
 `search_*`: 17 files) moved with their module into `data/src/`, because none of them names a higher
 layer. Features: `devtriggers` and `hostsim` are forwarded, `test-support` is new and enables the
@@ -1277,10 +1277,10 @@ ready. What it taught beyond the recipe:
   own, so it stays; its needle lost the `crate::` (the session layer is not nameable from data at
   all, and the test now catches either spelling). `metadata/record.rs`'s replay fixture
   `include_str!` gained a `../`.
-- **The tests need the dev-trigger credential policy, so `cargo test -p plx_data` alone has to
+- **The tests need the dev-trigger credential policy, so `cargo test -p ott_data` alone has to
   ask for it.** The browse and search fixtures register an `http://10.0.0.1` server and select it,
   which `plex::origin` refuses unless `devtriggers` is on (39 tests failed alone, all green in the
-  unified build). The lane enabled `plx_plex/devtriggers` from `[dev-dependencies]`; the
+  unified build). The lane enabled `ott_plex/devtriggers` from `[dev-dependencies]`; the
   combination replaced that with the workspace rule ("Splits 9 and 10 together": the crate
   dev-depends on itself with `devtriggers`), so the crate alone runs the same 425 tests the suite
   does. Dev-dependency features reach test builds only.
@@ -1288,11 +1288,11 @@ ready. What it taught beyond the recipe:
   `screens`, `app`, `dev` or `auth` in code; seven intra-doc links did, and lost their brackets. No
   orphan-rule hazard and no inherent `impl` in a higher layer appeared: `pms::initial::Sink` (the
   trait whose `Canon` impl was moved down in Split 2) and the `Tile` impl for `PmsMovie` (the trait
-  is `plx_base`'s) are both inside the crate. `serde` needs the `rc` feature in this manifest too
+  is `ott_base`'s) are both inside the crate. `serde` needs the `rc` feature in this manifest too
   (Home cards are `Arc<PmsMovie>`).
 - **Gates that read the old location.** `ci/check-deps.sh` reads `SRC_DATA` wherever it reads
   `SRC_TELEMETRY`; the six `*-owner` rules scan `$SRC_DATA` for their declaration files, spell the
-  call pattern `(crate|plx_data)::` (the application now writes the second), and `OWNER_LINES` reads
+  call pattern `(crate|ott_data)::` (the application now writes the second), and `OWNER_LINES` reads
   `$SRC_DATA`; the `mutators-visibility` table reads the crate; the `wall` rule's `stores` root
   moved. `ci/check-statics.sh` gates `data/src/{person.rs, metadata*, pms.rs, stores}` and
   `search/` (and the two `recents.rs` entries of `ci/allow/statics.txt` follow, or the stale-entry
@@ -1302,7 +1302,7 @@ ready. What it taught beyond the recipe:
   eventlog scrub test's root list (`../data/src`), `TREE_INPUTS` and the `fpflags` list,
   `tools/cargo-seed.py`, `ci/test_no_host_staticlib.py`, the release-configuration hook, the
   build-budget `--src` list, the `-p` lists, `RUST_INPUTS`, and `make build-bench` (scenario "Edit
-  leaf (plx_data tape.rs)"; added, not run). The module-cycle baseline had to change: the eight
+  leaf (ott_data tape.rs)"; added, not run). The module-cycle baseline had to change: the eight
   data modules left the 8-module cycle, and the cycle of 6 (`abr curlio ff hls player route`) is the
   remaining one.
 - **Proven by temporary violating edits, reverted byte for byte:** a `pub fn pump() {}` prepended to
@@ -1310,13 +1310,13 @@ ready. What it taught beyond the recipe:
   `data/src/pms.rs` fails `ticks`; an `Instant::now()` in `data/src/stores/hubs.rs` fails `wall`; a
   `static mut` in `data/src/stores/mod.rs` fails `ci/check-statics.sh`; and a
   `log(&format!(.., d.title))` in `data/src/pms.rs` fails
-  `no_log_call_site_interpolates_viewing_content` in `plx_base` with the new file's path in the
+  `no_log_call_site_interpolates_viewing_content` in `ott_base` with the new file's path in the
   message (the scrub test's root list gained `../data/src`; these files carry titles, ratingKeys and
   server identities). `ci/check-module-layers.py` reports the layer ready and `--report`'s count of
   `cfg(test)` items named across layers went from 44 to 18 (14 with Split 10).
 - **The shipping build was checked for the seams, in the artifact.** `cargo tree -e normal -f '{p} [{f}]'`
   for `plxnative-modules` lists no `test-support` on any crate, with the default features and with
-  `--no-default-features` (`-e normal,dev` listed it 41 times in the lane, 49 in the combination). In the `plx_data` rlib of a
+  `--no-default-features` (`-e normal,dev` listed it 41 times in the lane, 49 in the combination). In the `ott_data` rlib of a
   `--no-default-features` release build, `strings` finds none of `begin_detail_for_test`,
   `land_detail_for_test`, `detail_generation_for_test`, `set_current_for_test`, `seed_for_test`,
   `seed_grid_for_test`, `seed_named_hubs_for_test`, `with_refused_fetches_for_test`,
@@ -1339,14 +1339,14 @@ ready. What it taught beyond the recipe:
 ### Split 10 (session)
 
 `session` was extracted tenth, in parallel with `data` (Split 9, its own lane): `rust-modules/session/`
-is the workspace member `plx_session` (an `rlib`, `uses = base machine platform net plex
+is the workspace member `ott_session` (an `rlib`, `uses = base machine platform net plex
 telemetry`; the manifest names exactly those six, because no line of the crate names anything
 else), holding `auth` and nothing else: the sign-in controller (PIN and QR, discovery of the
 account's servers, who's-watching and the profile PIN, the install of the chosen profile's
 credentials), `auth::owner` (the owner machine that holds the whole flow and the incident hand-off
 to telemetry) and `auth::observation`. The crate keeps `auth` as its one top-level module, so
 `crate::auth::` inside the moved files stayed valid and only the 41 application files that named
-it changed, by `split-session-rewrite.py` (`crate::auth` to `plx_session::auth`, `pub(crate)` and
+it changed, by `split-session-rewrite.py` (`crate::auth` to `ott_session::auth`, `pub(crate)` and
 `pub(super)` to `pub`). Nine paths moved: `auth.rs`, `auth/`, `auth_test_support.rs` and the six
 `auth_*_tests.rs` files that `auth.rs` mounts by `#[path]`. This is the layer that owns sign-in,
 the profile PIN and the token hand-off, so what it taught is mostly about the test arms that must
@@ -1359,7 +1359,7 @@ not ship:
   `ProfileWorkIo::admit` was `cfg(not(test))` *required* and `cfg(test)` *defaulted to
   `EndpointAdmission::Usable`* (a default that admits every endpoint), and
   `scripted::signinfail_spec` returned `None` under `if cfg!(test)`. A dependent's tests build
-  `plx_session` without `cfg(test)`, so the first would have stopped the application's
+  `ott_session` without `cfg(test)`, so the first would have stopped the application's
   `ProfileWorkIo` test impls from compiling and the second would have let a trigger file in `/tmp`
   reach the application's tests. Both are `any(test, feature = "test-support")` now, and the
   shipping arm is the one with no default: a shipping build must have every `ProfileWorkIo` say
@@ -1388,25 +1388,25 @@ not ship:
   and `shipping_recovery_repoints_plaintext_metadata_to_https_and_refreshes_normally`) select
   themselves with `cfg(not(feature = "devtriggers"))`. In a crate that does not receive the feature
   the condition is always true, so the two would have run in the default build, where the
-  development credential policy is on, and failed. `plx_session/devtriggers` is forwarded from the
-  application (and forwards to the six layers below, `plx_telemetry`'s included, so its
+  development credential policy is on, and failed. `ott_session/devtriggers` is forwarded from the
+  application (and forwards to the six layers below, `ott_telemetry`'s included, so its
   production-credentials guard keeps seeing the feature); `hostsim` is forwarded the same way.
-  `cargo test -p plx_session` *alone* built the layers below with the shipping credential policy,
+  `cargo test -p ott_session` *alone* built the layers below with the shipping credential policy,
   and `a_changed_refresh_republishes_reached_unauthorized_and_offline_after_registry_replacement`
   failed (it registers plaintext test servers). That configuration did not exist before the split
   either: the application's own tests do not compile with `--no-default-features`. The combination
   gave the crate the workspace rule ("Splits 9 and 10 together"), so alone it builds what the suite
   builds.
 - **No version, no build variable, no new hand-in.** The crate has no build script and no `env!`,
-  `option_env!` or `include_str!` of the repository. What it reports to plex.tv is `plx_plex`'s
+  `option_env!` or `include_str!` of the repository. What it reports to plex.tv is `ott_plex`'s
   `identity` (handed the version once, at startup), and the consent hand-off goes through
-  `plx_telemetry`'s own API. The tests that read the crate's own source
+  `ott_telemetry`'s own API. The tests that read the crate's own source
   (`env!("CARGO_MANIFEST_DIR")` + `src/auth.rs`, and `include_str!("auth.rs")` /
   `include_str!("owner.rs")`) found the same relative layout under `session/`, so they read what
   they read before; they were checked by running, not by assumption.
 - **The seams were checked in the artifact.** `cargo tree -e normal -f '{p} [{f}]'` for
   `plxnative-modules` lists no `test-support` on any crate with the default features and with
-  `--no-default-features` (`-e normal,dev` listed it 42 times in the lane). In the `plx_session` rlib of a
+  `--no-default-features` (`-e normal,dev` listed it 42 times in the lane). In the `ott_session` rlib of a
   `--release --no-default-features` build, `strings` and `nm -C` find none of
   `settled_probe_for_test`, `synthetic_incident`, `late_roster_of_the_seated_profile`,
   `admin_boot_refresh_of_the_seated_profile`, `refresh_under_another_accounts_token`,
@@ -1430,9 +1430,9 @@ not ship:
   `ci/test_no_host_staticlib.py` (`LAYER_CRATES` and the copied `WORKSPACE_FILES`), the
   release-configuration hook and the build-budget `--src` list know the crate. Proven by temporary
   violating edits, reverted byte for byte: a `log(&format!(.., ep_title))` in `session/src/auth/observation.rs` fails
-  `no_log_call_site_interpolates_viewing_content` in `plx_base` with the new file's path in the
+  `no_log_call_site_interpolates_viewing_content` in `ott_base` with the new file's path in the
   message; an `SDL_GetTicks(` there fails `ticks` and a `/tmp/plxnative-` literal in
-  `session/src/auth/scripted.rs` fails `tmppath` in `ci/check-deps.sh`; and `use plx_ui::..` in the
+  `session/src/auth/scripted.rs` fails `tmppath` in `ci/check-deps.sh`; and `use ott_ui::..` in the
   crate fails `ci/check-module-layers.py` (`[session]` may not use `[ui]`). `--report` lists the
   layer as ready and the count of `cfg(test)` items named across layers was 40 after this lane's split
   (44 before it, the four being this layer's; 14 with Split 9 combined).
@@ -1442,18 +1442,18 @@ not ship:
   `cfg(test)` mount until it had to be `test-support`, and its one `std::thread::spawn` (the probe
   spawner the discovery tests pass in) became a production exception of the gate (red in `make
   check`, declared count 0). It sits in a private inline `mod spawner` under the same `cfg` and is
-  re-exported, which is the form the gate reads, as `plx_net`'s `loopback_pms` does; the tool was
+  re-exported, which is the form the gate reads, as `ott_net`'s `loopback_pms` does; the tool was
   left alone, since reading `feature = "test-support"` as false would also change what the gate
   skips in every other crate.
 - **No orphan-rule hazard and no inherent `impl` in a higher layer.** `ProfileWorkIo` and
   `SessionHost` are implemented in the application's tests for the application's own types, which
   is legal; the compiler was the checker (`cargo check --lib --tests` of all ten crates, the
   hostsim set and the lab set passed after the move).
-- **Tooling that knows the tree's shape**: the `-p` lists (`... -p plx_telemetry -p plx_data -p plx_session`)
+- **Tooling that knows the tree's shape**: the `-p` lists (`... -p ott_telemetry -p ott_data -p ott_session`)
   in the Makefile, the workflow, `tools/build-bench.py` and the tests that pin them, and in the
   docs that quote them; `--src rust-modules/session/src` for the line budget; `RUST_INPUTS`;
   `ci/test_no_host_staticlib.py` holds the crate to `rlib`; and `make build-bench` has a `session`
-  scenario ("Edit leaf (plx_session scripted.rs)"; added, not run).
+  scenario ("Edit leaf (ott_session scripted.rs)"; added, not run).
 
 ### Splits 9 and 10 together: what the combination needed, and the measurement
 
@@ -1475,13 +1475,13 @@ they were combined) and landed as one change. Combining them:
   player route`) among the smaller ones; the eight data modules left the graph, the media cycle is
   the same six, and 14 modules are outside it (21 on `main`, 15 in the data lane alone).
 - **One rule for a crate whose own tests need the development feature set: it dev-depends on
-  itself.** The lanes had answered the same question two ways. `plx_data` enabled
-  `plx_plex/devtriggers` from its dev-dependencies, which made `cargo test -p plx_data` green but in
+  itself.** The lanes had answered the same question two ways. `ott_data` enabled
+  `ott_plex/devtriggers` from its dev-dependencies, which made `cargo test -p ott_data` green but in
   a configuration nothing else builds (the plex layer with the dev policy, the data crate without
-  its own feature: 422 tests, three missing). `plx_session` could not do that at all: its two
+  its own feature: 422 tests, three missing). `ott_session` could not do that at all: its two
   `cfg(not(feature = "devtriggers"))` shipping-policy cases would have been built against a plex
-  layer that has the development policy, so it left `cargo test -p plx_session` failing one test.
-  Both manifests now say `plx_<layer> = { path = ".", features = ["devtriggers"] }` under
+  layer that has the development policy, so it left `cargo test -p ott_session` failing one test.
+  Both manifests now say `ott_<layer> = { path = ".", features = ["devtriggers"] }` under
   `[dev-dependencies]`. Alone, each crate builds itself and every layer below as the Makefile's
   suite does and runs the same tests (425 and 258, twice each, green); `make test-fast T=…` is
   unchanged. A dev-dependency feature reaches test builds only: `cargo tree -e
@@ -1493,11 +1493,11 @@ they were combined) and landed as one change. Combining them:
   no `test-support` with the default features or with `--no-default-features` (`-e normal,dev`
   lists it 49 times). In host release builds of the application (both feature sets) and in the ARM
   shipping archive (`PLX_RELEASE=1 cargo rustc --release --target arm-unknown-linux-gnueabi --lib
-  --crate-type staticlib --no-default-features`), `strings` and `nm` find none of `plx_data`'s 22
-  seam names (the 21 of Split 9 and `a_source`) and none of `plx_session`'s 20; the
+  --crate-type staticlib --no-default-features`), `strings` and `nm` find none of `ott_data`'s 22
+  seam names (the 21 of Split 9 and `a_source`) and none of `ott_session`'s 20; the
   `--features test-support` control builds of the two crates find 22 of 22 and 19 of 20
-  (`test_policy` is inlined). A control has to be built per crate: `-p plx_data -p plx_session
-  --features plx_data/test-support,...` from the workspace root built both without the feature and
+  (`test_policy` is inlined). A control has to be built per crate: `-p ott_data -p ott_session
+  --features ott_data/test-support,...` from the workspace root built both without the feature and
   found nothing, which reads exactly like a clean shipping build. `browse::a_source`, which the data
   lane moved out of a `cfg(test)`-only module, is `cfg(any(test, feature = "test-support"))` and is
   not in a shipping build. `ProfileWorkIo::admit` and `signinfail_spec` differ from `main` only in
@@ -1505,10 +1505,10 @@ they were combined) and landed as one change. Combining them:
   the trait method has no default, exactly as on `main`, and the trigger is read under
   `devtriggers` only.
 - **The gates still fire in the combination**, proven by temporary violating edits, reverted byte
-  for byte: `plx_data` naming `plx_session`, `plx_session` naming `appkit`, and
-  `plx_platform::webos`/`::keymanager` named from either crate fail `ci/check-module-layers.py`;
-  `plx_data::viewstate::reset(` in `coldstart.rs` fails `viewstate-owner` and
-  `plx_data::person::pump(` in a screen fails `person-owner` (the application's spelling of the
+  for byte: `ott_data` naming `ott_session`, `ott_session` naming `appkit`, and
+  `ott_platform::webos`/`::keymanager` named from either crate fail `ci/check-module-layers.py`;
+  `ott_data::viewstate::reset(` in `coldstart.rs` fails `viewstate-owner` and
+  `ott_data::person::pump(` in a screen fails `person-owner` (the application's spelling of the
   owner rules); `ticks` fires in both crates, `tmppath` in `session/src`, `threads` in `data/src`;
   a `static mut` in `data/src/person.rs` and `data/src/stores`, and a `Mutex` static in
   `data/src/search`, fail `ci/check-statics.sh`; an English literal in `session/src/auth/owner.rs`,
@@ -1522,57 +1522,57 @@ they were combined) and landed as one change. Combining them:
 - **The simulator draws the same screens.** `plxnative-sim` against `tests/mock_pms.py` (the seed
   library, the placeholder token, plex.tv replaced by the mock) settles on Home, a library page and
   a detail page; the detail capture is byte-identical to `main`'s and the other two differ in the
-  frame-pacing tick only. Sign-in goes through `plx_session` and all three read through `plx_data`.
+  frame-pacing tick only. Sign-in goes through `ott_session` and all three read through `ott_data`.
 
 Measured effect (`make build-bench`, same machine, 3 interleaved runs each, non-incremental, no load
-warning in either set; median / minimum). Before, on `11584830`: an edit in `plx_base` 28.9 s /
-28.7 s, in `plx_machine` 28.6 / 28.1, in `plx_platform` 27.8 / 27.5, in `plx_gfx` 24.9 / 24.5, in
-`plx_net` 25.6 / 25.1, in `plx_ui` 24.2 / 23.6, in `plx_plex` 25.2 / 24.7, in `plx_telemetry` 23.1 /
+warning in either set; median / minimum). Before, on `11584830`: an edit in `ott_base` 28.9 s /
+28.7 s, in `ott_machine` 28.6 / 28.1, in `ott_platform` 27.8 / 27.5, in `ott_gfx` 24.9 / 24.5, in
+`ott_net` 25.6 / 25.1, in `ott_ui` 24.2 / 23.6, in `ott_plex` 25.2 / 24.7, in `ott_telemetry` 23.1 /
 22.8, of the application crate 22.2 / 22.0, the hub edit 24.1 / 24.1, the unit suite 80.7 / 80.4
-with 5630 tests in nine binaries. After: `plx_base` 23.5 / 23.3, `plx_machine` 22.8 / 22.7,
-`plx_platform` 22.4 / 22.4, `plx_gfx` 17.0 / 17.0, `plx_net` 20.4 / 20.3, `plx_ui` 16.4 / 16.3,
-`plx_plex` 20.0 / 20.0, `plx_telemetry` 18.0 / 17.9, `plx_data` 16.9 / 16.8 and `plx_session` 16.1 /
+with 5630 tests in nine binaries. After: `ott_base` 23.5 / 23.3, `ott_machine` 22.8 / 22.7,
+`ott_platform` 22.4 / 22.4, `ott_gfx` 17.0 / 17.0, `ott_net` 20.4 / 20.3, `ott_ui` 16.4 / 16.3,
+`ott_plex` 20.0 / 20.0, `ott_telemetry` 18.0 / 17.9, `ott_data` 16.9 / 16.8 and `ott_session` 16.1 /
 16.0 (new rows: each rebuilds its crate and the application behind it), the application crate 14.7 /
 14.5, the hub edit 16.5 / 16.4, and the unit suite 73.6 / 73.3 with the same 5630 tests in eleven
 binaries (157 + 66 + 218 + 94 + 128 + 756 + 458 + 236 + 425 + 258 + 2841, seven of them ignored;
-`plx_base` is 156 on CI's Linux, where `paths`' macOS bundle test does not exist). An application
+`ott_base` is 156 on CI's Linux, where `paths`' macOS bundle test does not exist). An application
 edit is 7.5 s faster and an edit in a layer 5 to 8 s: 54k lines (`data` and `session`) no
 longer recompile behind it, and an edit in `gfx` or `ui`, which neither new crate depends on,
 rebuilds the application only. The no-op build is 0.1 s in both.
 
 ### Split 11 (media)
 
-`media` was extracted eleventh: `rust-modules/media/` is the workspace member `plx_media` (an `rlib`,
+`media` was extracted eleventh: `rust-modules/media/` is the workspace member `ott_media` (an `rlib`,
 `uses = base machine platform gfx net plex telemetry data`; the manifest names those eight, with
-`plx_gfx` optional behind `hostsim` because only the simulator's `player::sim_video` draws), holding
+`ott_gfx` optional behind `hostsim` because only the simulator's `player::sim_video` draws), holding
 `ff` (the bundled-FFmpeg demuxer), `aq`, `abr`, `hls`, `curlio`, `player` (the buffer-feed engine,
 `player/CLAUDE.md` with it) and `route`: 70 files, 84,579 lines. It is the layer with the FFI, and
 the one that held the last import cycle of the application, `abr curlio ff hls player route`, which
 is now inside one crate where a cycle is legal. The 12 root-level files the modules include by
 `#[path]` (`ff_acquisition.rs`, `ff_subs.rs`, `ff_test_support.rs`, eight `ff_*_tests.rs`,
 `curlio_keymode_tests.rs`) moved with them. Mechanically (`split-media-rewrite.py`): `git mv`, 49
-application files from `crate::<member>` to `plx_media::<member>`, `pub(crate)` to `pub` in 37 moved
+application files from `crate::<member>` to `ott_media::<member>`, `pub(crate)` to `pub` in 37 moved
 files (`pub(super)` only where it was written at the top level of a file whose parent was the crate
 root), and one intra-doc link to `screens` unbracketed. The module-cycle baseline now reads "3
 modules on the cycle (`app dev textinput`), 10 outside". What it taught:
 
 - **FFI and the final link: proven in the artifact, not assumed.** The crate holds every
   `dynlib!` table of FFmpeg (`ff.rs`, four), libass's subtitle surface (`player/ass.rs`; the UI text
-  surface's table is `plx_gfx::rtl`) and the second libcurl table
+  surface's table is `ott_gfx::rtl`) and the second libcurl table
   (`curlio.rs`), `player::ffi`'s `extern "C"` block (the Starfish/ACB verbs, 29 undefined
   symbols the Makefile's link resolves), and the two `#[no_mangle] extern "C"` callbacks
   `src/starfish.c` calls, `sf_on_event` and `acb_on_event`. All of it moved byte for byte apart from
-  visibility; the crate has no build script and no `#[link]`, like `plx_telemetry`. The ARM
+  visibility; the crate has no build script and no `#[link]`, like `ott_telemetry`. The ARM
   staticlib built the way the Makefile builds it (`PLX_RELEASE=1 cargo rustc --release --target
   arm-unknown-linux-gnueabi --lib --crate-type staticlib --no-default-features`) from `main` and from
   the branch has the same 291 defined C-ABI symbols (the six entry points `plex_run`,
-  `plx_runtime_path`, `plx_crash_write_image_marker`, `plx_sentry_spool_external`, `sf_on_event` and
+  `ott_runtime_path`, `ott_crash_write_image_marker`, `ott_sentry_spool_external`, `sf_on_event` and
   `acb_on_event` among them) and the same 279 undefined non-Rust symbols, by `llvm-nm`; `ci/expected-dt-needed.txt`
   and `LIBS_REAL` did not change. A `#[no_mangle]` item of an upstream rlib is kept in the
   staticlib under `lto = "fat"`: that is the claim the diff checks, and it holds.
 - **The port fence is unchanged.** `player::ffi` is in `[port webos]`, and the fence reads a
-  reference by module name, so `plx_media::player::ffi::StarfishSink` in `port.rs` is the one
-  allowed use. A `use plx_media::player::ffi::..` added to `appkit` and a
+  reference by module name, so `ott_media::player::ffi::StarfishSink` in `port.rs` is the one
+  allowed use. A `use ott_media::player::ffi::..` added to `appkit` and a
   `use crate::player::ffi::..` added to `route/plan.rs` both fail `ci/check-module-layers.py`.
 - **`player::ffi` keeps the old `not(test)`, and that is deliberate.** Every other `test` in a
   `cfg` of the crate's non-test code became `any(test, feature = "test-support")` (177 lines, by
@@ -1606,9 +1606,9 @@ modules on the cycle (`app dev textinput`), 10 outside". What it taught:
   declares `lab-diagnostics` (two `cfg_attr(not(feature = "lab-diagnostics"), allow(dead_code))`)
   and forwards `devtriggers` and `hostsim`; `devtools` and `threadcheck` are not used. The
   crate dev-depends on itself with `devtriggers` (the rule of "Splits 9 and 10 together"), so
-  `cargo test -p plx_media` alone runs its 924 tests (6 ignored, 930 listed) and builds with the
+  `cargo test -p ott_media` alone runs its 924 tests (6 ignored, 930 listed) and builds with the
   `hostsim` set as well.
-- **The seams were checked in the artifact, per crate.** In the `plx_media` rlib of a `--release
+- **The seams were checked in the artifact, per crate.** In the `ott_media` rlib of a `--release
   --no-default-features` build `strings` finds none of 36 seam names (`enhancement_test_session`,
   `test_original_candidate`, `restore_state_for_test`, `swap_state_for_test`,
   `reset_for_test`, `force_playing_for_test`, `failtest_policy_shape_for_test`, `every_failure_row`,
@@ -1616,7 +1616,7 @@ modules on the cycle (`app dev textinput`), 10 outside". What it taught:
   finds 29 of the 36 (the other seven are inlined or `hostsim`-only). `cargo tree -e normal` lists
   no `test-support` with the default features or with `--no-default-features`. `cargo tree -e
   normal,build -f '{p} [{f}]'` for `plxnative-modules` differs from `main`'s by one line,
-  `plx_media v0.0.0 [default,..]`, in the default, release and `hostsim` configurations.
+  `ott_media v0.0.0 [default,..]`, in the default, release and `hostsim` configurations.
 - **Gates that read the old location.** `ci/check-deps.sh` has `SRC_MEDIA` wherever it reads
   `SRC_SESSION`, and the rules that named the directories by path follow the files: `wall`
   (`route/plan.rs`), `mutators` (`route/`, `player/`) and `sink` (`player/` is the exemption, and
@@ -1633,51 +1633,51 @@ modules on the cycle (`app dev textinput`), 10 outside". What it taught:
   `tools/test_abr_calibrate_plant.py` (`abr/ladder.rs`, `abr/sim.rs`), the `-p` lists, `--src`,
   `RUST_INPUTS`, `tools/cargo-seed.py`, `ci/test_no_host_staticlib.py`, the release hook, the
   module-cycle baseline, `AGENTS.md`'s pointer to `player/CLAUDE.md` and the build-bench scenario
-  (`media`, "Edit leaf (plx_media units.rs)"; added, not run) follow. Paths relative to the file moved
+  (`media`, "Edit leaf (ott_media units.rs)"; added, not run) follow. Paths relative to the file moved
   one level (`ff.rs`'s `include_bytes!` of the DTS fixture, `ass.rs`'s `pkg`, and the `pkg` fallback and
   the MKV fixture of `ff_image_subtitle_tests.rs`, which are `#[ignore]`d and so unread by any plain
   run). `make check-ffmpeg` and `make check-ass` ran `cargo test --lib ff::image_subtitle_tests` and
   `player::ass::tests` against the application package, which would have matched zero tests after the
-  move and stayed green: both name `-p plx_media` now (they need the host FFmpeg and libass builds,
+  move and stayed green: both name `-p ott_media` now (they need the host FFmpeg and libass builds,
   which this lane did not have, so the ignored tests themselves were listed, not run).
 - **Proven by temporary violating edits, reverted byte for byte** (`split-media-violate.py`):
   `SDL_GetTicks(` in `media/src/player/pump.rs` fails `ticks`; a `/tmp/plxnative-` literal in
   `hls.rs` fails `tmppath`; an `Instant::now()` in `route/plan.rs` fails `wall`; naming
   `tv::sink::installed` in `route/plan.rs` fails `sink`; a `std::thread::spawn` in `abr/units.rs`
   fails `threads`; `static mut SESSION` in `route/decision.rs` fails `ci/check-statics.sh`;
-  `use plx_ui::theme` in `hls.rs` fails the layer gate; an English `Err("..")` in
+  `use ott_ui::theme` in `hls.rs` fails the layer gate; an English `Err("..")` in
   `player/ass.rs` fails the localization gate through the moved `FILE_CALLS` key; and a
   `log(&format!(.., d.title))` in `route/plan.rs` fails `no_log_call_site_interpolates_viewing_content`
-  in `plx_base` with the new path in the message.
+  in `ott_base` with the new path in the message.
 - **No orphan-rule hazard, no version hand-in.** The crate has no inherent `impl` of a type of
   another crate and no foreign-trait-for-foreign-type impl; the compiler was the checker. It reads
   no `PLX_*` variable and has no `env!` of one; the three `CARGO_MANIFEST_DIR` and
   `include_bytes!` uses were fixed for the extra directory level and checked by running. `curlio`
   declares libcurl's `curl_multi_*` table itself; the easy-handle table it shares with the
-  transport is `plx_net`'s, as before. `--report` lists `media` as ready and 8 `cfg(test)` items
+  transport is `ott_net`'s, as before. `--report` lists `media` as ready and 8 `cfg(test)` items
   named across layers remain (`appkit` and `screens` only).
 - **Tests.** The default-features suite lists 5637 tests on `main` and 5637 here, in twelve binaries
-  now (`plx_media` 930 of them, taken from the application's 2841 which is 1911): 157 + 66 + 218 +
+  now (`ott_media` 930 of them, taken from the application's 2841 which is 1911): 157 + 66 + 218 +
   94 + 128 + 756 + 458 + 236 + 425 + 258 + 930 + 1911.
 
 ### Split 12 (appkit)
 
-`appkit` was extracted twelfth: `rust-modules/appkit/` is the workspace member `plx_appkit` (an `rlib`,
+`appkit` was extracted twelfth: `rust-modules/appkit/` is the workspace member `ott_appkit` (an `rlib`,
 `uses = base machine platform gfx net plex telemetry ui data session media`; the manifest names the nine
 it calls, `net` and `session` being reached only through `media`), holding the player HUD, the
 track, more, info and chapters panels, `up_next`, `timing_capsule`, `skip_pill` and the Sources row
 model: 11 files, 12,813 lines. Like `ui` it is one module, so the manifest says
 `[package.metadata.plx] mount = "appkit"` and `src/lib.rs` is what was `appkit/mod.rs`
-(`plx_appkit::player_hud::slot_for` is module `appkit::player_hud` to the analyzer, and
+(`ott_appkit::player_hud::slot_for` is module `appkit::player_hud` to the analyzer, and
 `--report` lists `appkit::track_menu::overscan_rects`, not `track_menu::...`). Mechanically
-(`split-appkit-rewrite.py`): `git mv`, 18 application files from `crate::appkit` to `plx_appkit`,
+(`split-appkit-rewrite.py`): `git mv`, 18 application files from `crate::appkit` to `ott_appkit`,
 `crate::appkit::x` to `crate::x` inside the crate, `pub(crate)` to `pub` in 10 moved files, and the
 doc links that named `screens`, `app`, `lab` and `focusprobe` unbracketed. What it taught:
 
 - **One orphan-rule hit, found by the compiler.** `impl Default for SubtitleBitmaps` sat in
   `screens/player/mod.rs`, a screen's impl of `std`'s trait for a type of the layer below; across a
   crate boundary that is E0117. It lives beside the type in `player_hud/mod.rs` now. The `Focusable`
-  and `Screen` impls of the application's own types are not affected (the traits are `plx_ui`'s and
+  and `Screen` impls of the application's own types are not affected (the traits are `ott_ui`'s and
   the types the application's). `appkit` defines no `#[macro_export]` macro and the crate has no
   `env!`, `option_env!`, `include_*!` or `CARGO_MANIFEST_DIR`.
 - **`--report` named four items; the rest of the surface was read by hand.** The four
@@ -1689,12 +1689,12 @@ doc links that named `screens`, `app`, `lab` and `focusprobe` unbracketed. What 
   was attempted). Nothing in the crate switches on `cfg!(test)` or `cfg(not(test))`, and it has no
   `devtriggers`/`hostsim`/`threadcheck` `cfg`, so the features are `devtriggers` (forwarded to the
   nine crates below and used for the crate's own self dev-dependency, the rule of "Splits 9 and 10
-  together", so `cargo test -p plx_appkit` alone builds the layers below as the Makefile's suite
+  together", so `cargo test -p ott_appkit` alone builds the layers below as the Makefile's suite
   does) and `test-support`. The old blanket `#![allow(dead_code)]` of the module (its comment records
   why) moved to `lib.rs` as the same inner attribute; no new `allow` was added.
-- **The crate's test binary draws, so it needs the host link.** `cargo test -p plx_appkit` failed to
+- **The crate's test binary draws, so it needs the host link.** `cargo test -p ott_appkit` failed to
   link on the SDL, GL and nanosvg symbols until the crate got its own `build.rs` including the shared
-  `build_support/host_link.rs`, exactly like `plx_ui`'s and `plx_gfx`'s (`cargo:rustc-link-arg` reaches only the
+  `build_support/host_link.rs`, exactly like `ott_ui`'s and `ott_gfx`'s (`cargo:rustc-link-arg` reaches only the
   package that prints it). It prints nothing on the television (`host_link::emit` returns first for
   `target_arch = "arm"`), reads no variable but cargo's own, and is in the harness's tree-copy input list.
 - **Gates that read the old location.** `ci/check-deps.sh` has `SRC_APPKIT` in every whole-tree list
@@ -1705,21 +1705,21 @@ doc links that named `screens`, `app`, `lab` and `focusprobe` unbracketed. What 
   `ci/check-localization.py` read `rust-modules/src/appkit` as one of the two product-string
   directories and its missing-path test listed it; both read the crate now, and the string
   collector reads `rust-modules/appkit/src` as a source directory and a constants source. The eventlog scrub test's
-  root list gained `../appkit/src`, and so did `player/report.rs`'s `fetch_update` walk. Two `plx_ui` tests read `src/appkit` by `CARGO_MANIFEST_DIR`
+  root list gained `../appkit/src`, and so did `player/report.rs`'s `fetch_update` walk. Two `ott_ui` tests read `src/appkit` by `CARGO_MANIFEST_DIR`
   (`containers::tests::no_surface_states_its_own_dim_weight`, `widgets_glass_budget_tests`) and fail
   loudly on a missing directory; both read `appkit/src` now. The `-p` lists (Makefile, workflow,
   `tools/build-bench.py` and the tests that pin them, which skill and docs spell), `--src` for the line
   budget, `RUST_INPUTS`, `tools/cargo-seed.py`, `ci/test_no_host_staticlib.py`, the release hook, `tests/test_harness.py`'s
-  `TREE_INPUTS` and the build-bench scenario (`appkit`, "Edit leaf (plx_appkit skip_pill.rs)"; added, not
+  `TREE_INPUTS` and the build-bench scenario (`appkit`, "Edit leaf (ott_appkit skip_pill.rs)"; added, not
   run) follow. The module-cycle baseline now reads 9 modules outside the cycle (the same 3 on it).
-- **The seam was checked in the artifact, per crate.** In the `plx_appkit` rlib of a `--release`
+- **The seam was checked in the artifact, per crate.** In the `ott_appkit` rlib of a `--release`
   build with the feature off, `strings` finds none of seven seam names (`SkipIntervalGuard`,
   `overscan_rects`, `page_path`, `key_of`, `sel_id`, `own_burn_built`, `force_play_at_for_test`); the
   `--features test-support` control build finds five of them (the other two are inlined). `selected_id`
   and `offset_ms` are left out of the list: both occur as substrings of unrelated symbols in either
   build. `cargo tree -e normal` lists no `test-support` with the default features or with
   `--no-default-features`, and `cargo tree -e normal,build -f '{p} [{f}]'` for `plxnative-modules` differs
-  from `main`'s by one line, `plx_appkit v0.0.0 [default,devtriggers]` (`[default]` with
+  from `main`'s by one line, `ott_appkit v0.0.0 [default,devtriggers]` (`[default]` with
   `--no-default-features`), in the default, release and `hostsim` configurations.
 - **FFI and linkage are untouched, proven in the artifact.** The crate declares no `extern "C"`,
   `#[no_mangle]` or `dynlib!`. The ARM staticlib built the way the Makefile builds it from `main` and
@@ -1730,25 +1730,25 @@ doc links that named `screens`, `app`, `lab` and `focusprobe` unbracketed. What 
   `sessionwrite`; `fn move_focus` in `chapters_panel.rs` fails `ladder`; a raw `text_width` in
   `timing_capsule.rs` fails `textmeasure`; `SDL_GetTicks(` fails `ticks`; `tv::sink::installed` in
   `up_next.rs` fails `sink`; `static mut` in `skip_pill.rs` fails `ci/check-statics.sh`; a
-  `use plx_media::player::ffi::..` in `lib.rs` fails the port fence; an English `Label::new("..")` in
+  `use ott_media::player::ffi::..` in `lib.rs` fails the port fence; an English `Label::new("..")` in
   `skip_pill.rs` fails `ci/check-localization.py`; and a `log(&format!(.., d.title))` in `up_next.rs`
-  fails `no_log_call_site_interpolates_viewing_content` in `plx_base`.
+  fails `no_log_call_site_interpolates_viewing_content` in `ott_base`.
 - **Tests.** The default-features suite lists 5648 tests on `main` and 5648 here, in thirteen binaries
-  now (`plx_appkit` 214 of them, taken from the application's 1919 which is 1705). `cargo test -p
-  plx_appkit` alone and the application's tests alone passed on three runs each. `--report` lists
+  now (`ott_appkit` 214 of them, taken from the application's 1919 which is 1705). `cargo test -p
+  ott_appkit` alone and the application's tests alone passed on three runs each. `--report` lists
   `appkit` as ready and 4 `cfg(test)` items named across layers remain (`screens` only).
 
 ### Split 13 (screens)
 
 `screens` was extracted thirteenth and last: `rust-modules/screens/` is the workspace member
-`plx_screens` (an `rlib`, `uses = base machine platform gfx net plex telemetry ui data session media
+`ott_screens` (an `rlib`, `uses = base machine platform gfx net plex telemetry ui data session media
 appkit`; the manifest names all twelve), holding every screen the dispatcher mounts (Home, the
 library, detail, search, person, the player screen, the Settings family with consent, onboarding,
 legal, profiles and preferences, the account, item and alternate-sources menus) and the `registry`
 that names them: 101 Rust files and `CLAUDE.md`, 79,815 lines. Like `ui` and `appkit` it is one
 module, so the manifest says `[package.metadata.plx] mount = "screens"` and `src/lib.rs` is what was
 `screens/mod.rs`. Mechanically (`split-screens-rewrite.py`): `git mv`, 36 application files
-from `crate::screens` to `plx_screens`, `crate::screens::x` to `crate::x` inside the crate (43
+from `crate::screens` to `ott_screens`, `crate::screens::x` to `crate::x` inside the crate (43
 files), `pub(crate)` to `pub` in 49 moved files, and the doc links that named `app` or `lab`
 unbracketed (there were none left to rewrite). What it taught:
 
@@ -1758,7 +1758,7 @@ unbracketed (there were none left to rewrite). What it taught:
   file is as deep under the repository root as it was.
 - **A build script variable reaches one crate only.** `legal.rs` read `env!("PLX_BUILD_SHA")` and
   `env!("PLX_VERSION")`, which `rust-modules/build.rs` publishes to the top crate. The version is
-  `plx_plex::plex::identity::version()` already (the application hands it in at the top of
+  `ott_plex::plex::identity::version()` already (the application hands it in at the top of
   `enter_application`). The commit has the same shape now: `legal::set_build_sha`, a `OnceLock`
   that panics in a shipping build when read first and answers `unknown` under `test-support`, is
   handed `env!("PLX_BUILD_SHA")` as the third statement of `enter_application`, and
@@ -1784,10 +1784,10 @@ unbracketed (there were none left to rewrite). What it taught:
   (the consent preview pretty-prints the real wire bodies); `libc` is a dev-dependency (`login`'s
   helper-failure tests name `ENOENT`). `devtriggers` and `test-support` forward to all twelve layers
   below, and the crate dev-depends on itself with `devtriggers` (the rule of "Splits 9 and 10
-  together"), so `cargo test -p plx_screens` alone runs its 1,106 tests. Its test binary draws, so
-  it has the shared host-link `build.rs` of `plx_ui`, `plx_gfx` and `plx_appkit` (it prints
+  together"), so `cargo test -p ott_screens` alone runs its 1,106 tests. Its test binary draws, so
+  it has the shared host-link `build.rs` of `ott_ui`, `ott_gfx` and `ott_appkit` (it prints
   nothing on the television).
-- **The layer rule is stronger and one gate changed shape.** `plx_screens` cannot name the
+- **The layer rule is stronger and one gate changed shape.** `ott_screens` cannot name the
   application any more: there is no cargo edge from it to `plxnative-modules` (a temporary
   `plxnative-modules = { path = ".." }` makes `cargo metadata` fail with a dependency cycle), and
   `crate::app` does not resolve inside the crate. `ci/check-module-layers.py` does not see this
@@ -1805,23 +1805,23 @@ unbracketed (there were none left to rewrite). What it taught:
   `ci/localization-exceptions.json` keys `login.rs` by its new path, and `ci/check-localization.py`
   read `rust-modules/src/screens` as a product-string directory (its missing-path self test listed
   it); the crate is a source directory and a constants source now. The eventlog scrub test's root
-  list gained `../screens/src`, and so did `player/report.rs`'s `fetch_update` walk. Two `plx_ui`
+  list gained `../screens/src`, and so did `player/report.rs`'s `fetch_update` walk. Two `ott_ui`
   tests read `src/screens` by `CARGO_MANIFEST_DIR` (`containers::tests::no_surface_states_its_own_dim_weight`
   and `widgets_glass_budget_tests`, which also lists seven screen files by path) and
   `settings_nav_structure_tests` walked its own `src/screens`; all read the crate's `src` now.
   The `-p` lists (Makefile, workflow, `tools/build-bench.py` and the tests that pin them, the
   skill and docs that spell them), `--src` for the line budget, `RUST_INPUTS`,
   `tools/cargo-seed.py`, `ci/test_no_host_staticlib.py`, the release hook, `tests/test_harness.py`'s
-  `TREE_INPUTS` and the build-bench scenario (`screens`, "Edit leaf (plx_screens clock_readout.rs)";
+  `TREE_INPUTS` and the build-bench scenario (`screens`, "Edit leaf (ott_screens clock_readout.rs)";
   added, not run) follow. The module-cycle baseline is re-recorded: the same 3 modules on the
   cycle, 8 outside it (9 before).
-- **The seam was checked in the artifact, per crate.** In the `plx_screens` rlib of a `--release`
+- **The seam was checked in the artifact, per crate.** In the `ott_screens` rlib of a `--release`
   build with the feature off, `strings` finds none of six seam names (`every_surface_arg`,
   `return_waiting_for_test`, `restore_target_for_test`, `refresh_for_test`, `toolbar_group`,
   `overscan_rects`); the `--features test-support` control build finds four of them (the
   others are inlined). `cargo tree -e normal` lists no `test-support` with the default features or
   with `--no-default-features`, and `cargo tree -e features,normal,build` for `plxnative-modules`
-  differs from `main`'s by two lines (`plx_screens v0.0.0` and its `default` feature) in the default and release configurations.
+  differs from `main`'s by two lines (`ott_screens v0.0.0` and its `default` feature) in the default and release configurations.
 - **FFI and linkage are untouched, proven in the artifact.** The crate declares no `extern "C"`,
   `#[no_mangle]` or `dynlib!`. The ARM staticlib built the way the Makefile builds it from `main` and
   from the branch has the same 291 defined C-ABI symbols and the same 279 undefined non-Rust symbols
@@ -1831,16 +1831,16 @@ unbracketed (there were none left to rewrite). What it taught:
   crate (the crate has no `type_name`, `module_path!` or `file!`). `tests/replay_fixtures.py` against the simulator built from this tree replays the three fixtures in both modes with 3 fixtures, 6 replays, 0 failures and every verdict SAME (the target the Makefile spells `check-replay` builds the same simulator first).
 - **Proven by temporary violating edits, reverted byte for byte** (`split-screens-violate.py`): a
   `use crate::filmography::..` in `person.rs`, or `crate::home::..` in `detail/cast.rs`, fails
-  `sibling`; `plx_ui::nav::` in `clock_readout.rs` fails `nav`; `crate::app::run()` in `family.rs`
+  `sibling`; `ott_ui::nav::` in `clock_readout.rs` fails `nav`; `crate::app::run()` in `family.rs`
   fails `layer`; `Instant::now()` in `profiles.rs` fails `wall`; `session::load(` in `login.rs`
   fails `sessionwrite`; `fn move_focus` in `search/mod.rs` fails `ladder`; `SDL_GetTicks(` in
   `home/mod.rs` fails `ticks`; `static mut` there fails `ci/check-statics.sh`; a
-  `use plx_media::player::ffi::..` in `lib.rs` fails the port fence; an English `Label::new("..")`
+  `use ott_media::player::ffi::..` in `lib.rs` fails the port fence; an English `Label::new("..")`
   in `clock_readout.rs` fails `ci/check-localization.py`; and a `log(&format!(.., d.title))` in
-  `library/mod.rs` fails `no_log_call_site_interpolates_viewing_content` in `plx_base`.
+  `library/mod.rs` fails `no_log_call_site_interpolates_viewing_content` in `ott_base`.
 - **Tests.** The default-features suite lists 5,661 tests on `main` and the same here, in
-  fourteen binaries now (`plx_screens` 1,106 of them, taken from the application's 1,712 which is
-  606). `cargo test -p plx_screens` alone and the application's tests alone passed on three runs
+  fourteen binaries now (`ott_screens` 1,106 of them, taken from the application's 1,712 which is
+  606). `cargo test -p ott_screens` alone and the application's tests alone passed on three runs
   each. `--report` lists every layer as ready and no `cfg(test)` item named across layers.
 
 ## What the split cost the binary, and how the release profile pays it back
@@ -1883,7 +1883,7 @@ units), which is faster and larger, and keeps `release` for CI, `RELEASE=1`, `SY
 - `cfg` predicates other than `test` count as possibly on, so the graph is the union of every
   feature configuration.
 - Files included from `OUT_DIR` are not read: the generated `i18n::msg` catalog and
-  `storage::state`'s install identities (both generated by `plx_platform`'s build script since
+  `storage::state`'s install identities (both generated by `ott_platform`'s build script since
   Split 3). Today they name nothing outside their own parent module.
 - A `macro_rules!` that is neither `#[macro_export]` nor inside a `#[macro_use]` module is
   visible only to its own module and to children declared after it. The analyzer does not follow

@@ -1,7 +1,7 @@
 //! The Search instance's unacknowledged editing state. The store owns committed query/results;
 //! this draft owns edits until the next store notice acknowledges them. Draw never reads a store.
-use plx_machine::machine::{Canon, TextEdit};
-use plx_ui::text_buffer::TextBuffer;
+use ott_machine::machine::{Canon, TextEdit};
+use ott_ui::text_buffer::TextBuffer;
 
 pub(super) struct Draft {
     buffer: TextBuffer,
@@ -49,7 +49,7 @@ impl Draft {
     /// control byte would otherwise leave the draft holding text no acknowledgement can ever
     /// match, i.e. `pending` set for the rest of the visit. The caret is the new end either way.
     pub(super) fn replace(&mut self, query: &str) -> Option<String> {
-        let query = &*plx_data::search::sanitize_query(query);
+        let query = &*ott_data::search::sanitize_query(query);
         let changed = self.query() != query;
         self.buffer = TextBuffer::new(query.into(), query.len());
         if changed { self.pending = true; }

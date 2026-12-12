@@ -5,8 +5,8 @@ use super::super::Remote;
 fn fixture() -> Runtime {
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.remote = Remote::disabled_for_test("dev_fixture", "native_123");
-    runtime.clock_sample = Some(plx_base::task::time::ClockSample::capture(
-        &plx_base::task::OffFrame::for_test()).unwrap());
+    runtime.clock_sample = Some(ott_base::task::time::ClockSample::capture(
+        &ott_base::task::OffFrame::for_test()).unwrap());
     runtime.loaded = true;
     runtime
 }
@@ -23,7 +23,7 @@ fn params() -> Value { json!({"version":2,"runtime":"native_123"}) }
 
 #[test]
 fn authenticated_read_is_bounded_redacted_read_only_and_does_not_evict_or_change_v1() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     for serial in 1..=12 {
         let inv = invocation(&mut runtime, "play", json!({"url":"private-url"}), serial);
@@ -55,7 +55,7 @@ fn authenticated_read_is_bounded_redacted_read_only_and_does_not_evict_or_change
 
 #[test]
 fn strict_schema_runtime_and_expiry_rejections_are_closed_and_do_not_echo_input() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     for (index, invalid) in [json!(null), json!({}), json!({"version":1,"runtime":"native_123"}),
         json!({"version":2.0,"runtime":"native_123"}), json!({"version":true,"runtime":"native_123"}),
@@ -78,7 +78,7 @@ fn strict_schema_runtime_and_expiry_rejections_are_closed_and_do_not_echo_input(
 
 #[test]
 fn fail_closed_kiosk_allows_read_but_retired_authority_cannot_read_or_repopulate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     runtime.loaded = false;
     assert!(input_policy::strict(&runtime));
@@ -96,7 +96,7 @@ fn fail_closed_kiosk_allows_read_but_retired_authority_cannot_read_or_repopulate
 
 #[test]
 fn authority_generation_and_runtime_replacement_cannot_inherit_activity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut runtime = fixture();
     let play = invocation(&mut runtime, "input", json!({}), 500);
     runtime.remote.note_command(&play, 0);

@@ -11,9 +11,9 @@ fn response(sequence: u64, part: usize, ended: bool) -> Vec<u8> {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_refreshes_immediately_after_progress() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -43,9 +43,9 @@ fn external_hls_single_window_refreshes_immediately_after_progress() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_live_slip_resyncs_to_the_edge_in_place() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -75,9 +75,9 @@ fn external_hls_single_window_live_slip_resyncs_to_the_edge_in_place() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_repeated_slips_exhaust_the_bounded_resync_budget() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -102,9 +102,9 @@ fn external_hls_single_window_repeated_slips_exhaust_the_bounded_resync_budget()
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_slip_is_typed_but_finite_and_seek_stay_terminal() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -135,9 +135,9 @@ fn external_hls_single_window_slip_is_typed_but_finite_and_seek_stay_terminal() 
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only"]
 fn external_hls_single_window_stale_snapshot_keeps_no_progress_poll_wait() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -168,9 +168,9 @@ fn external_hls_single_window_stale_snapshot_keeps_no_progress_poll_wait() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI; localhost only, real 30-second stall guard"]
 fn external_hls_single_window_stopped_advancing_has_bounded_recovery() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "1", 1);
@@ -208,9 +208,9 @@ fn rolling_live_two_hours_with_fragment_outages() {
 fn check_rolling_fragment_outages(segments: usize) {
     // Five seconds of media per fragment, consumed in accelerated time.
     const FRAMES_PER_SEGMENT: usize = 10;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let seconds = (segments * 5).to_string();
@@ -258,9 +258,9 @@ fn local_window_reprobes_the_same_session_after_a_missing_live_segment() {
     use crate::local_multiview::{Event, Limits, Session};
     use std::sync::atomic::AtomicUsize;
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", true, "5", 5);
@@ -315,9 +315,9 @@ fn local_startup_retries_only_the_recognized_interruption_with_slot_cookies() {
     use crate::local_multiview::{Error, Event, Limits, Session};
     use std::sync::atomic::AtomicUsize;
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", false, "2", 2);
@@ -377,9 +377,9 @@ fn local_startup_retries_only_the_recognized_interruption_with_slot_cookies() {
 fn local_live_ts_produces_the_first_picture_before_another_segment_exists() {
     use crate::local_multiview::{Event, Limits, Session};
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "10", true, "2", 2);

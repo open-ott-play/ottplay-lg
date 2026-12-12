@@ -1,6 +1,6 @@
 //! Compact rows share one admitted catalogue result; selected full guides stay separate.
 use super::*;
-use plx_data::ott::guide::rows::{CoverageReport, CoverageState, CurrentProgramme, Outcome, Snapshot};
+use ott_data::ott::guide::rows::{CoverageReport, CoverageState, CurrentProgramme, Outcome, Snapshot};
 use std::collections::{BTreeSet, HashMap};
 
 #[path = "row_guide_coverage.rs"]
@@ -43,7 +43,7 @@ fn batch_fixture() -> (App, ClockSample, Guide) {
 
 #[test]
 fn compact_batch_enriches_other_rows_without_expanding_full_selected_guide() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = batch_fixture();
     let raw = app.ott.as_ref().unwrap().catalog.entries[1..].to_vec();
     deliver(&mut app, sample, reply);
@@ -60,7 +60,7 @@ fn compact_batch_enriches_other_rows_without_expanding_full_selected_guide() {
 
 #[test]
 fn compact_batch_survives_selection_cancel_and_selected_metadata_enrichment() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = batch_fixture();
     let mut next = copy_guide(&reply);
     next.row_guide = None;
@@ -91,7 +91,7 @@ fn compact_batch_survives_selection_cancel_and_selected_metadata_enrichment() {
 
 #[test]
 fn compact_batch_rejects_stale_queued_reply_ownership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..10 {
         let (mut app, sample, reply) = batch_fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -115,7 +115,7 @@ fn compact_batch_rejects_stale_queued_reply_ownership() {
 
 #[test]
 fn compact_batch_lookup_refuses_changed_source_selector_or_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..10 {
         let (mut app, sample, reply) = batch_fixture();
         deliver(&mut app, sample, reply);
@@ -138,7 +138,7 @@ fn compact_batch_lookup_refuses_changed_source_selector_or_catalogue() {
 
 #[test]
 fn compact_batch_refreshes_at_earliest_transition_but_keeps_other_current_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = batch_fixture();
     deliver(&mut app, sample, reply);
     let runtime = app.ott.as_mut().unwrap();
@@ -162,7 +162,7 @@ fn compact_batch_refreshes_at_earliest_transition_but_keeps_other_current_rows()
 
 #[test]
 fn compact_batch_capture_is_only_complete_ordinary_current_next_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in 0..5 {
         let (mut app, _, reply) = batch_fixture();
         let runtime = app.ott.as_mut().unwrap();
@@ -181,7 +181,7 @@ fn compact_batch_capture_is_only_complete_ordinary_current_next_catalogue() {
 
 #[test]
 fn compact_batch_missing_at_catalogue_completion_reuses_idle_metadata_slot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = batch_fixture();
     reply.row_guide = None;
     app.ott.as_mut().unwrap().catalog_complete = false;
@@ -204,7 +204,7 @@ fn compact_batch_missing_at_catalogue_completion_reuses_idle_metadata_slot() {
 
 #[test]
 fn compact_batch_expiry_invalidates_view_once_while_refresh_worker_is_busy() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, reply) = batch_fixture();
     deliver(&mut app, sample, reply);
     let runtime = app.ott.as_mut().unwrap();
@@ -225,7 +225,7 @@ fn compact_batch_expiry_invalidates_view_once_while_refresh_worker_is_busy() {
 
 #[test]
 fn compact_batch_refused_sideband_backs_off_despite_selected_enrichment() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, sample, mut reply) = batch_fixture();
     let sideband = reply.row_guide.as_mut().unwrap();
     app.ott.as_mut().unwrap().note_row_guide_attempt(&sideband.request);
@@ -243,7 +243,7 @@ fn compact_batch_refused_sideband_backs_off_despite_selected_enrichment() {
 
 #[test]
 fn compact_batch_refuses_missing_or_late_transition_without_losing_selected_guide() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for late in [false, true] {
         let (mut app, sample, mut reply) = batch_fixture();
         let snapshot = reply.row_guide.as_mut().unwrap().outcome.snapshot.as_mut().unwrap();

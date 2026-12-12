@@ -1,8 +1,8 @@
 //! Classic presentation of the existing More form. No duplicate action model.
 use super::MoreMenuState;
-use plx_machine::machine::{Measure, UiMode};
-use plx_platform::i18n::msg;
-use plx_ui::{classic::Layout, page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, SharedRow, Slot},
+use ott_machine::machine::{Measure, UiMode};
+use ott_platform::i18n::msg;
+use ott_ui::{classic::Layout, page_header::{FooterKey, HeaderItem, HeaderRow, PageHeader, PageHeaderSpec, SharedRow, Slot},
     page_stack::TITLE_KEY, screen::ClipScope, text_view::TextView, theme, Painter, Rect};
 use std::hash::{Hash, Hasher};
 
@@ -39,22 +39,22 @@ impl MoreMenuState {
     pub(super) fn paint_classic(&self, p: Painter, measure: &dyn Measure) {
         self.panel_rect_for_mode(UiMode::Classic, measure);
         let layout = Layout::new(Rect::FULL, measure, false);
-        plx_ui::classic::ground(p, Rect::FULL);
-        plx_ui::classic::caption(p, layout, self.form.table.title().unwrap_or_else(|| msg::classic_player_menu()), measure);
+        ott_ui::classic::ground(p, Rect::FULL);
+        ott_ui::classic::caption(p, layout, self.form.table.title().unwrap_or_else(|| msg::classic_player_menu()), measure);
         self.form.table.draw(p, layout.list, measure);
         {
             let _clip = ClipScope::open_in(p, layout.details);
             let selected = usize::try_from(self.form.table.sel).ok()
                 .and_then(|index| self.form.table.sections.iter().flat_map(|section| &section.rows).nth(index));
-            let mut flow = plx_ui::vstack::VFlow::new(layout.details.y, theme::space::MD);
+            let mut flow = ott_ui::vstack::VFlow::new(layout.details.y, theme::space::MD);
             if let Some(row) = selected {
                 for (text, size, ink) in [
-                    (row.label.as_str(), theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::CLASSIC_TEXT)),
-                    (row.detail.as_str(), theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)),
+                    (row.label.as_str(), theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::CLASSIC_TEXT)),
+                    (row.detail.as_str(), theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)),
                 ] {
                     if text.is_empty() { continue; }
                     let view = TextView::new(text, size, ink).with_measure(measure).break_long_words();
-                    if let Some(span) = flow.push(plx_ui::hstack::Item::new(view.measure_h(layout.details.w))) {
+                    if let Some(span) = flow.push(ott_ui::hstack::Item::new(view.measure_h(layout.details.w))) {
                         view.draw(p, Rect::new(layout.details.x, span.y, layout.details.w, span.h));
                     }
                 }
@@ -64,13 +64,13 @@ impl MoreMenuState {
             let status = if self.geometry_pending { msg::widgets_picture_applying() }
                 else if self.geometry_failed { msg::widgets_picture_failed() } else { "" };
             if !status.is_empty() {
-                let view = TextView::new(status, theme::size::CAPTION, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)).with_measure(measure);
-                if let Some(span) = flow.push(plx_ui::hstack::Item::new(view.measure_h(layout.details.w))) {
+                let view = TextView::new(status, theme::size::CAPTION, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::CLASSIC_SECONDARY)).with_measure(measure);
+                if let Some(span) = flow.push(ott_ui::hstack::Item::new(view.measure_h(layout.details.w))) {
                     view.draw(p, Rect::new(layout.details.x, span.y, layout.details.w, span.h));
                 }
             }
         }
         let (dx, dy) = layout.header_offset();
-        self.classic_footer(measure).draw(p.translate(dx, dy), 0.0, &plx_ui::widgets::TabStrip::new(), 1.0, None);
+        self.classic_footer(measure).draw(p.translate(dx, dy), 0.0, &ott_ui::widgets::TabStrip::new(), 1.0, None);
     }
 }

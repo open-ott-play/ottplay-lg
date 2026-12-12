@@ -29,7 +29,7 @@ fn menu_app(kind: &str, hud: bool) -> App {
             runtime.saved.profiles.active_profile = Some(profile.id.clone());
             runtime.provider = ProviderKind::M3u;
             for entry in &mut runtime.catalog.entries {
-                entry.live = Some(plx_data::ott::guide::ChannelMetadata::default());
+                entry.live = Some(ott_data::ott::guide::ChannelMetadata::default());
                 entry.duration_ms = None;
             }
             let playing = runtime.playing.as_mut().unwrap();
@@ -37,7 +37,7 @@ fn menu_app(kind: &str, hud: bool) -> App {
             playing.entry = runtime.catalog.entries[0].clone();
         }
     }
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     player::TX.commit_paused(false);
     player::swap_state_for_test(player::PlaybackState::Playing);
     let now = clock::now();
@@ -59,7 +59,7 @@ fn physical(app: &mut App, modifiers: u16, edge: Edge) {
 
 #[test]
 fn physical_tools_opens_one_more_for_live_vod_and_native_plex_with_or_without_hud() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for kind in ["live", "vod", "plex"] {
@@ -89,7 +89,7 @@ fn physical_tools_opens_one_more_for_live_vod_and_native_plex_with_or_without_hu
 
 #[test]
 fn tools_rejects_modified_keys_modern_policy_and_foreign_surface_ownership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for case in ["shift", "control", "alt", "command", "modern", "policy", "surface", "pending"] {
         let mut app = menu_app("vod", false);
@@ -97,7 +97,7 @@ fn tools_rejects_modified_keys_modern_policy_and_foreign_surface_ownership() {
         match case {
             "modern" => {
                 app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(1));
-                app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Modern);
+                app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern);
             }
             "policy" => { app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), json!("malformed")); }
             "surface" | "pending" => {
@@ -118,7 +118,7 @@ fn tools_rejects_modified_keys_modern_policy_and_foreign_surface_ownership() {
 
 #[test]
 fn tools_captured_source_is_rechecked_before_menu_presentation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = menu_app("plex", false);
@@ -137,7 +137,7 @@ fn tools_captured_source_is_rechecked_before_menu_presentation() {
 
 #[test]
 fn native_yellow_keeps_menu_access_for_live_vod_and_native_plex() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for kind in ["live", "vod", "plex"] {

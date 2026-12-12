@@ -9,7 +9,7 @@
 //!   what the store holds ([`WatchlistIn`]): the list state, the options, the ordered and
 //!   filtered rows, and the matched copy's facts. It sends nothing when the store's generation has
 //!   not moved, so a settled page costs a comparison. **While a menu holds the page it sends
-//!   nothing at all** ([`page_veiled`](plx_ui::containers::modal::page_veiled)): the page does not
+//!   nothing at all** ([`page_veiled`](ott_ui::containers::modal::page_veiled)): the page does not
 //!   move under the hold menu or the account menu, so a Remove's tile or a re-read waits and lands
 //!   with the first frame after the menu has let go. The Sort & Filter menu casts no veil
 //!   (`Screen::lets_host_reflow`): its value reaches the page on the frame after the click and the
@@ -32,11 +32,11 @@
 //! What the application does with the page's requests is `content::watchlist_requests`.
 use std::collections::HashMap;
 
-use plx_data::stores::watchlist::{Status, WatchlistCmd};
-use plx_data::watchlist::ledger::Intent;
-use plx_screens::registry::{AppArg, WatchlistMenuArg};
-use plx_screens::watchlist::options::WatchlistOptionsState;
-use plx_screens::watchlist::page::{ListState, MatchedFacts, WatchTile, WatchlistIn, WatchlistOut, WatchlistScreen};
+use ott_data::stores::watchlist::{Status, WatchlistCmd};
+use ott_data::watchlist::ledger::Intent;
+use ott_screens::registry::{AppArg, WatchlistMenuArg};
+use ott_screens::watchlist::options::WatchlistOptionsState;
+use ott_screens::watchlist::page::{ListState, MatchedFacts, WatchTile, WatchlistIn, WatchlistOut, WatchlistScreen};
 
 use super::*;
 
@@ -55,7 +55,7 @@ pub(crate) struct Feed {
     generation: Option<u32>,
     list: Option<ListState>,
     /// The art server as the page was last told (outer `None`: not told yet).
-    art_server: Option<Option<plx_plex::plex::ServerId>>,
+    art_server: Option<Option<ott_plex::plex::ServerId>>,
     options: Option<WatchlistOptionsState>,
     window: Option<std::ops::Range<usize>>,
     /// Facts per guid as the page was last told, to send only what moved.
@@ -71,8 +71,8 @@ pub(crate) struct Feed {
 
 /// The membership of `hex` in `view`: member (intents in flight counted), absent from a read list,
 /// or not known yet.
-pub(super) fn membership_in(view: &plx_data::stores::watchlist::WatchlistView<'_>, hex: &[u8; 12]) -> plx_data::catalog::Membership {
-    use plx_data::catalog::Membership;
+pub(super) fn membership_in(view: &ott_data::stores::watchlist::WatchlistView<'_>, hex: &[u8; 12]) -> ott_data::catalog::Membership {
+    use ott_data::catalog::Membership;
     if view.is_member(hex) {
         Membership::On
     } else if view.status() == Status::Ready {
@@ -86,7 +86,7 @@ pub(super) fn membership_in(view: &plx_data::stores::watchlist::WatchlistView<'_
 pub(crate) fn open_catalog(
     d: &mut Dispatcher<AppHost>, hex: [u8; 12], ret: Option<ReturnState<u32, PageMemory>>,
 ) {
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::screen::ScreenArg;
     let arg = Bridge::open_catalog_arg(hex);
     // A second press inside the push's dip-out is inert against its twin.
     if d.nav.tabs.stack.pending_dest().is_some_and(|pending| pending.same_instance(&arg)) {
@@ -100,10 +100,10 @@ pub(crate) fn open_catalog(
 
 /// The catalog id of a `plex://movie|show/<24 hex>` guid.
 pub(crate) fn hex_of_guid(guid: &str) -> Option<[u8; 12]> {
-    plx_data::watchlist::decode_hex(guid.rsplit('/').next()?)
+    ott_data::watchlist::decode_hex(guid.rsplit('/').next()?)
 }
 
-fn list_state(view: &plx_data::stores::watchlist::WatchlistView<'_>) -> ListState {
+fn list_state(view: &ott_data::stores::watchlist::WatchlistView<'_>) -> ListState {
     match view.status() {
         Status::NoAccount => ListState::Unavailable,
         // The whole list, the pages still to arrive included, so the count beside the title does
@@ -117,7 +117,7 @@ fn list_state(view: &plx_data::stores::watchlist::WatchlistView<'_>) -> ListStat
     }
 }
 
-fn matched_facts(facts: plx_data::stores::watchlist::TileFacts, listing: plx_plex::plex::ListingFacts) -> MatchedFacts {
+fn matched_facts(facts: ott_data::stores::watchlist::TileFacts, listing: ott_plex::plex::ListingFacts) -> MatchedFacts {
     MatchedFacts {
         thumb: String::new(),
         watched: facts.watched,
@@ -177,7 +177,7 @@ impl Bridge {
         // included, waits here: the screen is told once the menu is gone, so the grid's commit and
         // its landing start on the same frame and nothing under the menu is redrawn. Sort & Filter
         // casts no veil and is fed at once.
-        if plx_ui::containers::modal::page_veiled() {
+        if ott_ui::containers::modal::page_veiled() {
             return;
         }
         let generation = store.gen();
@@ -235,7 +235,7 @@ impl Bridge {
         // DEBUG BUILDS ONLY: say on the page that the dev-build failsafe refused the last write.
         #[cfg(feature = "devtriggers")]
         {
-            let blocked = plx_plex::plex::watchlist::last_write_refused();
+            let blocked = ott_plex::plex::watchlist::last_write_refused();
             if feed.dev_blocked != Some(blocked) {
                 feed.dev_blocked = Some(blocked);
                 screen.input(WatchlistIn::DevBlocked(blocked));
@@ -243,7 +243,7 @@ impl Bridge {
             }
         }
         if changed {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
@@ -253,13 +253,13 @@ impl Bridge {
     /// has nothing to fly to the tab.
     pub(crate) fn watchlist_add(&mut self, hex: [u8; 12]) {
         self.watchlist_press(hex, Intent::Add);
-        self.chrome.pulse(plx_ui::widgets::TAB_KEY_WATCHLIST);
+        self.chrome.pulse(ott_ui::widgets::TAB_KEY_WATCHLIST);
     }
 
     /// What the catalog page's pill asked for (`AppFx::Catalog`): the same write the item menu's rows
     /// make, so an Add pulses the tab here too. The page flips nothing itself; the ledger does.
-    pub(crate) fn catalog_effect(&mut self, out: plx_screens::catalog::CatalogOut) {
-        use plx_screens::catalog::CatalogOut;
+    pub(crate) fn catalog_effect(&mut self, out: ott_screens::catalog::CatalogOut) {
+        use ott_screens::catalog::CatalogOut;
         match out {
             CatalogOut::Add { hex } => self.watchlist_add(hex),
             CatalogOut::Remove { hex } => self.watchlist_press(hex, Intent::Remove),
@@ -269,14 +269,14 @@ impl Bridge {
     /// A bookmark press (or the hold menu's Remove) on the catalog id `hex`.
     pub(crate) fn watchlist_press(&mut self, hex: [u8; 12], intent: Intent) {
         self.stores.watchlist.run(WatchlistCmd::Press { hex, intent });
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// Read the list again (and with it the matches): Try again on the unreachable read-out, and
     /// a resume or a long cover of a live Watchlist page (`reread.rs`).
     pub(crate) fn watchlist_reread(&mut self) {
         self.stores.watchlist.run(WatchlistCmd::Reread);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// Try again on the unreachable read-out.
@@ -309,7 +309,7 @@ impl Bridge {
         let (sort, filter) = options.specs();
         self.stores.watchlist.run(WatchlistCmd::Sort(sort));
         self.stores.watchlist.run(WatchlistCmd::Filter(filter));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// The menu argument for the Sort & Filter surface over the page `host`: the store's current
@@ -326,25 +326,25 @@ impl Bridge {
     /// the list may have moved since the press), and the rect it was drawn at.
     pub(crate) fn watchlist_hold_arg(
         &self, d: &mut Dispatcher<AppHost>, entry: EntryId, focus: Option<FocusKey<u32>>,
-        guid: &str, state: plx_data::watchlist::model::TileState,
-        copy: Option<plx_data::watchlist::model::ServerMatch>,
-    ) -> Option<plx_screens::registry::ItemMenuArg> {
+        guid: &str, state: ott_data::watchlist::model::TileState,
+        copy: Option<ott_data::watchlist::model::ServerMatch>,
+    ) -> Option<ott_screens::registry::ItemMenuArg> {
         let rect = focus.filter(|key| key.entry == entry).and_then(|key| {
             let screen = &d.nav.entry(entry).filter(|e| e.arg == AppArg::Watchlist)?.inst.as_ref()?.screen;
             let parts = CxParts { tick: Tick { ms: 0, dt_us: 0 }, press: Default::default(),
-                focus: plx_machine::machine::FocusRead { current: Some(key), ..Default::default() },
+                focus: ott_machine::machine::FocusRead { current: Some(key), ..Default::default() },
                 owner: InputOwner::Entry(entry) };
             let cx = parts.cx::<AppHost>(self.views(), &self.measure);
             screen.focused_card_rect(&cx, Some(key), At::Drawn)
         });
         let (_, screen) = Self::watchlist_page(d)?;
         let tile = screen.tiles().iter().find(|t| t.row.guid == guid)?;
-        let catalog = plx_screens::registry::CatalogRef {
+        let catalog = ott_screens::registry::CatalogRef {
             guid: guid.to_owned(), kind: tile.row.kind, title: tile.row.title.clone(),
         };
         // Plan §1.9: a playable title (and a coming-soon one with a reachable copy, Q6) is a
         // card of that copy plus Remove; any other title gets the catalog rows.
-        let playable = matches!(state, plx_data::watchlist::model::TileState::Available | plx_data::watchlist::model::TileState::ComingSoonMatched);
+        let playable = matches!(state, ott_data::watchlist::model::TileState::Available | ott_data::watchlist::model::TileState::ComingSoonMatched);
         // A Catalog menu carries no PMS identity at all (§1.9: sid UNSET, rk empty) even when a copy
         // is known, as for a ServerOffline tile: the cached copy must not reach a PMS row.
         let (kind, sid, rk) = match copy.filter(|_| playable) {
@@ -352,16 +352,16 @@ impl Bridge {
                 ItemMenuKind::Card { row: Box::new(self.matched_card(&tile.row, c)), from_deck: false },
                 c.server_id, c.rating_key.to_string(),
             ),
-            None => (ItemMenuKind::Catalog { state }, plx_plex::plex::ServerId::UNSET, String::new()),
+            None => (ItemMenuKind::Catalog { state }, ott_plex::plex::ServerId::UNSET, String::new()),
         };
         // A Catalog menu's membership row: the tile IS on the list, so it offers Remove.
         let watchlist = match (&kind, hex_of_guid(guid)) {
-            (ItemMenuKind::Catalog { .. }, Some(hex)) => Some(plx_screens::item_menu::watchlist::Face {
-                hex, member: plx_data::catalog::Membership::On, kind: tile.row.kind, from_episode: false,
+            (ItemMenuKind::Catalog { .. }, Some(hex)) => Some(ott_screens::item_menu::watchlist::Face {
+                hex, member: ott_data::catalog::Membership::On, kind: tile.row.kind, from_episode: false,
             }),
             _ => None,
         };
-        Some(plx_screens::registry::ItemMenuArg {
+        Some(ott_screens::registry::ItemMenuArg {
             sid,
             rk,
             kind,
@@ -378,15 +378,15 @@ impl Bridge {
     /// The catalog row the PMS item menu is built over for a tile whose copy is `copy`: identity
     /// and the watch state the store holds for it (so Mark watched / unwatched read right).
     fn matched_card(
-        &self, row: &plx_data::watchlist::model::WatchRow, copy: plx_data::watchlist::model::ServerMatch,
-    ) -> plx_data::pms::PmsMovie {
-        use plx_data::watchlist::model::Kind;
+        &self, row: &ott_data::watchlist::model::WatchRow, copy: ott_data::watchlist::model::ServerMatch,
+    ) -> ott_data::pms::PmsMovie {
+        use ott_data::watchlist::model::Kind;
         let view = self.stores.watchlist.view();
         let facts = (0..view.len())
             .find(|&i| view.row(i).is_some_and(|r| r.guid == row.guid))
             .and_then(|i| view.facts(i))
             .unwrap_or_default();
-        plx_data::pms::PmsMovie {
+        ott_data::pms::PmsMovie {
             sid: copy.server_id,
             rk: copy.rating_key.to_string(),
             title: row.title.clone(),
@@ -422,23 +422,23 @@ impl Bridge {
     pub(crate) fn watchlist_open_if_idle(&mut self) {
         if self.stores.watchlist.view().status() == Status::Idle {
             self.stores.watchlist.run_with_input(WatchlistCmd::Open, &Self::watchlist_input());
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
-    /// **The Watchlist subject of an item menu, captured now** ([`plx_screens::item_menu::watchlist::Face`]).
+    /// **The Watchlist subject of an item menu, captured now** ([`ott_screens::item_menu::watchlist::Face`]).
     /// `None` when the title has no catalog id (`hex` unknown) or plex.tv could not be reached (no
     /// account, or the first read failed): the menu then omits its row rather than offer a press that
     /// can only fail. An unread list is `Unknown`, which wears the Add face.
     pub(crate) fn watchlist_face(
-        &self, hex: Option<[u8; 12]>, kind: plx_data::watchlist::model::Kind, from_episode: bool,
-    ) -> Option<plx_screens::item_menu::watchlist::Face> {
+        &self, hex: Option<[u8; 12]>, kind: ott_data::watchlist::model::Kind, from_episode: bool,
+    ) -> Option<ott_screens::item_menu::watchlist::Face> {
         let hex = hex?;
         let view = self.stores.watchlist.view();
         if matches!(view.status(), Status::NoAccount | Status::Failed(_)) {
             return None;
         }
-        Some(plx_screens::item_menu::watchlist::Face {
+        Some(ott_screens::item_menu::watchlist::Face {
             hex, member: membership_in(&view, &hex), kind, from_episode,
         })
     }
@@ -451,12 +451,12 @@ impl Bridge {
     /// here and runs on a worker, so the menu being opened now omits the row and the next one
     /// offers it. A server that did not answer, or an item with no portable id, never does.
     pub(crate) fn watchlist_card_face(
-        &self, item: &plx_data::pms::PmsMovie,
-    ) -> Option<plx_screens::item_menu::watchlist::Face> {
+        &self, item: &ott_data::pms::PmsMovie,
+    ) -> Option<ott_screens::item_menu::watchlist::Face> {
         let (kind, known, from_episode) = item.watchlist_subject()?;
         let rk = if from_episode { item.show_rk.as_str() } else { item.rk.as_str() };
         let hex = known.or_else(|| {
-            if rk.is_empty() || item.sid == plx_plex::plex::ServerId::UNSET {
+            if rk.is_empty() || item.sid == ott_plex::plex::ServerId::UNSET {
                 return None;
             }
             let store = &self.stores.watchlist;
@@ -475,9 +475,9 @@ impl Bridge {
     /// feed (open on mount, hand it the record, the membership and the art server), and the
     /// bookmark disc of every Detail page on the stack.
     pub(crate) fn catalog_feed(&mut self, d: &mut Dispatcher<AppHost>) {
-        use plx_screens::registry::ContentArg;
+        use ott_screens::registry::ContentArg;
         if self.catalog_pump() {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         let mut catalog: Option<(EntryId, [u8; 12])> = None;
         let mut details: Vec<EntryId> = Vec::new();
@@ -486,7 +486,7 @@ impl Bridge {
             match &e.arg {
                 AppArg::Content(ContentArg::Catalog { hex }) => catalog = Some((e.id, *hex)),
                 AppArg::Content(ContentArg::Detail { .. }) => details.push(e.id),
-                _ if e.inst.as_ref().and_then(|i| i.screen.as_any()).is_some_and(|a| a.is::<plx_screens::home::HomeScreen>()) => homes.push(e.id),
+                _ if e.inst.as_ref().and_then(|i| i.screen.as_any()).is_some_and(|a| a.is::<ott_screens::home::HomeScreen>()) => homes.push(e.id),
                 _ => {}
             }
         }
@@ -494,7 +494,7 @@ impl Bridge {
             let Some(screen) = d.nav.entry_mut(id)
                 .and_then(|e| e.inst.as_mut())
                 .and_then(|i| i.screen.as_any_mut())
-                .and_then(|a| a.downcast_mut::<plx_screens::detail::DetailScreen>()) else { continue };
+                .and_then(|a| a.downcast_mut::<ott_screens::detail::DetailScreen>()) else { continue };
             let Some(hex) = screen.watchlist_hex() else { continue };
             screen.set_watchlist(membership_in(&self.stores.watchlist.view(), &hex));
             self.watchlist_open_if_idle();
@@ -504,7 +504,7 @@ impl Bridge {
             let Some(screen) = d.nav.entry_mut(id)
                 .and_then(|e| e.inst.as_mut())
                 .and_then(|i| i.screen.as_any_mut())
-                .and_then(|a| a.downcast_mut::<plx_screens::home::HomeScreen>()) else { continue };
+                .and_then(|a| a.downcast_mut::<ott_screens::home::HomeScreen>()) else { continue };
             let Some(hex) = screen.watchlist_hex() else { continue };
             screen.set_watchlist(hex, membership_in(&self.stores.watchlist.view(), &hex));
             self.watchlist_open_if_idle();
@@ -517,7 +517,7 @@ impl Bridge {
         };
         let Some(inst) = d.nav.entry_mut(id).and_then(|e| e.inst.as_mut()) else { return };
         let instance = inst.id;
-        let Some(screen) = inst.screen.as_any_mut().and_then(|a| a.downcast_mut::<plx_screens::catalog::CatalogScreen>())
+        let Some(screen) = inst.screen.as_any_mut().and_then(|a| a.downcast_mut::<ott_screens::catalog::CatalogScreen>())
             else { return };
         if self.catalog_seat != Some(instance) {
             self.catalog_seat = Some(instance);
@@ -527,13 +527,13 @@ impl Bridge {
         }
         // The status line follows the title's tile on the Watchlist (a match landing or a server
         // going offline moves it), the record's date rule only for a title not on the list read.
-        let mut load: plx_screens::catalog::Load = (&self.stores.catalog.load).into();
-        if let (plx_screens::catalog::Load::Loaded { status, .. }, Some(tile)) =
+        let mut load: ott_screens::catalog::Load = (&self.stores.catalog.load).into();
+        if let (ott_screens::catalog::Load::Loaded { status, .. }, Some(tile)) =
             (&mut load, self.stores.catalog.tile_status(&self.stores.watchlist))
         {
             *status = tile.into();
         }
-        screen.input(plx_screens::catalog::CatalogViewModel {
+        screen.input(ott_screens::catalog::CatalogViewModel {
             load,
             membership: self.stores.catalog.membership(&self.stores.watchlist).into(),
         });
@@ -545,7 +545,7 @@ impl Bridge {
     pub(crate) fn catalog_reread(&mut self, hex: [u8; 12]) {
         self.watchlist_reread();
         if self.stores.catalog.hex == Some(hex)
-            && !matches!(self.stores.catalog.load, plx_data::catalog::Load::Loaded(_))
+            && !matches!(self.stores.catalog.load, ott_data::catalog::Load::Loaded(_))
         {
             self.catalog_open(hex);
         }
@@ -554,16 +554,16 @@ impl Bridge {
     /// Open the catalog page of `hex` (a title no server holds). Shared by the Watchlist tile's OK
     /// and the hold menu's Go to row.
     pub(crate) fn open_catalog_arg(hex: [u8; 12]) -> AppArg {
-        AppArg::Content(plx_screens::registry::ContentArg::Catalog { hex })
+        AppArg::Content(ott_screens::registry::ContentArg::Catalog { hex })
     }
 
     #[cfg(test)]
-    pub(crate) fn watchlist_for_test(&mut self) -> &mut plx_data::stores::watchlist::WatchlistStore {
+    pub(crate) fn watchlist_for_test(&mut self) -> &mut ott_data::stores::watchlist::WatchlistStore {
         &mut self.stores.watchlist
     }
 
     #[cfg(test)]
-    pub(crate) fn catalog_for_test(&mut self) -> &mut plx_data::stores::catalog::CatalogStore {
+    pub(crate) fn catalog_for_test(&mut self) -> &mut ott_data::stores::catalog::CatalogStore {
         &mut self.stores.catalog
     }
 

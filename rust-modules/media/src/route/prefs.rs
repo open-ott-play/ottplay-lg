@@ -35,18 +35,18 @@
 //! choice, so a future Auto-ready build cannot reinterpret an old install). The same holds for the
 //! frozen top-level keys: no pick in this module ever writes one.
 use super::plan::{supported_quality, Quality, QUALITY_LADDER};
-use plx_plex::plex::session::{
+use ott_plex::plex::session::{
     InstantDpadSeeking, InstantDpadSeekingPref, effective, own_prefs, persist_profile_pref, AudioEnhancementsPref, DeckPress, DeckPressPref, DirectPlayMode,
     DirectPlayModePref, HdrOverlayBrightness, HdrOverlayBrightnessPref, NextEpisodeMode, NextEpisodeModePref, Preferences, ProfilePrefs, ProfilePrefsRecord,
     ProfileSetting, ProfileWrite, QualityPref, Row, Setting, SkipInterval, SkipIntervalPref, SubtitlePosition,
     SubtitlePositionPref, SubtitleSize, SubtitleSizePref, SubtitleTone, SubtitleTonePref, TrailerAutoplayPref, UnderPosters,
     UnderPostersPref,
 };
-use plx_plex::plex::session::prefs::{
+use ott_plex::plex::session::prefs::{
     MemoryEntry, ProfileKeyed, ProfileList, ProfileMemory, ProfileRecords, SettingsWrite, TrackMemoryEntry,
 };
-use plx_plex::plex::session::{self, Seat, Session, SubtitleOffsetEntry};
-use plx_plex::plex::AudioEnhancements;
+use ott_plex::plex::session::{self, Seat, Session, SubtitleOffsetEntry};
+use ott_plex::plex::AudioEnhancements;
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 use std::sync::mpsc::Sender;
@@ -104,7 +104,7 @@ impl<T: Packed> LiveCell<T> {
             // (the storage worker) panics there, and a panic that is swallowed on that thread must
             // still be visible to a test that counts publishes.
             self.publishes.fetch_add(1, Relaxed);
-            plx_base::testlock::assert_held(self.name);
+            ott_base::testlock::assert_held(self.name);
         }
         self.a.store(v.to_u8(), Relaxed);
     }
@@ -334,15 +334,15 @@ live_setting!(AudioEnhancementsPref, crate::player::AUDIO_ENHANCEMENTS, "audio e
 live_setting!(TrailerAutoplayPref, crate::player::preview::TRAILER_AUTOPLAY, "hero trailer autoplay");
 live_setting!(NextEpisodeModePref, NEXT_EPISODE_MODE, "next episode mode",
     fn after_saved(mode: NextEpisodeMode) {
-        plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-            feature: plx_telemetry::diag::schema::Feature::NextEpisode(mode),
+        ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+            feature: ott_telemetry::diag::schema::Feature::NextEpisode(mode),
         });
     }
 );
 live_setting!(SkipIntervalPref, SKIP_INTERVAL, "skip interval",
     fn after_saved(interval: SkipInterval) {
-        plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::FeatureUsed {
-            feature: plx_telemetry::diag::schema::Feature::SkipInterval(interval),
+        ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::FeatureUsed {
+            feature: ott_telemetry::diag::schema::Feature::SkipInterval(interval),
         });
     }
 );
@@ -362,7 +362,7 @@ pub struct LiveRow {
     /// Always `S::LIVE`; carried so the tie test compares the same `{key: live}` map on both sides.
     pub live: bool,
     /// Always `S::SCOPE`; every live row is `Profile` since the nine moved (T-live checks it).
-    pub scope: plx_plex::plex::session::prefs::Scope,
+    pub scope: ott_plex::plex::session::prefs::Scope,
     restore: fn(&Preferences, Option<&ProfilePrefs>, &Overrides),
 }
 
@@ -505,7 +505,7 @@ impl<R: ProfileKeyed + Clone> KeyedMirror<R> {
     /// or account stamp; otherwise leave it, since it already holds everything the record does
     /// plus the writes still in flight.
     pub fn reseed(&self, record: &Session) {
-        let seed = (session::tenure(), plx_plex::plex::grant::account_key(&record.account_token));
+        let seed = (session::tenure(), ott_plex::plex::grant::account_key(&record.account_token));
         let mut state = self.lock();
         if state.seeded.as_ref() != Some(&seed) {
             state.lists = R::slot(record).clone();
@@ -554,7 +554,7 @@ impl KeyedMirror<ProfilePrefsRecord> {
     fn put<S: ProfileSetting>(&self, write: &ProfileWrite, v: S::Value) {
         let mut state = self.lock();
         if Self::valid(&state) {
-            plx_plex::plex::session::put_own::<S>(&mut state.lists, write.user(), write.stamp(), v);
+            ott_plex::plex::session::put_own::<S>(&mut state.lists, write.user(), write.stamp(), v);
         }
     }
 }
@@ -647,14 +647,14 @@ pub fn remember<E: MemoryTenant>(
     f: impl Fn(Option<&E>) -> Option<E> + Clone + Send + 'static,
 ) -> bool {
     if !session::is_seated_as(user) {
-        plx_base::eventlog::log(&format!("{}: not remembered — no profile seated", E::log_label()));
+        ott_base::eventlog::log(&format!("{}: not remembered — no profile seated", E::log_label()));
         return false;
     }
     {
         let mut state = E::mirror().lock();
         if !MemoryMirror::valid(&state) {
             drop(state);
-            plx_base::eventlog::log(&format!("{}: not remembered — no valid session", E::log_label()));
+            ott_base::eventlog::log(&format!("{}: not remembered — no valid session", E::log_label()));
             return false;
         }
         let stamp = MemoryMirror::stamp(&state).to_string();
@@ -664,7 +664,7 @@ pub fn remember<E: MemoryTenant>(
     session::queue_update(move |cur| {
         // The file's own account: the guard has already dropped this edit if it is not the one
         // the mirror was seeded under.
-        let stamp = if E::ACCOUNT_BOUND { plx_plex::plex::grant::account_key(&cur.account_token) } else { String::new() };
+        let stamp = if E::ACCOUNT_BOUND { ott_plex::plex::grant::account_key(&cur.account_token) } else { String::new() };
         cur.with_memory::<E>(|m| m.upsert_with(&user, &stamp, &key, f))
     })
 }
@@ -801,14 +801,14 @@ fn choose_via<S: LiveSetting>(v: S::Value, how: How, normalize: impl FnOnce(S::V
     let Some(write) = ProfileWrite::capture() else {
         // Nobody to own the pick: nothing is persisted and nothing is claimed. An optimistic pick
         // still shows live (for this seat only: the next seat change restores over it).
-        plx_base::eventlog::log(&format!("prefs: {} not saved — no profile seated", S::KEY));
+        ott_base::eventlog::log(&format!("prefs: {} not saved — no profile seated", S::KEY));
         match how {
             How::Confirm(reply) => {
                 let _ = reply.send(false);
             }
             How::Optimistic(reply) => {
                 S::publish(v);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 if let Some(reply) = reply {
                     let _ = reply.send(false);
                 }
@@ -818,20 +818,20 @@ fn choose_via<S: LiveSetting>(v: S::Value, how: How, normalize: impl FnOnce(S::V
     };
     match how {
         How::Confirm(reply) => {
-            let _ = plx_base::storage_worker::submit_retained(move || {
+            let _ = ott_base::storage_worker::submit_retained(move || {
                 let saved = confirm_with::<S>(&write, v);
                 let _ = reply.send(saved);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
         }
         How::Optimistic(reply) => {
             PROFILE_PREFS.put::<S>(&write, v);
             S::publish(v);
-            plx_machine::idle::invalidate();
-            let _ = plx_base::storage_worker::submit_retained(move || {
+            ott_machine::idle::invalidate();
+            let _ = ott_base::storage_worker::submit_retained(move || {
                 let saved = persist_profile_pref::<S>(&write, v);
                 if !saved {
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "{}: durable write failed (live value kept for this session)",
                         S::log_label()
                     ));
@@ -839,7 +839,7 @@ fn choose_via<S: LiveSetting>(v: S::Value, how: How, normalize: impl FnOnce(S::V
                 if let Some(reply) = reply {
                     let _ = reply.send(saved);
                 }
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             });
         }
     }
@@ -858,7 +858,7 @@ fn confirm_via<S: LiveSetting>(v: S::Value, normalize: impl FnOnce(S::Value) -> 
     match ProfileWrite::capture() {
         Some(write) => confirm_with::<S>(&write, v),
         None => {
-            plx_base::eventlog::log(&format!("prefs: {} not saved — no profile seated", S::KEY));
+            ott_base::eventlog::log(&format!("prefs: {} not saved — no profile seated", S::KEY));
             false
         }
     }
@@ -874,7 +874,7 @@ fn confirm_with<S: LiveSetting>(write: &ProfileWrite, v: S::Value) -> bool {
         if session::current_seat() == write.seat() {
             S::publish(v);
         }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         S::after_saved(v);
     }
     saved

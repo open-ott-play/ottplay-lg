@@ -17,7 +17,7 @@
 //!   the app was. Elsewhere (webOS 4.x to 6.x) only a cold launch does, and a caller closes the app first
 //!   (`com.webos.applicationManager/closeByAppId`), then launches.
 //!
-//! The payload arrives raw through `plx_platform::tv::launch` (`argv[1]`, or a relaunch event). This
+//! The payload arrives raw through `ott_platform::tv::launch` (`argv[1]`, or a relaunch event). This
 //! module waits until
 //! there is a signed-in profile with Home at the root, makes sure Home is alone on the stack, asks
 //! for the item's metadata and hands the landing to the shared menu-play wait
@@ -54,9 +54,9 @@
 //! so the parked film is not restored just to be stopped), otherwise `DidForeground`. The parent
 //! reads no child's state. The landing itself plays through the shared play door
 //! (`content::clear_engine_for_play`) in `input::menu_play_tick`, bounded by the wait's deadline.
-use plx_machine::machine::{Fx, LogLine, MachineId, NavOp};
-use plx_plex::plex::ServerId;
-use plx_screens::registry::{AppArg, AppFx, PlayerReq};
+use ott_machine::machine::{Fx, LogLine, MachineId, NavOp};
+use ott_plex::plex::ServerId;
+use ott_screens::registry::{AppArg, AppFx, PlayerReq};
 
 use super::bridge::AppHost;
 
@@ -274,8 +274,8 @@ impl DeepLink {
         }
         let LinkState::Waiting { link, .. } = std::mem::take(&mut self.0) else { return out };
         out.fx.push(Fx::App(AppFx::Store(
-            plx_data::stores::StoreId::Metadata,
-            plx_data::stores::StoreCmd::Metadata(plx_data::stores::metadata::MetadataCmd::RequestDetail {
+            ott_data::stores::StoreId::Metadata,
+            ott_data::stores::StoreCmd::Metadata(ott_data::stores::metadata::MetadataCmd::RequestDetail {
                 sid, rk: link.rk.clone() }),
         )));
         out.arm = Some((sid, link.rk, link.action == Action::Open));
@@ -335,9 +335,9 @@ impl DeepLink {
 pub(crate) struct GlobalRoster;
 
 impl LinkRoster for GlobalRoster {
-    fn by_machine(&self, machine: &str) -> Option<ServerId> { plx_plex::plex::id_of_machine(machine) }
+    fn by_machine(&self, machine: &str) -> Option<ServerId> { ott_plex::plex::id_of_machine(machine) }
     fn current(&self) -> Option<ServerId> {
-        plx_plex::plex::client_opt().map(|_| plx_plex::plex::current_server())
+        ott_plex::plex::client_opt().map(|_| ott_plex::plex::current_server())
     }
 }
 
@@ -367,12 +367,12 @@ fn fold_arrivals(raws: &[String]) -> LinkEvent {
 /// **The one function that reads the outside world for the link:** the launch slot (a payload that
 /// arrived, read by pure [`parse`]), the window, the nav stack and the roster port.
 pub(crate) fn link_inputs(
-    pages: &plx_ui::dispatch::Dispatcher<AppHost>,
+    pages: &ott_ui::dispatch::Dispatcher<AppHost>,
     foreground: bool,
     session_stands: bool,
     now: u32,
 ) -> (LinkEvent, LinkEnv<'static>) {
-    let arrivals = plx_platform::tv::launch::take_all();
+    let arrivals = ott_platform::tv::launch::take_all();
     #[cfg(all(feature = "devtriggers", target_os = "linux", target_arch = "arm", not(feature = "hostsim")))]
     let arrivals = super::ui_snapshot::filter_launches(arrivals, now);
     let event = fold_arrivals(&arrivals);
@@ -398,7 +398,7 @@ pub(crate) fn link_inputs(
 /// wait is the one app-loop write.
 pub(crate) fn perform(
     out: LinkOut,
-    pages: &mut plx_ui::dispatch::Dispatcher<AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<AppHost>,
     menu_play_await: &mut Option<super::input::MenuPlayAwait>,
     now: u32,
 ) {
@@ -415,7 +415,7 @@ pub(crate) fn perform(
 
 /// One frame of the link, run just before `menu_play_tick`: read, step, perform.
 pub(crate) fn frame(
-    pages: &mut plx_ui::dispatch::Dispatcher<AppHost>,
+    pages: &mut ott_ui::dispatch::Dispatcher<AppHost>,
     link: &mut DeepLink,
     menu_play_await: &mut Option<super::input::MenuPlayAwait>,
     foreground: bool,
@@ -518,8 +518,8 @@ mod tests {
             Fx::Nav(NavOp::SelectTab(AppArg::Home)) => "select-home".to_owned(),
             Fx::App(AppFx::Player(PlayerReq::Exit)) => "exit".to_owned(),
             Fx::App(AppFx::Store(
-                plx_data::stores::StoreId::Metadata,
-                plx_data::stores::StoreCmd::Metadata(plx_data::stores::metadata::MetadataCmd::RequestDetail { rk, .. }),
+                ott_data::stores::StoreId::Metadata,
+                ott_data::stores::StoreCmd::Metadata(ott_data::stores::metadata::MetadataCmd::RequestDetail { rk, .. }),
             )) => format!("request-detail:{rk}"),
             _ => panic!("the link emitted an effect it must not"),
         }).collect()

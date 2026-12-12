@@ -3,9 +3,9 @@
 //! before admitting another master on that gateway.
 use super::super::{App, ProviderKind, Runtime};
 use super::{Driver, LocalResolved, Picture};
-use plx_data::ott::multiview::{AdmissionOutcome, ResolveTicket};
-use plx_media::ff::ExternalSource;
-use plx_media::local_multiview::{hls_handoff_barrier, hls_handoff_origin};
+use ott_data::ott::multiview::{AdmissionOutcome, ResolveTicket};
+use ott_media::ff::ExternalSource;
+use ott_media::local_multiview::{hls_handoff_barrier, hls_handoff_origin};
 use std::time::Duration;
 
 const WAIT_LIMIT: Duration = Duration::from_secs(30);
@@ -250,7 +250,7 @@ impl Driver {
 #[cfg(all(test, feature = "hostsim"))]
 mod tests {
     use super::*;
-    use plx_data::ott::multiview::{Layout, MediaRef, Scene, SceneId, SlotId, SourceRef};
+    use ott_data::ott::multiview::{Layout, MediaRef, Scene, SceneId, SlotId, SourceRef};
     use std::num::NonZeroU64;
 
     fn ticket(slot: u8, id: u64) -> ResolveTicket {
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn independent_progressive_vod_and_other_origins_do_not_wait() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (_app, _runtime, _snapshot, _, mut resolved) = super::super::lease_tests::receipt();
         let origin = hls_handoff_origin(direct_hls(&resolved).unwrap()).unwrap();
         let url = direct_hls(&resolved).unwrap().to_owned();
@@ -331,7 +331,7 @@ mod tests {
 
     #[test]
     fn resolved_target_waits_without_opening_and_cancellation_or_timeout_only_ends_that_attempt() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for cancel in [true, false] {
             let (app, mut runtime, _snapshot, _, resolved) = super::super::lease_tests::receipt();
             let token = resolved.input.ticket;

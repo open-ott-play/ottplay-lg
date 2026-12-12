@@ -14,12 +14,12 @@ use std::ffi::CStr;
 
 use super::dispatch::{CxParts, Dispatcher, NoTap, Rig, Split};
 use super::frame::{Budget, RenderReport};
-use plx_machine::machine::{
+use ott_machine::machine::{
     Addr, Canon, Chrome, Cx, Delivery, Effects, Fx, GroupId, Handled, Host, InputEvent, InputKind,
     Key, LogLine, LogicalState, Machine, MachineId, Measure, NavOp, PartId, PosterKey, RequestId,
     ScreenId, StoreOrd, Tick, TimerId,
 };
-use plx_machine::present::{Present, Provenance};
+use ott_machine::present::{Present, Provenance};
 use super::screen::{
     composed_draw, composed_prepare, Activate, At, AxisMask, Composed, Dir, DrawFrame, EdgeRule,
     ElemKind, Focusable, GroupKind, GroupSpec, Hover, Mounter, Part, Placed, RenderStrategy, ReturnState,
@@ -28,7 +28,7 @@ use super::screen::{
 use super::tex::{Decoded, PosterReady, Tex, TexCache, Uploader};
 use super::Rect;
 
-use plx_machine::machine::FocusKey;
+use ott_machine::machine::FocusKey;
 
 // ---------------------------------------------------------------------------------------------
 // the bundle
@@ -138,7 +138,7 @@ impl Host for FixtureHost {
     type Elem = u32;
     type Views<'a> = FixtureViews<'a>;
     type Init = FixtureInit;
-    /// No fixture screen remembers anything on its own `ReturnState` (`plx_machine::machine::Host::Memory`).
+    /// No fixture screen remembers anything on its own `ReturnState` (`ott_machine::machine::Host::Memory`).
     type Memory = ();
 }
 
@@ -174,7 +174,7 @@ impl FixtureStore {
 pub struct FixtureRow {
     pub len: usize,
     pub group: GroupId,
-    pub entry: plx_machine::machine::EntryId,
+    pub entry: ott_machine::machine::EntryId,
     pub prepared: u32,
     pub drawn: u32,
     /// What the row's elements are for the press: `Page(5xx)` rows are `Bare`, `Page(6xx)`
@@ -302,7 +302,7 @@ impl LogicalState for FixtureState {
 }
 
 /// The page argument whose body steps a REAL spring on every Tick — `gfx::spring`, the integrator
-/// the product's owned screens animate through, so `plx_machine::idle` hears it exactly as it hears the
+/// the product's owned screens animate through, so `ott_machine::idle` hears it exactly as it hears the
 /// Library's scroll. One page rather than all of them: a spring in flight keeps the present gate
 /// awake, and every other test in this bundle grades quiet frames.
 pub const ANIMATED_PAGE: u32 = 950;
@@ -379,8 +379,8 @@ impl Machine<FixtureHost> for FixtureScreen {
         // Page 801 observes the context of each delivered input, without consuming directions.
         if self.arg == FixtureArg::Page(801) && matches!(ev, ScreenEvent::Input(_)) {
             self.state.events.push(match cx.owner {
-                plx_machine::machine::InputOwner::System(_) => "system_owner",
-                plx_machine::machine::InputOwner::Entry(_) => "entry_owner",
+                ott_machine::machine::InputOwner::System(_) => "system_owner",
+                ott_machine::machine::InputOwner::Entry(_) => "entry_owner",
             });
             if cx.focus.current.is_some() { self.state.events.push("has_focus"); }
         }
@@ -449,7 +449,7 @@ impl Machine<FixtureHost> for FixtureScreen {
                 Handled::Yes
             }
             // The PAGE's own spring, through `gfx::spring` — the integrator every owned screen
-            // animates through, and the only one `plx_machine::idle` can see. It reports no `Motion` to the
+            // animates through, and the only one `ott_machine::idle` can see. It reports no `Motion` to the
             // container's gate on purpose: `screens::library` does not either, which is why
             // `idle::page_moving` is the only witness that a page under a panel is moving.
             ScreenEvent::Tick(t) if self.arg == FixtureArg::Page(ANIMATED_PAGE) => {
@@ -457,7 +457,7 @@ impl Machine<FixtureHost> for FixtureScreen {
                 Handled::Yes
             }
             ScreenEvent::Tick(t) if self.arg == FixtureArg::Page(QUIESCENCE_PAGE) && t.ms < 400 => {
-                fx.note(plx_machine::present::PresentEvent::Motion);
+                fx.note(ott_machine::present::PresentEvent::Motion);
                 Handled::Yes
             }
             ScreenEvent::Enter(super::screen::Enter::Fresh { .. }) if self.arg == FixtureArg::Page(2) => {
@@ -569,12 +569,12 @@ pub struct FixtureModal {
     pub inner: super::containers::stack::NavStack<FixtureHost>,
     ids: super::containers::Minter,
     pub state: FixtureState,
-    entry: plx_machine::machine::EntryId,
+    entry: ott_machine::machine::EntryId,
     /// A foreground spring of the surface's own (the appear pop), reported as motion on Tick.
     pub pop: f32,
-    /// The same pop through `gfx::spring`, so `plx_machine::idle` hears the surface's own motion the way it
+    /// The same pop through `gfx::spring`, so `ott_machine::idle` hears the surface's own motion the way it
     /// hears a page's — the two halves of the §4.4 attribution have to be gradeable against each
-    /// other, and `plx_machine::motion`'s integrator (the appear spring's) never reaches `plx_machine::idle` at all.
+    /// other, and `ott_machine::motion`'s integrator (the appear spring's) never reaches `ott_machine::idle` at all.
     /// Held to the `pop` window so a settled surface still makes quiet frames.
     spring: crate::Spring,
     pub last_draw_alpha: f32,
@@ -601,7 +601,7 @@ pub struct FixtureModal {
     pub render: RenderReport,
     /// What this surface names as its opener (`Screen::opener`): the host page and the element
     /// whose card the opener lift owns. `None` like every surface that opens from nothing.
-    pub opener: Option<(plx_machine::machine::EntryId, Option<FocusKey<u32>>)>,
+    pub opener: Option<(ott_machine::machine::EntryId, Option<FocusKey<u32>>)>,
     /// The `dt_us` of every `Tick` this surface was delivered, in order.
     pub tick_dts: Vec<u32>,
     /// One entry per [`Screen::draw_held`] call: whether the painter it was handed was LIVE (not
@@ -628,7 +628,7 @@ pub fn draw_order() -> usize {
 }
 
 impl FixtureModal {
-    pub fn new(entry: plx_machine::machine::EntryId) -> Self {
+    pub fn new(entry: ott_machine::machine::EntryId) -> Self {
         Self {
             inner: super::containers::stack::NavStack::new(Box::new(
                 super::containers::transition::RoutePush::new(),
@@ -798,7 +798,7 @@ impl Machine<FixtureHost> for FixtureModal {
                 if self.pop < 1.0 {
                     self.pop = (self.pop + 0.25).min(1.0);
                     self.spring.step(1.0, 300.0, t.dt());
-                    fx.note(plx_machine::present::PresentEvent::Motion);
+                    fx.note(ott_machine::present::PresentEvent::Motion);
                 }
                 Handled::Yes
             }
@@ -841,7 +841,7 @@ impl Screen<FixtureHost> for FixtureModal {
         Some(Cow::Borrowed("Settings"))
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, FixtureHost>) {}
-    fn opener(&self) -> Option<(plx_machine::machine::EntryId, Option<FocusKey<u32>>)> {
+    fn opener(&self) -> Option<(ott_machine::machine::EntryId, Option<FocusKey<u32>>)> {
         self.opener
     }
     fn bar_opener(&self) -> Option<u32> {
@@ -939,7 +939,7 @@ struct FixtureMounter {
 impl Mounter<FixtureHost> for FixtureMounter {
     fn mount(
         &mut self,
-        _id: plx_machine::machine::InstanceId,
+        _id: ott_machine::machine::InstanceId,
         arg: &FixtureArg,
         _ret: &ReturnState<u32>,
         cx: &Cx<'_, FixtureHost>,
@@ -947,8 +947,8 @@ impl Mounter<FixtureHost> for FixtureMounter {
     ) -> Box<dyn Screen<FixtureHost>> {
         self.mounted += 1;
         let entry = match cx.owner {
-            plx_machine::machine::InputOwner::Entry(e) => e,
-            _ => plx_machine::machine::EntryId(0),
+            ott_machine::machine::InputOwner::Entry(e) => e,
+            _ => ott_machine::machine::EntryId(0),
         };
         if *arg == FixtureArg::Modal {
             return Box::new(FixtureModal::new(entry));
@@ -986,7 +986,7 @@ impl Mounter<FixtureHost> for FixtureMounter {
 /// composites UNDER a hole punched in our surface, and the page's whole job is to leave the hole
 /// alone. `drawn` is what a test reads to see whether the page pass reached it.
 pub struct VideoPlaneScreen {
-    pub entry: plx_machine::machine::EntryId,
+    pub entry: ott_machine::machine::EntryId,
     pub state: FixtureState,
     pub drawn: u32,
 }
@@ -1120,8 +1120,8 @@ impl Rig<FixtureHost> for FixtureRig {
                 0.0,
                 track.h * 0.5,
                 [1.0; 4],
-                plx_gfx::gfx::GlassRim::Standing,
-                plx_gfx::gfx::GlassFace::NONE,
+                ott_gfx::gfx::GlassRim::Standing,
+                ott_gfx::gfx::GlassFace::NONE,
                 super::theme::Material::UltraThin,
             );
         }
@@ -1131,7 +1131,7 @@ impl Rig<FixtureHost> for FixtureRig {
         Some(presented.chrome_rect(super::Rect::new(76.0, 40.0, 60.0, 60.0)))
     }
     fn lift_bar_member(&mut self, elem: u32, presented: super::screen::NavPresentation,
-        _material: Option<plx_gfx::gfx::GlassFace>, _ground: &super::underlay::UnderlayField) {
+        _material: Option<ott_gfx::gfx::GlassFace>, _ground: &super::underlay::UnderlayField) {
         self.bar_lifts.push((elem, presented));
     }
     fn split(&mut self) -> Split<'_, FixtureHost> {
@@ -1188,7 +1188,7 @@ impl Rig<FixtureHost> for FixtureRig {
     }
 
     fn prepare(&mut self, b: &mut Budget, present: &mut Present) {
-        let mut ph = plx_machine::machine::PresentHandle(present);
+        let mut ph = ott_machine::machine::PresentHandle(present);
         let us = self.us;
         self.cache.prepare(b, &mut self.uploader, &mut ph, || us);
         // The rig owns a bare `TexCache` with no `Source` behind it (see the module doc above the
@@ -1279,12 +1279,12 @@ pub fn tick(ms: u32) -> Tick {
 pub fn key(k: Key, at: Tick) -> InputEvent<u32> {
     InputEvent {
         at,
-        source: plx_machine::machine::Source::Script,
+        source: ott_machine::machine::Source::Script,
         kind: InputKind::Key {
             key: k,
             sym: 0,
             wcode: 0,
-            edge: plx_machine::machine::Edge::Down,
+            edge: ott_machine::machine::Edge::Down,
             at_edge: false,
         },
     }
@@ -1294,14 +1294,14 @@ pub fn key(k: Key, at: Tick) -> InputEvent<u32> {
 pub fn key_up(k: Key, at: Tick) -> InputEvent<u32> {
     let mut event = key(k, at);
     if let InputKind::Key { edge, .. } = &mut event.kind {
-        *edge = plx_machine::machine::Edge::Up;
+        *edge = ott_machine::machine::Edge::Up;
     }
     event
 }
 
 #[test]
 fn the_spike_composes_boot_a_key_a_landing_and_a_poster_over_four_frames() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d: Dispatcher<FixtureHost> = Dispatcher::new();
     let mut rig = FixtureRig::new();
 
@@ -1419,7 +1419,7 @@ impl Tap<FixtureHost> for RecTap {
         self.w.tick(f, t);
     }
     fn input(&mut self, f: u64, ev: &InputEvent<u32>) {
-        use plx_machine::machine::TextEdit;
+        use ott_machine::machine::TextEdit;
         let input = match &ev.kind {
             InputKind::Key { key, .. } => json!({"kind": "key", "key": key_name(*key), "ms": ev.at.ms}),
             InputKind::SystemKeyboard(up) => json!({"kind": "keyboard", "up": up, "ms": ev.at.ms}),
@@ -1447,7 +1447,7 @@ impl Tap<FixtureHost> for RecTap {
         };
         self.w.result(f, &to, addr.req.0, payload);
     }
-    fn effect(&mut self, f: u64, s: &plx_machine::machine::Stamped<FixtureHost>) {
+    fn effect(&mut self, f: u64, s: &ott_machine::machine::Stamped<FixtureHost>) {
         let e = match &s.fx {
             Fx::Nav(_) => "nav",
             Fx::Mount(_) => "mount",
@@ -1481,7 +1481,7 @@ pub struct FixtureCodec;
 
 impl Codec<FixtureHost> for FixtureCodec {
     fn decode_input(&self, v: &Value) -> Option<InputEvent<u32>> {
-        use plx_machine::machine::{Source, TextEdit};
+        use ott_machine::machine::{Source, TextEdit};
         let at = tick(v["ms"].as_u64()?.try_into().ok()?);
         let kind = match v["kind"].as_str()? {
             "keyboard" => Some(InputKind::SystemKeyboard(v["up"].as_bool()?)),
@@ -1511,7 +1511,7 @@ impl Codec<FixtureHost> for FixtureCodec {
         let to = v["to"].as_str()?;
         let inst = to.strip_prefix("inst:")?.parse::<u32>().ok()?;
         let addr = Addr {
-            to: MachineId::Instance(plx_machine::machine::InstanceId(inst)),
+            to: MachineId::Instance(ott_machine::machine::InstanceId(inst)),
             req: RequestId(v["req"].as_u64()?.try_into().ok()?),
         };
         let p = &v["payload"];
@@ -1802,7 +1802,7 @@ fn the_fixture_bundles_state_shape_is_pinned() {
     assert_eq!(fixture_state_fp(), 0x23c4_4e83_a90a_8644);
 }
 
-pub fn booted() -> (Dispatcher<FixtureHost>, FixtureRig, plx_machine::machine::InstanceId) {
+pub fn booted() -> (Dispatcher<FixtureHost>, FixtureRig, ott_machine::machine::InstanceId) {
     let mut d: Dispatcher<FixtureHost> = Dispatcher::new();
     let mut rig = FixtureRig::new();
     d.request(MachineId::Nav, NavOp::Root(FixtureArg::Home));
@@ -2013,7 +2013,7 @@ fn the_adapter_drain_order_is_the_documented_one() {
 /// pin without linking GL itself (`TexCache`/`StubUploader` here are pure Rust).
 #[test]
 fn a_poster_result_is_accepted_in_the_drain_and_uploaded_in_prepare() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d: Dispatcher<FixtureHost> = Dispatcher::new();
     let mut rig = FixtureRig::new();
     d.request(MachineId::Nav, NavOp::Root(FixtureArg::Home));
@@ -2050,7 +2050,7 @@ fn a_poster_result_is_accepted_in_the_drain_and_uploaded_in_prepare() {
 /// to look like it still has upload work pending.
 #[test]
 fn a_bare_cache_driven_past_capacity_does_not_latch_pending_forever() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d: Dispatcher<FixtureHost> = Dispatcher::new();
     let mut rig = FixtureRig::new();
     d.request(MachineId::Nav, NavOp::Root(FixtureArg::Home));
@@ -2124,7 +2124,7 @@ fn below_drawn(d: &Dispatcher<FixtureHost>) -> u32 {
 /// `FrameCache::capture` fails the second at "must refuse".
 #[test]
 fn a_video_plane_screen_replaces_its_host_and_takes_no_snapshot() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     // A transition that DRAWS BELOW while it is in flight (`RoutePush`, the Settings family's).
     // The default `Immediate` never draws the level under the top one, so on it this test's first
     // half would be vacuous — it would pass whether or not the rule exists.
@@ -2158,7 +2158,7 @@ fn a_video_plane_screen_replaces_its_host_and_takes_no_snapshot() {
     );
 
     // ---- the plane binds: the ONE input, from the machine's edge ----
-    d.present.note(plx_machine::present::PresentEvent::VideoPlane(true));
+    d.present.note(ott_machine::present::PresentEvent::VideoPlane(true));
     assert!(d.video_plane_frame(), "declared AND bound");
 
     let drew_before_the_plane = below_drawn(&d);
@@ -2198,17 +2198,17 @@ fn a_video_plane_screen_replaces_its_host_and_takes_no_snapshot() {
     //
     // The draw arms the flag for its own length and restores it, so by here it is down again.
     assert!(
-        !plx_gfx::gfx::video_plane_frame(),
+        !ott_gfx::gfx::video_plane_frame(),
         "the flag is armed for the LENGTH OF THE DRAW and restored, like the page freeze",
     );
-    let was = plx_gfx::gfx::set_video_plane_frame(true);
+    let was = ott_gfx::gfx::set_video_plane_frame(true);
     assert!(
-        plx_gfx::gfx::video_plane_refuses("Glass::backdrop"),
+        ott_gfx::gfx::video_plane_refuses("Glass::backdrop"),
         "the one door must refuse while a video-plane frame is being drawn",
     );
-    plx_gfx::gfx::set_video_plane_frame(was);
+    ott_gfx::gfx::set_video_plane_frame(was);
     assert!(
-        !plx_gfx::gfx::video_plane_refuses("FrameCache::capture"),
+        !ott_gfx::gfx::video_plane_refuses("FrameCache::capture"),
         "and off such a frame it must be open again, or every other route loses its snapshots",
     );
 
@@ -2252,7 +2252,7 @@ fn a_video_plane_screen_replaces_its_host_and_takes_no_snapshot() {
 /// second.
 #[test]
 fn an_app_switch_suspends_every_body_and_the_loop_is_what_delivers_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut d: Dispatcher<FixtureHost> = Dispatcher::new();
     let mut rig = FixtureRig::new();
 

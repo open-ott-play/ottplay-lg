@@ -1,7 +1,7 @@
 //! A remembered kiosk root is independent of the permanent active profile.
 use super::*;
 use crate::app::ott_kiosk_stored::{self as stored, Stored, TargetRef};
-use plx_data::ott::favorites::Origin;
+use ott_data::ott::favorites::Origin;
 
 fn kiosk_runtime() -> (Box<Runtime>, String) {
     let mut r = runtime();
@@ -63,7 +63,7 @@ fn stage_kiosk(r: &mut Runtime, directory: &Directory, fingerprint: &str) -> Sav
 
 #[test]
 fn remembered_kiosk_root_stages_without_inserting_or_selecting_a_local_profile() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let directory = Directory::new();
     let _app = app(); // establish native ticket before constructing Runtime
     let (mut r, fingerprint) = kiosk_runtime();
@@ -91,7 +91,7 @@ fn remembered_kiosk_root_stages_without_inserting_or_selecting_a_local_profile()
 
 #[test]
 fn kiosk_root_saved_commit_keeps_active_m3u_and_does_not_reload_its_catalogue() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let directory = Directory::new();
     let mut a = app();
     let (mut r, fingerprint) = kiosk_runtime();
@@ -106,7 +106,7 @@ fn kiosk_root_saved_commit_keeps_active_m3u_and_does_not_reload_its_catalogue() 
     r.tx.send(Job::Saved(Ok(saved), None, false, ok(json!({"persisted":true}))))
         .unwrap_or_else(|_| panic!("writer completion receiver"));
     a.ott = Some(r);
-    let sample = plx_base::task::time::ClockSample::capture_main(a.adapters.player.mt()).unwrap();
+    let sample = ott_base::task::time::ClockSample::capture_main(a.adapters.player.mt()).unwrap();
     crate::app::ott_runtime::tick(&mut a, sample);
     let r = a.ott.as_ref().unwrap();
     assert!(r.saved.profiles == profiles);
@@ -127,12 +127,12 @@ fn kiosk_root_saved_commit_keeps_active_m3u_and_does_not_reload_its_catalogue() 
 
 #[test]
 fn failed_kiosk_usb_attempt_is_consumed_once_and_obeys_existing_retry_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let directory = Directory::new();
     let mut a = app();
     let (mut r, _) = kiosk_runtime();
     // Startup is called directly here, before the normal clock-sampling tick.
-    r.clock_sample = Some(plx_base::task::time::ClockSample::capture_main(
+    r.clock_sample = Some(ott_base::task::time::ClockSample::capture_main(
         a.adapters.player.mt(),
     ).expect("USB kiosk fixture clock"));
     assert!(r.stage_kiosk_startup(&a));

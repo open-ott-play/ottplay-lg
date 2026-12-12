@@ -1,5 +1,5 @@
 //! **The who's-watching picker, as an owned `Screen`** (restructure spec §13, phase 6 —
-//! `ui/profiles.rs` moved). The avatar row (`plx_ui::cards::AvatarRow`, a circular
+//! `ui/profiles.rs` moved). The avatar row (`ott_ui::cards::AvatarRow`, a circular
 //! shelf — the same shelf motion the poster rows use) plus the "Sign out" footer, and the PIN
 //! keypad for a protected profile. With nobody to offer (#132's read-out) the footer gives way to
 //! the read-out's own control row: a focused *Back* whose OK is the BACK key, then *Sign out*.
@@ -91,26 +91,26 @@ use std::borrow::Cow;
 use std::ffi::CString;
 use std::sync::Arc;
 
-use plx_session::auth::{self, Phase};
-use plx_ui::cards::AvatarRow;
-use plx_ui::frame::Budget;
-use plx_ui::geom;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::icons;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_machine::machine::{
+use ott_session::auth::{self, Phase};
+use ott_ui::cards::AvatarRow;
+use ott_ui::frame::Budget;
+use ott_ui::geom;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::icons;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, Fx, GroupId, Handled, InputEvent, InputKind, Key,
     LogicalState, Machine, Measure, Tick,
 };
-use plx_machine::present::Provenance;
-use plx_ui::route_screen::RouteGround;
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_ui::route_screen::RouteGround;
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusSource, FocusTarget,
     Focusable, GroupKind, GroupSpec, HitSource, Hover, Placed, RenderStrategy, Screen, ScreenEvent,
     Seat, Step, Stop,
 };
-use plx_ui::widgets::{self, Art, Button, CtlPop, Spinner, StatusKind, StatusOverlay};
-use plx_ui::{consts::SCR_H, consts::SCR_W, theme, Env, Painter, Rect, View};
+use ott_ui::widgets::{self, Art, Button, CtlPop, Spinner, StatusKind, StatusOverlay};
+use ott_ui::{consts::SCR_H, consts::SCR_W, theme, Env, Painter, Rect, View};
 
 use super::registry::{word, AppFx, AppLike, AppMsg, AuthLike};
 
@@ -139,7 +139,7 @@ const FOOTER_H: f32 = 60.0;
 const ERROR_Y: f32 = FOOTER_Y + FOOTER_H + theme::space::XL + theme::size::BODY as f32 * 0.5;
 
 // PIN pad geometry: the label, dots and keypad are ONE centred unit (`pad_geom`'s doc has the
-// reasoning, including why it is now `Measure`-driven rather than `plx_gfx::text::text_cap_band`-driven).
+// reasoning, including why it is now `Measure`-driven rather than `ott_gfx::text::text_cap_band`-driven).
 const PAD_KEY: f32 = 108.0;
 const PAD_KGAP: f32 = 20.0;
 const PAD_ROWS: usize = 4;
@@ -233,13 +233,13 @@ fn readout_overlay(reason: &std::ffi::CStr, back: bool) -> StatusOverlay<'_> {
     // A profile switch failing is `IncidentKind::ProfileSwitch` by construction — this screen
     // never draws the read-out for any other cause — so the glyph is the fixed one that kind maps
     // to rather than a re-derivation through an `IncidentContext` this screen doesn't hold.
-    let o = StatusOverlay::new(Rect::FULL, plx_platform::i18n::msg::settings_profiles_failed_c(), StatusKind::Failed)
-        .page(plx_ui::icons::Icon::PeopleBadgeAlert)
+    let o = StatusOverlay::new(Rect::FULL, ott_platform::i18n::msg::settings_profiles_failed_c(), StatusKind::Failed)
+        .page(ott_ui::icons::Icon::PeopleBadgeAlert)
         .reason(reason);
     if back {
-        o.action(plx_platform::i18n::msg::settings_back_c()).secondary(Some(plx_platform::i18n::msg::settings_account_sign_out_c()))
+        o.action(ott_platform::i18n::msg::settings_back_c()).secondary(Some(ott_platform::i18n::msg::settings_account_sign_out_c()))
     } else {
-        o.action(plx_platform::i18n::msg::settings_account_sign_out_c())
+        o.action(ott_platform::i18n::msg::settings_account_sign_out_c())
     }
 }
 
@@ -334,7 +334,7 @@ fn row_geom(n: usize) -> (f32, f32) {
 /// `text::text_width(..., 1)` — `Measure::width` takes a real bold flag, unlike `cap_h`/`line_h`
 /// below, so this one needs no approximation at all.
 fn footer_rect(measure: &dyn Measure) -> Rect {
-    let tw = measure.width(plx_platform::i18n::msg::settings_account_sign_out_c(), theme::size::BODY, true);
+    let tw = measure.width(ott_platform::i18n::msg::settings_account_sign_out_c(), theme::size::BODY, true);
     let w = tw + 76.0;
     Rect::new((SCR_W as f32 - w) * 0.5, FOOTER_Y, w, FOOTER_H)
 }
@@ -344,10 +344,10 @@ fn footer_rect(measure: &dyn Measure) -> Rect {
 /// from `ui/profiles.rs`'s `pad_geom`, whose header explains why the block is centred as a unit
 /// (it used to sit low on the panel — three independently hard-coded Ys).
 ///
-/// **Reworked onto `Measure` rather than `plx_gfx::text::text_cap_band`, and that is a real
+/// **Reworked onto `Measure` rather than `ott_gfx::text::text_cap_band`, and that is a real
 /// behaviour change, not a mechanical port.** A query this screen's `Focusable` impl answers (the
 /// keypad's cell rects, read by the engine on every direction key) must be reachable from a host
-/// test with no font loaded — `plx_gfx::text::text_cap_band` rasterizes a reference glyph and pulls
+/// test with no font loaded — `ott_gfx::text::text_cap_band` rasterizes a reference glyph and pulls
 /// SDL2_ttf into the link the moment anything reachable from a test calls it, which is exactly how
 /// `ui/profiles.rs`'s own pointer-dismissal hole was found ("the first version of this test called
 /// `click` and `cargo test --lib` stopped building" — that module's `PadClick` doc). `line_h` is
@@ -403,7 +403,7 @@ fn pad_extent(measure: &dyn Measure) -> Rect {
 /// from directly above it runs off the bottom edge with nothing to land on — DOWN from '7' became
 /// a dead press, exactly the regression this function exists to not have).
 fn pad_neighbour(entry: EntryId, elem: u32, dir: Dir) -> Step<u32> {
-    use plx_machine::machine::FocusKey;
+    use ott_machine::machine::FocusKey;
     let Some((r, c)) = pad_rc(elem) else {
         return Step::Edge;
     };
@@ -485,8 +485,8 @@ fn pad_seat(
     measure: &dyn Measure,
     entry: EntryId,
     from: Placed,
-) -> plx_machine::machine::FocusKey<u32> {
-    use plx_machine::machine::FocusKey;
+) -> ott_machine::machine::FocusKey<u32> {
+    use ott_machine::machine::FocusKey;
     let (fx_, fy_) = (from.rect.cx(), from.rect.cy());
     let mut best: Option<(f32, usize, usize)> = None;
     for r in 0..PAD_ROWS {
@@ -510,9 +510,9 @@ fn pad_seat(
 
 fn pad_reconcile(
     entry: EntryId,
-    want: plx_machine::machine::FocusKey<u32>,
-) -> plx_machine::machine::FocusKey<u32> {
-    use plx_machine::machine::FocusKey;
+    want: ott_machine::machine::FocusKey<u32>,
+) -> ott_machine::machine::FocusKey<u32> {
+    use ott_machine::machine::FocusKey;
     if let Some((r, c)) = pad_rc(want.elem) {
         if KEYS[r][c].is_some() {
             return want;
@@ -703,7 +703,7 @@ pub struct ProfilesScreen {
     /// The underlying clock for [`spin_ms`](Self::spin_ms) (`motion::Phase`, phase 12 D4): reports
     /// `Motion` from inside its own `advance` rather than the raw `+= dt` this used to be, with
     /// `fx.note(Motion)` a separate, easy-to-forget line below it.
-    spin_phase: plx_machine::motion::Phase,
+    spin_phase: ott_machine::motion::Phase,
     ground: RouteGround,
     pad: Pad,
     users: Arc<[auth::UserTile]>,
@@ -739,7 +739,7 @@ impl ProfilesScreen {
             row: AvatarRow::new(),
             footer_pop: CtlPop::new(),
             spin_ms: 0.0,
-            spin_phase: plx_machine::motion::Phase::default(),
+            spin_phase: ott_machine::motion::Phase::default(),
             ground: RouteGround::new(),
             pad: Pad::new(),
             users: Arc::clone(&snapshot.users),
@@ -787,7 +787,7 @@ impl ProfilesScreen {
 
     fn avatar_art(u: &auth::UserTile) -> Art<'_> {
         Art::Thumb {
-            sid: plx_plex::plex::current_server().raw(),
+            sid: ott_plex::plex::current_server().raw(),
             key: &u.thumb,
             res: (300, 300),
         }
@@ -831,8 +831,8 @@ impl ProfilesScreen {
     /// Advance the wrong-PIN flash by one frame, and invalidate on the phase FLIPS alone — the two
     /// halves `ui/CLAUDE.md` demands of anything that animates from a CLOCK rather than a spring
     /// (`Xfade::tick`/`Spinner::draw`'s own standing hazard). Ported from `ui/profiles.rs`'s
-    /// `step_pin_flash`, `plx_machine::idle::invalidate()` replaced by `Effects::invalidate` — this screen
-    /// has no `plx_machine::idle` gate to report to; the dispatcher's own `Present` is fed exclusively
+    /// `step_pin_flash`, `ott_machine::idle::invalidate()` replaced by `Effects::invalidate` — this screen
+    /// has no `ott_machine::idle` gate to report to; the dispatcher's own `Present` is fed exclusively
     /// through `Effects`/`fx.note`.
     fn step_pin_flash<H: AppLike>(pad: &mut Pad, dt: f32, fx: &mut Effects<'_, H>) {
         if pad.error_s <= 0.0 {
@@ -913,7 +913,7 @@ impl ProfilesScreen {
             fx.push(Fx::Deliver(
                 me,
                 Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
-                    focus: FocusTarget::Elem(plx_machine::machine::FocusKey {
+                    focus: FocusTarget::Elem(ott_machine::machine::FocusKey {
                         entry: self.entry,
                         elem: first,
                     }),
@@ -1001,7 +1001,7 @@ impl ProfilesScreen {
         fx.push(Fx::Deliver(
             me,
             Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
-                focus: FocusTarget::Elem(plx_machine::machine::FocusKey {
+                focus: FocusTarget::Elem(ott_machine::machine::FocusKey {
                     entry: self.entry,
                     elem: pad_elem(0, 0),
                 }),
@@ -1048,7 +1048,7 @@ impl ProfilesScreen {
         fx.push(Fx::Deliver(
             me,
             Delivery::Screen(ScreenEvent::Enter(Enter::Fresh {
-                focus: FocusTarget::Elem(plx_machine::machine::FocusKey {
+                focus: FocusTarget::Elem(ott_machine::machine::FocusKey {
                     entry: self.entry,
                     elem: target,
                 }),
@@ -1181,7 +1181,7 @@ impl ProfilesScreen {
     }
 
     fn allocate_reply<H: AppLike>(&mut self, fx: &Effects<'_, H>) -> Option<auth::owner::ReplyTo> {
-        let plx_machine::machine::MachineId::Instance(instance) = fx.from() else {
+        let ott_machine::machine::MachineId::Instance(instance) = fx.from() else {
             return None;
         };
         let correlation = self.next_correlation?;
@@ -1209,14 +1209,14 @@ impl ProfilesScreen {
         u: &auth::UserTile,
         cx: f32,
         focused: bool,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         let col = if focused {
             theme::TEXT_PRIMARY
         } else {
             theme::TEXT_SECONDARY
         };
-        let name = plx_gfx::text::elide_by(
+        let name = ott_gfx::text::elide_by(
             &u.title,
             AvatarRow::STYLE.w + AvatarRow::STYLE.gap - 12.0,
             false,
@@ -1242,7 +1242,7 @@ impl ProfilesScreen {
             .get(self.pad.target)
             .map(|u| u.title.as_str())
             .unwrap_or("");
-        if let Ok(t) = CString::new(plx_platform::i18n::msg::settings_profiles_pin(&name)) {
+        if let Ok(t) = CString::new(ott_platform::i18n::msg::settings_profiles_pin(&name)) {
             p.text(
                 t.as_ptr(),
                 SCR_W as f32 * 0.5,
@@ -1256,7 +1256,7 @@ impl ProfilesScreen {
         // 4 entry dots — replaced by a spinner while the PIN verifies; a rejected PIN pulses the
         // (all-filled) dots DANGER red, then the entry restarts on the same pad.
         if self.pad.submitting {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "profiles-pin");
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "profiles-pin");
             Spinner::new(SCR_W as f32 * 0.5, dots_y + PAD_DOT * 0.5, 22.0)
                 .phase(self.spin_ms as u32)
                 .tint(theme::TEXT_PRIMARY)
@@ -1308,7 +1308,7 @@ impl ProfilesScreen {
                     );
                 } else if let Ok(lc) = CString::new((*k as char).to_string()) {
                     let ty =
-                        plx_ui::typography::text_vcenter_y(theme::size::TITLE, 1, rect.y + rect.h * 0.5);
+                        ott_ui::typography::text_vcenter_y(theme::size::TITLE, 1, rect.y + rect.h * 0.5);
                     p.text(
                         lc.as_ptr(),
                         rect.x + rect.w * 0.5,
@@ -1322,7 +1322,7 @@ impl ProfilesScreen {
                 f.stop(
                     p,
                     Stop {
-                        key: plx_machine::machine::FocusKey {
+                        key: ott_machine::machine::FocusKey {
                             entry: self.entry,
                             elem: pad_elem(r, c),
                         },
@@ -1409,7 +1409,7 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
     }
     fn neighbour(
         &self,
-        key: plx_machine::machine::FocusKey<u32>,
+        key: ott_machine::machine::FocusKey<u32>,
         dir: Dir,
         cx: &Cx<'_, H>,
     ) -> Step<u32> {
@@ -1424,7 +1424,7 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
                 Dir::Up | Dir::Down => None,
             };
             return next.map_or(Step::Edge, |i| {
-                Step::Move(plx_machine::machine::FocusKey {
+                Step::Move(ott_machine::machine::FocusKey {
                     entry: key.entry,
                     elem: elems[i],
                 })
@@ -1465,9 +1465,9 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
     }
     fn reconcile(
         &self,
-        want: plx_machine::machine::FocusKey<u32>,
+        want: ott_machine::machine::FocusKey<u32>,
         _cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         if self.pad.open {
             return pad_reconcile(self.entry, want);
         }
@@ -1475,7 +1475,7 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
             if self.readout_slot(want.elem).is_some() {
                 return want;
             }
-            return plx_machine::machine::FocusKey {
+            return ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: readout_elems(self.back_resumes)[0],
             };
@@ -1485,7 +1485,7 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
         }
         let n = self.n;
         if n == 0 {
-            return plx_machine::machine::FocusKey {
+            return ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: FOOTER,
             };
@@ -1494,25 +1494,25 @@ impl<H: AppLike> Focusable<H> for ProfilesView<'_> {
         // read-out's *Back*, a keypad cell) re-seats on the first — see `clamp_plain_index`
         let seated = geom::clamp_plain_index(want.elem, n) as u32;
         if seated != want.elem {
-            return plx_machine::machine::FocusKey {
+            return ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: seated,
             };
         }
         want
     }
-    fn seat(&self, g: GroupId, from: Placed, cx: &Cx<'_, H>) -> plx_machine::machine::FocusKey<u32> {
+    fn seat(&self, g: GroupId, from: Placed, cx: &Cx<'_, H>) -> ott_machine::machine::FocusKey<u32> {
         if self.pad.open {
             return pad_seat(cx.measure, self.entry, from);
         }
         if g == READOUT_GROUP {
-            return plx_machine::machine::FocusKey {
+            return ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: readout_elems(self.back_resumes)[0],
             };
         }
         if g == FOOTER_GROUP {
-            return plx_machine::machine::FocusKey {
+            return ott_machine::machine::FocusKey {
                 entry: self.entry,
                 elem: FOOTER,
             };
@@ -1531,7 +1531,7 @@ impl<H: AppLike> Focusable<H> for ProfilesScreen {
     }
     fn neighbour(
         &self,
-        key: plx_machine::machine::FocusKey<u32>,
+        key: ott_machine::machine::FocusKey<u32>,
         dir: Dir,
         cx: &Cx<'_, H>,
     ) -> Step<u32> {
@@ -1542,9 +1542,9 @@ impl<H: AppLike> Focusable<H> for ProfilesScreen {
     }
     fn reconcile(
         &self,
-        key: plx_machine::machine::FocusKey<u32>,
+        key: ott_machine::machine::FocusKey<u32>,
         cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         Focusable::<H>::reconcile(&self.focus_view(), key, cx)
     }
     fn seat(
@@ -1552,7 +1552,7 @@ impl<H: AppLike> Focusable<H> for ProfilesScreen {
         group: GroupId,
         from: Placed,
         cx: &Cx<'_, H>,
-    ) -> plx_machine::machine::FocusKey<u32> {
+    ) -> ott_machine::machine::FocusKey<u32> {
         Focusable::<H>::seat(&self.focus_view(), group, from, cx)
     }
 }
@@ -1659,14 +1659,14 @@ impl<H: AuthLike> Machine<H> for ProfilesScreen {
                 Handled::No
             }
             ScreenEvent::Async(
-                plx_machine::machine::RequestId(request),
+                ott_machine::machine::RequestId(request),
                 AppMsg::BackReply {
                     correlation,
                     resumed: _resumed,
                 },
             ) if request == correlation => Handled::Yes,
             ScreenEvent::Async(
-                plx_machine::machine::RequestId(request),
+                ott_machine::machine::RequestId(request),
                 AppMsg::SelectionReply {
                     correlation,
                     accepted,
@@ -1710,7 +1710,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
         let readout = self.roster_readout();
         // The read-out's verdict owns the page; "Who's watching?" over nobody would be a question
         // the screen has just said it cannot ask.
-        if let Some(t) = (!readout).then(|| CString::new(plx_platform::i18n::msg::settings_profiles_title()).ok()).flatten() {
+        if let Some(t) = (!readout).then(|| CString::new(ott_platform::i18n::msg::settings_profiles_title()).ok()).flatten() {
             p.text(
                 t.as_ptr(),
                 SCR_W as f32 * 0.5,
@@ -1750,7 +1750,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
             f.stop(
                 p,
                 Stop {
-                    key: plx_machine::machine::FocusKey {
+                    key: ott_machine::machine::FocusKey {
                         entry: self.entry,
                         elem: i as u32,
                     },
@@ -1777,7 +1777,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
             f.stop(
                 p,
                 Stop {
-                    key: plx_machine::machine::FocusKey {
+                    key: ott_machine::machine::FocusKey {
                         entry: self.entry,
                         elem: i as u32,
                     },
@@ -1794,7 +1794,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
             f.stop(
                 p,
                 Stop {
-                    key: plx_machine::machine::FocusKey {
+                    key: ott_machine::machine::FocusKey {
                         entry: self.entry,
                         elem,
                     },
@@ -1827,7 +1827,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
             // "Sign out" — the picker is the only surface a user who doesn't recognise these
             // profiles ever sees, so it must offer a way out of the account.
             let footer_r = footer_rect(f.measure);
-            Button::new(plx_platform::i18n::msg::settings_account_sign_out_c().as_ptr(), theme::size::BODY, footer_r)
+            Button::new(ott_platform::i18n::msg::settings_account_sign_out_c().as_ptr(), theme::size::BODY, footer_r)
                 .focused(footer_focused)
                 .scale(self.footer_pop.scale(0))
                 .palette(self.ground.palette())
@@ -1836,7 +1836,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
             if users.is_empty() {
                 // roster not here yet (persisted seed empty, refresh in flight) — a spinner, not a
                 // blank page. It always ends: a failed refresh is the read-out above.
-                plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "profiles-roster");
+                ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "profiles-roster");
                 Spinner::new(SCR_W as f32 * 0.5, ROW_Y + AvatarRow::STYLE.h * 0.5, 26.0)
                     .phase(self.spin_ms as u32)
                     .tint(theme::TEXT_PRIMARY)
@@ -1847,7 +1847,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
         // a failed switch (wrong PIN, offline) drops the flow back here with an error
         if !readout && !self.error.is_empty() && self.phase == Phase::Profiles {
             if let Ok(e) = CString::new(self.error.as_ref()) {
-                let ey = plx_ui::typography::text_vcenter_y(theme::size::BODY, 0, ERROR_Y);
+                let ey = ott_ui::typography::text_vcenter_y(theme::size::BODY, 0, ERROR_Y);
                 p.text(
                     e.as_ptr(),
                     SCR_W as f32 * 0.5,
@@ -1868,7 +1868,7 @@ impl<H: AuthLike> Screen<H> for ProfilesScreen {
                 theme::scrim_black(0.88),
                 0.0,
             );
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "profiles-switching");
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "profiles-switching");
             Spinner::new(SCR_W as f32 * 0.5, 500.0, 26.0)
                 .phase(self.spin_ms as u32)
                 .tint(theme::TEXT_PRIMARY)

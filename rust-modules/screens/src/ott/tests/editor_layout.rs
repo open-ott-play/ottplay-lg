@@ -1,12 +1,12 @@
 //! The real scalar editor keeps its complete narrative and every action at the
 //! selected font scale. Shipped-font metrics; no decoder or persistence worker.
 use super::*;
-use plx_base::fontcov::advances::ShippedMeasure;
-use plx_machine::machine::{FontScale, Measure, TypographyMeasure};
+use ott_base::fontcov::advances::ShippedMeasure;
+use ott_machine::machine::{FontScale, Measure, TypographyMeasure};
 
 struct RestoreScale(FontScale);
 impl Drop for RestoreScale {
-    fn drop(&mut self) { plx_gfx::text::set_ui_typography(self.0); }
+    fn drop(&mut self) { ott_gfx::text::set_ui_typography(self.0); }
 }
 
 fn scale_editor(screen: &mut OttScreen, value: &str) {
@@ -19,13 +19,13 @@ fn scale_editor(screen: &mut OttScreen, value: &str) {
 
 #[test]
 fn scalar_editor_complete_copy_and_controls_fit_at_every_supported_scale_and_locale() {
-    let _serial = plx_base::testlock::serial();
-    let _restore = RestoreScale(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _restore = RestoreScale(ott_ui::typography::current());
     let mut measure = TypographyMeasure::new(ShippedMeasure);
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for percent in [20, 100, 200] {
-            plx_ui::typography::apply(percent, &mut measure).unwrap();
+            ott_ui::typography::apply(percent, &mut measure).unwrap();
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             scale_editor(&mut screen, &percent.to_string());
             let view = screen.view(&measure);
@@ -33,7 +33,7 @@ fn scalar_editor_complete_copy_and_controls_fit_at_every_supported_scale_and_loc
             let context = format!("{} at {}%", language.tag(), percent);
             assert_eq!(view.header.copy, msg::ott_editor_help(), "{context}");
             let title = RouteLayout::narrative_title(view.header.title).with_measure(&measure);
-            let copy = plx_ui::text_view::TextView::new(view.header.copy, view.header.copy_size, theme::TEXT_READING)
+            let copy = ott_ui::text_view::TextView::new(view.header.copy, view.header.copy_size, theme::TEXT_READING)
                 .leading(view.header.copy_size as f32 + theme::space::XS).max_lines(12).with_measure(&measure);
             let room = layout.narrative_copy_frame(true, view.header.title, layout.action.y, &measure);
             assert!(!title.truncates(layout.narrative.w), "title: {context}");
@@ -45,13 +45,13 @@ fn scalar_editor_complete_copy_and_controls_fit_at_every_supported_scale_and_loc
             assert_eq!(measure.font_scale().percent(), percent, "layout must not lower the selected scale");
             let cx: Cx<'_, TestHost> = Cx { views: (), tick: Default::default(), measure: &measure,
                 focus: Default::default(), press: Default::default(),
-                owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+                owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
             for id in ["edit:value", "edit:save", "edit:cancel"] {
                 let key = screen.keys[id];
                 let at = Focusable::<TestHost>::place(&screen, &key, &cx, At::SpringTarget).unwrap();
                 let table_at = Focusable::<TestHost>::place(&view, &key, &cx, At::SpringTarget).unwrap();
                 assert_eq!(at.rect, table_at.rect, "paint/focus geometry differs: {context} {id}");
-                assert!(plx_ui::consts::inside_safe(at.rect), "offscreen control: {context} {id}");
+                assert!(ott_ui::consts::inside_safe(at.rect), "offscreen control: {context} {id}");
             }
         }
     }
@@ -59,10 +59,10 @@ fn scalar_editor_complete_copy_and_controls_fit_at_every_supported_scale_and_loc
 
 #[test]
 fn short_editor_at_default_scale_preserves_the_existing_column_layout() {
-    let _serial = plx_base::testlock::serial();
-    let _restore = RestoreScale(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _restore = RestoreScale(ott_ui::typography::current());
     let mut measure = TypographyMeasure::new(ShippedMeasure);
-    plx_ui::typography::apply(100, &mut measure).unwrap();
+    ott_ui::typography::apply(100, &mut measure).unwrap();
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     editor(&mut screen, "test");
     let view = screen.view(&measure);
@@ -73,13 +73,13 @@ fn short_editor_at_default_scale_preserves_the_existing_column_layout() {
 
 #[test]
 fn long_address_never_squeezes_help_or_changes_the_saved_value() {
-    let _serial = plx_base::testlock::serial();
-    let _restore = RestoreScale(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _restore = RestoreScale(ott_ui::typography::current());
     let mut measure = TypographyMeasure::new(ShippedMeasure);
-    plx_ui::typography::apply(200, &mut measure).unwrap();
+    ott_ui::typography::apply(200, &mut measure).unwrap();
     let address = format!("https://remote.example.invalid/{}", "long-path-segment/".repeat(100));
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for (key, title, secret) in [("remote.address", "Remote control server", false),
                 ("profile.source", "Source address or folder", true)] {
             let open = |screen: &mut OttScreen, value: &str| {
@@ -104,7 +104,7 @@ fn long_address_never_squeezes_help_or_changes_the_saved_value() {
                 "app controls must fit: {context}");
             // The request title is a fallback; measure the localized title that is painted.
             let room = view.header.layout.narrative_copy_frame(true, view.header.title, view.header.layout.action.y, &measure);
-            let copy = plx_ui::text_view::TextView::new(view.header.copy, view.header.copy_size, theme::TEXT_READING)
+            let copy = ott_ui::text_view::TextView::new(view.header.copy, view.header.copy_size, theme::TEXT_READING)
                 .leading(view.header.copy_size as f32 + theme::space::XS).max_lines(12).with_measure(&measure);
             assert!(!RouteLayout::narrative_title(view.header.title).with_measure(&measure).truncates(room.w),
                 "title line cap: {context}");
@@ -113,15 +113,15 @@ fn long_address_never_squeezes_help_or_changes_the_saved_value() {
                 "help is offscreen: {context}");
             assert_eq!(screen.editor.as_ref().unwrap().draft.text(), address);
             let row = screen.form.table.sections.iter().flat_map(|section| &section.rows)
-                .find(|row| row.label_origin == plx_ui::table::Origin::Server).unwrap();
+                .find(|row| row.label_origin == ott_ui::table::Origin::Server).unwrap();
             let displayed = if secret { "•".repeat(24) } else { address.clone() };
             assert_eq!(row.label, displayed, "layout must not replace the actual displayed value");
             let cx: Cx<'_, TestHost> = Cx { views: (), tick: Default::default(), measure: &measure,
                 focus: Default::default(), press: Default::default(),
-                owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+                owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
             for id in ["edit:value", "edit:save", "edit:cancel"] {
                 let at = Focusable::<TestHost>::place(&screen, &screen.keys[id], &cx, At::SpringTarget).unwrap();
-                assert!(plx_ui::consts::inside_safe(at.rect), "offscreen {id}: {context}");
+                assert!(ott_ui::consts::inside_safe(at.rect), "offscreen {id}: {context}");
             }
             let save = screen.keys["edit:save"];
             let emitted = effects(|fx| screen.activate(save, false, fx));
@@ -143,15 +143,15 @@ fn text_policy_editor(kind: OttEditorKind, key: &str, limit: usize, text_policy:
 }
 
 fn policy_input(screen: &mut OttScreen, edit: TextEdit) {
-    deliver(screen, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Default::default(), source: plx_machine::machine::Source::Sdl,
+    deliver(screen, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Default::default(), source: ott_machine::machine::Source::Sdl,
         kind: InputKind::Text(edit),
     }));
 }
 
 #[test]
 fn remote_address_keeps_a_35_byte_url_across_sdl_sized_commits_and_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let address = "https://control.invalid/command/api";
     assert_eq!(address.len(), 35);
     let mut screen = text_policy_editor(OttEditorKind::Setting, "remote.address", 2048, OttTextPolicy::Literal);
@@ -175,7 +175,7 @@ fn remote_address_keeps_a_35_byte_url_across_sdl_sized_commits_and_save() {
 
 #[test]
 fn remote_address_literal_input_preserves_unicode_caret_clear_and_atomic_limit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = text_policy_editor(OttEditorKind::Setting, "remote.address", 128, OttTextPolicy::Literal);
     for edit in [TextEdit::Commit("https://control.invalid/".into()),
         TextEdit::Commit("映画/一二".into()), TextEdit::Left, TextEdit::Backspace,
@@ -200,7 +200,7 @@ fn remote_address_literal_input_preserves_unicode_caret_clear_and_atomic_limit()
 
 #[test]
 fn literal_address_policy_leaves_profile_names_and_search_predictions_unchanged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (kind, key) in [(OttEditorKind::Setting, "profile.name"),
         (OttEditorKind::Search, "query"), (OttEditorKind::Search, "remote.address")] {
         let mut screen = text_policy_editor(kind, key, 128, OttTextPolicy::Predictive);
@@ -215,12 +215,12 @@ fn literal_address_policy_leaves_profile_names_and_search_predictions_unchanged(
 
 #[test]
 fn classic_editor_paints_the_matching_search_or_setting_copy_in_every_locale() {
-    let _serial = plx_base::testlock::serial();
-    let _restore = RestoreScale(plx_ui::typography::current());
+    let _serial = ott_base::testlock::serial();
+    let _restore = RestoreScale(ott_ui::typography::current());
     let mut measure = TypographyMeasure::new(ShippedMeasure);
-    plx_ui::typography::apply(100, &mut measure).unwrap();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    ott_ui::typography::apply(100, &mut measure).unwrap();
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         for kind in [OttEditorKind::Search, OttEditorKind::Setting] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             screen.install(snapshot(1, &["one"]));
@@ -243,17 +243,17 @@ fn classic_editor_paints_the_matching_search_or_setting_copy_in_every_locale() {
                     }));
                     assert!(!screen.editor.as_ref().unwrap().pending);
                 }
-                screen.refresh_presentation(plx_machine::machine::UiMode::Classic, &measure);
+                screen.refresh_presentation(ott_machine::machine::UiMode::Classic, &measure);
                 assert!(screen.classic_mode);
                 assert_eq!(screen.editor_copy(), expected);
                 assert!(screen.view(&measure).header.copy.is_empty(),
                     "Classic paints the copy once in its separate narrative");
                 let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
                     focus: Default::default(), press: Default::default(),
-                    owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-                let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-                let runs = plx_ui::draw_census::capture_runs(|| {
-                    plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+                    owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+                let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+                let runs = ott_ui::draw_census::capture_runs(|| {
+                    ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
                 });
                 // TextView wraps the copy into runs; compare the complete visible text,
                 // not only view().header.copy (Classic paints a separate narrative).
@@ -273,13 +273,13 @@ fn classic_editor_paints_the_matching_search_or_setting_copy_in_every_locale() {
 
 #[test]
 fn empty_search_hint_keeps_its_opening_list_scope_in_every_locale() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let measure = TypographyMeasure::new(ShippedMeasure);
     let label = |screen: &OttScreen| screen.form.table.sections[0].rows[0].label.clone();
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         assert_ne!(msg::ott_search_empty(), msg::ott_search_empty_favorites());
-        for mode in [plx_machine::machine::UiMode::Modern, plx_machine::machine::UiMode::Classic] {
+        for mode in [ott_machine::machine::UiMode::Modern, ott_machine::machine::UiMode::Classic] {
             for favorites in [false, true] {
                 let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
                 let mut opening = (*snapshot(1, &["one"])).clone();

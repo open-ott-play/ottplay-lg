@@ -31,7 +31,7 @@ fn setup() -> (App, ProviderProfile, CatalogEntry) {
 
 #[test]
 fn allowed_source_does_not_change_saved_selection_or_queue_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, profile, entry) = setup();
     let mut runtime = app.ott.take().unwrap();
     let saved = serde_json::to_value(&runtime.saved).unwrap();
@@ -51,7 +51,7 @@ fn allowed_source_does_not_change_saved_selection_or_queue_playback() {
 
 #[test]
 fn stopped_foreground_and_malformed_kiosk_fail_before_any_media_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, profile, entry) = setup();
     let mut runtime = app.ott.take().unwrap();
     let request = PlaybackRequest::ordinary(&entry.id, 0);
@@ -77,7 +77,7 @@ fn stopped_foreground_and_malformed_kiosk_fail_before_any_media_effect() {
 
 #[test]
 fn resolved_source_classification_is_checked_again_before_export() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, profile, entry) = setup();
     let mut runtime = app.ott.take().unwrap();
     let request = PlaybackRequest::ordinary(&entry.id, 0);
@@ -100,18 +100,18 @@ fn resolved_source_classification_is_checked_again_before_export() {
 
 #[test]
 fn renderer_offer_without_an_admitted_picture_cannot_control_a_scene() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, _, _) = setup();
-    let layout = plx_appkit::multiview_layout::Layout::new(
-        plx_ui::Rect::FULL,
-        plx_appkit::multiview_layout::Mode::Grid4,
+    let layout = ott_appkit::multiview_layout::Layout::new(
+        ott_ui::Rect::FULL,
+        ott_appkit::multiview_layout::Mode::Grid4,
         1.0,
     )
     .unwrap();
-    let frame = plx_appkit::multiview_chrome::ChromeFrame::new(
+    let frame = ott_appkit::multiview_chrome::ChromeFrame::new(
         layout,
         &[],
-        plx_appkit::multiview_chrome::ViewState {
+        ott_appkit::multiview_chrome::ViewState {
             revision: 71,
             active: Some(0),
             input_owned: true,
@@ -123,7 +123,7 @@ fn renderer_offer_without_an_admitted_picture_cannot_control_a_scene() {
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
     super::super::multiview_player_action(
         &mut app,
-        plx_appkit::multiview_chrome::Event::ActivateSlot {
+        ott_appkit::multiview_chrome::Event::ActivateSlot {
             revision: 71,
             slot: 1,
         },
@@ -138,7 +138,7 @@ fn renderer_offer_without_an_admitted_picture_cannot_control_a_scene() {
 
 #[test]
 fn exhausted_authority_epoch_never_revives_on_a_later_policy_edit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, _, _) = setup();
     let runtime = app.ott.as_mut().unwrap();
     runtime.multiview_authority_epoch = u64::MAX;
@@ -156,36 +156,36 @@ fn exhausted_authority_epoch_never_revives_on_a_later_policy_edit() {
 struct UnownedMultiviewGateReset(Box<App>);
 impl Drop for UnownedMultiviewGateReset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.duration_ns.store(0, std::sync::atomic::Ordering::Release);
-        plx_media::player::stop_bufferfeed(&mut self.0.player.session, &mut self.0.adapters.player);
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&self.0.player.session);
+        ott_media::player::SHARED.duration_ns.store(0, std::sync::atomic::Ordering::Release);
+        ott_media::player::stop_bufferfeed(&mut self.0.player.session, &mut self.0.adapters.player);
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&self.0.player.session);
     }
 }
 
 #[test]
 fn signed_looking_multiview_url_without_private_admission_cannot_release_native_load() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     app.running = true;
     let mut rig = UnownedMultiviewGateReset(Box::new(app));
     let app = &mut *rig.0;
-    plx_media::player::TX.reset();
-    plx_media::route::cancel_play(&mut app.player.session);
-    plx_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::player::TX.reset();
+    ott_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::reset_player_control_for_test(&app.player.session);
     let saved = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
-    let info = plx_media::ff::inspect::MediaInfo {
+    let info = ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(), resolved_source: None, hls_playback: None,
         video_codec: "h264".into(), audio_codec: "aac".into(), width: 384, height: 288,
         fps: 10.0, duration_ns: 68_000_000_000, audio_channels: 2,
         audio_sample_rate: 48_000, audio_bit_depth: 16, dovi: Default::default(),
     };
     // This is a synthetic string, not a real HMAC lease or source grant.
-    let source = plx_media::ff::ExternalSource::Hls(
+    let source = ott_media::ff::ExternalSource::Hls(
         "https://compositor.example.invalid/multiview/v1/media/synthetic-unowned-lease/index.m3u8".into());
-    plx_media::route::request_external_source(&mut app.player.session, &info, source,
-        "Synthetic multiview", "Fixture", plx_platform::devcaps::assumed_shared()).unwrap();
-    assert!(plx_media::route::playback_identity(&app.player.session).is_some(),
+    ott_media::route::request_external_source(&mut app.player.session, &info, source,
+        "Synthetic multiview", "Fixture", ott_platform::devcaps::assumed_shared()).unwrap();
+    assert!(ott_media::route::playback_identity(&app.player.session).is_some(),
         "the real route owner minted a playback identity, not this test");
     assert!(app.ott.as_ref().unwrap().multiview_picture.is_none());
     assert!(app.ott.as_ref().unwrap().playing.is_none());
@@ -194,14 +194,14 @@ fn signed_looking_multiview_url_without_private_admission_cannot_release_native_
     // Use the real deferred-release admission boundary. The fake held teardown
     // prevents any native worker start; publish_playback_frame must cancel it.
     app.adapters.player.begin_release_for_test(std::time::Duration::ZERO);
-    assert_eq!(plx_media::player::start_bufferfeed_tracked(
+    assert_eq!(ott_media::player::start_bufferfeed_tracked(
         &mut app.player.session, &mut app.adapters.player),
-        plx_media::player::BufferfeedStartOutcome::Deferred);
+        ott_media::player::BufferfeedStartOutcome::Deferred);
     assert!(app.adapters.player.release_has_queued_start());
     crate::app::run::publish_playback_frame(app, false);
     assert!(!app.adapters.player.release_has_queued_start());
     assert!(!app.adapters.player.is_live());
-    let sample = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let sample = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .expect("host fixture clock");
     super::super::tick_with_start(app, sample, |_, _, _, _, _| {
         panic!("unowned synthetic multiview source reached native decoder admission")

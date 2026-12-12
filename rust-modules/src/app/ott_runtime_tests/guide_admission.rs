@@ -2,7 +2,7 @@
 //! slots stay held; these fixtures do not start storage, provider or decoder IO.
 use super::*;
 use crate::app::ott_metadata::Guide;
-use plx_data::ott::{
+use ott_data::ott::{
     archive::{ArchiveInterval, CatchupMode, CatchupSource},
     epg::Programme,
     guide::{ChannelMetadata, Context, Coverage, Request, ResultSet},
@@ -131,7 +131,7 @@ fn show_programme(runtime: &mut Runtime, app: &mut App) -> OttAction {
 }
 #[test]
 fn strict_pin_fences_guide_before_cancellation_or_ui_mutation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     pin(&mut runtime, &app, true);
     let cancel = runtime.metadata_cancel.clone();
@@ -150,7 +150,7 @@ fn strict_pin_fences_guide_before_cancellation_or_ui_mutation() {
 }
 #[test]
 fn normal_pin_guide_back_restores_browse_without_retiring_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     pin(&mut runtime, &app, false);
     let generation = runtime.play_generation;
@@ -166,7 +166,7 @@ fn normal_pin_guide_back_restores_browse_without_retiring_source() {
 }
 #[test]
 fn guide_archive_keeps_same_pin_and_has_no_live_recovery_receipt() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     pin(&mut runtime, &app, false);
     let saved = runtime.saved.settings["nativeKiosk"].clone();
@@ -190,7 +190,7 @@ fn guide_archive_keeps_same_pin_and_has_no_live_recovery_receipt() {
 }
 #[test]
 fn retired_workers_reject_archive_before_changing_playback_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     let request = archive(&runtime);
     runtime.suspend_source_work(&mut app);
@@ -212,7 +212,7 @@ fn retired_workers_reject_archive_before_changing_playback_intent() {
 }
 #[test]
 fn archive_validation_uses_wall_time_and_refuses_implicit_continuation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     let request = archive(&runtime);
     assert!(runtime.prepare_play_request(request.clone()).is_ok());
@@ -227,7 +227,7 @@ fn archive_validation_uses_wall_time_and_refuses_implicit_continuation() {
 
 #[test]
 fn parental_rejection_keeps_archive_out_of_the_resolver() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     runtime.catalog.entries[0].protection = Some(true);
     let request = archive(&runtime);
@@ -269,13 +269,13 @@ fn reject_guide_without_replacing_metadata(
 
 #[test]
 fn suspended_guide_refuses_new_queries_but_keeps_back_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     let programme = show_programme(&mut runtime, &mut app);
     let OttAction::PlayArchive { generation, .. } = programme else {
         panic!("archive fixture")
     };
-    let plx_data::ott::guide::Query::Day { start, .. } = runtime.metadata_query.unwrap() else {
+    let ott_data::ott::guide::Query::Day { start, .. } = runtime.metadata_query.unwrap() else {
         panic!("day fixture")
     };
     runtime.suspend_source_work(&mut app);
@@ -299,7 +299,7 @@ fn suspended_guide_refuses_new_queries_but_keeps_back_navigation() {
 
 #[test]
 fn guide_waits_for_metadata_retirement_even_when_catalogue_work_has_resumed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (mut app, mut runtime) = fixture();
     runtime.suspend_source_work(&mut app);
     runtime.resume_source_work();

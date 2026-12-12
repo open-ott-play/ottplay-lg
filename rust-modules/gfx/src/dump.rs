@@ -1,5 +1,5 @@
 //! **Dump mode, the gfx half** (the deterministic frame dump; its landing half is
-//! `plx_machine::landgate::Gate::arm_dump_paced`, the form the driver arms).
+//! `ott_machine::landgate::Gate::arm_dump_paced`, the form the driver arms).
 //!
 //! A dump writes frames from virtual time, so every wall-clock-dependent decision that reaches
 //! logical state must be a constant. The ones that live here are listed below:
@@ -40,13 +40,13 @@
 //!
 //! Which landing sites WAIT for their answer in dump mode, which still do not, and the counter the
 //! driver asserts empty at the end of a run (`Gate::unconverted_takes`) are stated in
-//! `plx_machine::landgate`'s module doc; this module owns only the gfx decisions listed above.
+//! `ott_machine::landgate`'s module doc; this module owns only the gfx decisions listed above.
 //!
 //! **Tests that arm it** use the [`Armed`] guard, which arms THIS THREAD only (a thread-local that
 //! [`armed`] ORs with the process-wide switch the driver's [`arm`] sets), so a test that arms
 //! cannot change what a concurrent test on another thread sees. (The guard was process-global
 //! once, and the `PageImage::plan` tests, which never took `serial()`, flaked with `Capture`
-//! where they expected `Held`.) A guarded test still holds `plx_base::testlock::serial()` when it
+//! where they expected `Held`.) A guarded test still holds `ott_base::testlock::serial()` when it
 //! also touches other process-global gfx state, such as the text prewarm queue. Calling [`arm`]
 //! directly from a test is the process-wide form and needs `serial()` against every reader.
 //!
@@ -110,8 +110,8 @@
 //! * `src/dev/framedump.rs` (the driver): [`arm`], [`set_held_repeat`] and the read in `idle_dt`.
 //!
 //! Two other switches exist and are not this one: the landing gate's own
-//! (`plx_machine::landgate::Gate::arm_dump_paced`, or `arm_dump` for a caller off the frame thread, which `machine` keeps because it may not name `gfx`)
-//! and the placeholder counter's (`plx_ui::placeholder`, armed per thread).
+//! (`ott_machine::landgate::Gate::arm_dump_paced`, or `arm_dump` for a caller off the frame thread, which `machine` keeps because it may not name `gfx`)
+//! and the placeholder counter's (`ott_ui::placeholder`, armed per thread).
 //!
 //! **A runtime switch, off by default.** [`arm`] is called by the dump driver only; nothing in a
 //! shipping loop does. With `hostsim` (and in test builds) it is a runtime switch, and an unarmed
@@ -264,7 +264,7 @@ mod tests {
 
     #[test]
     fn unarmed_the_prewarm_drain_spends_its_budget_and_leaves_the_rest() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         disarm();
         text::reset_prewarm_for_test();
         queue(8);
@@ -276,7 +276,7 @@ mod tests {
 
     #[test]
     fn armed_the_prewarm_drain_runs_to_empty_and_the_readiness_latch_reads_false() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         text::reset_prewarm_for_test();
         let _armed = Armed::new();
         queue(8);
@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn armed_the_background_drain_has_no_time_budget_either() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         text::reset_prewarm_for_test();
         let _armed = Armed::new();
         queue(6);
@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn a_ground_probe_reads_synchronously_per_call_in_dump_mode_and_on_a_cadence_outside_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert_eq!(crate::gfx::probe_mode(armed()), crate::gfx::ProbeMode::Cadenced);
         let _armed = Armed::new();
         assert_eq!(crate::gfx::probe_mode(armed()), crate::gfx::ProbeMode::Sync);
@@ -318,7 +318,7 @@ mod tests {
 
     #[test]
     fn the_switch_is_off_by_default_and_the_guard_restores_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         assert!(!armed());
         {
             let _armed = Armed::new();

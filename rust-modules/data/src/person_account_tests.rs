@@ -4,15 +4,15 @@
 /// Fixture-only host input: production captures this in the app adapter.
 fn current_input() -> PersonInput {
     if crate::stores::tape::active() { return PersonInput::controlled(); }
-    let profile = plx_plex::plex::session::current_snapshot();
-    let session = plx_plex::plex::session::peek_settled();
+    let profile = ott_plex::plex::session::current_snapshot();
+    let session = ott_plex::plex::session::peek_settled();
     let credential = session.as_ref().and_then(|_|
-        profile.user.as_ref().and_then(plx_plex::plex::session::plex_tv_credential));
+        profile.user.as_ref().and_then(ott_plex::plex::session::plex_tv_credential));
     PersonInput::live(profile, session.as_ref().map(|s| s.client_id.as_str()), credential)
 }
 
 fn published_input(generation: u32, pms_only: bool) -> PersonInput {
-    use plx_plex::plex::session::{AccountScope, CurrentProfile, UserRef};
+    use ott_plex::plex::session::{AccountScope, CurrentProfile, UserRef};
     PersonInput::live(Arc::new(CurrentProfile {
         user: Some(UserRef { id: 7, uuid: "person-user".into(), token: "pms-secret".into(),
             account_scope: if pms_only { AccountScope::PmsOnly } else { AccountScope::Account },
@@ -23,10 +23,10 @@ fn published_input(generation: u32, pms_only: bool) -> PersonInput {
 
 #[test]
 fn pms_only_person_input_emits_no_account_job_and_settles_both_reads() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _tape = TapeOff;
     crate::stores::tape::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let input = published_input(2, true);
     assert!(input.refused());
     assert!(input.authority.as_ref().unwrap().credential.is_none());
@@ -41,7 +41,7 @@ fn pms_only_person_input_emits_no_account_job_and_settles_both_reads() {
 #[test]
 fn queued_person_account_jobs_revalidate_publication_before_transport() {
     use std::sync::atomic::Ordering::SeqCst;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     transport_asks::PROFILE.store(0, SeqCst);
     transport_asks::CREDITS.store(0, SeqCst);
     let captured = published_input(1, false);
@@ -64,10 +64,10 @@ fn queued_person_account_jobs_revalidate_publication_before_transport() {
 
 #[test]
 fn person_profile_change_discards_late_results_without_a_disk_identity_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _tape = TapeOff;
     crate::stores::tape::reset_for_test();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     let before = published_input(1, false);
     let after = published_input(2, true);
     let mut owner = Owner::default();
@@ -89,7 +89,7 @@ fn person_profile_change_discards_late_results_without_a_disk_identity_change() 
 
 #[test]
 fn absent_publication_is_stable_anonymous_and_never_borrows_a_credential() {
-    use plx_plex::plex::session::CurrentProfile;
+    use ott_plex::plex::session::CurrentProfile;
     let absent = || PersonInput::live(Arc::new(CurrentProfile {
         user: None, generation: 0, stamp: String::new(),
     }), Some("person-client"), Some("must-not-borrow".into()));
@@ -107,9 +107,9 @@ fn absent_publication_is_stable_anonymous_and_never_borrows_a_credential() {
 
 #[test]
 fn unchanged_person_account_and_anonymous_jobs_can_reach_the_existing_transport_seam() {
-    use plx_plex::plex::session::CurrentProfile;
+    use ott_plex::plex::session::CurrentProfile;
     use std::sync::atomic::Ordering::SeqCst;
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     transport_asks::PROFILE.store(0, SeqCst);
     let account = published_input(1, false);
     let anonymous = PersonInput::live(Arc::new(CurrentProfile {

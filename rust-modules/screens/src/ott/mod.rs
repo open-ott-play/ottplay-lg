@@ -19,22 +19,22 @@ use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::convert::Infallible;
 use std::sync::Arc;
-use plx_platform::i18n::msg;
+use ott_platform::i18n::msg;
 use crate::registry::{AppFx, AppLike, AppMsg, PageMemory};
-use plx_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
+use ott_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
     Handled, InputKind, InstanceId, Key, LogicalState, Machine, MachineId, TextEdit};
-use plx_ui::form::{Activation, Form, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::frame::Budget;
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::screen::{Activate, At, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupSpec,
+use ott_ui::form::{Activation, Form, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::frame::Budget;
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::screen::{Activate, At, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupSpec,
     HitSource, Hover, Link, Part, Placed, RenderStrategy, Screen, ScreenEvent, Step, Stop};
-use plx_ui::table::{Row, RowArt};
-use plx_ui::table_screen::{Header, TableScreen};
-use plx_ui::text_buffer::TextBuffer;
-use plx_ui::document_reader::DocumentReader;
-use plx_ui::table_screen::{DocumentFocus, DocumentPart};
-use plx_ui::{theme, Rect};
-use plx_ui::widgets::{CtlPop, TabStrip};
+use ott_ui::table::{Row, RowArt};
+use ott_ui::table_screen::{Header, TableScreen};
+use ott_ui::text_buffer::TextBuffer;
+use ott_ui::document_reader::DocumentReader;
+use ott_ui::table_screen::{DocumentFocus, DocumentPart};
+use ott_ui::{theme, Rect};
+use ott_ui::widgets::{CtlPop, TabStrip};
 
 pub const SHAPE: &str = "Ott{classic:bool,visible:bool,guide_clock:{sample:Option<i64>,anchor:u32,elapsed_s:u32},viewport:{source:bool,next:Option<u32>,pending:Option<Request>,submitted:Option<Request>,blocked:Option<Target>},category_label:Option<str>,classic_preferences:{page_size:u32,list_left:bool,arrow_mode:u32,seek13_seconds:u32,show_number:bool,show_name:bool,show_program:bool,show_progress:bool,show_description:bool},volume_available:bool,startup_pending:bool,startup_target:Option<str>,pending_play_ordinal:Option<u32>,pending_display:Option<{title:str,description:str,live:bool,ordinal:Option<u32>,guide:Option<{now_s:u64,rows:[Option<{title:str,description:str,start_s:u64,end_s:u64}>];2]},poster:Option<Local{key:u32}|Http{url:str}|Plex{server:u32,key:str}>}>,osd_opacity:u32,pending_play:Option<str>,pending_step:Option<(u64,u64,u32)>,pending_step_sdl:bool,page:str,revision:u64,rows:[{id:str,enabled:bool,favorite:bool,guide_available:bool,records_available:bool}],shelves:[{id:str,rows:[u64]}],shelf_context:Option<str>,card_focus:Option<u32>,preview_context:Option<str>,random_context:Option<str>,order_context:Option<str>,editor:bool,editing:bool,editor_session:Option<u64>,editor_search:bool,editor_literal:bool,browse:bool,browse_return:Option<str>,focus_request:Option<u32>,editor_origin:Option<str>,editor_focus:Option<str>,pending:bool,error:bool,media:Option<str>,reading:bool,read_target:u32,preview:Option<str>,preview_token:Option<str>,previewed:Option<str>,preview_dwell:f32,selected:u32,table:TableViewMotion,header_capsules:TabStrip{sel:Capsule{x:Spring{pos:f32,vel:f32},w:Spring{pos:f32,vel:f32},a:Spring{pos:f32,vel:f32},at:u32},foc:Capsule{x:Spring{pos:f32,vel:f32},w:Spring{pos:f32,vel:f32},a:Spring{pos:f32,vel:f32},at:u32}},header_pop:{sp:[Spring{pos:f32,vel:f32};1],focused:Option<u32>},cards:Stack{scroll:{pos:f32,vel:f32},target:f32,sections:[Grid{bands,pop}|Shelf{motion}]},restore_memory:Option<OttMemory>,search_return:{origin:Option<SearchOrigin{memory:OttMemory,context:Option<str>}>,draft:Option<SearchOrigin{memory:OttMemory,context:Option<str>}>,from_actions:Option<SearchOrigin{memory:OttMemory,context:Option<str>}>,pending:Option<u64>},number:{until:Option<u32>,notice:bool},exit:{token:Option<u64>,open:bool,affirm:bool,scroll:u32,return_focus:Option<u32>}}";
 
@@ -64,7 +64,7 @@ pub enum OttAction {
     SubmitSetting { session: u64, key: String, value: String },
     CancelSetting { session: u64 },
     ExitAnswer { token: u64, accept: bool },
-    MenuVisibility { revision: u64, context: u64, change: plx_appkit::menu_visibility::Change },
+    MenuVisibility { revision: u64, context: u64, change: ott_appkit::menu_visibility::Change },
     SubmitSearch { session: u64, value: String },
     CancelSearch { session: u64 },
     OpenGuide(String),
@@ -75,7 +75,7 @@ pub enum OttAction {
     PlayArchive { generation: u64, programme_id: String },
     ReturnLive { generation: u64 },
     ToggleReminder { generation: u64, programme_id: String },
-    ReminderAnswer { token: plx_data::ott::reminders::PromptToken, accept: bool },
+    ReminderAnswer { token: ott_data::ott::reminders::PromptToken, accept: bool },
     VolumeStep(i8),
     Back, Refresh,
 }
@@ -195,7 +195,7 @@ impl Editor {
 }
 
 /// Shared owned artwork; draw layers borrow it as `widgets::Art`.
-pub type OttPoster = plx_data::metadata::MediaArt;
+pub type OttPoster = ott_data::metadata::MediaArt;
 
 /// Backend facts for a known item. Absence means unknown or non-media; neither
 /// the provider name nor artwork is used to guess its media subtype.
@@ -214,7 +214,7 @@ pub struct OttMedia {
     pub kind: OttMediaKind,
     pub duration_ms: Option<u64>,
     pub progress: Option<OttMediaProgress>,
-    pub synopsis: Option<plx_data::ott::SynopsisSpan>,
+    pub synopsis: Option<ott_data::ott::SynopsisSpan>,
 }
 
 /// Read-only progress. Backends append through the same catalogue snapshot;
@@ -227,13 +227,13 @@ pub struct OttCatalogProgress {
     pub complete: bool,
 }
 
-pub use plx_data::metadata::{OttGuideProgramme, OttNowNext};
+pub use ott_data::metadata::{OttGuideProgramme, OttNowNext};
 
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OttRow {
     /// Compact current M3U catalogue facts; independent of the selected full guide.
-    pub current_programme: Option<plx_data::ott::guide::rows::CurrentProgramme>,
+    pub current_programme: Option<ott_data::ott::guide::rows::CurrentProgramme>,
     /// Original content title, independent of the numbered row label.
     pub content_title: Option<String>,
     /// Current selected metadata owner only; None does not mean an empty guide.
@@ -310,13 +310,13 @@ pub struct OttPendingDisplay {
     pub description: String,
     pub live: bool,
     pub ordinal: Option<u32>,
-    pub guide: Option<plx_data::metadata::OttNowNext>,
+    pub guide: Option<ott_data::metadata::OttNowNext>,
     pub poster: Option<OttPoster>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OttView {
-    pub classic_preferences: plx_appkit::classic_settings::Preferences,
+    pub classic_preferences: ott_appkit::classic_settings::Preferences,
     pub volume_available: bool,
     /// Display label from the effective catalogue selection; never inferred from a page token.
     pub category_label: Option<String>,
@@ -340,7 +340,7 @@ pub struct OttView {
     /// Current automatic restore target for painting only; never an interactive receipt.
     pub startup_target: Option<String>,
     pub pending_display: Option<OttPendingDisplay>,
-    pub osd_opacity: plx_appkit::player_hud::model::OsdOpacity,
+    pub osd_opacity: ott_appkit::player_hud::model::OsdOpacity,
     /// Canonical source ordinal for the pending target; never a filtered row position.
     pub pending_play_ordinal: Option<u32>,
     /// Runtime-owned pending Play identity; presentation must not claim playback admission.
@@ -376,8 +376,8 @@ pub struct OttScreen {
     // Decorative application observation, like Player clock labels: not canonical state.
     classic_clock: Option<String>,
     wall_now_s: Option<i64>,
-    pending_footer: plx_appkit::player_hud::pending::PendingFooter,
-    classic_layout: std::cell::Cell<Option<plx_ui::classic::Layout>>,
+    pending_footer: ott_appkit::player_hud::pending::PendingFooter,
+    classic_layout: std::cell::Cell<Option<ott_ui::classic::Layout>>,
     guide_clock: classic::GuideClock,
     viewport: viewport::ViewportState,
     form: FormTable<String, FormAction, Infallible>,
@@ -385,7 +385,7 @@ pub struct OttScreen {
     next_key: u32,
     copy: String,
     status: String,
-    card_stack: plx_ui::cards::Stack<media::Section>,
+    card_stack: ott_ui::cards::Stack<media::Section>,
     card_presentation: Option<bool>,
     shelves: Vec<media::Shelf>,
     shelf_index: HashMap<u32, usize>,
@@ -398,8 +398,8 @@ pub struct OttScreen {
     browse: bool,
     browse_return: Option<String>,
     focus_request: Option<u32>,
-    menu_visibility: plx_appkit::menu_visibility::Visibility,
-    header_cache: plx_ui::page_header::SharedRow<plx_ui::page_header::HeaderRow>,
+    menu_visibility: ott_appkit::menu_visibility::Visibility,
+    header_cache: ott_ui::page_header::SharedRow<ott_ui::page_header::HeaderRow>,
     header_capsules: TabStrip,
     header_pop: CtlPop<1>,
     media: Option<usize>,
@@ -411,7 +411,7 @@ pub struct OttScreen {
     preview_token: Option<String>,
     previewed: Option<String>,
     preview_dwell: f32,
-    number_notice: plx_ui::decision_alert::DecisionAlert,
+    number_notice: ott_ui::decision_alert::DecisionAlert,
     number_notice_until: Option<u32>,
     exit: exit_prompt::State,
 }
@@ -496,10 +496,10 @@ impl OttScreen {
         if !self.accepts_channel_number() { self.clear_number_notice(); return; }
         let body = vec![number.clone().into(), title.clone().into()];
         if self.number_notice.is_open() {
-            self.number_notice.reconcile_card(plx_platform::i18n::msg::ott_channel_list_c(), body, plx_ui::decision_alert::Answers::One);
-        } else { self.number_notice.open_notice(plx_platform::i18n::msg::ott_channel_list_c(), body); }
+            self.number_notice.reconcile_card(ott_platform::i18n::msg::ott_channel_list_c(), body, ott_ui::decision_alert::Answers::One);
+        } else { self.number_notice.open_notice(ott_platform::i18n::msg::ott_channel_list_c(), body); }
         self.number_notice_until = Some(now.wrapping_add(2_000));
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     pub fn new(entry: EntryId, instance: InstanceId) -> Self {
@@ -507,12 +507,12 @@ impl OttScreen {
             classic_mode: false, classic_visible: false, classic_clock: None, wall_now_s: None, pending_footer: Default::default(), classic_layout: std::cell::Cell::new(None), guide_clock: Default::default(), viewport: Default::default(),
             form: FormTable::new_hashed(crate::registry::BAND), keys: HashMap::new(), next_key: 1,
             copy: String::new(), status: String::new(),
-            card_stack: plx_ui::cards::Stack::new(entry).clipped(navigation::route().content),
+            card_stack: ott_ui::cards::Stack::new(entry).clipped(navigation::route().content),
             card_presentation: None, shelves: Vec::new(), shelf_index: HashMap::new(), card_focus: None, catalog_keys: Vec::new(), restore_memory: None, search_return: Default::default(), editor: None, editing: false, browse: false, browse_return: None,
-            menu_visibility: Default::default(), focus_request: None, header_cache: plx_ui::page_header::SharedRow::new(), header_capsules: TabStrip::new(), header_pop: CtlPop::new(), media: None,
+            menu_visibility: Default::default(), focus_request: None, header_cache: ott_ui::page_header::SharedRow::new(), header_capsules: TabStrip::new(), header_pop: CtlPop::new(), media: None,
             media_keys: HashMap::new(), reading: false, reader: DocumentReader::new(), read_target: 0,
             preview: None, preview_token: None, previewed: None, preview_dwell: 0.0,
-            number_notice: plx_ui::decision_alert::DecisionAlert::new(), number_notice_until: None,
+            number_notice: ott_ui::decision_alert::DecisionAlert::new(), number_notice_until: None,
             exit: exit_prompt::State::new() };
         screen.install(Arc::new(OttView::default()));
         screen
@@ -540,7 +540,7 @@ impl OttScreen {
 
     fn install_restoring(&mut self, snapshot: Arc<OttView>, return_to: Option<(&str, Option<&String>)>) {
         if snapshot.revision < self.snapshot.revision { return; }
-        plx_base::diag::spans::span("ott_form", || self.install_restoring_measured(snapshot, return_to));
+        ott_base::diag::spans::span("ott_form", || self.install_restoring_measured(snapshot, return_to));
     }
 
     fn install_restoring_measured(&mut self, snapshot: Arc<OttView>, return_to: Option<(&str, Option<&String>)>) {
@@ -644,10 +644,10 @@ impl OttScreen {
         self.install_shelves(&snapshot);
         let reset_cards = (restore.is_some() && !awaiting_restore) || !same_page || self.card_presentation != previous_presentation || previous_shelves != !self.shelves.is_empty();
         if reset_cards {
-            self.card_stack = plx_ui::cards::Stack::new(self.entry).clipped(navigation::route().content);
+            self.card_stack = ott_ui::cards::Stack::new(self.entry).clipped(navigation::route().content);
         }
         self.row_key("nav:browse");
-        let visible = plx_appkit::menu_visibility::projected();
+        let visible = ott_appkit::menu_visibility::projected();
         self.menu_visibility = visible;
         let mut navigation = FormSection::new(msg::ott_browse());
         // Allocate this small stable key vocabulary once even when a capability is absent.
@@ -720,7 +720,7 @@ impl OttScreen {
                         OttPoster::Plex { server, key } => RowArt::Plex { server: *server, key: key.clone() },
                     });
                     if let Some(art) = art { presentation = presentation.catalogue_art(art); }
-                    else { presentation = presentation.catalogue_icon(plx_ui::icons::Icon::Show); }
+                    else { presentation = presentation.catalogue_icon(ott_ui::icons::Icon::Show); }
                     // Capability is a compact strip, not an EPG claim or a
                     // wide translated badge competing with programme text.
                     presentation = presentation.catalogue_archive(row.records_available);
@@ -825,7 +825,7 @@ impl OttScreen {
             id.starts_with("shelf-item:") || id == "nav:browse" || id == "nav:search" || id == "nav:favorite" || id == "nav:description" || (self.classic_mode && navigation::is_context_control(id))))
             .and_then(|_| self.media.and_then(|index| snapshot.rows.get(index)))
             .map(|row| format!("item:{}", row.id));
-        plx_base::diag::spans::span("ott_table", || {
+        ott_base::diag::spans::span("ott_table", || {
             if let Some(memory) = &restore { self.form.restore(form, restored_body.as_ref().or(memory.focus.as_ref()).or(Some(&selected)), memory.table_scroll); }
             else if same_page {
                 if let Some((_, focus)) = return_to { self.form.refresh_with(form, focus, Some(&selected)); }
@@ -838,7 +838,7 @@ impl OttScreen {
         }
         if let Some(memory) = &restore {
             if self.card_presentation.is_some() && !awaiting_restore {
-                self.card_stack.restore(&plx_ui::cards::StackMemory { scroll: memory.scroll, shelves: memory.shelves.clone() });
+                self.card_stack.restore(&ott_ui::cards::StackMemory { scroll: memory.scroll, shelves: memory.shelves.clone() });
             }
             self.card_focus = memory.focus.as_ref().and_then(|id| self.keys.get(id)).copied()
                 .filter(|key| self.shelves.iter().any(|shelf| shelf.index.contains_key(key)));
@@ -894,23 +894,23 @@ impl OttScreen {
     }
 
     fn grid_event<H: AppLike<Memory = PageMemory>>(&mut self, ev: &ScreenEvent<H>, cx: &Cx<'_, H>, fx: &mut Effects<'_, H>)
-        -> Option<plx_ui::cards::CardEvent<u32>> {
+        -> Option<ott_ui::cards::CardEvent<u32>> {
         if self.classic_mode || self.editor.is_some() { return None; }
         let page = media::Page { presentation: self.card_presentation, snapshot: &self.snapshot,
             keys: &self.catalog_keys, index: &self.media_keys, shelves: &self.shelves, shelf_index: &self.shelf_index };
         match self.card_stack.on(&page, ev, cx, fx) {
-            Some(plx_ui::cards::StackEvent::Card(_, card)) if self.grid_active() => Some(card),
+            Some(ott_ui::cards::StackEvent::Card(_, card)) if self.grid_active() => Some(card),
             _ => None,
         }
     }
 
-    fn refresh_presentation(&mut self, mode: plx_machine::machine::UiMode, measure: &dyn plx_machine::machine::Measure) {
-        let classic = mode == plx_machine::machine::UiMode::Classic;
+    fn refresh_presentation(&mut self, mode: ott_machine::machine::UiMode, measure: &dyn ott_machine::machine::Measure) {
+        let classic = mode == ott_machine::machine::UiMode::Classic;
         let changed = self.classic_mode != classic;
         self.classic_mode = classic;
         if changed { self.search_return = Default::default(); }
         self.form.table.set_classic(classic);
-        self.classic_layout.set(Some(plx_ui::classic::Layout::new(Rect::FULL, measure,
+        self.classic_layout.set(Some(ott_ui::classic::Layout::new(Rect::FULL, measure,
             self.editor.is_none() && !self.reading).with_list_left(self.snapshot.classic_preferences.list_left())));
         if changed && self.editor.is_none() { self.install(self.snapshot.clone()); }
         self.form.table.set_classic(classic);
@@ -950,14 +950,14 @@ impl OttScreen {
         classic_settings_list::draft_footer(&self.snapshot, save.as_ref())
     }
 
-    fn header(&self, measure: &dyn plx_machine::machine::Measure) -> Option<std::rc::Rc<plx_ui::page_header::HeaderRow>> {
+    fn header(&self, measure: &dyn ott_machine::machine::Measure) -> Option<std::rc::Rc<ott_ui::page_header::HeaderRow>> {
         if self.editor.is_some() || self.reading { return None; }
         let browse = self.keys["nav:browse"];
         if self.classic_mode {
             if self.classic_settings_root() {
                 let back = self.keys["nav:back"];
                 let size = self.classic_layout.get().map_or(theme::size::BODY, |layout|
-                    plx_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
+                    ott_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
                 let mut key = std::collections::hash_map::DefaultHasher::new();
                 ("classic-settings-close", back, size, measure.font_scale()).hash(&mut key);
                 msg::settings_login_close_c().to_bytes().hash(&mut key);
@@ -969,7 +969,7 @@ impl OttScreen {
                 let back = (self.keys[&classic_settings_list::footer_id(draft.back)], draft.back.title.as_str());
                 let save = draft.save.map(|row| (self.keys[&classic_settings_list::footer_id(row)], row.title.as_str()));
                 let size = self.classic_layout.get().map_or(theme::size::BODY, |layout|
-                    plx_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
+                    ott_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
                 let mut key = std::collections::hash_map::DefaultHasher::new();
                 ("classic-settings-draft", back, save, size, measure.font_scale()).hash(&mut key);
                 for (_, label) in std::iter::once(back).chain(save) {
@@ -984,7 +984,7 @@ impl OttScreen {
             let controls = navigation::classic_controls(&self.snapshot, &actions, &self.keys);
             let shortcuts = navigation::classic_footer_keys(&self.snapshot, &controls, &self.keys);
             let text_size = self.classic_layout.get().map_or(theme::size::BODY, |layout|
-                plx_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
+                ott_ui::classic::chrome_text_size(layout.list.h, self.snapshot.classic_preferences.page_size()));
             let mut key = std::collections::hash_map::DefaultHasher::new();
             (true, browse, self.browse, text_size, measure.font_scale(), &self.snapshot.page_id).hash(&mut key);
             for (key_id, label) in &controls {
@@ -1026,7 +1026,7 @@ impl OttScreen {
                 favorite.as_ref().map(|(key, label)| (*key, label.as_str())), description, self.browse, &caption)))
     }
 
-    fn modern_footer(&self, measure: &dyn plx_machine::machine::Measure) -> Option<plx_ui::page_header::HeaderRow> {
+    fn modern_footer(&self, measure: &dyn ott_machine::machine::Measure) -> Option<ott_ui::page_header::HeaderRow> {
         if self.classic_mode || self.browse || self.reading || self.editor.is_some() || self.snapshot.rows.is_empty() { return None; }
         let now = self.guide_clock.now_for(self.media.and_then(|index| self.snapshot.rows.get(index)).and_then(|row| row.guide.as_ref()));
         let actions = navigation::available_at(&self.snapshot, self.media, self.menu_visibility, now);
@@ -1082,7 +1082,7 @@ impl OttScreen {
         self.preview = None; self.preview_token = None; self.preview_dwell = 0.0;
         self.install(self.snapshot.clone());
         self.focus_request = self.form.selected_key().map(|key| self.card_target(key.0));
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 
     fn close_browse<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
@@ -1091,12 +1091,12 @@ impl OttScreen {
         let page = self.snapshot.page_id.clone();
         self.install_restoring(self.snapshot.clone(), Some((&page, return_focus.as_ref())));
         self.focus_request = self.form.selected_key().map(|key| self.card_target(key.0));
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 
     fn editor_form(&mut self, opening: bool) {
         if self.editor.as_ref().is_some_and(|editor| editor.return_page == "smart-home") {
-            plx_platform::i18n::render_in_english(|| self.editor_form_labels(opening));
+            ott_platform::i18n::render_in_english(|| self.editor_form_labels(opening));
         } else {
             self.editor_form_labels(opening);
         }
@@ -1132,7 +1132,7 @@ impl OttScreen {
         if self.editing == up { return; }
         self.editing = up;
         fx.push(Fx::Deliver(MachineId::Instance(self.instance), Delivery::Keyboard { up }));
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 
     fn close_editor<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
@@ -1146,7 +1146,7 @@ impl OttScreen {
                 }
             }
         }
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
 
     fn cancel_editor<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
@@ -1174,21 +1174,21 @@ impl OttScreen {
             || next.text().chars().count() <= editor.spec.limit.min(cap) {
             editor.draft = next;
             self.editor_form(false);
-            fx.invalidate(plx_machine::present::Provenance::Input);
+            fx.invalidate(ott_machine::present::Provenance::Input);
         }
     }
 
     /// Only app-owned labels constrain the editor's action column. A populated
     /// value is user text: the visible row elides it while the full draft stays
     /// intact. Derive labels from the actual form and reuse its table metrics.
-    fn editor_control_width(&self, measure: &dyn plx_machine::machine::Measure) -> f32 {
+    fn editor_control_width(&self, measure: &dyn ott_machine::machine::Measure) -> f32 {
         let mut controls = self.form.table.blank_like();
         controls.sections = self.form.table.sections.iter().map(|section| {
-            let mut control_section = plx_ui::table::Section::new(section.header.clone());
+            let mut control_section = ott_ui::table::Section::new(section.header.clone());
             control_section.rows = section.rows.iter()
                 .filter_map(|row| {
-                    let app_label = row.label_origin == plx_ui::table::Origin::App;
-                    let app_detail = row.detail_origin == plx_ui::table::Origin::App;
+                    let app_label = row.label_origin == ott_ui::table::Origin::App;
+                    let app_detail = row.detail_origin == ott_ui::table::Origin::App;
                     if !app_label && !(row.is_text_entry() && app_detail) { return None; }
                     Some(Row::new(if app_label { row.label.clone() } else { String::new() })
                         .detail(if app_detail { row.detail.clone() } else { String::new() }))
@@ -1211,7 +1211,7 @@ impl OttScreen {
         })
     }
 
-    fn view(&self, measure: &dyn plx_machine::machine::Measure) -> TableScreen<'_> {
+    fn view(&self, measure: &dyn ott_machine::machine::Measure) -> TableScreen<'_> {
         let title = self.editor.as_ref().map_or(self.snapshot.title.as_str(), |editor| editor.title.as_str());
         let copy = self.editor_copy();
         let (title, copy) = if self.editor.is_none() && self.browse { (msg::ott_browse(), msg::ott_intro()) } else { (title, copy) };
@@ -1222,7 +1222,7 @@ impl OttScreen {
             // Reclaim spare form width before letting a long heading consume
             // the narrative column's height. Focus and paint share this layout.
             RouteLayout::screen_for_reading(0.0, self.editor_control_width(measure), |layout| {
-                let body = plx_ui::text_view::TextView::new(copy, theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_READING))
+                let body = ott_ui::text_view::TextView::new(copy, theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_READING))
                     .leading(theme::size::LABEL as f32 + theme::space::XS)
                     .max_lines(12).with_measure(measure);
                 let room = layout.narrative_copy_frame(crumb.is_some(), title, layout.action.y, measure);
@@ -1251,7 +1251,7 @@ impl OttScreen {
     fn show_details<H: AppLike>(&mut self, fx: &mut Effects<'_, H>) {
         if self.has_description() {
             self.reading = true; self.reader.reset(); self.read_target = 0;
-            fx.invalidate(plx_machine::present::Provenance::Input);
+            fx.invalidate(ott_machine::present::Provenance::Input);
         }
     }
 
@@ -1285,8 +1285,8 @@ impl OttScreen {
             self.focus_request = Some(key);
             // Seat the real input cursor, not only the form's selected row.
             fx.push(Fx::Deliver(MachineId::Instance(self.instance), Delivery::Screen(
-                ScreenEvent::Enter(plx_ui::screen::Enter::Fresh {
-                    focus: plx_ui::screen::FocusTarget::Elem(FocusKey { entry: self.entry, elem: key })
+                ScreenEvent::Enter(ott_ui::screen::Enter::Fresh {
+                    focus: ott_ui::screen::FocusTarget::Elem(FocusKey { entry: self.entry, elem: key })
                 }))));
         }
         true
@@ -1309,7 +1309,7 @@ impl OttScreen {
 
     fn preview_tick<H: AppLike>(&mut self, dt: f32, fx: &mut Effects<'_, H>) {
         if self.preview.is_none() || self.editor.is_some() { return; }
-        plx_ui::dwell::accumulate(&mut self.preview_dwell, dt, &mut |event| fx.note(event));
+        ott_ui::dwell::accumulate(&mut self.preview_dwell, dt, &mut |event| fx.note(event));
         if self.preview_dwell >= 0.2 {
             let context = self.preview_token.take().filter(|context|
                 self.snapshot.preview_context.as_ref() == Some(context));
@@ -1334,7 +1334,7 @@ impl OttScreen {
     }
 
     fn activate_context_with_visibility<H: AppLike>(&mut self, id: &str,
-        visible: plx_appkit::menu_visibility::Visibility, fx: &mut Effects<'_, H>) -> bool {
+        visible: ott_appkit::menu_visibility::Visibility, fx: &mut Effects<'_, H>) -> bool {
         if self.editor.is_some() || self.reading { return false; }
         let actions = navigation::available_at(&self.snapshot, self.media, visible,
             self.guide_clock.now_for(self.media.and_then(|index| self.snapshot.rows.get(index)).and_then(|row| row.guide.as_ref())));
@@ -1439,7 +1439,7 @@ impl OttScreen {
                     self.keyboard(false, fx);
                     self.editor_form(false);
                     self.send(action, fx);
-                    fx.invalidate(plx_machine::present::Provenance::Input);
+                    fx.invalidate(ott_machine::present::Provenance::Input);
                 }
                 FormAction::Cancel if !favorite => self.cancel_editor(fx),
                 FormAction::Details if !favorite => {
@@ -1463,8 +1463,8 @@ impl<H: AppLike<Memory = PageMemory>> Machine<H> for OttScreen {
             self.wall_now_s = sample.utc_s;
             if self.classic_clock != sample.label || time_changed || wall_changed {
                 self.classic_clock = sample.label.clone();
-                if self.classic_visible && (self.loading_cover() || H::ui_mode(&cx.views) == plx_machine::machine::UiMode::Classic) {
-                    fx.invalidate(plx_machine::present::Provenance::Resource(plx_machine::present::ResourceKind::Text));
+                if self.classic_visible && (self.loading_cover() || H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic) {
+                    fx.invalidate(ott_machine::present::Provenance::Resource(ott_machine::present::ResourceKind::Text));
                 }
             }
             return Handled::Yes;
@@ -1485,9 +1485,9 @@ impl<H: AppLike<Memory = PageMemory>> Machine<H> for OttScreen {
             // snapshot arrives. Resolve the selection when this Enter is
             // delivered: a following RestoreMemory may replace it in the same
             // batch. Ordinary refreshes never pass this edge.
-            let focus = plx_ui::screen::FocusTarget::FirstInGroup(GroupId(0));
+            let focus = ott_ui::screen::FocusTarget::FirstInGroup(GroupId(0));
             fx.push(Fx::Deliver(MachineId::Instance(self.instance),
-                Delivery::Screen(ScreenEvent::Enter(plx_ui::screen::Enter::Fresh { focus }))));
+                Delivery::Screen(ScreenEvent::Enter(ott_ui::screen::Enter::Fresh { focus }))));
         }
         if viewport { Handled::Yes } else { handled }
     }
@@ -1498,14 +1498,14 @@ impl OttScreen {
         self.refresh_presentation(H::ui_mode(&cx.views), cx.measure);
         if let ScreenEvent::Input(input) = ev {
             if let InputKind::Key { sym, wcode, edge, at_edge, .. } = input.kind {
-                let native = input.source == plx_machine::machine::Source::RemoteFifo
-                    || (self.snapshot.pending_step_sdl && input.source == plx_machine::machine::Source::Sdl);
+                let native = input.source == ott_machine::machine::Source::RemoteFifo
+                    || (self.snapshot.pending_step_sdl && input.source == ott_machine::machine::Source::Sdl);
                 if native {
                     if let (Some(source), Some(button)) = (&self.snapshot.pending_step,
-                        plx_ui::consts::remote_button(sym, wcode)) {
+                        ott_ui::consts::remote_button(sym, wcode)) {
                         let action = match button {
-                            plx_ui::consts::RemoteButton::ChannelUp => Some(crate::registry::OttPlayerAction::Next),
-                            plx_ui::consts::RemoteButton::ChannelDown => Some(crate::registry::OttPlayerAction::Previous),
+                            ott_ui::consts::RemoteButton::ChannelUp => Some(crate::registry::OttPlayerAction::Next),
+                            ott_ui::consts::RemoteButton::ChannelDown => Some(crate::registry::OttPlayerAction::Previous),
                             _ => None,
                         };
                         if let Some(action) = action {
@@ -1547,12 +1547,12 @@ impl OttScreen {
                 // Only an availability boundary changes the menu. Keep the
                 // captured item and let the existing form retire a lost row.
                 self.install(self.snapshot.clone());
-                fx.invalidate(plx_machine::present::Provenance::Resource(plx_machine::present::ResourceKind::Text));
+                fx.invalidate(ott_machine::present::Provenance::Resource(ott_machine::present::ResourceKind::Text));
             }
         }
         if guide_changed && self.classic_visible && self.editor.is_none() && !self.browse {
             self.refresh_classic_programme();
-            fx.invalidate(plx_machine::present::Provenance::Resource(plx_machine::present::ResourceKind::Text));
+            fx.invalidate(ott_machine::present::Provenance::Resource(ott_machine::present::ResourceKind::Text));
         }
         if matches!(ev, ScreenEvent::Input(input) if matches!(input.kind,
             InputKind::Key { key: Key::Back, edge: Edge::Down, .. })) { self.restore_memory = None; }
@@ -1567,8 +1567,8 @@ impl OttScreen {
         }
         if !matches!(ev, ScreenEvent::App(AppMsg::OttSnapshot(_))) {
             match self.grid_event(ev, cx, fx) {
-                Some(plx_ui::cards::CardEvent::Activate(key)) => { self.activate(key, false, fx); return Handled::Yes; }
-                Some(plx_ui::cards::CardEvent::Hold(key)) => { self.activate(key, true, fx); return Handled::Yes; }
+                Some(ott_ui::cards::CardEvent::Activate(key)) => { self.activate(key, false, fx); return Handled::Yes; }
+                Some(ott_ui::cards::CardEvent::Hold(key)) => { self.activate(key, true, fx); return Handled::Yes; }
                 _ => {}
             }
         }
@@ -1593,7 +1593,7 @@ impl OttScreen {
                     if snapshot.revision >= self.snapshot.revision { self.snapshot = snapshot.clone(); }
                 } else { self.install(snapshot.clone()); }
                 self.grid_event(ev, cx, fx);
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
                 Handled::Yes
             }
             ScreenEvent::App(AppMsg::OttEditor(spec)) => {
@@ -1620,7 +1620,7 @@ impl OttScreen {
                 self.editor = Some(Editor { draft: TextBuffer::new(spec.value.clone(), spec.value.len()),
                     spec: spec.clone(), title, pending: false, error: String::new(), return_page, return_focus });
                 self.editor_form(true);
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
                 Handled::Yes
             }
             ScreenEvent::App(AppMsg::OttEditorRetired { session }) => {
@@ -1646,7 +1646,7 @@ impl OttScreen {
                         }
                         self.close_editor(fx);
                     }
-                    fx.invalidate(plx_machine::present::Provenance::Input);
+                    fx.invalidate(ott_machine::present::Provenance::Input);
                 }
                 Handled::Yes
             }
@@ -1675,7 +1675,7 @@ impl OttScreen {
                     header.step(self.entry, cx.focus.current, &mut self.header_capsules, &mut self.header_pop, tick.dt());
                 }
                 let table_frame = self.table_frame();
-                plx_base::diag::spans::span("ott_table_layout", || {
+                ott_base::diag::spans::span("ott_table_layout", || {
                     self.form.table.fit_notes(table_frame.w, cx.measure);
                     self.form.table.update(tick.dt(), table_frame.h);
                 });
@@ -1693,7 +1693,7 @@ impl OttScreen {
             ScreenEvent::FocusMoved { to, by, .. } => {
                 let header_focus = self.header(cx.measure).is_some_and(|header| header.stops.iter().any(|(key, _)| *key == to.elem))
                     || self.modern_footer(cx.measure).is_some_and(|footer| footer.stops.iter().any(|(key, _)| *key == to.elem));
-                if matches!(by, plx_ui::screen::By::Dir | plx_ui::screen::By::Pointer) {
+                if matches!(by, ott_ui::screen::By::Dir | ott_ui::screen::By::Pointer) {
                     self.search_return.pending = None;
                     if self.snapshot.page_id != "actions" { self.search_return.from_actions = None; }
                     if header_focus {
@@ -1712,7 +1712,7 @@ impl OttScreen {
                 if let Some(index) = self.media_keys.get(&to.elem) {
                     self.media = self.snapshot.rows[*index].enabled.then_some(*index);
                 }
-                if matches!(by, plx_ui::screen::By::Dir | plx_ui::screen::By::Pointer) {
+                if matches!(by, ott_ui::screen::By::Dir | ott_ui::screen::By::Pointer) {
                     if let (Some(context), Some(row)) = (self.snapshot.preview_context.as_ref(),
                         self.media_keys.get(&to.elem).and_then(|index| self.snapshot.rows.get(*index))) {
                         if let OttAction::Play(id) = &row.action {
@@ -1744,7 +1744,7 @@ impl OttScreen {
                         let body = self.description(row);
                         self.read_target = self.reader.move_measured(if *key == Key::Up { -1 } else { 1 },
                             body, document_frame, cx.measure).0;
-                        fx.invalidate(plx_machine::present::Provenance::Input);
+                        fx.invalidate(ott_machine::present::Provenance::Input);
                     }
                     Handled::Yes
                 }
@@ -1756,8 +1756,8 @@ impl OttScreen {
                 InputKind::Key { key, sym, edge, .. } if self.editing && *edge != Edge::Up => {
                     let edit = match (*key, *sym) {
                         (Key::Left, _) => Some(TextEdit::Left), (Key::Right, _) => Some(TextEdit::Right),
-                        (_, plx_ui::consts::SDLK_BACKSPACE) => Some(TextEdit::Backspace),
-                        (_, plx_ui::consts::SDLK_CLEAR) => Some(TextEdit::Clear), _ => None,
+                        (_, ott_ui::consts::SDLK_BACKSPACE) => Some(TextEdit::Backspace),
+                        (_, ott_ui::consts::SDLK_CLEAR) => Some(TextEdit::Clear), _ => None,
                     };
                     if let Some(edit) = edit { self.edit(&edit, fx); }
                     else if matches!(key, Key::Back | Key::Ok | Key::Down) { self.keyboard(false, fx); }
@@ -1767,7 +1767,7 @@ impl OttScreen {
                 // focus engine drops an unhandled at_edge direction; catalogue arrows
                 // and text editing have already handled their own Left semantics.
                 InputKind::Key { key: Key::Back, edge: Edge::Down, .. } => {
-                    if self.reading { self.reading = false; fx.invalidate(plx_machine::present::Provenance::Input); }
+                    if self.reading { self.reading = false; fx.invalidate(ott_machine::present::Provenance::Input); }
                     else if self.editor.is_some() {
                         if matches!(input.kind, InputKind::Key { key: Key::Back, .. }) { self.cancel_editor(fx); }
                     } else if self.browse { self.close_browse(fx); }
@@ -2012,22 +2012,22 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for OttScreen {
     fn prepare(&mut self, _budget: &mut Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, frame: &mut DrawFrame<'_, '_, H>) {
         // Use the same mode-specific surface with or without an admitted preview.
-        let ground = if self.classic_mode { plx_ui::palette::color(plx_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND) } else { plx_ui::palette::color(plx_ui::palette::Role::Background, theme::SURFACE_APP) };
+        let ground = if self.classic_mode { ott_ui::palette::color(ott_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND) } else { ott_ui::palette::color(ott_ui::palette::Role::Background, theme::SURFACE_APP) };
         if self.loading_cover() {
-            plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+            ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             self.draw_loading_cover(frame);
             return;
         }
         // This owned page paints the ground before its foreground-only parts.
         if let Some(aperture) = self.viewport_aperture() {
-            plx_gfx::gfx::frame_clear_through();
-            plx_ui::classic::ground_around(frame.painter, Rect::FULL, aperture, ground);
-        } else { plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]); }
+            ott_gfx::gfx::frame_clear_through();
+            ott_ui::classic::ground_around(frame.painter, Rect::FULL, aperture, ground);
+        } else { ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]); }
         if self.classic_mode {
             if let Some(layout) = self.classic_layout.get() {
                 let title = self.editor.as_ref().map_or_else(|| navigation::classic_caption(&self.snapshot),
                     |editor| editor.title.clone());
-                plx_ui::classic::caption_styled(frame.painter, layout, &title, self.snapshot.classic_preferences.page_size(), self.classic_clock.as_deref(), frame.measure);
+                ott_ui::classic::caption_styled(frame.painter, layout, &title, self.snapshot.classic_preferences.page_size(), self.classic_clock.as_deref(), frame.measure);
             }
         }
         if self.reading {
@@ -2079,7 +2079,7 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for OttScreen {
                     selection_copy.as_str()
                 } else { self.editor_copy() };
                 let working = (self.editor.is_none() && self.status_working()).then_some((self.status.as_str(), "ott-status"));
-                plx_ui::text_view::TextView::new(copy, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+                ott_ui::text_view::TextView::new(copy, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
                     .with_measure(frame.measure).draw_working_suffix(frame.painter, self.route().narrative, working);
             }
             if self.editor.is_none() && !self.browse { if let Some(row) = self.media.and_then(|i| self.snapshot.rows.get(i)) {
@@ -2127,12 +2127,12 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for OttScreen {
 
 /// Paint-only standby treatment. The application owns playback parking and the
 /// first-key/click wake; this creates no screen, focus stop or input trap.
-pub fn draw_standby(painter: plx_ui::Painter) {
-    use plx_ui::View;
-    let black = plx_ui::theme::scrim_black(1.0);
-    painter.rect(plx_ui::Rect::FULL, 0.0, black, black, 0.0);
-    plx_ui::widgets::StatusOverlay::new(plx_ui::Rect::FULL, msg::ott_standby_c(), plx_ui::widgets::StatusKind::Empty)
-        .draw(&plx_ui::Env::inert(), painter);
+pub fn draw_standby(painter: ott_ui::Painter) {
+    use ott_ui::View;
+    let black = ott_ui::theme::scrim_black(1.0);
+    painter.rect(ott_ui::Rect::FULL, 0.0, black, black, 0.0);
+    ott_ui::widgets::StatusOverlay::new(ott_ui::Rect::FULL, msg::ott_standby_c(), ott_ui::widgets::StatusKind::Empty)
+        .draw(&ott_ui::Env::inert(), painter);
 }
 
 #[cfg(test)]
@@ -2148,7 +2148,7 @@ pub(crate) mod cards_harness;
 mod tests {
     #[test]
     fn locale_refresh_keeps_native_editor_draft_and_owner() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
         let mut screen = {
             let _english = language_on_this_thread_for_test(Preference::En);
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
@@ -2190,7 +2190,7 @@ mod tests {
     mod working_status;
     mod torrent_classic;
     use super::*;
-    use plx_machine::machine::{Host, Stamped};
+    use ott_machine::machine::{Host, Stamped};
     struct TestHost;
     impl Host for TestHost {
         type Arg = crate::registry::AppArg;
@@ -2224,7 +2224,7 @@ mod tests {
 
     fn effects(run: impl FnOnce(&mut Effects<'_, TestHost>)) -> Vec<Stamped<TestHost>> {
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         run(&mut Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present));
         output
     }
@@ -2240,14 +2240,14 @@ mod tests {
         let _ = deliver_recorded(screen, event);
     }
     fn deliver_recorded(screen: &mut OttScreen, event: ScreenEvent<TestHost>) -> Vec<Stamped<TestHost>> {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = Cx { views: (), tick: Default::default(), measure: &measure,
             focus: Default::default(), press: Default::default(),
-            owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         effects(|fx| { screen.step(&event, &cx, fx); })
     }
     fn key_event(key: Key) -> ScreenEvent<TestHost> {
-        ScreenEvent::Input(plx_machine::machine::InputEvent { at: Default::default(), source: plx_machine::machine::Source::Script,
+        ScreenEvent::Input(ott_machine::machine::InputEvent { at: Default::default(), source: ott_machine::machine::Source::Script,
             kind: InputKind::Key { key, sym: 0, wcode: 0, edge: Edge::Down, at_edge: true } })
     }
     fn snapshot(revision: u64, ids: &[&str]) -> Arc<OttView> {
@@ -2259,7 +2259,7 @@ mod tests {
     }
     #[test]
     fn numeric_notice_preserves_catalogue_selection_and_expires() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         for classic in [false, true] {
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             screen.install(snapshot(7, &["one", "two"]));
@@ -2273,7 +2273,7 @@ mod tests {
             assert_eq!(screen.number_notice.body_for_test()[1].as_ref(), "two");
             assert_eq!(screen.form.selected_key(), selected);
             assert_eq!(screen.keys, keys, "passive feedback adds no focus targets");
-            deliver(&mut screen, ScreenEvent::Tick(plx_machine::machine::Tick { ms: 2_100, dt_us: 16_000 }));
+            deliver(&mut screen, ScreenEvent::Tick(ott_machine::machine::Tick { ms: 2_100, dt_us: 16_000 }));
             assert!(!screen.number_notice.is_open());
             assert!(screen.number_notice_until.is_none());
         }
@@ -2281,7 +2281,7 @@ mod tests {
 
     #[test]
     fn numeric_notice_refuses_editor_reader_and_unrendered_context() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         screen.install(snapshot(7, &["one"])); screen.classic_visible = true;
         assert!(screen.accepts_channel_number());
@@ -2308,8 +2308,8 @@ mod tests {
     fn navigation_and_editor_rows_fit_every_shipped_language() {
         let mut failures = Vec::new();
         let width = RouteLayout::screen().sectioned_table().w;
-        for language in plx_platform::i18n::SHIPPED {
-            let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+        for language in ott_platform::i18n::SHIPPED {
+            let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
             let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
             failures.extend(screen.form.table.app_fit_failures(width, language.tag()));
             screen.install(snapshot(1, &["channel"]));
@@ -2578,7 +2578,7 @@ mod tests {
         view.rows[1].description = "First sentence. Second sentence.\n\n".repeat(200);
         screen.install(Arc::new(view));
         let key = screen.keys["item:second"];
-        deliver(&mut screen, ScreenEvent::FocusMoved { from: None, to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        deliver(&mut screen, ScreenEvent::FocusMoved { from: None, to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
         let open = screen.keys["nav:description"];
         effects(|fx| screen.activate(open, false, fx));
         assert!(screen.reading); assert_eq!(screen.media, Some(1));
@@ -2597,13 +2597,13 @@ mod tests {
                 view.selected_row = Some("Selected video".into());
                 screen.install(Arc::new(view));
                 screen.reading = reading;
-                let measure = plx_ui::fixture::FixtureMeasure;
+                let measure = ott_ui::fixture::FixtureMeasure;
                 let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
                     focus: Default::default(), press: Default::default(),
-                    owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-                let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-                let runs = plx_ui::draw_census::capture_runs(|| {
-                    plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame))
+                    owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+                let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+                let runs = ott_ui::draw_census::capture_runs(|| {
+                    ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame))
                 });
                 assert!(runs.iter().any(|run| run.text == "Selected video" && run.ink[3] > 0.0),
                     "the selected video remains visible");
@@ -2617,24 +2617,24 @@ mod tests {
     }
     #[test]
     fn initial_loading_is_counted_only_when_drawn() {
-        use plx_ui::placeholder::{self, Reason};
+        use ott_ui::placeholder::{self, Reason};
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let cx = Cx::<TestHost> { views: (), tick: Default::default(), measure: &measure,
             focus: Default::default(), press: Default::default(),
-            owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+            owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
         let draw = |screen: &mut OttScreen, painter| {
             placeholder::capture_declared(|| {
                 let mut frame = DrawFrame::new(&cx, painter);
-                plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+                ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
             }).1
         };
-        assert_eq!(draw(&mut screen, plx_ui::Painter::recording()).count, 0);
-        let loading = draw(&mut screen, plx_ui::Painter::root());
+        assert_eq!(draw(&mut screen, ott_ui::Painter::recording()).count, 0);
+        let loading = draw(&mut screen, ott_ui::Painter::root());
         assert_eq!(loading.of(Reason::WorkingReadout), 1);
         assert_eq!(loading.entries[0].key, msg::browse_library_loading());
         screen.install(snapshot(1, &["Ready video"]));
-        assert_eq!(draw(&mut screen, plx_ui::Painter::root()).of(Reason::WorkingReadout), 0);
+        assert_eq!(draw(&mut screen, ott_ui::Painter::root()).of(Reason::WorkingReadout), 0);
     }
     #[test]
     fn left_edge_never_discards_an_uncommitted_editor() {
@@ -2723,7 +2723,7 @@ mod tests {
 
     #[test]
     fn standby_is_a_quiet_label_without_controls() {
-        let runs = plx_ui::draw_census::capture_runs(|| draw_standby(plx_ui::Painter::recording()));
+        let runs = ott_ui::draw_census::capture_runs(|| draw_standby(ott_ui::Painter::recording()));
         assert!(runs.iter().any(|run| run.text == msg::ott_standby()));
         assert!(runs.iter().all(|run| run.text == msg::ott_standby()));
     }
@@ -2732,7 +2732,7 @@ mod tests {
 #[cfg(test)]
 mod menu_visibility_tests {
     use super::*;
-    use plx_appkit::menu_visibility::{self, Item, Visibility};
+    use ott_appkit::menu_visibility::{self, Item, Visibility};
     struct Reset(Visibility);
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     #[test]
@@ -2759,14 +2759,14 @@ mod menu_visibility_tests {
 #[cfg(test)]
 mod menu_header_tests {
     use super::*;
-    use plx_appkit::menu_visibility::{self, Item, Visibility};
+    use ott_appkit::menu_visibility::{self, Item, Visibility};
     struct Reset(Visibility);
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     #[test]
     fn live_hide_and_reset_removes_cached_header_search_favorite_and_description_stops() {
         let _reset = Reset(menu_visibility::projected());
         menu_visibility::project(Default::default());
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         let mut screen = OttScreen::new(EntryId(92), InstanceId(92));
         let mut view = OttView { revision: 1, page_id: "channels".into(),
             search: Some(OttSearch { query: String::new(), scope: "Home".into() }),
@@ -2814,11 +2814,11 @@ mod records_tests;
 #[cfg(test)]
 mod guide_timer_marker_tests {
     use super::*;
-    use plx_ui::Painter;
+    use ott_ui::Painter;
     #[test]
     fn native_guide_snapshot_projects_timer_to_date_in_classic_and_modern() {
-        let _serial = plx_base::testlock::serial();
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let _serial = ott_base::testlock::serial();
+        let measure = ott_ui::fixture::FixtureMeasure;
         let frame = Rect::new(0.0, 0.0, 900.0, 2400.0);
         for classic in [false, true] {
             let mut screen = OttScreen::new(EntryId(195), InstanceId(195));
@@ -2832,7 +2832,7 @@ mod guide_timer_marker_tests {
                 action: OttAction::GuideProgramme { generation: 1, programme_id: "programme".into() },
                 enabled: true, favorite: false,
             }], ..Default::default() };
-            let dots = |screen: &OttScreen| plx_ui::draw_census::capture_rect_inks(||
+            let dots = |screen: &OttScreen| ott_ui::draw_census::capture_rect_inks(||
                 screen.form.table.draw(Painter::recording(), frame, &measure))
                 .iter().filter(|(r,_,_)| r.w == 8.0 && r.h == 8.0).count();
             screen.install(Arc::new(snapshot.clone())); let plain = dots(&screen);
@@ -2851,7 +2851,7 @@ mod guide_timer_marker_tests {
 #[cfg(test)]
 mod catalogue_projection_regression_tests {
     use super::*;
-    use plx_machine::machine::UiMode;
+    use ott_machine::machine::UiMode;
 
     fn playable_row(id: &str, title: &str, media: OttMedia) -> OttRow {
         OttRow { current_programme: None, content_title: Some(title.into()), guide: None,
@@ -2865,7 +2865,7 @@ mod catalogue_projection_regression_tests {
             duration_ms: None, progress: None, synopsis: None });
         row.guide_available = true;
         row.records_available = true;
-        row.current_programme = Some(plx_data::ott::guide::rows::CurrentProgramme {
+        row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme {
             title: "Compact now".into(), start_s: 10, end_s: 20,
         });
         row.guide = Some(OttNowNext { now_s: 15,
@@ -2880,7 +2880,7 @@ mod catalogue_projection_regression_tests {
         screen.classic_visible = true;
         screen.form.table.set_classic(true);
         screen.install(Arc::new(view));
-        screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
         screen
     }
 
@@ -2890,8 +2890,8 @@ mod catalogue_projection_regression_tests {
 
     #[test]
     fn m3u_live_rows_get_channel_metadata_but_finite_http_videos_do_not() {
-        let _serial = plx_base::testlock::serial();
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Fr);
+        let _serial = ott_base::testlock::serial();
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Fr);
         let live = live_row("m3u-live", "Live station");
         let finite = playable_row("m3u-film", "Finite film", OttMedia { kind: OttMediaKind::Video,
             duration_ms: Some(90_000), progress: None, synopsis: None });
@@ -2912,22 +2912,22 @@ mod catalogue_projection_regression_tests {
 
     #[test]
     fn live_badge_and_hidden_name_labels_exist_in_every_shipped_locale() {
-        let _serial = plx_base::testlock::serial();
-        for preference in plx_platform::i18n::Preference::SHIPPED {
-            let _locale = plx_platform::i18n::language_on_this_thread_for_test(preference);
+        let _serial = ott_base::testlock::serial();
+        for preference in ott_platform::i18n::Preference::SHIPPED {
+            let _locale = ott_platform::i18n::language_on_this_thread_for_test(preference);
             assert!(!msg::ott_classic_epg().is_empty(), "EPG badge translation for {}", preference.tag());
             assert!(!msg::ott_records().is_empty(), "archive badge translation for {}", preference.tag());
             assert!(!classic::catalogue_title(&live_row("station", "Station"),
-                plx_appkit::classic_settings::Preferences::default()
+                ott_appkit::classic_settings::Preferences::default()
                     .with_channel_display(0, 0, 1, 1).unwrap()).is_empty(),
                 "hidden-name fallback for {}", preference.tag());
 
             let view = OttView { page_id: "channels".into(), rows: vec![live_row("station", "Station")],
-                classic_preferences: plx_appkit::classic_settings::Preferences::default()
+                classic_preferences: ott_appkit::classic_settings::Preferences::default()
                     .with_channel_display(0, 0, 1, 1).unwrap(), ..Default::default() };
             let screen = classic_screen(view);
             let rendered = &rows(&screen)[0];
-            assert_eq!(rendered.label_origin, plx_ui::table::Origin::Server,
+            assert_eq!(rendered.label_origin, ott_ui::table::Origin::Server,
                 "visible programme text remains provider-owned for {}", preference.tag());
             assert!(screen.form.table.app_fit_failures(RouteLayout::screen().sectioned_table().w, preference.tag()).is_empty(),
                 "Classic hidden-name catalogue label fits for {}", preference.tag());
@@ -2936,7 +2936,7 @@ mod catalogue_projection_regression_tests {
 
     #[test]
     fn classic_live_row_preferences_apply_on_install_and_guide_clock_refresh() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut row = live_row("m3u-live", "Live station");
         row.guide.as_mut().unwrap().now_s = 19;
         let mut view = OttView { page_id: "channels".into(), rows: vec![row], ..Default::default() };
@@ -2957,7 +2957,7 @@ mod catalogue_projection_regression_tests {
 
     #[test]
     fn inline_programme_rollover_updates_text_and_progress_without_moving_the_row() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let mut row=live_row("station","Station");
         row.guide.as_mut().unwrap().now_s=19;
         let mut screen=classic_screen(OttView{page_id:"channels".into(),rows:vec![row],..Default::default()});
@@ -2978,17 +2978,17 @@ mod catalogue_projection_regression_tests {
 
     #[test]
     fn torrent_ordinals_remain_visible_when_classic_show_number_is_off() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut torrent = playable_row("torrent.file:23:session:1", "Episode one", OttMedia {
             kind: OttMediaKind::Video, duration_ms: Some(60_000), progress: None, synopsis: None });
         torrent.action = OttAction::Play(torrent.id.clone());
         let mut view = OttView { page_id: "torrent-files".into(), rows: vec![torrent], ..Default::default() };
         view.classic_preferences = view.classic_preferences.with_channel_display(0, 1, 1, 1).unwrap();
         let screen = classic_screen(view);
-        screen.form.table.fit_layout(&plx_ui::fixture::FixtureMeasure);
+        screen.form.table.fit_layout(&ott_ui::fixture::FixtureMeasure);
         let frame = screen.classic_layout.get().unwrap().list;
-        let numeric_runs = plx_ui::draw_census::capture_runs(|| screen.form.table.draw(
-            plx_ui::Painter::recording(), frame, &plx_ui::fixture::FixtureMeasure))
+        let numeric_runs = ott_ui::draw_census::capture_runs(|| screen.form.table.draw(
+            ott_ui::Painter::recording(), frame, &ott_ui::fixture::FixtureMeasure))
             .into_iter().filter(|run| run.align == 2 && !run.text.is_empty()
                 && run.text.bytes().all(|byte| byte.is_ascii_digit()))
             .map(|run| run.text).collect::<Vec<_>>();

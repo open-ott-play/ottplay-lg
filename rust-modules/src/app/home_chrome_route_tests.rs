@@ -10,9 +10,9 @@
 use super::*;
 use super::test_support::{Drawn, World};
 use super::under_posters_shelf_route_tests::{describe_cards, set, Cell};
-use plx_plex::plex::session::UnderPostersDetails as Details;
-use plx_ui::widgets::{CHIP_FRAME, TAB_TRACK_PAD, TOP_BAR_BOTTOM, TOP_BAR_Y};
-use plx_ui::Rect;
+use ott_plex::plex::session::UnderPostersDetails as Details;
+use ott_ui::widgets::{CHIP_FRAME, TAB_TRACK_PAD, TOP_BAR_BOTTOM, TOP_BAR_Y};
+use ott_ui::Rect;
 
 pub(super) const TITLES: [&str; 6] = ["Shelf Alpha", "Shelf Bravo", "Shelf Charlie", "Shelf Delta", "Shelf Echo", "Shelf Foxtrot"];
 
@@ -45,7 +45,7 @@ pub(super) fn home_hero_of(name: &str, cols: usize) -> World {
     let ids: Vec<String> = (0..TITLES.len()).map(|i| format!("test.row.{i}")).collect();
     let rows: Vec<(&str, &str, &str)> = ids.iter().zip(TITLES).map(|(id, title)| (id.as_str(), "", title)).collect();
     let adapter = w.bridge.stores.hubs.adapter_for_test();
-    plx_data::pms::seed_named_hubs_for_test(w.bridge.stores.hubs.state_mut(), &adapter, cols, &rows);
+    ott_data::pms::seed_named_hubs_for_test(w.bridge.stores.hubs.state_mut(), &adapter, cols, &rows);
     w.frames(30);
     w
 }
@@ -53,7 +53,7 @@ pub(super) fn home_hero_of(name: &str, cols: usize) -> World {
 /// The band of the chrome the page is drawn under: the tab track's full width, from its top edge to
 /// the bottom of the pills' band.
 fn chrome_band() -> Rect {
-    Rect::new(0.0, TOP_BAR_Y - TAB_TRACK_PAD, plx_ui::consts::SCR_W, TOP_BAR_BOTTOM - (TOP_BAR_Y - TAB_TRACK_PAD))
+    Rect::new(0.0, TOP_BAR_Y - TAB_TRACK_PAD, ott_ui::consts::SCR_W, TOP_BAR_BOTTOM - (TOP_BAR_Y - TAB_TRACK_PAD))
 }
 
 fn overlaps(a: Rect, b: Rect) -> bool {
@@ -74,7 +74,7 @@ pub(super) fn headings(w: &mut World) -> Vec<Heading> {
 
 /// [`headings`] over a frame already drawn, so one draw can be graded for its headings and its caption.
 fn headings_in(drawn: &Drawn) -> Vec<Heading> {
-    let line = plx_ui::theme::size::HEADLINE as f32;
+    let line = ott_ui::theme::size::HEADLINE as f32;
     drawn.runs.iter().filter_map(|run| {
         let title = *TITLES.iter().find(|title| **title == run.text)?;
         Some(Heading { title, rect: Rect { h: run.at.h.max(line), ..run.at }, alpha: run.ink[3] })
@@ -165,7 +165,7 @@ fn heading_y(w: &mut World, shelf: usize) -> Option<f32> {
 /// (a host has no GL to run the page's full draw through the dispatcher).
 fn present_home_stops(w: &mut World) {
     let stops = w.bridge.with_home(&w.d, |home, cx, _| {
-        let mut draw = plx_ui::screen::DrawFrame::new(cx, plx_ui::Painter::root());
+        let mut draw = ott_ui::screen::DrawFrame::new(cx, ott_ui::Painter::root());
         home.record_stops::<AppHost>(&mut draw, cx.views.hubs);
         draw.into_stops()
     }).expect("Home is the top page");
@@ -212,7 +212,7 @@ fn a_pointer_user_reaches_the_shelves_either_side_of_a_resting_shelf() {
             .filter(|stop| stop.key.entry == focused.entry && stop.rest_rect.y > focus_y + 300.0 && stop.rest_rect.y < 1000.0)
             .min_by(|a, b| a.rest_rect.x.total_cmp(&b.rest_rect.x))
             .unwrap_or_else(|| panic!("{setting}: shelf 4 registers a poster in view: {:?}", hit_map.iter().map(|s| s.rest_rect).collect::<Vec<_>>()));
-        assert_eq!(below.hover, plx_ui::screen::Hover::Focus, "{setting}: the shelf below a resting shelf takes the pointer");
+        assert_eq!(below.hover, ott_ui::screen::Hover::Focus, "{setting}: the shelf below a resting shelf takes the pointer");
         let (x, y) = (below.rect.cx(), below.rect.y + below.rect.h * 0.25);
         for (px, py) in [(x - 40.0, y + 30.0), (x, y)] {
             let at = super::test_support::tick(w.frame + 1);
@@ -247,7 +247,7 @@ const HEADING_LIFT_MAX: f32 = 18.0;
 /// runs of it there were (the line and its follower, each with its shadow). `None`: the line was not
 /// drawn. (A host draw is a backdrop-discovery walk, which keeps the marquee's clip window to itself, so
 /// the line's place is read against another frame of the same tile, and its motion against
-/// `plx_machine::idle`'s local damage, which a marquee past its rest beat claims.)
+/// `ott_machine::idle`'s local damage, which a marquee past its rest beat claims.)
 fn long_line(drawn: &Drawn) -> Option<(f32, usize)> {
     let runs: Vec<_> = drawn.runs.iter().filter(|run| run.label && run.text == LONG_GENRE).collect();
     (!runs.is_empty()).then(|| (runs.iter().map(|run| run.at.x).fold(f32::INFINITY, f32::min), runs.len()))
@@ -255,9 +255,9 @@ fn long_line(drawn: &Drawn) -> Option<(f32, usize)> {
 
 /// Draw the frame, and say whether a marquee is moving in it (past its rest beat).
 fn draw_and_glides(w: &mut World) -> (Drawn, bool) {
-    let _ = plx_machine::idle::take_local_damage();
+    let _ = ott_machine::idle::take_local_damage();
     let frame = w.drawn();
-    (frame, plx_machine::idle::take_local_damage() > 0)
+    (frame, ott_machine::idle::take_local_damage() > 0)
 }
 
 /// **A held Right along a Home shelf glides the focused caption while the shelf headings stay clear

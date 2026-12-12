@@ -25,7 +25,7 @@ fn row_keys(sid: ServerId, rows: std::ops::RangeInclusive<usize>) -> HeldKeys {
 /// Catalog row `k` is a source shelf only when no deck row leads: this fixture has none.
 #[test]
 fn held_keys_match_hold_window() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (state, sid) = ring((10, 12));
     assert_eq!(held_keys(&state), row_keys(sid, 10..=12),
         "exactly the cards of the rows held, in catalog order, none of the released rows' placeholders");
@@ -37,7 +37,7 @@ fn held_keys_match_hold_window() {
 /// lists no more than the bound's rows.
 #[test]
 fn held_keys_follow_the_clamped_hold() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (state, sid) = ring((0, ROWS - 1));
     let (lo, hi) = clamp_hold((0, ROWS - 1));
     assert_eq!(hi - lo + 1, HOLD_ROWS);
@@ -51,7 +51,7 @@ fn an_empty_home_holds_nothing() {
 
 #[test]
 fn source_ids_are_the_sources_in_display_order() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (state, sid) = ring((0, 1));
     assert_eq!(source_ids(&state), vec![sid]);
     assert!(source_ids(&PmsState::default()).is_empty());

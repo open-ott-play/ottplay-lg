@@ -4,10 +4,10 @@ use super::*;
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg/libx264; synthetic localhost MPEG-TS only"]
 fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure_preserves_av() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = crate::route::HlsTrackRequest::test_globals_guard();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let subtitles = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mkv_zlib_subs.mkv");
@@ -29,13 +29,13 @@ fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure
     let mut session = crate::route::PlaybackSession::IDLE;
     crate::route::reset_player_control_for_test(&session);
     crate::route::request_external_source(&mut session, &info,
-        ExternalSource::Hls(source.clone()), "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        ExternalSource::Hls(source.clone()), "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     let logical = crate::route::playback_identity(&session).unwrap();
     let native = SHARED.begin_native_session().unwrap();
     let recovery = SHARED.hls_candidate_generation.load(Ordering::Acquire);
     let mut video = crate::aq::aq_new(4 * 1024 * 1024);
     let mut audio = crate::aq::aq_new(128 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let mut timeline = crate::hls::SegmentTimeline::default();
     with_observed_hls_worker(native, logical, || {
@@ -48,7 +48,7 @@ fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure
                 SHARED.pts_shift.store(3_000_000_000, Ordering::Release);
             }
             let segment = crate::hls::Segment { sequence, duration: Duration::from_secs(2),
-                resource: crate::hls::Resource::new(plx_plex::plex::StreamUrl::parse(&http.url).origin,
+                resource: crate::hls::Resource::new(ott_plex::plex::StreamUrl::parse(&http.url).origin,
                     "/captions.ts").unwrap() };
             // Replaying the fixture is an explicit source discontinuity, not a
             // fabricated advancing transport clock or inherited decoder state.
@@ -128,7 +128,7 @@ fn observed_ts_subtitle_packets_publish_only_after_full_feed_and_caption_failure
     hls_observed::retire_observed(native);
     SHARED.retire_native_session(native);
     drop(net);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video); crate::aq::aq_destroy(&mut *audio);
     crate::player::request_subtitle(-1);
     SHARED.reset_session();

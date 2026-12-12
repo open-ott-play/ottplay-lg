@@ -21,7 +21,7 @@ pub(super) struct State {
     generation: u64,
     navigation: u64,
     playback: u64,
-    ticket: Option<plx_media::route::PlayRequestTicket>,
+    ticket: Option<ott_media::route::PlayRequestTicket>,
     automatic: bool,
     delayed_mount: Option<delayed_mount::Retry>,
     initial_restore: initial_restore::Phase,
@@ -276,7 +276,7 @@ impl Runtime {
             generation: self.generation,
             navigation: self.navigation_epoch,
             playback: self.playback_epoch,
-            ticket: Some(plx_media::route::play_request_ticket()),
+            ticket: Some(ott_media::route::play_request_ticket()),
             automatic,
             delayed_mount,
             pending: Some(task),
@@ -315,7 +315,7 @@ impl Runtime {
         let state = &self.local_inventory.usb;
         state.generation == self.generation && state.navigation == self.navigation_epoch
             && (!state.automatic || (state.playback == self.playback_epoch
-                && state.ticket.is_some_and(plx_media::route::play_request_is_current)
+                && state.ticket.is_some_and(ott_media::route::play_request_is_current)
                 && state.target.as_ref().is_some_and(|target| {
                     if target.kiosk.is_some() { target.current(self) }
                     else { self.effective_profile() == target.previous.as_ref() }
@@ -951,7 +951,7 @@ impl Runtime {
         if !state.automatic || state.install.is_some()
             || !self.loaded || self.persistence_uncertain
             || state.navigation != self.navigation_epoch || state.playback != self.playback_epoch
-            || !state.ticket.is_some_and(plx_media::route::play_request_is_current)
+            || !state.ticket.is_some_and(ott_media::route::play_request_is_current)
             || self.playing.is_some() || self.play_target.is_some() || self.resume_pending.is_some()
             || self.transient.accepted.is_some() || self.transient.candidate.is_some()
             || self.catalog_next.is_some()

@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 use std::time::{Duration, Instant};
 
-const TEXT_BYTES: usize = plx_plex::plex::SIDECAR_MAX_BYTES;
+const TEXT_BYTES: usize = ott_plex::plex::SIDECAR_MAX_BYTES;
 const CUE_LIMIT: usize = 32_768;
 const SEGMENT_LIMIT: usize = 2_048;
 const NS: i128 = 1_000_000_000;

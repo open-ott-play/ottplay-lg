@@ -13,9 +13,9 @@ mod transport;
 struct ResetMedia;
 impl Drop for ResetMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -41,7 +41,7 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
     // The Local admission path now requires a completed inventory and an actual
     // retained directory grant. Keep this fixture's resolver inert as before;
     // acquiring its own empty directory does not inspect or play a media file.
-    let directory = plx_base::testscratch::process_dir("ott-runtime-resume-local")
+    let directory = ott_base::testscratch::process_dir("ott-runtime-resume-local")
         .canonicalize()
         .expect("owned Local fixture directory");
     let root = crate::app::ott_local_session::BoundSource {
@@ -54,7 +54,7 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
         canonical_path: Some(directory.to_str().unwrap().into()),
     };
     let local_source = crate::app::ott_local_root::LocalSource::acquire_authorized(
-        &plx_base::task::OffFrame::for_test(),
+        &ott_base::task::OffFrame::for_test(),
         root,
         &mut || true,
     )
@@ -69,11 +69,11 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
         enabled: true,
     };
     let first = local_entry("first");
-    let source = plx_media::ff::ExternalSource::Local(directory.join("first.mp4"));
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(
+    let source = ott_media::ff::ExternalSource::Local(directory.join("first.mp4"));
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(
         &mut app.player.session,
-        &plx_media::ff::inspect::MediaInfo {
+        &ott_media::ff::inspect::MediaInfo {
             tracks: Default::default(),
             resolved_source: None,
             hls_playback: None,
@@ -86,12 +86,12 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
             audio_channels: 2,
             audio_sample_rate: 48_000,
             audio_bit_depth: 16,
-            dovi: plx_data::metadata::Dovi::NONE,
+            dovi: ott_data::metadata::Dovi::NONE,
         },
         source.clone(),
         &first.title,
         &first.category,
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .expect("the inert local route must be admitted before checking the Exit boundary");
     {
@@ -121,7 +121,7 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
         archive: None,
         transient_owner: None,
         local_selection: None,
-            identity: plx_media::route::playback_identity(&app.player.session),
+            identity: ott_media::route::playback_identity(&app.player.session),
             profile,
             entry: first,
             selection_id: "first".into(),
@@ -134,7 +134,7 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
         runtime.saving = true;
     }
     mount_player(app);
-    plx_media::player::SHARED.playpos_ns.store(
+    ott_media::player::SHARED.playpos_ns.store(
         (position_ms * 1_000_000) as i64,
         std::sync::atomic::Ordering::Relaxed,
     );
@@ -146,7 +146,7 @@ fn local_playing(app: &mut App, restore: Option<continuity::ResumePoint>, positi
 
 #[test]
 fn local_fallback_exit_does_not_reopen_when_the_saved_file_arrives() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     local_playing(
@@ -191,7 +191,7 @@ fn local_fallback_exit_does_not_reopen_when_the_saved_file_arrives() {
 
 #[test]
 fn local_exit_checkpoints_the_nonzero_playhead_before_decoder_teardown() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     local_playing(&mut app, None, 23_700);
@@ -208,7 +208,7 @@ fn local_exit_checkpoints_the_nonzero_playhead_before_decoder_teardown() {
 
     exit_through_content(&mut app);
     assert_eq!(
-        plx_media::player::playpos_ns(),
+        ott_media::player::playpos_ns(),
         0,
         "the real teardown must have reset its clock"
     );
@@ -230,7 +230,7 @@ fn local_exit_checkpoints_the_nonzero_playhead_before_decoder_teardown() {
 
 #[test]
 fn partial_catalogue_failure_does_not_grant_eos_wrap_or_hide_the_error() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut app = ready_app_fixture();
     local_playing(&mut app, None, 60_000);

@@ -13,9 +13,9 @@
 //! focus against, so the screen's `nav.focus` is a [`GroupId`] and not a bare integer.
 
 use super::state::BTN_N;
-use plx_machine::machine::GroupId;
-use plx_media::player::text_style::HudBand;
-use plx_ui::Rect;
+use ott_machine::machine::GroupId;
+use ott_media::player::text_style::HudBand;
+use ott_ui::Rect;
 
 /// The scrubber's group: a free-form region, extent [`HudGeometry::grab`].
 pub const GROUP_SCRUB: GroupId = GroupId(0);

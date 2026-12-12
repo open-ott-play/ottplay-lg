@@ -1,13 +1,13 @@
 //! Source-bound More admission through the real Player/More fixture.
 //! Workers remain held and the writer revoked; no provider or decoder IO is run.
 use super::*;
-use plx_appkit::more_menu::PlaybackMenuAction as Action;
-use plx_screens::registry::{PlayerMenuRequest, PlayerReq};
+use ott_appkit::more_menu::PlaybackMenuAction as Action;
+use ott_screens::registry::{PlayerMenuRequest, PlayerReq};
 
 fn menu_app(live: bool) -> App {
     let mut app = catalog_app();
     app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(0));
-    app.bridge.apply_ui_mode(plx_machine::machine::UiMode::Classic);
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     if live {
         let runtime = app.ott.as_mut().unwrap();
         let mut profile = runtime.playing.as_ref().unwrap().profile.clone();
@@ -18,7 +18,7 @@ fn menu_app(live: bool) -> App {
         runtime.provider = profile.kind;
         for entry in &mut runtime.catalog.entries {
             entry.duration_ms = None;
-            entry.live = Some(plx_data::ott::guide::ChannelMetadata::default());
+            entry.live = Some(ott_data::ott::guide::ChannelMetadata::default());
         }
         let playing = runtime.playing.as_mut().unwrap();
         playing.profile = profile;
@@ -78,7 +78,7 @@ fn still_more(app: &App) {
 
 #[test]
 fn menu_capabilities_distinguish_live_from_finite_and_keep_installed_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for live in [false, true] {
         let mut app = menu_app(live);
@@ -107,7 +107,7 @@ fn menu_capabilities_distinguish_live_from_finite_and_keep_installed_source() {
 
 #[test]
 fn menu_guide_uses_playing_channel_not_browse_highlight() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(true);
     app.ott.as_mut().unwrap().selected = Some("b".into());
@@ -128,7 +128,7 @@ fn menu_guide_uses_playing_channel_not_browse_highlight() {
 
 #[test]
 fn menu_rejects_rebound_channel_even_when_id_and_playback_are_unchanged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(true);
     let request = request(&mut app, Action::Guide);
@@ -144,16 +144,16 @@ fn menu_rejects_rebound_channel_even_when_id_and_playback_are_unchanged() {
 
 #[test]
 fn menu_rejects_foreign_owner_pending_surface_and_stale_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for case in 0..3 {
         let mut app = menu_app(false);
         let mut request = request(&mut app, Action::TogglePause);
         match case {
-            0 => request.owner = plx_machine::machine::InstanceId(request.owner.0 + 1000),
-            1 => app.pages.request(plx_machine::machine::MachineId::Nav,
-                plx_machine::machine::NavOp::Present(AppArg::Settings(
-                    plx_screens::family::SettingsPage::Root))),
+            0 => request.owner = ott_machine::machine::InstanceId(request.owner.0 + 1000),
+            1 => app.pages.request(ott_machine::machine::MachineId::Nav,
+                ott_machine::machine::NavOp::Present(AppArg::Settings(
+                    ott_screens::family::SettingsPage::Root))),
             _ => {
                 app.ott.as_mut().unwrap().playing.as_mut().unwrap().identity = None;
             }
@@ -167,7 +167,7 @@ fn menu_rejects_foreign_owner_pending_surface_and_stale_source() {
 
 #[test]
 fn menu_retains_more_when_metadata_or_malformed_policy_refuses_without_cancelling_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for policy in [false, true] {
         let mut app = menu_app(true);
@@ -189,11 +189,11 @@ fn menu_retains_more_when_metadata_or_malformed_policy_refuses_without_cancellin
 
 #[test]
 fn menu_return_live_keeps_exact_channel_and_uses_ordinary_guarded_request() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(true);
     {
-        use plx_data::ott::archive::{ArchiveInterval, CatchupMode, CatchupSource};
+        use ott_data::ott::archive::{ArchiveInterval, CatchupMode, CatchupSource};
         let runtime = app.ott.as_mut().unwrap();
         runtime.wall_clock_ms = 1_700_000_000_000;
         let playing = runtime.playing.as_mut().unwrap();
@@ -221,7 +221,7 @@ fn menu_return_live_keeps_exact_channel_and_uses_ordinary_guarded_request() {
 
 #[test]
 fn menu_categories_reuses_player_panel_without_replacing_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(false);
     let source = route::playback_identity(&app.player.session);
@@ -239,7 +239,7 @@ fn menu_categories_reuses_player_panel_without_replacing_playback() {
 
 #[test]
 fn menu_guide_allows_display_enrichment_of_the_same_bound_channel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(true);
     let request = request(&mut app, Action::Guide);
@@ -257,7 +257,7 @@ fn menu_guide_allows_display_enrichment_of_the_same_bound_channel() {
 
 #[test]
 fn menu_real_guide_row_reports_refusal_in_more_after_source_binding_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = menu_app(true);
     for _ in 0..24 {
@@ -284,13 +284,13 @@ fn menu_real_guide_row_reports_refusal_in_more_after_source_binding_changes() {
 
 #[test]
 fn finite_summary_more_description_is_source_bound_and_missing_summary_is_not_offered() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for changed in [false, true] {
         let mut app = menu_app(false);
         let mut now = app.bridge.metadata_view().now_playing().unwrap().clone();
         now.summary = "The complete playing film synopsis".into();
-        app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
+        app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
         crate::app::ott_runtime::publish_remote_player_offer(&mut app);
         let request = request(&mut app, Action::Description);
         let source = route::playback_identity(&app.player.session);
@@ -308,14 +308,14 @@ fn finite_summary_more_description_is_source_bound_and_missing_summary_is_not_of
     let mut app = menu_app(false);
     let mut now = app.bridge.metadata_view().now_playing().unwrap().clone();
     now.summary.clear();
-    app.bridge.metadata_run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
+    app.bridge.metadata_run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
     crate::app::ott_runtime::publish_remote_player_offer(&mut app);
     assert!(!app.bridge.playback_menu_offer().unwrap().actions.description);
 }
 
 #[test]
 fn favorites_more_uses_the_durable_category_choice_and_only_current_settlement_opens_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for navigate_away in [false, true] {
         let mut app = menu_app(false);
@@ -341,8 +341,8 @@ fn favorites_more_uses_the_durable_category_choice_and_only_current_settlement_o
 
 #[test]
 fn records_more_offers_only_advertised_archive_and_rechecks_before_opening() {
-    use plx_data::ott::archive::{CatchupMode, CatchupSource};
-    let _serial = plx_base::testlock::serial();
+    use ott_data::ott::archive::{CatchupMode, CatchupSource};
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for remove_archive in [false, true] {
         let mut app = menu_app(true);
@@ -370,7 +370,7 @@ fn records_more_offers_only_advertised_archive_and_rechecks_before_opening() {
         } else {
             assert!(matches!(result, Ok(None)));
             let runtime = app.ott.as_ref().unwrap();
-            assert!(matches!(runtime.metadata_query, Some(plx_data::ott::guide::Query::Records { .. })));
+            assert!(matches!(runtime.metadata_query, Some(ott_data::ott::guide::Query::Records { .. })));
             assert_eq!(runtime.metadata_target.as_ref().unwrap().1, "c");
         }
         assert_eq!(route::playback_identity(&app.player.session), source);

@@ -45,13 +45,13 @@ fn mounted_source(mode: u8, kind: ProviderKind) -> App {
 
 fn private_editor_visible(app: &App) -> bool {
     app.pages.nav.top_page().unwrap().inst.as_ref().unwrap().screen
-        .as_any().unwrap().downcast_ref::<plx_screens::ott::OttScreen>()
+        .as_any().unwrap().downcast_ref::<ott_screens::ott::OttScreen>()
         .unwrap().handles_private_text()
 }
 
 #[test]
 fn addressed_source_editor_and_cancel_preserve_current_source_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for mode in [0, 1] {
         for kind in [ProviderKind::M3u, ProviderKind::Xtream, ProviderKind::Stalker,
@@ -102,7 +102,7 @@ fn addressed_source_editor_and_cancel_preserve_current_source_in_both_modes() {
 
 #[test]
 fn addressed_source_stale_offer_does_not_replace_a_new_private_draft() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for kind in [ProviderKind::M3u, ProviderKind::Xtream, ProviderKind::VPortal, ProviderKind::Local] {
         for mutation in ["source", "duplicate", "provider", "navigation"] {
@@ -132,7 +132,7 @@ fn addressed_source_stale_offer_does_not_replace_a_new_private_draft() {
 
 #[test]
 fn addressed_scalar_source_invalid_submit_retains_the_exact_saved_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for kind in [ProviderKind::M3u, ProviderKind::VPortal, ProviderKind::Local] {
         let mut app = mounted_source(1, kind);
@@ -157,7 +157,7 @@ fn addressed_scalar_source_invalid_submit_retains_the_exact_saved_target() {
 
 #[test]
 fn addressed_source_edit_keeps_plex_on_its_authorized_connection_flow() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted_source(1, ProviderKind::Plex);
     let runtime = app.ott.as_ref().unwrap();
@@ -174,7 +174,7 @@ fn addressed_source_edit_keeps_plex_on_its_authorized_connection_flow() {
 
 #[test]
 fn addressed_m3u_save_keeps_selection_and_playback_until_explicit_load() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for target in ["a", "b"] {
         let mut app = mounted_source(1, ProviderKind::M3u);
@@ -226,7 +226,7 @@ fn addressed_m3u_save_keeps_selection_and_playback_until_explicit_load() {
 
 #[test]
 fn addressed_m3u_save_only_intent_cannot_leak_to_another_editor() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted_source(1, ProviderKind::M3u);
     let offer = edit(&app, "b");
@@ -257,7 +257,7 @@ fn addressed_m3u_save_only_intent_cannot_leak_to_another_editor() {
 
 #[test]
 fn addressed_local_source_still_passes_through_binding_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = mounted_source(1, ProviderKind::Local);
     let offer = edit(&app, "b");

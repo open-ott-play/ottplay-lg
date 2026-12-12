@@ -4,8 +4,8 @@
 //! Search step that made it emits the job, which the application's runner runs on a worker
 //! ([`finish_save_recents_job`]) through the session's atomic update door.
 //! Query/server resets do not erase history. Snapshots retain their original profile's terms.
-use plx_machine::job::Port;
-use plx_machine::machine::Addr;
+use ott_machine::job::Port;
+use ott_machine::machine::Addr;
 use std::sync::{Arc, Mutex};
 
 /// Current Search layout admits four terms above the raised keyboard; the UI derives its cap.
@@ -39,14 +39,14 @@ static STORE: Mutex<Option<Store>> = Mutex::new(None);
 
 fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> R {
     let mut guard = STORE.lock().unwrap_or_else(|e| e.into_inner());
-    let generation = plx_plex::plex::session::current_gen();
-    let session_generation = plx_plex::plex::session::visible_generation();
-    let settled = plx_plex::plex::session::peek_settled();
+    let generation = ott_plex::plex::session::current_gen();
+    let session_generation = ott_plex::plex::session::visible_generation();
+    let settled = ott_plex::plex::session::peek_settled();
     if settled.is_none() && guard.as_ref().is_some_and(|s| s.generation == generation) {
         return f(guard.as_mut().unwrap());
     }
     if guard.as_ref().map(|s| (s.generation, s.session_generation)) != Some((generation, session_generation)) {
-        let who = plx_plex::plex::session::current_profile_key();
+        let who = ott_plex::plex::session::current_profile_key();
         // Copy before taking the session snapshot: a worker may drain this entry concurrently.
         // Keep the pending-store lock separate from the session snapshot lock.
         let pending = PENDING.lock().unwrap_or_else(|e| e.into_inner())
@@ -78,7 +78,7 @@ fn edit(profile_generation: u32, change: impl FnOnce(&[String]) -> Option<Vec<St
         pending.retain(|p| p.account == s.account);
         let slot = pending.iter().position(|p| p.who == s.who);
         if slot.is_none() && pending.len() == PENDING_CAP {
-            plx_base::eventlog::log("search: recent-history queue full; edit refused");
+            ott_base::eventlog::log("search: recent-history queue full; edit refused");
             retry_drain = true;
             return false;
         }
@@ -88,7 +88,7 @@ fn edit(profile_generation: u32, change: impl FnOnce(&[String]) -> Option<Vec<St
         true
     });
     if changed || retry_drain { submit(); }
-    if changed { plx_machine::idle::invalidate(); }
+    if changed { ott_machine::idle::invalidate(); }
     changed
 }
 
@@ -196,7 +196,7 @@ static PENDING: Mutex<Vec<Pending>> = Mutex::new(Vec::new());
 #[derive(Clone, PartialEq, Eq)]
 struct Account { client_id: String, token: String }
 impl Account {
-    fn of(s: &plx_plex::plex::session::Session) -> Self {
+    fn of(s: &ott_plex::plex::session::Session) -> Self {
         Self { client_id: s.client_id.clone(), token: s.account_token.clone() }
     }
 }
@@ -219,10 +219,10 @@ struct Pending { account: Account, who: String, terms: Vec<String> }
 /// the test stays here because this is where it is *graded*, and because a rule worth having in
 /// two places is one whose cost is a string comparison.
 fn merged(
-    s: &plx_plex::plex::session::Session,
+    s: &ott_plex::plex::session::Session,
     who: &str,
     terms: &[String],
-) -> Option<plx_plex::plex::session::Session> {
+) -> Option<ott_plex::plex::session::Session> {
     if s.client_id.is_empty() || s.recents_for(who) == terms {
         return None;
     }
@@ -284,7 +284,7 @@ pub fn finish_save_recents_job(port: &SaveRecentsPort, addr: Addr, _req: SaveRec
 }
 
 fn flush() {
-    plx_plex::plex::session::update(|s| {
+    ott_plex::plex::session::update(|s| {
         let pending = std::mem::take(&mut *PENDING.lock().unwrap_or_else(|e| e.into_inner()));
         let account = Account::of(s);
         let mut next = None;
@@ -311,26 +311,26 @@ mod tests {
 
     #[test]
     fn session_refresh_recovers_history_without_a_profile_switch() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-session-refresh");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-session-refresh");
         let _caches = ClearCaches;
         session.watching("test-user");
-        let mut saved = (*plx_plex::plex::session::peek()).clone();
+        let mut saved = (*ott_plex::plex::session::peek()).clone();
         saved.set_recents_for("test-user", vec!["Synthetic title".into()]);
-        plx_plex::plex::session::install_transient_for_test(true);
+        ott_plex::plex::session::install_transient_for_test(true);
         assert!(snapshot().terms().is_empty());
-        plx_plex::plex::session::save(&saved);
+        ott_plex::plex::session::save(&saved);
         assert_eq!(snapshot().terms(), &["Synthetic title"]);
     }
 
     #[test]
     fn queue_capacity_refuses_new_profiles_without_evicting_accepted_edits() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-pending-cap");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-pending-cap");
         let _caches = ClearCaches;
         session.watching("overflow");
         let before = snapshot();
-        let account = Account::of(&plx_plex::plex::session::peek());
+        let account = Account::of(&ott_plex::plex::session::peek());
         *PENDING.lock().unwrap() = (0..PENDING_CAP).map(|i| Pending {
             account: account.clone(), who: format!("queued-{i}"), terms: vec!["accepted".into()],
         }).collect();
@@ -344,7 +344,7 @@ mod tests {
         assert!(remember_with(snapshot().generation(), "newest", || {}));
         assert_eq!(PENDING.lock().unwrap().len(), PENDING_CAP);
         flush();
-        let saved = plx_plex::plex::session::peek();
+        let saved = ott_plex::plex::session::peek();
         assert_eq!(saved.recents_for("queued-0"), &["newest", "accepted"]);
         for i in 1..PENDING_CAP {
             assert_eq!(saved.recents_for(&format!("queued-{i}")), &["accepted"]);
@@ -353,13 +353,13 @@ mod tests {
         session.watching("overflow");
         assert!(remember_with(snapshot().generation(), "now admitted", || {}));
         flush();
-        assert_eq!(plx_plex::plex::session::peek().recents_for("overflow"), &["now admitted"]);
+        assert_eq!(ott_plex::plex::session::peek().recents_for("overflow"), &["now admitted"]);
     }
 
     #[test]
     fn pending_writes_preserve_each_profiles_latest_committed_history() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-pending-profiles");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-pending-profiles");
         let _caches = ClearCaches;
         session.watching("pending-a");
         assert!(remember_with(snapshot().generation(), "alpha", || {}));
@@ -369,25 +369,25 @@ mod tests {
         assert_eq!(snapshot().terms(), &["alpha"], "return before the worker drains preserves history");
         assert!(remember_with(snapshot().generation(), "alpha latest", || {}));
         flush();
-        let saved = plx_plex::plex::session::peek();
+        let saved = ott_plex::plex::session::peek();
         assert_eq!(saved.recents_for("pending-a"), &["alpha latest", "alpha"], "B cannot replace A's queued write");
         assert_eq!(saved.recents_for("pending-b"), &["beta"]);
     }
 
     #[test]
     fn pending_writes_cannot_cross_an_account_replacement() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-pending-account");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-pending-account");
         let _caches = ClearCaches;
-        plx_plex::plex::session::update(|s| {
+        ott_plex::plex::session::update(|s| {
             let mut next = s.clone();
             next.account_token = "synthetic-old-account".into();
             Some(next)
         });
         session.watching("old-profile");
         assert!(remember_with(snapshot().generation(), "old history", || {}));
-        let old = plx_plex::plex::session::peek();
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        let old = ott_plex::plex::session::peek();
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: old.client_id.clone(),
             account_token: "synthetic-new-account".into(),
             ..Default::default()
@@ -396,17 +396,17 @@ mod tests {
         session.watching("old-profile");
         assert!(snapshot().terms().is_empty(), "pending old-account terms must not reappear in a view");
         flush();
-        assert!(plx_plex::plex::session::peek().recents_for("old-profile").is_empty(),
+        assert!(ott_plex::plex::session::peek().recents_for("old-profile").is_empty(),
             "a valid replacement session is not authority to persist the departing account's terms");
         assert!(remember_with(snapshot().generation(), "new account history", || {}));
         flush();
-        assert_eq!(plx_plex::plex::session::peek().recents_for("old-profile"), &["new account history"]);
+        assert_eq!(ott_plex::plex::session::peek().recents_for("old-profile"), &["new account history"]);
     }
 
     #[test]
     fn retained_terms_survive_edits_and_noops_do_not_republish_or_submit() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-publication");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-publication");
         let _caches = ClearCaches;
         session.watching("recent-a");
         let empty = snapshot();
@@ -437,15 +437,15 @@ mod tests {
         assert!(cleared.same_publication(&snapshot()));
         assert_eq!(submissions, 3);
         flush();
-        assert!(plx_plex::plex::session::peek().recents_for("recent-a").is_empty());
+        assert!(ott_plex::plex::session::peek().recents_for("recent-a").is_empty());
     }
 
     #[test]
     fn profile_snapshots_and_persisted_lists_stay_separate_across_switches() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-profiles");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-profiles");
         let _caches = ClearCaches;
-        plx_plex::plex::session::update(|s| {
+        ott_plex::plex::session::update(|s| {
             let mut next = s.clone();
             next.set_recents_for("recent-a", vec!["alpha".into()]);
             next.set_recents_for("recent-b", vec!["beta".into()]);
@@ -467,7 +467,7 @@ mod tests {
         assert!(b.same_publication(&snapshot()), "stale commands leave the new profile untouched");
         assert!(clear_with(b.generation(), || {}));
         flush();
-        let saved = plx_plex::plex::session::peek();
+        let saved = ott_plex::plex::session::peek();
         assert_eq!(saved.recents_for("recent-a"), &["new-a", "alpha"]);
         assert!(saved.recents_for("recent-b").is_empty());
         assert_eq!(b.terms(), &["beta"]);
@@ -530,7 +530,7 @@ mod tests {
     /// tests still pass.
     #[test]
     fn a_session_that_could_not_be_read_is_never_written_back() {
-        use plx_plex::plex::session::Session;
+        use ott_plex::plex::session::Session;
         let terms = list(&["wallace"]);
 
         // `peek` hands back a DEFAULT session both for "no file yet" and for "the file did not
@@ -565,7 +565,7 @@ mod tests {
     /// person's key, and cannot touch the list already stored for anybody else.
     #[test]
     fn terms_are_written_under_the_profile_that_searched_them() {
-        use plx_plex::plex::session::Session;
+        use ott_plex::plex::session::Session;
         let live = Session {
             client_id: "cid-1".into(),
             ..Default::default()
@@ -658,8 +658,8 @@ mod tests {
     use crate::search::test_support::Owner;
     use crate::stores::search::SearchCmd;
     use crate::stores::{StoreId, StoreJob};
-    use plx_machine::job::Job;
-    use plx_machine::machine::{MachineId, RequestId};
+    use ott_machine::job::Job;
+    use ott_machine::machine::{MachineId, RequestId};
 
     fn save_addr(seq: u32) -> Addr {
         Addr { to: MachineId::Store(StoreId::Search.ord()), req: RequestId(seq) }
@@ -674,8 +674,8 @@ mod tests {
     /// profile that is no longer the active one.
     #[test]
     fn an_edit_owes_one_save_job_and_a_noop_owes_none() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-save-job");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-save-job");
         let _caches = ClearCaches;
         session.watching("job-a");
         let mut owner = Owner::default();
@@ -684,7 +684,7 @@ mod tests {
             Job { addr: save_addr(n), req: SaveRecentsReq }, SaveRecentsPort::to(&owner.adapter));
 
         assert!(owner.state.run(&owner.adapter, remember_cmd(generation, "alpha")));
-        plx_machine::assert_fx!(std::mem::take(&mut owner.state.jobs), [save(1, &owner)]);
+        ott_machine::assert_fx!(std::mem::take(&mut owner.state.jobs), [save(1, &owner)]);
 
         assert!(!owner.state.run(&owner.adapter, remember_cmd(generation, " alpha ")), "the term is already first");
         assert!(!owner.state.run(&owner.adapter, remember_cmd(generation, "bad\0term")));
@@ -692,7 +692,7 @@ mod tests {
         assert!(owner.state.jobs.is_empty(), "a no-op edit owes no write");
 
         assert!(owner.state.run(&owner.adapter, SearchCmd::ClearRecents { profile_generation: generation }));
-        plx_machine::assert_fx!(std::mem::take(&mut owner.state.jobs), [save(2, &owner)]);
+        ott_machine::assert_fx!(std::mem::take(&mut owner.state.jobs), [save(2, &owner)]);
         assert!(!owner.state.run(&owner.adapter, SearchCmd::ClearRecents { profile_generation: generation }));
         assert!(owner.state.jobs.is_empty(), "clearing an empty history owes no write");
     }
@@ -701,8 +701,8 @@ mod tests {
     /// session file and the queue is empty.
     #[test]
     fn the_save_job_drains_the_queued_history_into_the_session() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-save-run");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-save-run");
         let _caches = ClearCaches;
         session.watching("job-b");
         let mut owner = Owner::default();
@@ -711,25 +711,25 @@ mod tests {
         assert!(owner.state.run(&owner.adapter, remember_cmd(generation, "beta")));
         let mut jobs = std::mem::take(&mut owner.state.jobs);
         assert_eq!(jobs.len(), 2, "one write per edit");
-        assert!(plx_plex::plex::session::peek().recents_for("job-b").is_empty(), "nothing is written until the job runs");
+        assert!(ott_plex::plex::session::peek().recents_for("job-b").is_empty(), "nothing is written until the job runs");
 
         let StoreJob::SaveRecents(job, port) = jobs.remove(0) else { panic!("not a save job") };
         finish_save_recents_job(&port, job.addr, job.req);
-        assert_eq!(plx_plex::plex::session::peek().recents_for("job-b"), &["beta", "alpha"]);
+        assert_eq!(ott_plex::plex::session::peek().recents_for("job-b"), &["beta", "alpha"]);
         assert!(PENDING.lock().unwrap().is_empty(), "the queue was drained");
 
         // the second write finds nothing queued and writes nothing
         let StoreJob::SaveRecents(job, port) = jobs.remove(0) else { panic!("not a save job") };
         finish_save_recents_job(&port, job.addr, job.req);
-        assert_eq!(plx_plex::plex::session::peek().recents_for("job-b"), &["beta", "alpha"]);
+        assert_eq!(ott_plex::plex::session::peek().recents_for("job-b"), &["beta", "alpha"]);
     }
 
     /// A refused write leaves its queue waiting, and the store asks again at the next edit, even one
     /// that changes nothing; that retry is asked ONCE, not at every edit after it.
     #[test]
     fn a_refused_save_is_asked_again_at_the_next_edit_once() {
-        let _guard = plx_base::testlock::serial();
-        let session = plx_plex::plex::session::TempSession::new("recents-save-refused");
+        let _guard = ott_base::testlock::serial();
+        let session = ott_plex::plex::session::TempSession::new("recents-save-refused");
         let _caches = ClearCaches;
         session.watching("job-c");
         let mut owner = Owner::default();

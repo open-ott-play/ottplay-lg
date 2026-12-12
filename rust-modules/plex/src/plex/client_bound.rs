@@ -50,7 +50,7 @@ mod tests {
     use super::*;
     #[test]
     fn captured_read_never_uses_a_replacement_token() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let client: &'static Client = Box::leak(Box::new(Client::new(ServerId::from_raw(0), "captured-fixture",
             Origin::parse("https://captured.invalid:32400").unwrap(), "old-token", "fixture-install")));
         let generation = client.token_gen();
@@ -71,7 +71,7 @@ mod tests {
     }
     #[test]
     fn current_capture_rejects_old_authority_and_keeps_frozen_credentials() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let client: &'static Client = Box::leak(Box::new(Client::new(ServerId::from_raw(0), "captured-fixture",
             Origin::parse("https://captured.invalid:32400").unwrap(), "old-token", "fixture-install")));
         let generation = client.token_gen();

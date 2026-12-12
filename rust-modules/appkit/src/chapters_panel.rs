@@ -8,19 +8,19 @@
 //! the Chapters tab vanish for every episode started from a show detail page: `current()` is then
 //! the SHOW, and a show container carries no `Chapter[]`.
 #![allow(dead_code)]
-use plx_data::metadata;
-use plx_ui::consts::{MARGIN_X, SCR_W};
-use plx_ui::frame::Budget;
-use plx_ui::geom::IndexElem;
-use plx_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host};
-use plx_ui::screen::{
+use ott_data::metadata;
+use ott_ui::consts::{MARGIN_X, SCR_W};
+use ott_ui::frame::Budget;
+use ott_ui::geom::IndexElem;
+use ott_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec,
     Hover, Part, Placed, Seat, Step, Stop,
 };
-use plx_ui::theme;
-use plx_ui::hstack::Item;
-use plx_ui::vstack::{Anchor, VStack};
-use plx_ui::{Painter, Rect, Spring};
+use ott_ui::theme;
+use ott_ui::hstack::Item;
+use ott_ui::vstack::{Anchor, VStack};
+use ott_ui::{Painter, Rect, Spring};
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -38,7 +38,7 @@ const CH_TIME_DROP: f32 = 34.0;
 /// Colour is the unkeyed focus edge ([`theme::CONTROL_RIM_FOCUS_UNKEYED`]); width is deliberately a
 /// step over that control's 1.25 so a 288-wide still reads as selected, not merely edged.
 const CH_FOCUS_RING_W: f32 = 2.5;
-use plx_ui::widgets::CARD_FOCUS_SCALE;
+use ott_ui::widgets::CARD_FOCUS_SCALE;
 
 /// The strip's whole state, owned by the container that mounts this panel — the modal PHASE and
 /// the appear spring belong to `ui::containers::modal::ModalStack` now, not to this struct; `draw`
@@ -52,7 +52,7 @@ pub struct ChaptersState {
 impl ChaptersState {
     /// focus the chapter that contains the current playhead
     pub fn new(meta: metadata::MetadataView<'_>) -> Self {
-        let pos_ms = plx_media::player::playpos_ns() / 1_000_000;
+        let pos_ms = ott_media::player::playpos_ns() / 1_000_000;
         let sel = chapters(meta)
             .iter()
             .rposition(|c| c.start_ms <= pos_ms)
@@ -101,9 +101,9 @@ impl ChaptersState {
         self.sel = sel;
         let sctgt = scroll_target(sel);
         self.scroll.step(sctgt, 220.0, dt);
-        plx_ui::anim::probe("chapters.scroll", self.scroll.pos, self.scroll.vel, sctgt, dt);
+        ott_ui::anim::probe("chapters.scroll", self.scroll.pos, self.scroll.vel, sctgt, dt);
         self.scale.step(CARD_FOCUS_SCALE, 300.0, dt);
-        plx_ui::anim::probe(
+        ott_ui::anim::probe(
             "chapters.scale",
             self.scale.pos,
             self.scale.vel,
@@ -114,9 +114,9 @@ impl ChaptersState {
 
     pub fn draw(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         appear: f32,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
         meta: metadata::MetadataView<'_>,
     ) {
         let chs = chapters(meta);
@@ -128,9 +128,9 @@ impl ChaptersState {
         let scale = self.scale.pos;
         // reproduces exactly what `Popover::painter(0.0, 20.0)` (no scrim + `content_painter(20.0)`)
         // used to draw, translated further by the strip's own horizontal scroll.
-        let p = plx_ui::Painter::root()
+        let p = ott_ui::Painter::root()
             .alpha(appear)
-            .translate(0.0, plx_ui::popover::Popover::RISE * (1.0 - appear))
+            .translate(0.0, ott_ui::popover::Popover::RISE * (1.0 - appear))
             .translate(-scroll, 0.0);
 
         // timecode uses SECONDARY (not the dim TERTIARY): it's drawn straight over the video, where the
@@ -140,15 +140,15 @@ impl ChaptersState {
         let label_ys = label_ys();
         for (i, ch) in chs.iter().enumerate() {
             let x = MARGIN_X + i as f32 * (CH_W + CH_GAP);
-            if !plx_ui::on_axis(x - scroll, CH_W, SCR_W, 0.0) {
+            if !ott_ui::on_axis(x - scroll, CH_W, SCR_W, 0.0) {
                 continue; // culled off-screen (the shared cull primitive)
             }
             let focused = i as c_int == sel;
             let card = Rect::new(x, CH_TOP, CH_W, CH_H);
-            plx_ui::widgets::draw_card(
+            ott_ui::widgets::draw_card(
                 p,
                 card,
-                plx_media::route::item_sid(plx_media::route::cur_sid(ps)).raw(),
+                ott_media::route::item_sid(ott_media::route::cur_sid(ps)).raw(),
                 &ch.thumb,
                 (480, 270),
                 CH_RAD,
@@ -174,16 +174,16 @@ impl ChaptersState {
                 theme::TEXT_SECONDARY
             };
             let name = if ch.title.trim().is_empty() {
-                plx_platform::i18n::msg::widgets_chapters_number(ch.index as i64)
+                ott_platform::i18n::msg::widgets_chapters_number(ch.index as i64)
             } else {
                 ch.title.clone()
             };
-            if let Ok(tc) = CString::new(plx_gfx::text::elide_by(&name, CH_W, false, |t| {
+            if let Ok(tc) = CString::new(ott_gfx::text::elide_by(&name, CH_W, false, |t| {
                 measure.width_str(t, theme::size::LABEL, true)
             })) {
                 p.text(tc.as_ptr(), x, name_y, theme::size::LABEL, titc, 0, 1);
             }
-            if let Ok(sc) = CString::new(plx_ui::fmt::clock(ch.start_ms)) {
+            if let Ok(sc) = CString::new(ott_ui::fmt::clock(ch.start_ms)) {
                 p.text(sc.as_ptr(), x, time_y, theme::size::CAPTION, dimc, 0, 0);
             }
         }
@@ -242,7 +242,7 @@ pub(crate) fn card_rect(i: usize, scroll: f32) -> Rect {
 }
 
 /// The strip's own clip — every card's stop is bounded to it, matching the cull test
-/// [`ChaptersState::draw`] runs per card (`plx_ui::on_axis`).
+/// [`ChaptersState::draw`] runs per card (`ott_ui::on_axis`).
 fn strip_extent() -> Rect {
     Rect::new(0.0, CH_TOP, SCR_W, CH_H)
 }
@@ -260,7 +260,7 @@ fn step_index<K: IndexElem>(entry: EntryId, k: FocusKey<K>, dir: Dir, n: usize) 
 }
 
 fn clamp_index<K: IndexElem>(entry: EntryId, want: FocusKey<K>, n: usize) -> FocusKey<K> {
-    let i = plx_ui::geom::clamp_plain_index(want.elem.index().unwrap_or(0), n);
+    let i = ott_ui::geom::clamp_plain_index(want.elem.index().unwrap_or(0), n);
     FocusKey {
         entry,
         elem: K::of_index(i as u32),
@@ -376,28 +376,28 @@ where
 #[cfg(test)]
 mod focus_tests {
     use super::*;
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
 
     struct HostFixture;
     impl Host for HostFixture {
-        type Arg = plx_ui::fixture::FixtureArg;
-        type Fx = plx_ui::fixture::FixtureFx;
-        type Msg = plx_ui::fixture::FixtureMsg;
+        type Arg = ott_ui::fixture::FixtureArg;
+        type Fx = ott_ui::fixture::FixtureFx;
+        type Msg = ott_ui::fixture::FixtureMsg;
         type Elem = u32;
         type Views<'a> = ();
-        type Init = plx_ui::fixture::FixtureInit;
+        type Init = ott_ui::fixture::FixtureInit;
         type Memory = ();
     }
 
     thread_local! {
-        static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-            std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+        static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+            std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
     }
-    fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+    fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
         TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
     }
     fn with_cx<R>(entry: EntryId, test: impl FnOnce(&Cx<'_, HostFixture>) -> R) -> R {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         test(&Cx {
             views: (),
             tick: Tick::default(),

@@ -1,13 +1,13 @@
 use super::*;
-use plx_data::browse::LibraryType;
+use ott_data::browse::LibraryType;
 
 fn tv_fixture(kind: LibraryType, total: usize) -> Fixture {
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
+    let sid = ott_plex::plex::ServerId::from_raw(0);
     fixture.listing = fixture.listing.with_library_type(kind).with_total(total);
-    fixture.directory = plx_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
-        plx_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Show,
-            row: plx_data::browse::SrcRow { section: 0, title: "Television".into(), pinned: true, current: true, ..Default::default() } },
+    fixture.directory = ott_data::browse::view::DirectorySnapshot::fixture(1, 0, vec![
+        ott_data::browse::view::SectionView { sid: Some(sid), key: 1, kind: SecKind::Show,
+            row: ott_data::browse::SrcRow { section: 0, title: "Television".into(), pinned: true, current: true, ..Default::default() } },
     ]);
     fixture
 }
@@ -22,10 +22,10 @@ fn tv_page(fixture: &Fixture) -> LibraryScreen {
 /// three of them collection rows.
 fn collections_fixture(total: usize) -> Fixture {
     let mut fixture = Fixture::new();
-    let sid = plx_plex::plex::ServerId::from_raw(0);
-    let rows = (0..total.min(3)).map(|i| plx_data::pms::PmsMovie {
+    let sid = ott_plex::plex::ServerId::from_raw(0);
+    let rows = (0..total.min(3)).map(|i| ott_data::pms::PmsMovie {
         sid, rk: format!("{}", 50_001 + i), title: format!("Collection {i}"),
-        kind: plx_data::pms::KIND_COLLECTION, child_count: i as i64 + 1, ..Default::default()
+        kind: ott_data::pms::KIND_COLLECTION, child_count: i as i64 + 1, ..Default::default()
     }).collect();
     fixture.listing = fixture.listing.with_library_type(LibraryType::Collections).with_total(total).with_page(0, rows);
     fixture
@@ -33,7 +33,7 @@ fn collections_fixture(total: usize) -> Fixture {
 
 #[test]
 fn every_library_kind_offers_the_header_controls_and_sort_filter_opens_its_menu() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let movies = Fixture::new();
     let movie_page = movies.screen();
     assert_eq!(movie_page.toolbar_elems(), [COLLECTIONS, RECOMMENDED, SORTFILTER]);
@@ -47,9 +47,9 @@ fn every_library_kind_offers_the_header_controls_and_sort_filter_opens_its_menu(
         assert!(rect.x >= right);
         right = rect.x + rect.w;
     }
-    assert!(right < layout::GRID_RIGHT + plx_ui::page_header::OVERHANG);
+    assert!(right < layout::GRID_RIGHT + ott_ui::page_header::OVERHANG);
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.activate(SORTFILTER, false, &fixture.cx(Some(page.key(SORTFILTER))),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(output.iter().any(|effect| matches!(effect.fx,
@@ -58,7 +58,7 @@ fn every_library_kind_offers_the_header_controls_and_sort_filter_opens_its_menu(
 
 #[test]
 fn episode_navigation_and_page_jumps_follow_four_columns() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = tv_fixture(LibraryType::Episodes, 36);
     let mut page = tv_page(&fixture);
     page.initial = false;
@@ -73,7 +73,7 @@ fn episode_navigation_and_page_jumps_follow_four_columns() {
     let rect = <LibraryScreen as Focusable<HostFixture>>::place(&page, &focused.elem, &fixture.cx(Some(focused)), At::SpringTarget).unwrap().rect;
     assert!((rect.w / rect.h - 16.0 / 9.0).abs() < 0.01);
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.command(LibraryCmd::Page(1), &fixture.cx(Some(focused)),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(output.iter().any(|effect| matches!(&effect.fx,
@@ -83,7 +83,7 @@ fn episode_navigation_and_page_jumps_follow_four_columns() {
 
 #[test]
 fn empty_episode_results_keep_type_selector_available() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = tv_fixture(LibraryType::Episodes, 0);
     let mut page = tv_page(&fixture);
     page.grid_fade = Xfade::new();
@@ -95,13 +95,13 @@ fn empty_episode_results_keep_type_selector_available() {
 
 #[test]
 fn type_menu_command_preserves_plaintext_alert_control_keys() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     assert_ne!(SORTFILTER, PLAINTEXT_CANCEL);
     assert_ne!(SORTFILTER, PLAINTEXT_CONNECT);
     let fixture = tv_fixture(LibraryType::Primary, 36);
     let mut page = tv_page(&fixture);
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert_eq!(page.command(LibraryCmd::OpenMenu(crate::registry::LibraryMenuKind::Type),
         &fixture.cx(None),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present)), Handled::Yes);
@@ -111,7 +111,7 @@ fn type_menu_command_preserves_plaintext_alert_control_keys() {
 
 #[test]
 fn empty_tv_library_names_the_selected_listing_type() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for (kind, expected) in [
         (LibraryType::Primary, "No shows in Television"),
         (LibraryType::Seasons, "No seasons in Television"),
@@ -132,7 +132,7 @@ fn empty_tv_library_names_the_selected_listing_type() {
 /// and the TYPE chip names what is listed.
 #[test]
 fn a_collections_listing_keeps_the_header_controls() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = collections_fixture(36);
     let page = fixture.screen();
     assert_eq!(page.listed(), LibraryType::Collections);
@@ -143,7 +143,7 @@ fn a_collections_listing_keeps_the_header_controls() {
 /// it keeps the heading row so TYPE can leave it.
 #[test]
 fn an_empty_collections_listing_says_so_and_keeps_the_type_selector() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = collections_fixture(0);
     let mut page = fixture.screen();
     page.grid_fade = Xfade::new();
@@ -160,13 +160,13 @@ fn an_empty_collections_listing_says_so_and_keeps_the_type_selector() {
 /// `activate_card` routes kind 4 to `ContentArg::Collection` (pinned in `app/input.rs`).
 #[test]
 fn ok_on_a_collection_card_requests_its_page() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = collections_fixture(36);
     let mut page = fixture.screen();
     page.initial = false;
     let elem = page.pair.detail.elem_at(1).unwrap();
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert_eq!(page.activate(elem, false, &fixture.cx(Some(page.key(elem))),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present)), Handled::Yes);
     assert!(output.iter().any(|effect| matches!(&effect.fx,
@@ -179,9 +179,9 @@ fn ok_on_a_collection_card_requests_its_page() {
 /// stand there and must not spend the kind's one showing.
 #[test]
 fn the_hold_hint_does_not_stand_on_a_collection_card() {
-    let _guard = plx_base::testlock::serial();
-    plx_ui::hold_hint::reset_learned_for_test();
-    plx_ui::hold_hint::reset_shown_for_test();
+    let _guard = ott_base::testlock::serial();
+    ott_ui::hold_hint::reset_learned_for_test();
+    ott_ui::hold_hint::reset_shown_for_test();
     let fixture = collections_fixture(36);
     let mut page = fixture.screen();
     page.initial = false;
@@ -192,25 +192,25 @@ fn the_hold_hint_does_not_stand_on_a_collection_card() {
     for _ in 0..(6.0 * 60.0) as u32 {
         ms += 17;
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut cx = fixture.cx(Some(key));
         cx.tick = Tick { ms, dt_us: 16_667 };
         page.step(&ScreenEvent::Tick(cx.tick), &cx,
             &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     }
     assert!(!page.hold_hint.visible(), "a hold on a collection opens no menu, so no hint");
-    assert!(!plx_ui::hold_hint::shown_this_run(), "and nothing is spent");
+    assert!(!ott_ui::hold_hint::shown_this_run(), "and nothing is spent");
 }
 
 /// The dev/scenario path to a listing type: `SetType` is the menu row's own edit, addressed to the
 /// section on the page.
 #[test]
 fn the_set_type_command_is_the_menu_rows_edit() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = Fixture::new();
     let mut page = fixture.screen();
     let mut output = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     assert_eq!(page.command(LibraryCmd::SetType(LibraryType::Collections), &fixture.cx(None),
         &mut Effects::new(&mut output, MachineId::Instance(InstanceId(19)), &mut present)), Handled::Yes);
     assert!(matches!(page.pending.grid(), Some((_, GridAction::LibraryType(LibraryType::Collections)))),

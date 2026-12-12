@@ -1,12 +1,12 @@
 use super::*;
-use plx_media::ff::{hls_presentation::HlsPlayback, ExternalSource};
+use ott_media::ff::{hls_presentation::HlsPlayback, ExternalSource};
 
 fn admitted(playback: &HlsPlayback) -> route::PlaybackSession {
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &playback.media_info_for_test(),
         ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     ps
 }
@@ -16,7 +16,7 @@ fn choice(ps: &route::PlaybackSession, index: usize) -> route::HlsTrackChoice {
 }
 #[test]
 fn automatic_subtitles_share_worker_and_manual_off_supersedes_their_result() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_with_subtitles_for_test());
     route::restore_hls_subtitle_policy(&mut ps, route::HlsSubtitlePolicy {
@@ -72,7 +72,7 @@ fn retirement_and_drop_cancel_workers_and_never_start_retired_queue() {
 }
 #[test]
 fn real_hls_completion_publishes_choice_only_after_preparation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_for_test());
     let target = choice(&ps, 1);
@@ -85,7 +85,7 @@ fn real_hls_completion_publishes_choice_only_after_preparation() {
 }
 #[test]
 fn newer_same_target_request_and_reopened_source_reject_late_preparation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let playback = HlsPlayback::fixture_for_test();
     let mut ps = admitted(&playback);
@@ -102,7 +102,7 @@ fn newer_same_target_request_and_reopened_source_reject_late_preparation() {
 }
 #[test]
 fn failed_preparation_keeps_the_current_language_and_never_falls_back() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_for_test());
     let target = choice(&ps, 1);
@@ -115,11 +115,11 @@ fn failed_preparation_keeps_the_current_language_and_never_falls_back() {
 #[test]
 fn actual_back_from_hls_menu_revokes_prepared_audio_before_publication() {
     use crate::app::bridge::{self, AppHost, Bridge};
-    use plx_machine::machine::{Delivery, Edge, Fx, Key, MachineId, Tick};
-    use plx_screens::registry::AppArg;
-    use plx_ui::{dispatch::Dispatcher, screen::ScreenEvent};
+    use ott_machine::machine::{Delivery, Edge, Fx, Key, MachineId, Tick};
+    use ott_screens::registry::AppArg;
+    use ott_ui::{dispatch::Dispatcher, screen::ScreenEvent};
 
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_for_test());
     let mut d = Dispatcher::<AppHost>::new();
@@ -128,8 +128,8 @@ fn actual_back_from_hls_menu_revokes_prepared_audio_before_publication() {
     rig.publish_playback(&ps, true);
     bridge::show_page(&mut d, AppArg::Player);
     bridge::frame(&mut d, &mut rig, at(0), vec![]);
-    bridge::open_player_overlay(&ps, plx_data::stores::metadata::MetadataStore::default().view(),
-        &mut d, plx_screens::player::overlay::OverlayKind::Tracks { tab: 0 });
+    bridge::open_player_overlay(&ps, ott_data::stores::metadata::MetadataStore::default().view(),
+        &mut d, ott_screens::player::overlay::OverlayKind::Tracks { tab: 0 });
     bridge::frame(&mut d, &mut rig, at(1), vec![]);
     let instance = d.nav.modals.surfaces.last().unwrap().entry.inst.as_ref().unwrap().id;
     let press = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, key, index| {
@@ -160,7 +160,7 @@ fn actual_back_from_hls_menu_revokes_prepared_audio_before_publication() {
 
 #[test]
 fn failed_hls_subtitle_preparation_preserves_accepted_selection_and_av() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_with_subtitles_for_test());
     let catalog = route::hls_track_catalog(&ps).unwrap();
@@ -170,9 +170,9 @@ fn failed_hls_subtitle_preparation_preserves_accepted_selection_and_av() {
     let audio = route::hls_track_catalog(&ps).unwrap().rows();
     let identity = route::playback_identity(&ps);
     let worker = route::worker_ticket();
-    let state = plx_media::player::state(&ps);
-    let position = plx_media::player::SHARED.playpos_ns.load(Ordering::Acquire);
-    let audio_switch = plx_media::player::audio_switching();
+    let state = ott_media::player::state(&ps);
+    let position = ott_media::player::SHARED.playpos_ns.load(Ordering::Acquire);
+    let audio_switch = ott_media::player::audio_switching();
     let next = route::begin_hls_track_request(&mut ps, &catalog.subtitle_choice(Some(rows[1].id)).unwrap()).unwrap();
     assert_eq!(apply_ready(&mut ps, &next, Err("subtitle unavailable")), Outcome::Rejected(Failure::Unavailable));
     let after = route::hls_track_catalog(&ps).unwrap();
@@ -180,14 +180,14 @@ fn failed_hls_subtitle_preparation_preserves_accepted_selection_and_av() {
     assert_eq!(after.rows(), audio);
     assert_eq!(route::playback_identity(&ps), identity);
     assert_eq!(route::worker_ticket(), worker);
-    assert_eq!(plx_media::player::state(&ps), state);
-    assert_eq!(plx_media::player::SHARED.playpos_ns.load(Ordering::Acquire), position);
-    assert_eq!(plx_media::player::audio_switching(), audio_switch);
+    assert_eq!(ott_media::player::state(&ps), state);
+    assert_eq!(ott_media::player::SHARED.playpos_ns.load(Ordering::Acquire), position);
+    assert_eq!(ott_media::player::audio_switching(), audio_switch);
 }
 
 #[test]
 fn hls_subtitle_off_retires_pending_preparation_and_reopened_source_rejects_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let playback = HlsPlayback::fixture_with_subtitles_for_test();
     let mut ps = admitted(&playback);
@@ -215,13 +215,13 @@ fn hls_subtitle_off_retires_pending_preparation_and_reopened_source_rejects_it()
 
 #[test]
 fn selected_hls_text_opens_shared_timing_and_commits_offset_without_av_change() {
-    use plx_appkit::track_menu::{TrackMenuState, TrackOk, TrackRow};
-    use plx_appkit::timing_capsule::{CapsuleOut, TimingCapsule};
-    use plx_media::player;
-    let _serial = plx_base::testlock::serial();
+    use ott_appkit::track_menu::{TrackMenuState, TrackOk, TrackRow};
+    use ott_appkit::timing_capsule::{CapsuleOut, TimingCapsule};
+    use ott_media::player;
+    let _serial = ott_base::testlock::serial();
     let _globals = route::HlsTrackRequest::test_globals_guard();
     let mut ps = admitted(&HlsPlayback::fixture_with_subtitles_for_test());
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut menu = TrackMenuState::new(&ps, meta.view(), 1, Vec::new());
     assert!(!menu.focus_id(TrackRow::Timing), "Off cannot open timing");
     let catalog = route::hls_track_catalog(&ps).unwrap();
@@ -234,8 +234,8 @@ fn selected_hls_text_opens_shared_timing_and_commits_offset_without_av_change() 
     assert_eq!(menu.on_ok_addressed(meta.view()), TrackOk::OpenTiming);
     let (lo, hi) = player::subtitle_offset_range_ms();
     let mut capsule = TimingCapsule::new(player::subtitle_offset_ms(), lo, hi);
-    let Some(CapsuleOut::Step(offset)) = capsule.key(plx_ui::consts::Key::Right { alt: false },
-        plx_machine::machine::Edge::Down, 0) else { panic!("shared timing step") };
+    let Some(CapsuleOut::Step(offset)) = capsule.key(ott_ui::consts::Key::Right { alt: false },
+        ott_machine::machine::Edge::Down, 0) else { panic!("shared timing step") };
     let before = route::playback_identity(&ps);
     let worker = route::worker_ticket();
     let audio = route::hls_track_catalog(&ps).unwrap().rows();

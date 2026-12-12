@@ -1,8 +1,8 @@
 //! Category return uses the actual Player offer, OTT surface and key dispatcher.
 //! The inherited worker slots and native engine remain inert; no device is exercised.
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_screens::registry::{OttPlayerAction, OttPlayerRequest};
+use ott_machine::machine::UiMode;
+use ott_screens::registry::{OttPlayerAction, OttPlayerRequest};
 
 // Capture existing ownership and playback state, not a model of navigation.
 fn retained_player(app: &App) -> impl std::fmt::Debug + PartialEq {
@@ -52,7 +52,7 @@ fn open_direct_categories(app: &mut App) {
 
 #[test]
 fn classic_direct_categories_one_back_returns_to_the_same_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = continuity_catalog_app(UiMode::Classic);
     let before = retained_player(&app);
@@ -70,7 +70,7 @@ fn classic_direct_categories_one_back_returns_to_the_same_player() {
 
 #[test]
 fn classic_categories_remembers_its_caller_after_menu_settings() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for direct in [true, false] {
         let mut app = continuity_catalog_app(UiMode::Classic);
@@ -105,7 +105,7 @@ fn classic_categories_remembers_its_caller_after_menu_settings() {
 
 #[test]
 fn classic_catalog_categories_back_returns_to_list_over_the_same_player() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = continuity_catalog_app(UiMode::Classic);
     let before = retained_player(&app);
@@ -127,7 +127,7 @@ fn classic_catalog_categories_back_returns_to_list_over_the_same_player() {
 
 #[test]
 fn modern_categories_back_retains_nested_catalog_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for direct in [false, true] {
         let mut app = continuity_catalog_app(UiMode::Modern);
@@ -154,7 +154,7 @@ fn modern_categories_back_retains_nested_catalog_navigation() {
 
 #[test]
 fn retired_categories_owner_cannot_close_the_current_player_panel() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = continuity_catalog_app(UiMode::Classic);
     let before = retained_player(&app);
@@ -163,7 +163,7 @@ fn retired_categories_owner_cannot_close_the_current_player_panel() {
     // Retire through the real shared modal lifecycle. Do not depend on the
     // one-Back fix to reach this separate stale-envelope assertion on baseline.
     let entry = app.pages.nav.entry_of_instance(retired).unwrap();
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
     idle(&mut app);
     retire_closing_surfaces(&mut app);
     assert!(ott_surface(&app).is_none());

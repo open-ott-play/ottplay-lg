@@ -28,26 +28,26 @@
 //!
 //! **Playback speed** follows Quality, in the same idiom: a drill-in row reading out the current
 //! speed, onto a page of Plex Web's speeds (0.5× to 2×) with the current one checked — those this
-//! playback can play ([`plx_media::player::speed_offer`]), and no row at all where that is only 1x.
+//! playback can play ([`ott_media::player::speed_offer`]), and no row at all where that is only 1x.
 //! It is offered under Force Direct Play too, where it is the root's first row, because a speed changes
 //! how fast the picture plays and not what the server sends. A pick reloads the stream at the
 //! viewer's position, with the picture retimed and the sound time-stretched by the app
-//! ([`plx_media::player::set_play_rate`]).
+//! ([`ott_media::player::set_play_rate`]).
 //!
-//! **Quality** (the page) is the [`plx_media::route::Quality`] ladder — Original, fixed rungs, and Auto once its
+//! **Quality** (the page) is the [`ott_media::route::Quality`] ladder — Original, fixed rungs, and Auto once its
 //! playback readiness gate opens — and its rows carry
 //! [`Row::checked`]'s LEADING checkmark, which means "the active one of several". That is the same
 //! design-system rule from the other side: **a mark says where you are and a word says what is set,
 //! and no row says both**, which is why a rung's rate rides inside its own label rather than in a
 //! trailing value beside the mark. (The Options row drew as a PAIR OF MARKS for one day, a ring
-//! ticked when on; those assets were deleted the same evening — see [`plx_ui::icons`].)
+//! ticked when on; those assets were deleted the same evening — see [`ott_ui::icons`].)
 //!
 //! **Options** holds switches. Its row carries [`Row::toggle`], so it states itself as the WORD
 //! `On`/`Off` at the row's trailing edge. It is a STATE, not a destination: a chevron would promise
 //! a page behind the row and there is none.
 //!
 //! Modern keeps the anchored popover. Classic uses the shared full-page list/caption/description
-//! geometry. Both retain the same [`plx_ui::page_stack::PageStack`] and keyed actions: BACK or
+//! geometry. Both retain the same [`ott_ui::page_stack::PageStack`] and keyed actions: BACK or
 //! LEFT means "up one page", and BACK at the root dismisses. Classic's pointer footer follows
 //! that same contract; Modern retains its title-band target. The [`TableView`] scrolls when needed.
 //!
@@ -61,7 +61,7 @@
 //! play *and* the container remux, which is the only way a cap can bind at all. Original preserves
 //! the source unchanged. Auto is exposed only through `route::auto_quality_ready()`, the named
 //! fail-closed gate owned by the integrated HLS prime/swap path. The whole argument is
-//! [`plx_media::route::Quality`]'s doc.
+//! [`ott_media::route::Quality`]'s doc.
 //!
 //! It binds every future play, **and it re-decides the one on screen** — because this menu is the
 //! ladder's only entry point, so a rung that waited for the next play would be a control that
@@ -70,20 +70,20 @@
 //! the picture already satisfies does nothing at all. That is a user-initiated switch and not an
 //! adaptive one — nothing measures a link or moves a rung on its own.
 #![allow(non_upper_case_globals)]
-use plx_ui::frame::Budget;
-use plx_media::player::video_geometry::{PictureMode, Transform, Zoom};
-use plx_ui::geom::IndexElem;
-use plx_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, Measure};
-use plx_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
-use plx_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::page_stack::{
+use ott_ui::frame::Budget;
+use ott_media::player::video_geometry::{PictureMode, Transform, Zoom};
+use ott_ui::geom::IndexElem;
+use ott_machine::machine::{Cx, EntryId, FocusKey, GroupId, Host, Measure};
+use ott_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
+use ott_ui::form::{Activation, Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::page_stack::{
     self, popover_group_of, popover_groups, popover_neighbour, popover_place,
     popover_register_stops, popover_seat, PageStack, PopoverPanel,
 };
-use plx_ui::panel_motion::PanelMotion;
-use plx_ui::table::Row;
-use plx_ui::{theme, Rect};
-use plx_machine::machine::UiMode;
+use ott_ui::panel_motion::PanelMotion;
+use ott_ui::table::Row;
+use ott_ui::{theme, Rect};
+use ott_machine::machine::UiMode;
 #[path = "more_menu_classic.rs"]
 mod classic;
 
@@ -100,10 +100,10 @@ pub enum Action {
     OpenTracks(crate::player_hud::command::TrackTab),
     /// flip `crate::app::diagnostics`'s overlay on/off
     ToggleStats,
-    /// select a rung of the playback-quality ladder ([`plx_media::route::set_quality`])
-    SetQuality(plx_media::route::Quality),
-    /// select a playback speed, in thousandths (one of [`plx_media::player::PLAY_RATES`];
-    /// [`plx_media::player::set_play_rate`])
+    /// select a rung of the playback-quality ladder ([`ott_media::route::set_quality`])
+    SetQuality(ott_media::route::Quality),
+    /// select a playback speed, in thousandths (one of [`ott_media::player::PLAY_RATES`];
+    /// [`ott_media::player::set_play_rate`])
     SetSpeed(i32),
     /// **Lab builds only** — snapshot and upload the diagnostic ring (`crate::lab`). Here as well
     /// as in `account_menu` because the account menu is unreachable during playback, and playback
@@ -129,10 +129,10 @@ impl MorePage {
     /// The title band's text.
     fn title(self) -> String {
         match self {
-            Self::Quality => plx_platform::i18n::msg::widgets_menu_quality().to_string(),
-            Self::Speed => plx_platform::i18n::msg::widgets_menu_speed().to_string(),
-            Self::Picture => plx_platform::i18n::msg::widgets_menu_picture().to_string(),
-            Self::Zoom => plx_platform::i18n::msg::widgets_menu_zoom().to_string(),
+            Self::Quality => ott_platform::i18n::msg::widgets_menu_quality().to_string(),
+            Self::Speed => ott_platform::i18n::msg::widgets_menu_speed().to_string(),
+            Self::Picture => ott_platform::i18n::msg::widgets_menu_picture().to_string(),
+            Self::Zoom => ott_platform::i18n::msg::widgets_menu_zoom().to_string(),
         }
     }
 
@@ -222,7 +222,7 @@ impl PlaybackMenuCapabilities {
         PlaybackMenuAction::Description => self.description,
         PlaybackMenuAction::Favorites => self.favorites,
     }}
-    fn canon(self, c: &mut plx_machine::machine::Canon) {
+    fn canon(self, c: &mut ott_machine::machine::Canon) {
         for action in PlaybackMenuAction::ALL { c.bool(self.contains(action)); }
     }
 }
@@ -239,8 +239,8 @@ impl TrackMenuAvailability {
         Self { audio: audio > 1, subtitles: subtitles > 0 }
     }
 
-    pub fn for_playback(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>) -> Self {
-        use plx_media::{ff::inspect::TrackKind, route::{self, TrackAvailability}};
+    pub fn for_playback(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>) -> Self {
+        use ott_media::{ff::inspect::TrackKind, route::{self, TrackAvailability}};
         let embedded_counts = |external: &route::ExternalTracks| {
             let inventory = external.inventory();
             let audio = inventory.audio.iter().filter(|track|
@@ -285,15 +285,15 @@ impl TrackMenuAvailability {
 /// Relabelling must not poll the player, preference globals, or the diagnostics callback.
 #[derive(Clone, Copy)]
 struct MorePresentationFacts {
-    playing_quality: plx_media::route::PlayingQuality,
+    playing_quality: ott_media::route::PlayingQuality,
     source_decodable: bool,
     stats_on: bool,
 }
 impl MorePresentationFacts {
-    fn capture(ps: &plx_media::route::PlaybackSession) -> Self {
+    fn capture(ps: &ott_media::route::PlaybackSession) -> Self {
         Self {
-            playing_quality: plx_media::route::playing_quality(ps),
-            source_decodable: plx_media::route::source_decodable(ps),
+            playing_quality: ott_media::route::playing_quality(ps),
+            source_decodable: ott_media::route::source_decodable(ps),
             stats_on: is_on(Action::ToggleStats),
         }
     }
@@ -331,16 +331,16 @@ pub struct MoreMenuState {
     geometry_failed: bool,
     forced: bool,
     /// The rung the root's Quality row reads out and the Quality page checks, as of the last build.
-    current: plx_media::route::Quality,
+    current: ott_media::route::Quality,
     /// The speed the root's Playback speed row reads out and the Speed page checks, as of the last
-    /// build ([`plx_media::player::play_rate_permille`]).
+    /// build ([`ott_media::player::play_rate_permille`]).
     speed: i32,
-    /// The speeds this playback offers ([`plx_media::player::speed_offer`]); empty hides the row.
+    /// The speeds this playback offers ([`ott_media::player::speed_offer`]); empty hides the row.
     speeds: Vec<i32>,
     /// The pages pushed above the root, outermost first (empty = the root): each remembers the row
     /// that opened it and the scroll it was left at ([`page_stack`]).
     pages: PageStack<MorePage, MoreRow>,
-    /// The card's resize and the page slide ([`plx_ui::panel_motion`]), the same one the track
+    /// The card's resize and the page slide ([`ott_ui::panel_motion`]), the same one the track
     /// menu uses: a row set that changes height animates the top edge, bottom and right stay on the
     /// anchor, and a push or pop slides the two pages.
     motion: PanelMotion,
@@ -348,12 +348,12 @@ pub struct MoreMenuState {
     /// anywhere again: a stand-in taking the HUD row cannot move an open panel.
     anchor: Rect,
     /// The side of [`Self::anchor`] the panel took, as of the last placement: where its rise comes from.
-    side: std::cell::Cell<plx_ui::popover::Side>,
+    side: std::cell::Cell<ott_ui::popover::Side>,
 }
 
 /// **The tallest page this menu shows with app-owned rows** — the Quality page, its title band,
 /// seven rungs (Auto first) and the table's padding: 536 px in English. It decides the SIDE of the
-/// opener the panel opens on (`plx_ui::popover::anchor_panel`'s `need_h`), so it is the same on
+/// opener the panel opens on (`ott_ui::popover::anchor_panel`'s `need_h`), so it is the same on
 /// every page. 600 leaves room for a longer label that wraps. Classic's room above its row is 710,
 /// which this stays under, so classic opens upward. `pub(crate)` because the HUD lint places this
 /// menu with it (`hud_format::lint_menus`, M2), through [`place_panel`].
@@ -363,13 +363,13 @@ pub(crate) const NEED_H: f32 = 600.0;
 /// [`NEED_H`] decides, `PLAYER_MENU_GAP` away, inside `SAFE`. The live panel
 /// ([`MoreMenuState::panel_rect`]), the overscan audit ([`overscan_rects`]) and the HUD lint
 /// (`hud_format::lint_menus`) all place through it, so none can drift from another.
-pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> plx_ui::popover::Anchored {
-    plx_ui::popover::anchor_panel(
+pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> ott_ui::popover::Anchored {
+    ott_ui::popover::anchor_panel(
         anchor,
         size,
         NEED_H,
         theme::layout::PLAYER_MENU_GAP,
-        plx_ui::popover::Placement::PLAYER_MENU,
+        ott_ui::popover::Placement::PLAYER_MENU,
     )
 }
 
@@ -378,7 +378,7 @@ pub(crate) fn place_panel(anchor: Rect, size: (f32, f32)) -> plx_ui::popover::An
 /// hash, so reordering the menu moves no key.
 impl FormId for Action {
     fn key(&self) -> RowKey {
-        use plx_media::route::Quality;
+        use ott_media::route::Quality;
         RowKey(match self {
             Action::None => 0,
             Action::ToggleStats => 1,
@@ -397,7 +397,7 @@ impl FormId for Action {
             Action::SetQuality(Quality::P480) => 16,
             // 20..=26 by the speed's place in the ladder; a value off the ladder is never offered
             Action::SetSpeed(r) => {
-                20 + plx_media::player::PLAY_RATES.iter().position(|x| *x == *r).map_or(9, |i| i as u32)
+                20 + ott_media::player::PLAY_RATES.iter().position(|x| *x == *r).map_or(9, |i| i as u32)
             }
         })
     }
@@ -434,10 +434,10 @@ fn quality_offered(rows: &[Action], forced: bool) -> bool {
 /// playing), then Options.
 #[cfg(test)]
 fn root_form_for(
-    ps: &plx_media::route::PlaybackSession,
+    ps: &ott_media::route::PlaybackSession,
     rows: &[Action],
     forced: bool,
-    current: plx_media::route::Quality,
+    current: ott_media::route::Quality,
     speed: i32,
     speeds: &[i32],
     visibility: crate::menu_visibility::Visibility,
@@ -450,14 +450,14 @@ fn root_form_with_feedback(
     presentation: &MorePresentationFacts,
     rows: &[Action],
     forced: bool,
-    current: plx_media::route::Quality,
+    current: ott_media::route::Quality,
     speed: i32,
     speeds: &[i32],
     visibility: crate::menu_visibility::Visibility,
     geometry: Option<Transform>,
     failure: Option<(PlaybackMenuAction, &str)>,
 ) -> MoreForm {
-    let mut options = FormSection::new(plx_platform::i18n::msg::widgets_menu_options());
+    let mut options = FormSection::new(ott_platform::i18n::msg::widgets_menu_options());
     let visible_failure_row = failure.is_some_and(|(action, _)| rows.contains(&Action::Playback(action))
         && (action != PlaybackMenuAction::Categories || visibility.visible(crate::menu_visibility::Item::Categories)));
     if !visible_failure_row {
@@ -485,7 +485,7 @@ fn root_form_with_feedback(
         MoreRow::OpenQuality,
         RowKind::Nav(MorePage::Quality),
         Action::None,
-        Row::new(plx_platform::i18n::msg::widgets_menu_quality()).value(quality_readout(presentation, current)),
+        Row::new(ott_platform::i18n::msg::widgets_menu_quality()).value(quality_readout(presentation, current)),
     )
     // Offered under Force Direct Play too: a speed changes how fast the picture plays, not what
     // the server sends. Not offered where this playback cannot play any speed but 1x
@@ -495,15 +495,15 @@ fn root_form_with_feedback(
         MoreRow::OpenSpeed,
         RowKind::Nav(MorePage::Speed),
         Action::None,
-        Row::new(plx_platform::i18n::msg::widgets_menu_speed()).value(speed_label(speed)),
+        Row::new(ott_platform::i18n::msg::widgets_menu_speed()).value(speed_label(speed)),
     );
     let mut form = Form::new().section(quality);
     if let Some(value) = geometry {
         form = form.section(FormSection::new("")
             .item(MoreRow::OpenPicture, RowKind::Nav(MorePage::Picture), Action::None,
-                Row::new(plx_platform::i18n::msg::widgets_menu_picture()).value(picture_label(value.mode)))
+                Row::new(ott_platform::i18n::msg::widgets_menu_picture()).value(picture_label(value.mode)))
             .item(MoreRow::OpenZoom, RowKind::Nav(MorePage::Zoom), Action::None,
-                Row::new(plx_platform::i18n::msg::widgets_menu_zoom()).value(zoom_label(value.zoom))));
+                Row::new(ott_platform::i18n::msg::widgets_menu_zoom()).value(zoom_label(value.zoom))));
     }
     form.section(options)
 }
@@ -520,8 +520,8 @@ fn speed_form(presentation: &MorePresentationFacts, speed: i32, speeds: &[i32]) 
 
 fn picture_label(value: PictureMode) -> &'static str {
     match value {
-        PictureMode::Fit => plx_platform::i18n::msg::widgets_picture_fit(),
-        PictureMode::Fill => plx_platform::i18n::msg::widgets_picture_fill(),
+        PictureMode::Fit => ott_platform::i18n::msg::widgets_picture_fit(),
+        PictureMode::Fill => ott_platform::i18n::msg::widgets_picture_fill(),
     }
 }
 fn zoom_label(value: Zoom) -> &'static str {
@@ -529,8 +529,8 @@ fn zoom_label(value: Zoom) -> &'static str {
 }
 fn geometry_form(page: MorePage, value: Option<Transform>, pending: bool, failed: bool) -> MoreForm {
     let Some(value) = value else { return Form::new() };
-    let note = if pending { plx_platform::i18n::msg::widgets_picture_applying() }
-        else if failed { plx_platform::i18n::msg::widgets_picture_failed() } else { "" };
+    let note = if pending { ott_platform::i18n::msg::widgets_picture_applying() }
+        else if failed { ott_platform::i18n::msg::widgets_picture_failed() } else { "" };
     let mut rows = FormSection::new(note);
     match page {
         MorePage::Picture => for mode in [PictureMode::Fit, PictureMode::Fill] {
@@ -546,12 +546,12 @@ fn geometry_form(page: MorePage, value: Option<Transform>, pending: bool, failed
     Form::new().section(rows)
 }
 
-/// A speed's name: `Normal` at 1x, else the multiplier (`plx_media::player::rate_name`).
+/// A speed's name: `Normal` at 1x, else the multiplier (`ott_media::player::rate_name`).
 fn speed_label(permille: i32) -> String {
-    if permille == plx_media::player::RATE_NORMAL {
-        return plx_platform::i18n::msg::widgets_speed_normal().to_string();
+    if permille == ott_media::player::RATE_NORMAL {
+        return ott_platform::i18n::msg::widgets_speed_normal().to_string();
     }
-    plx_media::player::rate_name(permille)
+    ott_media::player::rate_name(permille)
 }
 
 /// **The Quality row's value: "{choice} · {playing}".** The first word is what was picked; the
@@ -559,12 +559,12 @@ fn speed_label(permille: i32) -> String {
 /// always shows its result. A fixed rung reads by its SHORT name ("720p"; the page keeps the full
 /// "720p · 4 Mbps"). While the stream is unsettled the choice stands alone. Read when the popover
 /// opens or rebuilds, never while it is on screen.
-fn quality_readout(presentation: &MorePresentationFacts, current: plx_media::route::Quality) -> String {
-    use plx_media::route::{PlayingQuality, Quality};
+fn quality_readout(presentation: &MorePresentationFacts, current: ott_media::route::Quality) -> String {
+    use ott_media::route::{PlayingQuality, Quality};
     let joined = |second: String| format!("{} \u{b7} {second}", current.short_label());
     match (current, presentation.playing_quality) {
         (Quality::Original | Quality::Auto, PlayingQuality::Converted) => {
-            joined(plx_platform::i18n::msg::widgets_menu_quality_converted().to_owned())
+            joined(ott_platform::i18n::msg::widgets_menu_quality_converted().to_owned())
         }
         (Quality::Auto, PlayingQuality::Original) => joined(Quality::Original.label()),
         (Quality::Auto, PlayingQuality::Rung(lines)) => joined(format!("{lines}p")),
@@ -575,8 +575,8 @@ fn quality_readout(presentation: &MorePresentationFacts, current: plx_media::rou
 /// Does the checked Quality entry carry the "your server is converting this video" sub-line? Only
 /// when the row reports a conversion the viewer did not pick by name: "Original · Converted" and
 /// "Auto · 720p".
-fn quality_conversion_note(presentation: &MorePresentationFacts, current: plx_media::route::Quality) -> bool {
-    use plx_media::route::{PlayingQuality, Quality};
+fn quality_conversion_note(presentation: &MorePresentationFacts, current: ott_media::route::Quality) -> bool {
+    use ott_media::route::{PlayingQuality, Quality};
     matches!(
         (current, presentation.playing_quality),
         (Quality::Original | Quality::Auto, PlayingQuality::Converted) | (Quality::Auto, PlayingQuality::Rung(_))
@@ -587,14 +587,14 @@ fn quality_conversion_note(presentation: &MorePresentationFacts, current: plx_me
 fn quality_form(
     presentation: &MorePresentationFacts,
     rows: &[Action],
-    current: plx_media::route::Quality,
+    current: ott_media::route::Quality,
 ) -> MoreForm {
     let sec = rows.iter().copied().filter(|a| matches!(a, Action::SetQuality(_))).fold(
         FormSection::new(""),
         |sec, a| {
             let mut row = row_for(presentation, a);
             if a == Action::SetQuality(current) && quality_conversion_note(presentation, current) {
-                row = row.detail(plx_platform::i18n::msg::widgets_menu_quality_converted_note());
+                row = row.detail(ott_platform::i18n::msg::widgets_menu_quality_converted_note());
             }
             sec.choice(MoreRow::Act(a), a, row, |id| {
                 *id == MoreRow::Act(Action::SetQuality(current))
@@ -605,13 +605,13 @@ fn quality_form(
 }
 
 impl MoreMenuState {
-    fn open_focused(ps: &plx_media::route::PlaybackSession, page: Option<MorePage>) -> Self {
-        let forced = plx_media::route::forced_direct_play(ps);
+    fn open_focused(ps: &ott_media::route::PlaybackSession, page: Option<MorePage>) -> Self {
+        let forced = ott_media::route::forced_direct_play(ps);
         let rows = rows_for(forced);
-        let current = plx_media::route::quality();
-        let speed = plx_media::player::play_rate_permille();
-        let speeds = plx_media::player::speed_offer(ps);
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let current = ott_media::route::quality();
+        let speed = ott_media::player::play_rate_permille();
+        let speeds = ott_media::player::speed_offer(ps);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.table.compact = true; // a short action list — BODY labels, like the profile menu
         form.table.min_panel_w = theme::layout::PLAYER_MENU_MIN_W;
         let visibility = crate::menu_visibility::projected();
@@ -632,7 +632,7 @@ impl MoreMenuState {
             pages: PageStack::new(),
             motion: PanelMotion::new(),
             anchor: crate::player_hud::classic::frame_geometry().row,
-            side: std::cell::Cell::new(plx_ui::popover::Side::Above),
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
         };
         // A page entry opens straight on that page, no slide. Quality (the failure screen's OK)
         // lands on the active rung: the viewer is fixing a bad decision, not browsing. A page that
@@ -697,7 +697,7 @@ impl MoreMenuState {
     /// Open `page` above the current one: remember the opener and its scroll, install the page's
     /// rows (the pill snaps, the scroll returns to the top, focus lands on [`Self::page_initial`])
     /// and its title band, and start the slide.
-    fn push(&mut self, ps: &plx_media::route::PlaybackSession, page: MorePage) {
+    fn push(&mut self, ps: &ott_media::route::PlaybackSession, page: MorePage) {
         let Some(return_id) = self.form.selected_id().copied() else { return };
         self.pages.push(page, return_id, self.form.table.scroll_pos());
         let leaving = page_stack::leave_page(&mut self.form);
@@ -711,7 +711,7 @@ impl MoreMenuState {
 
     /// Pop the top page: the root comes back exactly as it was left — the opener focused by id, the
     /// scroll reinstated ([`FormTable::restore`]). `false` at the root (nothing popped).
-    pub fn pop(&mut self, ps: &plx_media::route::PlaybackSession) -> bool {
+    pub fn pop(&mut self, ps: &ott_media::route::PlaybackSession) -> bool {
         let Some(saved) = self.pages.pop() else { return false };
         let leaving = page_stack::leave_page(&mut self.form);
         self.motion.begin_slide(leaving, -1.0);
@@ -724,7 +724,7 @@ impl MoreMenuState {
 
     /// **RIGHT**: on a Nav row it enters — the same as OK; anywhere else nothing happens (this
     /// popover has no tabs to switch).
-    pub fn on_right(&mut self, ps: &plx_media::route::PlaybackSession) {
+    pub fn on_right(&mut self, ps: &ott_media::route::PlaybackSession) {
         let sel = self.form.table.sel.max(0) as usize;
         if matches!(self.form.binding_at(sel).map(|b| &b.kind), Some(RowKind::Nav(_))) {
             if let Some(Activation::Push(dest)) = self.form.activate(sel) {
@@ -735,7 +735,7 @@ impl MoreMenuState {
 
     /// **The replay canon**: the page path (each pushed page and the row that opened it) and the
     /// selected row's [`RowKey`] — not its index, which two pages share.
-    pub fn canon(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn canon(&self, c: &mut ott_machine::machine::Canon) {
         self.playback_capabilities.canon(c);
         c.bool(self.playback_failure.is_some());
         if let Some((action, note)) = &self.playback_failure { c.u32(action.key()).str(note); }
@@ -748,12 +748,12 @@ impl MoreMenuState {
         self.pages.len()
     }
 
-    pub fn set_playback_capabilities(&mut self, ps: &plx_media::route::PlaybackSession, capabilities: PlaybackMenuCapabilities) -> bool {
+    pub fn set_playback_capabilities(&mut self, ps: &ott_media::route::PlaybackSession, capabilities: PlaybackMenuCapabilities) -> bool {
         if self.playback_capabilities == capabilities { return false; }
         self.playback_capabilities = capabilities;
         self.refresh(ps)
     }
-    pub fn set_playback_failure(&mut self, ps: &plx_media::route::PlaybackSession, failure: Option<(PlaybackMenuAction, &'static str)>) -> bool {
+    pub fn set_playback_failure(&mut self, ps: &ott_media::route::PlaybackSession, failure: Option<(PlaybackMenuAction, &'static str)>) -> bool {
         // Static application reasons only; truncate by Unicode scalar, never by byte index.
         let next = failure.map(|(action, text)| (action, text.chars().take(256).collect::<String>()));
         if self.playback_failure == next { return false; }
@@ -768,19 +768,19 @@ impl MoreMenuState {
             self.visibility, self.geometry, self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())))
     }
 
-    pub fn with_track_availability(mut self, ps: &plx_media::route::PlaybackSession, value: TrackMenuAvailability) -> Self {
+    pub fn with_track_availability(mut self, ps: &ott_media::route::PlaybackSession, value: TrackMenuAvailability) -> Self {
         self.set_track_availability(ps, value);
         self
     }
 
-    pub fn set_track_availability(&mut self, ps: &plx_media::route::PlaybackSession, value: TrackMenuAvailability) -> bool {
+    pub fn set_track_availability(&mut self, ps: &ott_media::route::PlaybackSession, value: TrackMenuAvailability) -> bool {
         if self.track_availability == Some(value) { return false; }
         self.track_availability = Some(value);
         self.refresh(ps)
     }
 
     /// The owning player overlay supplies this offer; the menu performs no source lookup.
-    pub fn set_catalog_available(&mut self, ps: &plx_media::route::PlaybackSession, available: bool) -> bool {
+    pub fn set_catalog_available(&mut self, ps: &ott_media::route::PlaybackSession, available: bool) -> bool {
         if self.catalog_available == available { return false; }
         self.catalog_available = available;
         self.refresh(ps)
@@ -792,8 +792,8 @@ impl MoreMenuState {
     /// Quality page it is refreshed IN PLACE (focus kept by id, the checked rung following the
     /// pick), and the page pops to the root when Quality stops being offered. The panel's height
     /// follows, and the card animates to it ([`Self::update`]). Returns whether it rebuilt.
-    pub fn refresh(&mut self, ps: &plx_media::route::PlaybackSession) -> bool {
-        let forced = plx_media::route::forced_direct_play(ps);
+    pub fn refresh(&mut self, ps: &ott_media::route::PlaybackSession) -> bool {
+        let forced = ott_media::route::forced_direct_play(ps);
         let mut rows = rows_for(forced);
         if let Some(availability) = self.track_availability {
             rows.retain(|action| availability.offers(*action));
@@ -804,9 +804,9 @@ impl MoreMenuState {
             ps,
             forced,
             rows,
-            plx_media::route::quality(),
-            plx_media::player::play_rate_permille(),
-            plx_media::player::speed_offer(ps),
+            ott_media::route::quality(),
+            ott_media::player::play_rate_permille(),
+            ott_media::player::speed_offer(ps),
         )
     }
 
@@ -814,10 +814,10 @@ impl MoreMenuState {
     /// live route).
     fn refresh_to(
         &mut self,
-        ps: &plx_media::route::PlaybackSession,
+        ps: &ott_media::route::PlaybackSession,
         forced: bool,
         rows: Vec<Action>,
-        current: plx_media::route::Quality,
+        current: ott_media::route::Quality,
         speed: i32,
         speeds: Vec<i32>,
     ) -> bool {
@@ -841,7 +841,7 @@ impl MoreMenuState {
         true
     }
 
-    fn rebuild(&mut self, ps: &plx_media::route::PlaybackSession) {
+    fn rebuild(&mut self, ps: &ott_media::route::PlaybackSession) {
         self.presentation = MorePresentationFacts::capture(ps);
         if let Some(first) = self.pages.first().copied() {
             // either page can vanish under the viewer: Quality with its ladder, Speed with its offer
@@ -886,14 +886,14 @@ impl MoreMenuState {
     }
 
     /// Presentation supplied by the addressed owner, never read from the native engine here.
-    pub fn set_geometry(&mut self, ps: &plx_media::route::PlaybackSession, value: Option<Transform>, pending: bool, failed: bool) -> bool {
+    pub fn set_geometry(&mut self, ps: &ott_media::route::PlaybackSession, value: Option<Transform>, pending: bool, failed: bool) -> bool {
         if self.geometry == value && self.geometry_pending == pending && self.geometry_failed == failed { return false; }
         self.geometry = value; self.geometry_pending = pending; self.geometry_failed = failed;
         self.rebuild(ps);
         true
     }
 
-    pub fn new(ps: &plx_media::route::PlaybackSession) -> Self {
+    pub fn new(ps: &ott_media::route::PlaybackSession) -> Self {
         Self::new_on(ps, None)
     }
 
@@ -921,14 +921,14 @@ impl MoreMenuState {
     ///
     /// Under Force Direct Play the menu has no Quality section (see [`rows_for`]), and this is the
     /// same menu as [`Self::new`]; `screens::player::overlay` does not route here then.
-    pub fn new_quality(ps: &plx_media::route::PlaybackSession) -> Self {
+    pub fn new_quality(ps: &ott_media::route::PlaybackSession) -> Self {
         Self::new_on(ps, Some(MorePage::Quality))
     }
 
     /// The menu opened on `page`: the root for `None`, else the drill-in, focused on its checked
     /// row. A page that is not offered for this playback (Quality under Force Direct Play, Speed
     /// when the playback takes only one) opens the root instead.
-    pub fn new_on(ps: &plx_media::route::PlaybackSession, page: Option<MorePage>) -> Self {
+    pub fn new_on(ps: &ott_media::route::PlaybackSession, page: Option<MorePage>) -> Self {
         Self::open_focused(ps, page)
     }
 
@@ -961,7 +961,7 @@ impl MoreMenuState {
 
     /// OK on the highlighted row: an action to perform (the container dismisses the panel
     /// afterward), or a Nav row that opened its page.
-    pub fn on_ok(&mut self, ps: &plx_media::route::PlaybackSession) -> MoreOk {
+    pub fn on_ok(&mut self, ps: &ott_media::route::PlaybackSession) -> MoreOk {
         if let Some(row @ (MoreRow::Picture(_) | MoreRow::Zoom(_))) = self.form.selected_id().copied() {
             let Some(value) = self.geometry.filter(|_| !self.geometry_pending) else { return MoreOk::Inert };
             return MoreOk::Geometry(match row {
@@ -992,7 +992,7 @@ impl MoreMenuState {
     /// scrolled the rest, which is a picker whose options you cannot see, and a `bottom - <margin>`
     /// literal put a later version 4px UNDER the content for the same reason. A cap that is the
     /// room itself has no margin to forget. Past it the table scrolls, which is what `TableView` is for.
-    fn panel_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn panel_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.motion.natural(self.form.table.layout_rev(), || {
             let pw = self.form.table.menu_panel_width(measure);
             let ph = self.form.table.measured_height().max(120.0);
@@ -1007,12 +1007,12 @@ impl MoreMenuState {
         self.form.table.set_classic(classic);
         self.form.table.set_classic_menu(classic);
         self.form.table.fit_layout(measure);
-        if classic { plx_ui::classic::Layout::new(Rect::FULL, measure, false).list }
+        if classic { ott_ui::classic::Layout::new(Rect::FULL, measure, false).list }
         else { self.panel_rect(measure) }
     }
 
     /// The card as drawn this frame: top and left on their springs toward [`Self::panel_rect`].
-    fn shown_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn shown_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.motion.shown(self.panel_rect(measure))
     }
 
@@ -1024,7 +1024,7 @@ impl MoreMenuState {
 
     /// The opening page's strings (the root, or the Quality page for a quality entry), queued on
     /// the frame the panel mounts — see `TrackMenuState::warm_open`, which this mirrors.
-    pub fn warm_open(&self, measure: &dyn plx_machine::machine::Measure) {
+    pub fn warm_open(&self, measure: &dyn ott_machine::machine::Measure) {
         self.warm_open_for_mode(UiMode::Modern, measure);
     }
     pub fn warm_open_for_mode(&self, mode: UiMode, measure: &dyn Measure) {
@@ -1032,10 +1032,10 @@ impl MoreMenuState {
         self.motion.warm_open(&self.form.table, || frame, measure);
     }
 
-    pub fn update(&mut self, dt: f32, measure: &dyn plx_machine::machine::Measure, ps: &plx_media::route::PlaybackSession) {
+    pub fn update(&mut self, dt: f32, measure: &dyn ott_machine::machine::Measure, ps: &ott_media::route::PlaybackSession) {
         self.update_for_mode(dt, UiMode::Modern, measure, ps);
     }
-    pub fn update_for_mode(&mut self, dt: f32, mode: UiMode, measure: &dyn Measure, ps: &plx_media::route::PlaybackSession) {
+    pub fn update_for_mode(&mut self, dt: f32, mode: UiMode, measure: &dyn Measure, ps: &ott_media::route::PlaybackSession) {
         self.refresh(ps);
         // `update` subtracts its own top/bottom padding now — pass the panel's raw height.
         let natural = self.panel_rect_for_mode(mode, measure);
@@ -1045,21 +1045,21 @@ impl MoreMenuState {
         self.motion.prewarm_text(natural, &self.form.table, measure);
     }
 
-    pub fn draw(&mut self, appear: f32, measure: &dyn plx_machine::machine::Measure) {
+    pub fn draw(&mut self, appear: f32, measure: &dyn ott_machine::machine::Measure) {
         self.draw_for_mode(appear, UiMode::Modern, measure);
     }
     pub fn draw_for_mode(&mut self, appear: f32, mode: UiMode, measure: &dyn Measure) {
         self.panel_rect_for_mode(mode, measure);
         if mode == UiMode::Classic {
-            self.paint_classic(plx_ui::Painter::root().alpha(appear), measure);
+            self.paint_classic(ott_ui::Painter::root().alpha(appear), measure);
             return;
         }
         // rises INTO place from the side of the disc that opened it, the shared entry distance. The
         // dim under it is the container's (`PlayerOverlayScreen::scrim`, `theme::underlay::DIM_SHEET`),
         // painted at the end of the player's page pass — not here.
         let natural = self.panel_rect(measure);
-        let (dx, dy) = plx_ui::popover::Popover::rise_offset(self.side.get(), plx_ui::popover::Popover::RISE, appear);
-        let p = plx_ui::Painter::root().alpha(appear).translate(dx, dy);
+        let (dx, dy) = ott_ui::popover::Popover::rise_offset(self.side.get(), ott_ui::popover::Popover::RISE, appear);
+        let p = ott_ui::Painter::root().alpha(appear).translate(dx, dy);
         self.motion.draw(p, natural, 24.0, &self.form.table, measure);
     }
 }
@@ -1160,10 +1160,10 @@ where
         popover_register_stops(&Presentation { state: self.state, mode: self.mode }, self.entry, f);
         if self.mode == UiMode::Classic {
             if let Some(rect) = self.state.classic_footer_rect(f.measure) {
-                f.stop(plx_ui::Painter::root(), plx_ui::screen::Stop {
+                f.stop(ott_ui::Painter::root(), ott_ui::screen::Stop {
                     key: FocusKey { entry: self.entry, elem: H::Elem::of_index(page_stack::TITLE_KEY) },
                     rect, rest_rect: rect, clip: Rect::FULL,
-                    hover: plx_ui::screen::Hover::Ignore, activate: plx_ui::screen::Activate::Direct,
+                    hover: ott_ui::screen::Hover::Ignore, activate: ott_ui::screen::Activate::Direct,
                 });
             }
         }
@@ -1188,7 +1188,7 @@ fn rows_for(forced: bool) -> Vec<Action> {
     let mut v: Vec<Action> = if forced {
         Vec::new()
     } else {
-        plx_media::route::available_quality_ladder()
+        ott_media::route::available_quality_ladder()
             .iter()
             .map(|q| Action::SetQuality(*q))
             .collect()
@@ -1197,7 +1197,7 @@ fn rows_for(forced: bool) -> Vec<Action> {
     // Keep the existing first row/keys while making both HUD track tabs reachable from Menu.
     v.push(Action::OpenTracks(crate::player_hud::command::TrackTab::Audio));
     v.push(Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles));
-    if plx_platform::labcfg::menu_row_enabled() {
+    if ott_platform::labcfg::menu_row_enabled() {
         v.push(Action::SendDiagnostics);
     }
     v
@@ -1205,29 +1205,29 @@ fn rows_for(forced: bool) -> Vec<Action> {
 
 fn label(a: Action) -> std::borrow::Cow<'static, str> {
     match a {
-        Action::ToggleStats => plx_platform::i18n::msg::widgets_menu_stats().into(),
-        Action::OpenCatalog => plx_platform::i18n::msg::ott_channel_list().into(),
-        Action::OpenSettings => plx_platform::i18n::msg::settings_title().into(),
+        Action::ToggleStats => ott_platform::i18n::msg::widgets_menu_stats().into(),
+        Action::OpenCatalog => ott_platform::i18n::msg::ott_channel_list().into(),
+        Action::OpenSettings => ott_platform::i18n::msg::settings_title().into(),
         Action::Playback(action) => match action {
-            PlaybackMenuAction::Categories => plx_platform::i18n::msg::ott_categories(),
-            PlaybackMenuAction::Guide => plx_platform::i18n::msg::ott_guide(),
-            PlaybackMenuAction::Records => plx_platform::i18n::msg::ott_records(),
-            PlaybackMenuAction::TogglePause => plx_platform::i18n::msg::widgets_menu_pause_play(),
-            PlaybackMenuAction::ReloadStream => plx_platform::i18n::msg::widgets_menu_reload_stream(),
-            PlaybackMenuAction::ReturnLive => plx_platform::i18n::msg::ott_guide_watch_live(),
-            PlaybackMenuAction::Chapters => plx_platform::i18n::msg::widgets_player_chapters(),
-            PlaybackMenuAction::FromBeginning => plx_platform::i18n::msg::widgets_info_from_beginning(),
-            PlaybackMenuAction::GoToDetail => plx_platform::i18n::msg::settings_playback_deck_press_details(),
-            PlaybackMenuAction::Description => plx_platform::i18n::msg::ott_description(),
-            PlaybackMenuAction::Favorites => plx_platform::i18n::msg::ott_favorites(),
+            PlaybackMenuAction::Categories => ott_platform::i18n::msg::ott_categories(),
+            PlaybackMenuAction::Guide => ott_platform::i18n::msg::ott_guide(),
+            PlaybackMenuAction::Records => ott_platform::i18n::msg::ott_records(),
+            PlaybackMenuAction::TogglePause => ott_platform::i18n::msg::widgets_menu_pause_play(),
+            PlaybackMenuAction::ReloadStream => ott_platform::i18n::msg::widgets_menu_reload_stream(),
+            PlaybackMenuAction::ReturnLive => ott_platform::i18n::msg::ott_guide_watch_live(),
+            PlaybackMenuAction::Chapters => ott_platform::i18n::msg::widgets_player_chapters(),
+            PlaybackMenuAction::FromBeginning => ott_platform::i18n::msg::widgets_info_from_beginning(),
+            PlaybackMenuAction::GoToDetail => ott_platform::i18n::msg::settings_playback_deck_press_details(),
+            PlaybackMenuAction::Description => ott_platform::i18n::msg::ott_description(),
+            PlaybackMenuAction::Favorites => ott_platform::i18n::msg::ott_favorites(),
         }.into(),
-        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => plx_platform::i18n::msg::widgets_tracks_audio().into(),
-        Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => plx_platform::i18n::msg::widgets_tracks_subtitles().into(),
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => ott_platform::i18n::msg::widgets_tracks_audio().into(),
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => ott_platform::i18n::msg::widgets_tracks_subtitles().into(),
         // the rung names itself — rate and frame in one string, because the row already carries
         // the picker's leading mark (see this module's doc)
         Action::SetQuality(q) => q.label().into(),
         Action::SetSpeed(r) => speed_label(r).into(),
-        Action::SendDiagnostics => plx_platform::i18n::msg::widgets_menu_diagnostics().into(),
+        Action::SendDiagnostics => ott_platform::i18n::msg::widgets_menu_diagnostics().into(),
         Action::None => "".into(),
     }
 }
@@ -1285,9 +1285,9 @@ fn is_on(a: Action) -> bool {
 /// the row is drawn from it (`row_for`); passing it in is what lets the copy be tested without a
 /// resolved playback, and what keeps this function a statement about the LADDER rather than about
 /// global state.
-fn quality_detail(q: plx_media::route::Quality, source_decodable: bool) -> &'static str {
-    if q == plx_media::route::Quality::Original && !source_decodable {
-        plx_ui::fmt::converts_on_server()
+fn quality_detail(q: ott_media::route::Quality, source_decodable: bool) -> &'static str {
+    if q == ott_media::route::Quality::Original && !source_decodable {
+        ott_ui::fmt::converts_on_server()
     } else {
         ""
     }
@@ -1306,15 +1306,15 @@ fn row_for(presentation: &MorePresentationFacts, a: Action) -> Row {
     }
 }
 
-/// The panel at its WIDEST ([`plx_ui::table::MENU_MAX_W`]) and TALLEST, for the overscan audit
-/// ([`plx_ui::consts::SAFE`]), placed by the same placer as the live panel beside classic's anchor:
+/// The panel at its WIDEST ([`ott_ui::table::MENU_MAX_W`]) and TALLEST, for the overscan audit
+/// ([`ott_ui::consts::SAFE`]), placed by the same placer as the live panel beside classic's anchor:
 /// asked for the whole screen's height it gets the whole room, which is what a list longer than
 /// the room fills (the track menu's audit asks the same).
 #[cfg(any(test, feature = "test-support"))]
 pub fn overscan_rects(out: &mut Vec<(&'static str, Rect)>) {
     let placed = place_panel(
         crate::player_hud::classic::frame_geometry().row,
-        (plx_ui::table::MENU_MAX_W, plx_ui::consts::SCR_H),
+        (ott_ui::table::MENU_MAX_W, ott_ui::consts::SCR_H),
     );
     out.push(("… overflow menu panel", placed.rect));
 }
@@ -1343,8 +1343,8 @@ mod tests {
     /// into four lines of noise.
     #[test]
     fn only_the_original_row_says_the_source_cannot_be_preserved() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        use plx_media::route::Quality;
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        use ott_media::route::Quality;
         assert_eq!(
             quality_detail(Quality::Original, false),
             "Converts on server"
@@ -1354,7 +1354,7 @@ mod tests {
             "",
             "a source the panel decodes needs no correction — Original means Original",
         );
-        for q in plx_media::route::QUALITY_LADDER {
+        for q in ott_media::route::QUALITY_LADDER {
             if q == Quality::Original {
                 continue;
             }
@@ -1370,22 +1370,22 @@ mod tests {
     /// would read as a second fact, and the two surfaces answer from the same predicate.
     #[test]
     fn the_conversion_notice_is_the_words_the_detail_page_already_uses() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         assert_eq!(
-            quality_detail(plx_media::route::Quality::Original, false),
-            plx_ui::fmt::converts_on_server(),
+            quality_detail(ott_media::route::Quality::Original, false),
+            ott_ui::fmt::converts_on_server(),
         );
     }
 
     #[test]
     fn every_row_has_a_label() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         for a in rows_for(false) {
             assert!(!label(a).is_empty(), "{a:?} would draw a blank row");
         }
         // The full persisted ladder must keep finished UI copy even if the readiness gate is
         // deliberately closed again for a future protocol regression.
-        for q in plx_media::route::QUALITY_LADDER {
+        for q in ott_media::route::QUALITY_LADDER {
             assert!(
                 !label(Action::SetQuality(q)).is_empty(),
                 "{q:?} would draw a blank row when enabled"
@@ -1405,18 +1405,18 @@ mod tests {
     }
 
     /// A menu ROOT built from the row list, without a `PlaybackSession` beyond the default one.
-    fn menu(forced: bool, current: plx_media::route::Quality) -> MoreMenuState {
-        let ps = plx_media::route::PlaybackSession::default();
+    fn menu(forced: bool, current: ott_media::route::Quality) -> MoreMenuState {
+        let ps = ott_media::route::PlaybackSession::default();
         let rows = rows_for(forced);
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.table.compact = true;
-        form.set_or_open(root_form(&ps, &rows, forced, current, plx_media::player::RATE_NORMAL, &plx_media::player::PLAY_RATES), None);
-        MoreMenuState { form, presentation: MorePresentationFacts::capture(&ps), classic_chrome: classic::Chrome::default(), rows, visibility: Default::default(), catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None, geometry: None, geometry_pending: false, geometry_failed: false, forced, current, speed: plx_media::player::RATE_NORMAL, speeds: plx_media::player::PLAY_RATES.to_vec(), pages: PageStack::new(), motion: PanelMotion::new(), anchor: crate::player_hud::classic::frame_geometry().row, side: std::cell::Cell::new(plx_ui::popover::Side::Above) }
+        form.set_or_open(root_form(&ps, &rows, forced, current, ott_media::player::RATE_NORMAL, &ott_media::player::PLAY_RATES), None);
+        MoreMenuState { form, presentation: MorePresentationFacts::capture(&ps), classic_chrome: classic::Chrome::default(), rows, visibility: Default::default(), catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None, geometry: None, geometry_pending: false, geometry_failed: false, forced, current, speed: ott_media::player::RATE_NORMAL, speeds: ott_media::player::PLAY_RATES.to_vec(), pages: PageStack::new(), motion: PanelMotion::new(), anchor: crate::player_hud::classic::frame_geometry().row, side: std::cell::Cell::new(ott_ui::popover::Side::Above) }
     }
 
     /// The same menu with the Quality page pushed (and its slide skipped).
-    fn quality_page(current: plx_media::route::Quality) -> MoreMenuState {
-        let ps = plx_media::route::PlaybackSession::default();
+    fn quality_page(current: ott_media::route::Quality) -> MoreMenuState {
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = menu(false, current);
         st.focus_key(MoreRow::OpenQuality.key().0);
         assert_eq!(st.on_ok(&ps), MoreOk::Navigated);
@@ -1436,14 +1436,14 @@ mod tests {
         st.form.table.row_mut(i as i32).is_some_and(|r| r.checked)
     }
 
-    use plx_media::route::Quality;
+    use ott_media::route::Quality;
 
     /// Pressing each row commits ITS action, addressed by identity — never by a position: an
     /// Options row on the root and a rung on the Quality page.
     #[test]
     fn a_focused_row_commits_its_own_action() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = menu(false, Quality::P1080);
         for a in rows_for(false).into_iter().filter(|a| !matches!(a, Action::SetQuality(_))) {
             st.focus_key(a.key().0);
@@ -1462,7 +1462,7 @@ mod tests {
     /// longer lists a rung, the page lists the ladder in order and nothing else.
     #[test]
     fn the_root_leads_with_the_quality_row_and_the_page_holds_the_ladder() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let st = menu(false, Quality::Original);
         let ids: Vec<Option<MoreRow>> =
             (0..st.form.table.n_rows() as usize).map(|i| st.form.id_at(i).copied()).collect();
@@ -1473,7 +1473,7 @@ mod tests {
             "no rung on the root: {ids:?}"
         );
         let ladder: Vec<Action> =
-            plx_media::route::available_quality_ladder().iter().map(|q| Action::SetQuality(*q)).collect();
+            ott_media::route::available_quality_ladder().iter().map(|q| Action::SetQuality(*q)).collect();
         assert_eq!(order(&quality_page(Quality::Original)), ladder);
     }
 
@@ -1482,11 +1482,11 @@ mod tests {
     /// as its value, and the page checks that rung and no other.
     #[test]
     fn the_quality_row_reads_the_current_rung_and_the_page_checks_it() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        for q in plx_media::route::QUALITY_LADDER {
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        for q in ott_media::route::QUALITY_LADDER {
             let mut st = menu(false, q);
-            let want = if q == plx_media::route::Quality::Auto {
-                format!("{} \u{b7} {}", q.label(), plx_media::route::Quality::Original.label())
+            let want = if q == ott_media::route::Quality::Auto {
+                format!("{} \u{b7} {}", q.label(), ott_media::route::Quality::Original.label())
             } else {
                 q.short_label()
             };
@@ -1496,7 +1496,7 @@ mod tests {
                 "a drill-in row carries no check — a mark says where you are, a word says what is set"
             );
             let mut st = quality_page(q);
-            for rung in plx_media::route::QUALITY_LADDER {
+            for rung in ott_media::route::QUALITY_LADDER {
                 let id = MoreRow::Act(Action::SetQuality(rung));
                 if st.form.index_of(&id).is_some() {
                     assert_eq!(checked(&mut st, id), rung == q, "{rung:?} while {q:?} is current");
@@ -1509,9 +1509,9 @@ mod tests {
     /// title band comes and goes with the page, and BACK at the root pops nothing.
     #[test]
     fn push_lands_on_the_checked_rung_and_pop_restores_the_quality_row() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
-        for q in plx_media::route::available_quality_ladder() {
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
+        for q in ott_media::route::available_quality_ladder() {
             let mut st = menu(false, *q);
             assert!(!st.pop(&ps), "the root has nothing to pop");
             st.focus_key(MoreRow::OpenQuality.key().0);
@@ -1531,8 +1531,8 @@ mod tests {
     /// does nothing either (there is no deeper page and no tab to switch to).
     #[test]
     fn right_enters_the_quality_row_and_nothing_else() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = menu(false, Quality::P720);
         st.focus_key(Action::ToggleStats.key().0);
         st.on_right(&ps);
@@ -1548,17 +1548,17 @@ mod tests {
     /// ordinary entry, the Quality page for a quality entry.
     #[test]
     fn warm_open_queues_the_opening_page_once_without_an_update() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        use plx_ui::fixture::FixtureMeasure as M;
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        use ott_ui::fixture::FixtureMeasure as M;
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::default();
         for st in [MoreMenuState::new(&ps), MoreMenuState::new_quality(&ps)] {
-            plx_gfx::text::reset_prewarm_for_test();
+            ott_gfx::text::reset_prewarm_for_test();
             st.warm_open(&M);
-            assert!(plx_gfx::text::prewarm_pending(), "warm_open queued the opening page");
-            plx_gfx::text::clear_prewarm();
+            assert!(ott_gfx::text::prewarm_pending(), "warm_open queued the opening page");
+            ott_gfx::text::clear_prewarm();
             st.warm_open(&M);
-            assert!(!plx_gfx::text::prewarm_pending(), "an unchanged layout was walked again");
+            assert!(!ott_gfx::text::prewarm_pending(), "an unchanged layout was walked again");
         }
     }
 
@@ -1566,16 +1566,16 @@ mod tests {
     /// Force Direct Play entry (no ladder) and the ordinary entry open the root.
     #[test]
     fn the_quality_entry_opens_on_the_page_and_the_ordinary_entry_on_the_root() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _serial = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _serial = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::default();
         let st = MoreMenuState::new(&ps);
         assert_eq!(st.page(), None);
         let st = MoreMenuState::new_quality(&ps);
         assert_eq!(st.page(), Some(MorePage::Quality));
         assert!(!st.transitioning(), "the entry is not a slide");
         assert_eq!(st.form.table.title(), Some("Quality"));
-        let active = MoreRow::Act(Action::SetQuality(plx_media::route::quality()));
+        let active = MoreRow::Act(Action::SetQuality(ott_media::route::quality()));
         if st.form.index_of(&active).is_some() {
             assert_eq!(st.form.selected_id(), Some(&active), "the active rung is focused");
         }
@@ -1586,11 +1586,11 @@ mod tests {
     /// picture plays, not what the server sends — and a row commits its own speed.
     #[test]
     fn the_speed_page_offers_the_seven_speeds_with_the_current_one_checked() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         for forced in [false, true] {
             let mut root = MoreMenuState::new(&ps);
-            let form = root_form(&ps, &rows_for(forced), forced, plx_media::route::Quality::Auto, 1000, &plx_media::player::PLAY_RATES);
+            let form = root_form(&ps, &rows_for(forced), forced, ott_media::route::Quality::Auto, 1000, &ott_media::player::PLAY_RATES);
             root.form.set(form, None);
             assert!(
                 root.form.index_of(&MoreRow::OpenSpeed).is_some(),
@@ -1605,7 +1605,7 @@ mod tests {
         assert_eq!(st.form.table.title(), Some("Playback speed"));
         let ids: Vec<MoreRow> = (0..st.form.table.n_rows() as usize).filter_map(|i| st.form.id_at(i).copied()).collect();
         let want: Vec<MoreRow> =
-            plx_media::player::PLAY_RATES.iter().map(|r| MoreRow::Act(Action::SetSpeed(*r))).collect();
+            ott_media::player::PLAY_RATES.iter().map(|r| MoreRow::Act(Action::SetSpeed(*r))).collect();
         assert_eq!(ids, want, "the seven speeds, slowest first");
         assert_eq!(
             st.form.selected_id(),
@@ -1627,10 +1627,10 @@ mod tests {
     /// (`speed_offer`'s own tests grade when that is).
     #[test]
     fn the_menu_opens_straight_on_the_speed_page_when_it_is_offered() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = MoreMenuState::new_on(&ps, Some(MorePage::Speed));
-        assert_eq!(st.speeds.len(), plx_media::player::PLAY_RATES.len(), "the fixture offers every speed");
+        assert_eq!(st.speeds.len(), ott_media::player::PLAY_RATES.len(), "the fixture offers every speed");
         assert_eq!(st.page(), Some(MorePage::Speed));
         assert_eq!(st.form.table.title(), Some("Playback speed"));
         assert_eq!(
@@ -1649,8 +1649,8 @@ mod tests {
     /// row, and an open Speed page goes back to the root when the offer goes away under it.
     #[test]
     fn the_speed_row_follows_the_offer() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let rows = rows_for(false);
         for offer in [vec![], vec![1000]] {
             let mut root = MoreMenuState::new(&ps);
@@ -1671,19 +1671,19 @@ mod tests {
     /// spells them (it writes `.5x`; we keep the leading zero and the real multiplication sign).
     #[test]
     fn speeds_are_named_like_plex_webs() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let names: Vec<String> = plx_media::player::PLAY_RATES.iter().map(|r| speed_label(*r)).collect();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let names: Vec<String> = ott_media::player::PLAY_RATES.iter().map(|r| speed_label(*r)).collect();
         assert_eq!(names, ["0.5×", "0.75×", "Normal", "1.25×", "1.5×", "1.75×", "2×"]);
     }
 
     /// Every speed row has its own focus key, clear of every other row's.
     #[test]
     fn every_speed_row_has_a_distinct_key() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let mut keys: Vec<u32> = plx_media::player::PLAY_RATES.iter().map(|r| Action::SetSpeed(*r).key().0).collect();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let mut keys: Vec<u32> = ott_media::player::PLAY_RATES.iter().map(|r| Action::SetSpeed(*r).key().0).collect();
         keys.extend([MoreRow::OpenQuality.key().0, MoreRow::OpenSpeed.key().0]);
         keys.extend([Action::None, Action::ToggleStats, Action::SendDiagnostics, Action::OpenCatalog].iter().map(|a| a.key().0));
-        keys.extend(plx_media::route::QUALITY_LADDER.iter().map(|q| Action::SetQuality(*q).key().0));
+        keys.extend(ott_media::route::QUALITY_LADDER.iter().map(|q| Action::SetQuality(*q).key().0));
         let mut sorted = keys.clone();
         sorted.sort_unstable();
         sorted.dedup();
@@ -1694,11 +1694,11 @@ mod tests {
     /// the press still commits the row's own action.
     #[test]
     fn a_reordered_menu_resolves_every_key_to_the_same_action() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut rows = rows_for(false);
         rows.reverse();
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.set(quality_form(&MorePresentationFacts::capture(&ps), &rows, Quality::Auto), None);
         let st = MoreMenuState {
             form,
@@ -1710,12 +1710,12 @@ mod tests {
             geometry: None, geometry_pending: false, geometry_failed: false,
             forced: false,
             current: Quality::Auto,
-            speed: plx_media::player::RATE_NORMAL,
-            speeds: plx_media::player::PLAY_RATES.to_vec(),
+            speed: ott_media::player::RATE_NORMAL,
+            speeds: ott_media::player::PLAY_RATES.to_vec(),
             pages: PageStack::new(),
             motion: PanelMotion::new(),
             anchor: crate::player_hud::classic::frame_geometry().row,
-            side: std::cell::Cell::new(plx_ui::popover::Side::Above),
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
         };
         for a in rows_for(false).into_iter().filter(|a| matches!(a, Action::SetQuality(_))) {
             let i = st.form.index_of_key(a.key()).expect("every row keeps its key");
@@ -1732,7 +1732,7 @@ mod tests {
     /// built from, so a rung added on the wrong side of the split would reach the Options section.
     #[test]
     fn every_quality_rung_sits_ahead_of_the_stats_toggle() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let rows = rows_for(false);
         let stats_i = rows
             .iter()
@@ -1752,8 +1752,8 @@ mod tests {
     /// it, so none is offered and a quality entry lands on the root's first row, Playback speed.
     #[test]
     fn forced_direct_play_offers_no_quality_row_and_lands_on_the_first_option() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let forced = rows_for(true);
         assert!(
             !forced.iter().any(|a| matches!(a, Action::SetQuality(_))),
@@ -1763,7 +1763,7 @@ mod tests {
         assert!(!quality_offered(&forced, true));
         assert!(!quality_offered(&[Action::ToggleStats], false), "an empty ladder offers no page to open");
         assert!(quality_offered(&rows_for(false), false));
-        for q in plx_media::route::QUALITY_LADDER {
+        for q in ott_media::route::QUALITY_LADDER {
             let mut st = menu(true, q);
             assert!(st.form.index_of(&MoreRow::OpenQuality).is_none());
             assert_eq!(st.sel(), 0);
@@ -1779,7 +1779,7 @@ mod tests {
             .copied()
             .filter(|a| matches!(a, Action::SetQuality(_)))
             .collect();
-        let expected: Vec<Action> = plx_media::route::available_quality_ladder()
+        let expected: Vec<Action> = ott_media::route::available_quality_ladder()
             .iter()
             .map(|q| Action::SetQuality(*q))
             .collect();
@@ -1792,15 +1792,15 @@ mod tests {
     /// and the focused row by id (the checked rung when the focused one left).
     #[test]
     fn a_live_rung_change_refreshes_the_open_page_in_place() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = quality_page(Quality::P1080);
         st.focus_key(Action::SetQuality(Quality::P720).key().0);
         let before = st.form.table.sel;
         // the current rung moves: the check follows, focus stays on the row the viewer was on
         let rows = st.rows.clone();
-        assert!(st.refresh_to(&ps, false, rows.clone(), Quality::P480, plx_media::player::RATE_NORMAL, plx_media::player::PLAY_RATES.to_vec()));
-        assert!(!st.refresh_to(&ps, false, rows.clone(), Quality::P480, plx_media::player::RATE_NORMAL, plx_media::player::PLAY_RATES.to_vec()), "and only once");
+        assert!(st.refresh_to(&ps, false, rows.clone(), Quality::P480, ott_media::player::RATE_NORMAL, ott_media::player::PLAY_RATES.to_vec()));
+        assert!(!st.refresh_to(&ps, false, rows.clone(), Quality::P480, ott_media::player::RATE_NORMAL, ott_media::player::PLAY_RATES.to_vec()), "and only once");
         assert_eq!(st.page(), Some(MorePage::Quality), "still on the page");
         assert_eq!(st.form.table.title(), Some("Quality"), "the title band stays");
         assert_eq!(st.form.selected_id(), Some(&MoreRow::Act(Action::SetQuality(Quality::P720))));
@@ -1809,7 +1809,7 @@ mod tests {
         assert!(!checked(&mut st, MoreRow::Act(Action::SetQuality(Quality::P1080))));
         // the focused rung leaves the ladder: focus falls back to the checked rung, page stays
         let without: Vec<Action> = rows.iter().copied().filter(|a| *a != Action::SetQuality(Quality::P720)).collect();
-        assert!(st.refresh_to(&ps, false, without, Quality::P480, plx_media::player::RATE_NORMAL, plx_media::player::PLAY_RATES.to_vec()));
+        assert!(st.refresh_to(&ps, false, without, Quality::P480, ott_media::player::RATE_NORMAL, ott_media::player::PLAY_RATES.to_vec()));
         assert!(st.form.index_of(&MoreRow::Act(Action::SetQuality(Quality::P720))).is_none());
         assert_eq!(st.page(), Some(MorePage::Quality));
         assert_eq!(st.form.selected_id(), Some(&MoreRow::Act(Action::SetQuality(Quality::P480))));
@@ -1820,10 +1820,10 @@ mod tests {
     /// comes back without the Quality row.
     #[test]
     fn quality_becoming_unavailable_pops_the_page_to_the_root() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let ps = ott_media::route::PlaybackSession::default();
         let mut st = quality_page(Quality::P1080);
-        assert!(st.refresh_to(&ps, true, rows_for(true), Quality::P1080, plx_media::player::RATE_NORMAL, plx_media::player::PLAY_RATES.to_vec()));
+        assert!(st.refresh_to(&ps, true, rows_for(true), Quality::P1080, ott_media::player::RATE_NORMAL, ott_media::player::PLAY_RATES.to_vec()));
         assert_eq!(st.page(), None);
         assert_eq!(st.form.table.title(), None);
         assert!(!st.transitioning(), "a page that vanished does not slide away");
@@ -1835,7 +1835,7 @@ mod tests {
     /// A key that names no row commits nothing, never a neighbour's action.
     #[test]
     fn an_unknown_key_is_none_not_a_neighbour() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let mut st = menu(false, Quality::Auto);
         let before = st.sel();
         assert!(!st.focus_key(0xdead), "an unknown key reports it seated nothing");
@@ -1847,14 +1847,14 @@ mod tests {
     /// them.
     #[test]
     fn every_key_is_distinct_and_below_the_band() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let mut all: Vec<MoreRow> = plx_media::route::QUALITY_LADDER.iter().map(|q| MoreRow::Act(Action::SetQuality(*q))).collect();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let mut all: Vec<MoreRow> = ott_media::route::QUALITY_LADDER.iter().map(|q| MoreRow::Act(Action::SetQuality(*q))).collect();
         all.extend([MoreRow::OpenQuality, MoreRow::Act(Action::ToggleStats), MoreRow::Act(Action::SendDiagnostics), MoreRow::Act(Action::OpenCatalog)]);
         let mut keys: Vec<u32> = all.iter().map(|a| a.key().0).collect();
         keys.sort_unstable();
         keys.dedup();
         assert_eq!(keys.len(), all.len());
-        assert!(keys.iter().all(|k| *k < plx_ui::table_screen::BAND_BASE));
+        assert!(keys.iter().all(|k| *k < ott_ui::table_screen::BAND_BASE));
         assert!(page_stack::is_title_key(page_stack::TITLE_KEY));
         assert!(keys.iter().all(|k| !page_stack::is_title_key(*k)));
     }
@@ -1863,8 +1863,8 @@ mod tests {
     /// another: the same index on the two pages must not hash alike.
     #[test]
     fn the_canon_tells_the_root_and_the_page_apart() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        use plx_machine::machine::Canon;
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        use ott_machine::machine::Canon;
         let fp = |st: &MoreMenuState| {
             let mut c = Canon::new();
             st.canon(&mut c);
@@ -1883,17 +1883,17 @@ mod tests {
     /// frame it animates and asks for none once settled — the same bar as the track menu.
     #[test]
     fn a_push_and_a_pop_slide_and_then_rest() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _serial = plx_base::testlock::serial();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _serial = ott_base::testlock::serial();
         const DT: f32 = 1.0 / 60.0;
-        let ps = plx_media::route::PlaybackSession::default();
-        let m = plx_base::fontcov::advances::ShippedMeasure;
+        let ps = ott_media::route::PlaybackSession::default();
+        let m = ott_base::fontcov::advances::ShippedMeasure;
         let step = |st: &mut MoreMenuState| {
-            plx_machine::idle::frame_begin(DT);
+            ott_machine::idle::frame_begin(DT);
             st.update(DT, &m, &ps);
-            plx_machine::idle::present_moving()
+            ott_machine::idle::present_moving()
         };
-        let mut st = menu(false, plx_media::route::quality());
+        let mut st = menu(false, ott_media::route::quality());
         st.motion.step(DT, st.panel_rect(&m));
         assert!(!step(&mut st), "an opened menu is at rest");
         st.focus_key(MoreRow::OpenQuality.key().0);
@@ -1927,18 +1927,18 @@ mod tests {
     /// right stay anchored, then it asks for no more frames.
     #[test]
     fn a_changed_row_set_resizes_the_card_with_a_spring_and_then_rests() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _serial = plx_base::testlock::serial();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _serial = ott_base::testlock::serial();
         const DT: f32 = 1.0 / 60.0;
-        let ps = plx_media::route::PlaybackSession::default();
-        let m = plx_base::fontcov::advances::ShippedMeasure;
+        let ps = ott_media::route::PlaybackSession::default();
+        let m = ott_base::fontcov::advances::ShippedMeasure;
         let step = |st: &mut MoreMenuState| {
-            plx_machine::idle::frame_begin(DT);
+            ott_machine::idle::frame_begin(DT);
             st.update(DT, &m, &ps);
-            plx_machine::idle::present_moving()
+            ott_machine::idle::present_moving()
         };
         // opened under Force Direct Play: no Quality row, a short panel
-        let mut st = menu(true, plx_media::route::quality());
+        let mut st = menu(true, ott_media::route::quality());
         let short = st.panel_rect(&m);
         st.motion.step(DT, short); // the open: the first step places the card AT its layout
         assert!(!st.transitioning(), "a freshly opened panel is at rest");
@@ -1968,21 +1968,21 @@ mod tests {
 #[cfg(test)]
 mod focus_tests {
     use super::*;
-    use plx_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
+    use ott_machine::machine::{FocusRead, InputOwner, PressRead, Tick};
 
     struct HostFixture;
     impl Host for HostFixture {
-        type Arg = plx_ui::fixture::FixtureArg;
-        type Fx = plx_ui::fixture::FixtureFx;
-        type Msg = plx_ui::fixture::FixtureMsg;
+        type Arg = ott_ui::fixture::FixtureArg;
+        type Fx = ott_ui::fixture::FixtureFx;
+        type Msg = ott_ui::fixture::FixtureMsg;
         type Elem = u32;
         type Views<'a> = ();
-        type Init = plx_ui::fixture::FixtureInit;
+        type Init = ott_ui::fixture::FixtureInit;
         type Memory = ();
     }
 
     fn with_cx<R>(entry: EntryId, test: impl FnOnce(&Cx<'_, HostFixture>) -> R) -> R {
-        let measure = plx_ui::fixture::FixtureMeasure;
+        let measure = ott_ui::fixture::FixtureMeasure;
         test(&Cx {
             views: (),
             tick: Tick::default(),
@@ -2000,31 +2000,31 @@ mod focus_tests {
     fn three_row_menu() -> MoreMenuState {
         let mut sec = FormSection::new("Quality");
         for (a, label) in [
-            (Action::SetQuality(plx_media::route::Quality::Original), "Rung A"),
-            (Action::SetQuality(plx_media::route::Quality::Auto), "Rung B"),
+            (Action::SetQuality(ott_media::route::Quality::Original), "Rung A"),
+            (Action::SetQuality(ott_media::route::Quality::Auto), "Rung B"),
             (Action::ToggleStats, "Stats for nerds"),
         ] {
             sec = sec.item(MoreRow::Act(a), RowKind::Button, a, Row::new(label));
         }
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.table.compact = true;
         form.set(Form::new().section(sec), None);
         MoreMenuState {
             form,
-            presentation: MorePresentationFacts::capture(&plx_media::route::PlaybackSession::IDLE),
+            presentation: MorePresentationFacts::capture(&ott_media::route::PlaybackSession::IDLE),
             classic_chrome: classic::Chrome::default(),
             rows: Vec::new(),
             visibility: Default::default(),
             catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None,
             geometry: None, geometry_pending: false, geometry_failed: false,
             forced: false,
-            current: plx_media::route::Quality::Auto,
-            speed: plx_media::player::RATE_NORMAL,
-            speeds: plx_media::player::PLAY_RATES.to_vec(),
+            current: ott_media::route::Quality::Auto,
+            speed: ott_media::player::RATE_NORMAL,
+            speeds: ott_media::player::PLAY_RATES.to_vec(),
             pages: PageStack::new(),
             motion: PanelMotion::new(),
             anchor: crate::player_hud::classic::frame_geometry().row,
-            side: std::cell::Cell::new(plx_ui::popover::Side::Above),
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
         }
     }
 
@@ -2037,7 +2037,7 @@ mod focus_tests {
     /// exercised here through the real `Focusable` dispatch over `HostFixture`.
     #[test]
     fn up_down_step_by_one_and_clamp_at_both_ends() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let e = EntryId(4);
         let st = three_row_menu();
         let part = MoreMenuPart { state: &st, entry: e, group: GroupId(0), mode: UiMode::Modern };
@@ -2069,10 +2069,10 @@ mod focus_tests {
     /// paint at.
     #[test]
     fn place_matches_the_tables_own_row_frame() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let e = EntryId(4);
         let st = three_row_menu();
-        let r = st.panel_rect(&plx_ui::fixture::FixtureMeasure);
+        let r = st.panel_rect(&ott_ui::fixture::FixtureMeasure);
         let want = st.form.table.row_frame(r, 1);
         let part = MoreMenuPart { state: &st, entry: e, group: GroupId(0), mode: UiMode::Modern };
         with_cx(e, |cx| {
@@ -2085,7 +2085,7 @@ mod focus_tests {
     /// OPENING row — a key has no neighbour to slide to — reached through `Focusable::reconcile`.
     #[test]
     fn a_stale_cursor_settles_onto_the_opening_row() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
         let e = EntryId(4);
         let st = three_row_menu();
         let part = MoreMenuPart { state: &st, entry: e, group: GroupId(0), mode: UiMode::Modern };
@@ -2108,13 +2108,13 @@ mod focus_tests {
 
     #[test]
     fn classic_menu_uses_shared_list_frame_and_keeps_stable_actions() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let e = EntryId(4);
         let st = three_row_menu();
         let keys = st.keys();
         with_cx(e, |cx| {
-            let mode = plx_machine::machine::UiMode::Classic;
-            let frame = plx_ui::classic::Layout::new(Rect::FULL, cx.measure, false).list;
+            let mode = ott_machine::machine::UiMode::Classic;
+            let frame = ott_ui::classic::Layout::new(Rect::FULL, cx.measure, false).list;
             let part = MoreMenuPart { state: &st, entry: e, group: GroupId(0), mode };
             let mut groups = Vec::new();
             <MoreMenuPart as Focusable<HostFixture>>::groups(&part, cx, &mut groups);
@@ -2129,36 +2129,36 @@ mod focus_tests {
             }
             assert_eq!(st.keys(), keys);
             let close = <MoreMenuPart as Focusable<HostFixture>>::place(&part, &page_stack::TITLE_KEY, cx, At::Drawn).unwrap();
-            assert!(close.rect.y >= plx_ui::classic::Layout::new(Rect::FULL, cx.measure, false).hints.y);
+            assert!(close.rect.y >= ott_ui::classic::Layout::new(Rect::FULL, cx.measure, false).hints.y);
             assert!(<MoreMenuPart as Focusable<HostFixture>>::group_of(&part, &page_stack::TITLE_KEY, cx).is_none());
         });
     }
 
     #[test]
     fn classic_menu_ignores_popover_slide_and_restores_modern_geometry() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let e = EntryId(4);
         let mut st = three_row_menu();
         with_cx(e, |cx| {
-            let modern = st.panel_rect_for_mode(plx_machine::machine::UiMode::Modern, cx.measure);
+            let modern = st.panel_rect_for_mode(ott_machine::machine::UiMode::Modern, cx.measure);
             let keys = st.keys();
             let leaving = page_stack::leave_page(&mut st.form);
             st.form.open(Form::new().section(FormSection::new("Choice").item(MoreRow::Act(Action::ToggleStats), RowKind::Button,
                 Action::ToggleStats, Row::new("Chosen").detail("Selected description"))), None);
             st.motion.begin_slide(leaving, 1.0);
             assert_ne!(st.motion.live_dx(), 0.0);
-            let mode = plx_machine::machine::UiMode::Classic;
+            let mode = ott_machine::machine::UiMode::Classic;
             let frame = st.panel_rect_for_mode(mode, cx.measure);
             let part = MoreMenuPart { state: &st, entry: e, group: GroupId(0), mode };
             let key = st.form.key_at(0).unwrap().0;
             let placed = <MoreMenuPart as Focusable<HostFixture>>::place(&part, &key, cx, At::Drawn).unwrap();
             assert_eq!(placed.rect, st.form.table.row_frame(frame, 0).unwrap());
-            let runs = plx_ui::draw_census::capture_runs(|| st.paint_classic(plx_ui::Painter::recording(), cx.measure));
+            let runs = ott_ui::draw_census::capture_runs(|| st.paint_classic(ott_ui::Painter::recording(), cx.measure));
             assert!(runs.iter().any(|r| r.text == "Selected description"));
             assert!(runs.iter().filter(|r| r.text == "Chosen").count() >= 1);
             let restored = three_row_menu();
             restored.panel_rect_for_mode(mode, cx.measure);
-            assert_eq!(restored.panel_rect_for_mode(plx_machine::machine::UiMode::Modern, cx.measure), modern);
+            assert_eq!(restored.panel_rect_for_mode(ott_machine::machine::UiMode::Modern, cx.measure), modern);
             assert_eq!(restored.keys(), keys);
             assert!(!restored.form.table.is_classic_menu());
         });
@@ -2166,55 +2166,55 @@ mod focus_tests {
 
     #[test]
     fn classic_menu_caption_footer_and_real_rows_fit_every_shipped_language() {
-        let _serial = plx_base::testlock::serial();
-        plx_media::ff::force_speed_decoder_for_test(true);
-        let ps = plx_media::route::PlaybackSession::default();
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
-        for language in plx_platform::i18n::SHIPPED {
-            let _language = plx_platform::i18n::language_on_this_thread_for_test(language);
+        let _serial = ott_base::testlock::serial();
+        ott_media::ff::force_speed_decoder_for_test(true);
+        let ps = ott_media::route::PlaybackSession::default();
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
+        for language in ott_platform::i18n::SHIPPED {
+            let _language = ott_platform::i18n::language_on_this_thread_for_test(language);
             let mut st = MoreMenuState::new(&ps);
             let frame = st.panel_rect_for_mode(UiMode::Classic, &measure);
             assert!(st.form.table.app_fit_failures(frame.w, language.tag()).is_empty());
             let footer = st.classic_footer_rect(&measure).unwrap();
             assert!(footer.x >= 0.0 && footer.x + footer.w <= Rect::FULL.w);
-            let runs = plx_ui::draw_census::capture_runs(|| st.paint_classic(plx_ui::Painter::recording(), &measure));
-            assert!(runs.iter().any(|run| run.text == plx_platform::i18n::msg::classic_player_menu()));
-            assert!(runs.iter().any(|run| run.text == plx_platform::i18n::msg::settings_login_close()));
+            let runs = ott_ui::draw_census::capture_runs(|| st.paint_classic(ott_ui::Painter::recording(), &measure));
+            assert!(runs.iter().any(|run| run.text == ott_platform::i18n::msg::classic_player_menu()));
+            assert!(runs.iter().any(|run| run.text == ott_platform::i18n::msg::settings_login_close()));
             st.focus_key(MoreRow::OpenQuality.key().0);
             if st.on_ok(&ps) == MoreOk::Navigated {
                 let frame = st.panel_rect_for_mode(UiMode::Classic, &measure);
                 assert!(st.form.table.app_fit_failures(frame.w, language.tag()).is_empty());
-                let runs = plx_ui::draw_census::capture_runs(|| st.paint_classic(plx_ui::Painter::recording(), &measure));
-                assert!(runs.iter().any(|run| run.text == plx_platform::i18n::msg::settings_back()));
+                let runs = ott_ui::draw_census::capture_runs(|| st.paint_classic(ott_ui::Painter::recording(), &measure));
+                assert!(runs.iter().any(|run| run.text == ott_platform::i18n::msg::settings_back()));
             }
         }
     }
 
     /// **Every row fits the panel, in every shipped language** — the root with each possible
     /// current rung read out beside its Quality row, and the Quality page (title band included).
-    /// The panel hugs its widest row up to [`MENU_MAX_W`](plx_ui::table::MENU_MAX_W), and a row
+    /// The panel hugs its widest row up to [`MENU_MAX_W`](ott_ui::table::MENU_MAX_W), and a row
     /// elides its label to what the value beside it leaves — Spanish *Estadísticas avanzadas* and
     /// Belarusian *Падрабязная статыстыка* both ended in `…` beside their *Off*, and a rung's value
     /// ("1080p · 20 Mbps", "Original", "Автаматычна") shares its row with the label *Quality*.
     /// Measured with the device's whole-pixel advances.
     #[test]
     fn every_row_fits_the_panel_in_every_language() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let ps = plx_media::route::PlaybackSession::default();
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let ps = ott_media::route::PlaybackSession::default();
         let mut out = Vec::new();
         let mut rows = rows_for(false);
         rows.push(Action::OpenCatalog);
         let mut check = |tag: &str, form: &MoreTable| {
-            out.extend(form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, tag));
-            out.extend(form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, tag));
+            out.extend(form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, tag));
+            out.extend(form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, tag));
             out.extend(form.table.app_fit_failures_hugged(tag));
         };
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
-            for q in plx_media::route::QUALITY_LADDER {
+            for q in ott_media::route::QUALITY_LADDER {
                 let mut root = MoreMenuState::new(&ps);
-                root.form.set(root_form(&ps, &rows, false, q, plx_media::player::RATE_NORMAL, &plx_media::player::PLAY_RATES), None);
+                root.form.set(root_form(&ps, &rows, false, q, ott_media::player::RATE_NORMAL, &ott_media::player::PLAY_RATES), None);
                 check(language.tag(), &root.form);
                 let mut page = MoreMenuState::new(&ps);
                 page.current = q;
@@ -2227,9 +2227,9 @@ mod focus_tests {
             let forced = MoreMenuState::new(&ps);
             check(language.tag(), &forced.form);
             // the Speed page, and the root reading out the longest speed name
-            for r in plx_media::player::PLAY_RATES {
+            for r in ott_media::player::PLAY_RATES {
                 let mut root = MoreMenuState::new(&ps);
-                root.form.set(root_form(&ps, &rows, false, plx_media::route::Quality::Auto, r, &plx_media::player::PLAY_RATES), None);
+                root.form.set(root_form(&ps, &rows, false, ott_media::route::Quality::Auto, r, &ott_media::player::PLAY_RATES), None);
                 check(language.tag(), &root.form);
             }
             let mut page = MoreMenuState::new(&ps);
@@ -2237,7 +2237,7 @@ mod focus_tests {
             page.push(&ps, MorePage::Speed);
             check(language.tag(), &page.form);
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     fn detail_at(st: &mut MoreMenuState, id: MoreRow) -> String {
@@ -2246,9 +2246,9 @@ mod focus_tests {
     }
 
     /// The Quality row's value, and the sub-line under the checked entry on the page, for a fixture.
-    fn quality_row(fixture: plx_media::route::EnhTestFixture, rung: Option<plx_media::abr::Rung>) -> (String, String) {
-        let (ps, _) = plx_media::route::enhancement_test_session(plx_media::route::EnhTestFixture { rung, ..fixture });
-        let current = plx_media::route::quality();
+    fn quality_row(fixture: ott_media::route::EnhTestFixture, rung: Option<ott_media::abr::Rung>) -> (String, String) {
+        let (ps, _) = ott_media::route::enhancement_test_session(ott_media::route::EnhTestFixture { rung, ..fixture });
+        let current = ott_media::route::quality();
         let mut root = MoreMenuState::new(&ps);
         let value = super::tests::value_of(&mut root, MoreRow::OpenQuality).expect("a value");
         let mut page = MoreMenuState::new(&ps);
@@ -2257,9 +2257,9 @@ mod focus_tests {
         page.push(&ps, MorePage::Quality);
         let checked_row = MoreRow::Act(Action::SetQuality(current));
         let note = detail_at(&mut page, checked_row);
-        plx_media::route::reset_player_control_for_test(&ps);
-        plx_plex::plex::reset_servers_for_test();
-        plx_media::route::restore_quality(plx_media::route::Quality::Original);
+        ott_media::route::reset_player_control_for_test(&ps);
+        ott_plex::plex::reset_servers_for_test();
+        ott_media::route::restore_quality(ott_media::route::Quality::Original);
         (value, note)
     }
 
@@ -2268,10 +2268,10 @@ mod focus_tests {
     /// the checked entry's sub-line appears only for a conversion the viewer did not pick by name.
     #[test]
     fn the_quality_row_reads_choice_then_what_is_playing() {
-        use plx_media::route::{EnhTestFixture, Quality};
-        let _g = plx_base::testlock::serial();
-        let note = plx_platform::i18n::msg::widgets_menu_quality_converted_note();
-        let converted = plx_platform::i18n::msg::widgets_menu_quality_converted();
+        use ott_media::route::{EnhTestFixture, Quality};
+        let _g = ott_base::testlock::serial();
+        let note = ott_platform::i18n::msg::widgets_menu_quality_converted_note();
+        let converted = ott_platform::i18n::msg::widgets_menu_quality_converted();
         let original = Quality::Original.label();
         let auto = Quality::Auto.label();
         let fixture = |remux, quality| EnhTestFixture { remux, quality, ..Default::default() };
@@ -2289,7 +2289,7 @@ mod focus_tests {
         assert_eq!(v, format!("{auto} \u{b7} {original}"), "3");
         assert!(!n.contains(note), "3");
         // 4. Auto on a converted rung
-        let (v, n) = quality_row(fixture(Some(false), Quality::Auto), Some(plx_media::abr::Rung::P720));
+        let (v, n) = quality_row(fixture(Some(false), Quality::Auto), Some(ott_media::abr::Rung::P720));
         assert_eq!(v, format!("{auto} \u{b7} 720p"), "4");
         assert_eq!(n, note, "4");
         // 4b. Auto on a converted route with no rung to name (a burn under Auto, or a picture this
@@ -2300,15 +2300,15 @@ mod focus_tests {
         // burns re-encode the picture, so the row keeps "Original · Converted": Boost on with an
         // embedded subtitle (the enhancement's own burn), and a plain Original burn
         let burn_own = EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
-            applied: plx_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
+            applied: ott_plex::plex::AudioEnhancements { boost_dialog: true, normalize_loudness: false },
             applied_burn: true,
             ..fixture(Some(true), Quality::Original)
         };
         let (v, n) = quality_row(burn_own, None);
         assert_eq!((v, n.as_str()), (format!("{original} \u{b7} {converted}"), note), "own burn");
         let burn_plain = EnhTestFixture {
-            subtitle_effect: plx_media::route::SubtitleEffect::Embedded,
+            subtitle_effect: ott_media::route::SubtitleEffect::Embedded,
             ..fixture(Some(false), Quality::Original)
         };
         let (v, n) = quality_row(burn_plain, None);
@@ -2324,9 +2324,9 @@ mod focus_tests {
     /// The converted read-out and note fit the panel in every shipped language.
     #[test]
     fn the_converted_marks_fit_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let _g = plx_base::testlock::serial();
-        let (ps, _) = plx_media::route::enhancement_test_session(plx_media::route::EnhTestFixture {
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let _g = ott_base::testlock::serial();
+        let (ps, _) = ott_media::route::enhancement_test_session(ott_media::route::EnhTestFixture {
             remux: Some(false),
             ..Default::default()
         });
@@ -2340,15 +2340,15 @@ mod focus_tests {
             page.focus_key(MoreRow::OpenQuality.key().0);
             page.push(&ps, MorePage::Quality);
             for form in [&root.form, &page.form] {
-                out.extend(form.table.menu_cap_failure(&plx_base::fontcov::advances::ShippedMeasure, language.tag()));
-                out.extend(form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, language.tag()));
+                out.extend(form.table.menu_cap_failure(&ott_base::fontcov::advances::ShippedMeasure, language.tag()));
+                out.extend(form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, language.tag()));
                 out.extend(form.table.app_fit_failures_hugged(language.tag()));
             }
         }
-        plx_media::route::reset_player_control_for_test(&ps);
-        plx_plex::plex::reset_servers_for_test();
-        plx_media::route::restore_quality(plx_media::route::Quality::Original);
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_media::route::reset_player_control_for_test(&ps);
+        ott_plex::plex::reset_servers_for_test();
+        ott_media::route::restore_quality(ott_media::route::Quality::Original);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }
 
@@ -2358,12 +2358,12 @@ mod focus_tests {
 #[cfg(test)]
 mod classic_placement_tests {
     use super::*;
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     fn settled() -> Vec<(&'static str, [f32; 4])> {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _g = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _g = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let rect = |st: &MoreMenuState| {
             let r = st.panel_rect(&ShippedMeasure);
             [r.x + r.w, r.y + r.h, r.w, r.h]
@@ -2380,7 +2380,7 @@ mod classic_placement_tests {
             assert!(without_tracks.form.index_of(&id).is_none());
         }
         assert_eq!(rect(&without_tracks), [1824.0, 764.0, 470.0, 284.0]);
-        assert_eq!(rect(&root)[3] - rect(&without_tracks)[3], 2.0 * plx_ui::table::ROW_H);
+        assert_eq!(rect(&root)[3] - rect(&without_tracks)[3], 2.0 * ott_ui::table::ROW_H);
         let mut out = vec![("root", rect(&root))];
         root.focus_key(MoreRow::OpenQuality.key().0);
         assert_eq!(root.on_ok(&ps), MoreOk::Navigated);
@@ -2404,16 +2404,16 @@ mod classic_placement_tests {
     }
 
     fn menu_at(anchor: Rect) -> MoreMenuState {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        MoreMenuState::new(&plx_media::route::PlaybackSession::IDLE).with_anchor(anchor)
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        MoreMenuState::new(&ott_media::route::PlaybackSession::IDLE).with_anchor(anchor)
     }
 
     /// The panel opens beside the anchor it was handed, whichever side that is: the same placer and
     /// the same rules as the track menu's.
     #[test]
     fn the_panel_opens_beside_the_anchor_it_was_handed() {
-        use plx_ui::popover::Side;
-        let _g = plx_base::testlock::serial();
+        use ott_ui::popover::Side;
+        let _g = ott_base::testlock::serial();
         let gap = theme::layout::PLAYER_MENU_GAP;
         let high = Rect::new(1500.0, 120.0, 324.0, 64.0);
         let st = menu_at(high);
@@ -2431,13 +2431,13 @@ mod classic_placement_tests {
     /// **The anchor is latched**: a push changes the panel's size, not its side or its edge by the opener.
     #[test]
     fn the_panel_does_not_move_off_its_anchor_while_it_is_open() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _g = plx_base::testlock::serial();
-        let ps = plx_media::route::PlaybackSession::IDLE;
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _g = ott_base::testlock::serial();
+        let ps = ott_media::route::PlaybackSession::IDLE;
         let mut st = menu_at(Rect::new(1500.0, 300.0, 324.0, 64.0));
         let first = st.panel_rect(&ShippedMeasure);
         let side = st.side.get();
-        assert_eq!(side, plx_ui::popover::Side::Below, "the opener is high: the panel hangs under it");
+        assert_eq!(side, ott_ui::popover::Side::Below, "the opener is high: the panel hangs under it");
         st.focus_key(MoreRow::OpenQuality.key().0);
         assert_eq!(st.on_ok(&ps), MoreOk::Navigated);
         let pushed = st.panel_rect(&ShippedMeasure);
@@ -2453,16 +2453,16 @@ mod classic_placement_tests {
     /// an app-owned row on a side with less room.
     #[test]
     fn need_h_covers_the_quality_page_with_auto_and_fits_classics_room() {
-        plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-        let _g = plx_base::testlock::serial();
-        let st = MoreMenuState::new_quality(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+        let _g = ott_base::testlock::serial();
+        let st = MoreMenuState::new_quality(&ott_media::route::PlaybackSession::IDLE);
         assert_eq!(st.page(), Some(MorePage::Quality));
-        let auto = Action::SetQuality(plx_media::route::Quality::Auto);
+        let auto = Action::SetQuality(ott_media::route::Quality::Auto);
         assert!(st.form.index_of_key(auto.key()).is_some(), "the page measured has the Auto row");
         let tallest = st.form.table.measured_height();
         assert!(tallest > 400.0, "the Quality page was measured: {tallest}");
         assert!(tallest <= NEED_H, "the Quality page is {tallest} px, taller than NEED_H {NEED_H}");
-        assert!(NEED_H <= 764.0 - plx_ui::consts::SAFE.y);
+        assert!(NEED_H <= 764.0 - ott_ui::consts::SAFE.y);
     }
 
     /// The overscan audit's rect is the placer's whole room, the same extent the track menu's audit
@@ -2472,14 +2472,14 @@ mod classic_placement_tests {
         let mut out = Vec::new();
         overscan_rects(&mut out);
         let r = out[0].1;
-        assert_eq!((r.x + r.w, r.y + r.h, r.w), (1824.0, 764.0, plx_ui::table::MENU_MAX_W));
-        assert_eq!(r.y, plx_ui::consts::SAFE.y, "the whole room above the row");
+        assert_eq!((r.x + r.w, r.y + r.h, r.w), (1824.0, 764.0, ott_ui::table::MENU_MAX_W));
+        assert_eq!(r.y, ott_ui::consts::SAFE.y, "the whole room above the row");
     }
 }
 
 #[cfg(test)]
-fn root_form(ps: &plx_media::route::PlaybackSession, rows: &[Action], forced: bool,
-    current: plx_media::route::Quality, speed: i32, speeds: &[i32]) -> MoreForm {
+fn root_form(ps: &ott_media::route::PlaybackSession, rows: &[Action], forced: bool,
+    current: ott_media::route::Quality, speed: i32, speeds: &[i32]) -> MoreForm {
     root_form_for(ps, rows, forced, current, speed, speeds, Default::default(), None)
 }
 
@@ -2491,10 +2491,10 @@ mod visibility_tests {
     impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }
     #[test]
     fn actual_overflow_filters_each_row_and_restores_on_reset() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset(menu_visibility::projected());
         menu_visibility::project(Default::default());
-        let ps = plx_media::route::PlaybackSession::default();
+        let ps = ott_media::route::PlaybackSession::default();
         let mut state = MoreMenuState::new(&ps);
         let original = state.keys();
         assert!(original.contains(&MoreRow::Act(Action::ToggleStats).key().0));
@@ -2511,14 +2511,14 @@ mod visibility_tests {
     }
     #[test]
     fn hidden_quality_opener_does_not_break_explicit_failure_recovery() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _reset = Reset(menu_visibility::projected());
         let mut hidden = Visibility::default();
         for item in Item::ALL { hidden.hide(item); }
         menu_visibility::project(hidden);
-        let ps = plx_media::route::PlaybackSession::default();
-        let offered = quality_offered(&rows_for(plx_media::route::forced_direct_play(&ps)),
-            plx_media::route::forced_direct_play(&ps));
+        let ps = ott_media::route::PlaybackSession::default();
+        let offered = quality_offered(&rows_for(ott_media::route::forced_direct_play(&ps)),
+            ott_media::route::forced_direct_play(&ps));
         let mut state = MoreMenuState::new_quality(&ps);
         assert_eq!(state.page(), offered.then_some(MorePage::Quality));
         if offered { assert!(state.pop(&ps)); assert_eq!(state.page(), None); }

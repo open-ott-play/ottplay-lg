@@ -1,14 +1,14 @@
 //! HLS rendition choices belong to a retained presentation, not embedded stream ordinals.
 use super::*;
-use plx_media::route::HlsTrackCatalog;
+use ott_media::route::HlsTrackCatalog;
 
-fn embedded_rows(mut section: FormSection<TrackRow, (), TrackPage>, catalog: &plx_media::route::ExternalTracks,
-    kind: plx_media::ff::inspect::TrackKind) -> FormSection<TrackRow, (), TrackPage> {
-    use plx_media::ff::inspect::TrackKind;
+fn embedded_rows(mut section: FormSection<TrackRow, (), TrackPage>, catalog: &ott_media::route::ExternalTracks,
+    kind: ott_media::ff::inspect::TrackKind) -> FormSection<TrackRow, (), TrackPage> {
+    use ott_media::ff::inspect::TrackKind;
     let (rows, selected) = if kind == TrackKind::Audio { (&catalog.inventory().audio, catalog.selected_audio()) }
         else { (&catalog.inventory().subtitles, catalog.selected_subtitle()) };
     for track in rows {
-        let available = catalog.availability(kind, track.ordinal) == plx_media::route::TrackAvailability::Supported;
+        let available = catalog.availability(kind, track.ordinal) == ott_media::route::TrackAvailability::Supported;
         let id = if kind == TrackKind::Audio { TrackRow::Audio(track.ordinal as usize) } else { TrackRow::Sub(track.ordinal as usize) };
         section = section.item(id, RowKind::Choice, (), super::external_track_menu::track_row(track, selected == Some(track.ordinal), available))
             .disabled(!available);
@@ -36,7 +36,7 @@ impl TrackMenuState {
         self.enhance_shown = None;
         self.enhance_route = None;
         self.enhance_disabled = None;
-        self.enhance_subtitle_effect = plx_media::route::SubtitleEffect::None;
+        self.enhance_subtitle_effect = ott_media::route::SubtitleEffect::None;
         self.sticky_audio_target = None;
         self.hls = Some(catalog);
     }
@@ -55,9 +55,9 @@ impl TrackMenuState {
     }
 
     pub(super) fn poll_hls_catalog(
-        &mut self, ps: &plx_media::route::PlaybackSession, meta: metadata::MetadataView<'_>,
+        &mut self, ps: &ott_media::route::PlaybackSession, meta: metadata::MetadataView<'_>,
     ) -> bool {
-        let live = plx_media::route::hls_track_catalog(ps);
+        let live = ott_media::route::hls_track_catalog(ps);
         let unchanged = match (&self.hls, &live) {
             (Some(old), Some(new)) => old.same_session(new) && old.rows() == new.rows()
                 && old.subtitle_rows() == new.subtitle_rows() && match (old.embedded_tracks(), new.embedded_tracks()) {
@@ -91,7 +91,7 @@ impl TrackMenuState {
     }
 
     pub(super) fn hls_form(&self, tab: c_int) -> TrackForm {
-        use plx_platform::i18n::msg;
+        use ott_platform::i18n::msg;
         let Some(catalog) = &self.hls else { return Form::new(); };
         let mut section = FormSection::new(if tab == 0 {
             msg::widgets_tracks_audio()
@@ -109,13 +109,13 @@ impl TrackMenuState {
                 let label = if !name.is_empty() { name } else if !language.is_empty() { language }
                     else { msg::widgets_tracks_unknown() };
                 let mut display = Row::new(label).checked(row.selected);
-                if row.forced { display = display.badge(plx_ui::table::Badge::Forced); }
+                if row.forced { display = display.badge(ott_ui::table::Badge::Forced); }
                 if !name.is_empty() || !language.is_empty() { display = display.server_label(); }
                 if !language.is_empty() && language != label { display = display.detail(language).server_detail(); }
                 section = section.item(TrackRow::HlsSubtitle(index), RowKind::Choice, (), display);
             }
             if let Some(embedded) = embedded {
-                section = embedded_rows(section, embedded, plx_media::ff::inspect::TrackKind::Subtitle);
+                section = embedded_rows(section, embedded, ott_media::ff::inspect::TrackKind::Subtitle);
             }
             let mut controls = FormSection::new("");
             if catalog.selected_subtitle().is_some() || embedded.is_some_and(|c| c.selected_subtitle().is_some()) {
@@ -124,8 +124,8 @@ impl TrackMenuState {
             }
             let style_available = !rows.is_empty() || embedded.is_some_and(|catalog|
                 catalog.inventory().subtitles.iter().any(|track|
-                    catalog.availability(plx_media::ff::inspect::TrackKind::Subtitle, track.ordinal)
-                        == plx_media::route::TrackAvailability::Supported));
+                    catalog.availability(ott_media::ff::inspect::TrackKind::Subtitle, track.ordinal)
+                        == ott_media::route::TrackAvailability::Supported));
             if style_available {
                 controls = controls.item(TrackRow::Style, RowKind::Nav(TrackPage::Style), (),
                     Row::new(msg::widgets_tracks_style()));
@@ -146,7 +146,7 @@ impl TrackMenuState {
             section = section.item(TrackRow::HlsAudio(index), RowKind::Choice, (), display);
         }
         if let Some(embedded) = catalog.embedded_tracks() {
-            section = embedded_rows(section, embedded, plx_media::ff::inspect::TrackKind::Audio);
+            section = embedded_rows(section, embedded, ott_media::ff::inspect::TrackKind::Audio);
         }
         Form::new().section(section)
     }
@@ -167,10 +167,10 @@ impl TrackMenuState {
         let Some(catalog) = &self.hls else { return TrackOk::Inert; };
         let rows = catalog.subtitle_rows();
         if index.is_none() && self.external.as_ref().is_some_and(|c| c.selected_subtitle().is_some()) {
-            return self.pick_external_track(plx_media::ff::inspect::TrackKind::Subtitle, None);
+            return self.pick_external_track(ott_media::ff::inspect::TrackKind::Subtitle, None);
         }
         if rows.is_empty() {
-            return if index.is_none() { self.pick_external_track(plx_media::ff::inspect::TrackKind::Subtitle, None) } else { TrackOk::Inert };
+            return if index.is_none() { self.pick_external_track(ott_media::ff::inspect::TrackKind::Subtitle, None) } else { TrackOk::Inert };
         }
         let target = match index {
             Some(index) => match rows.get(index) { Some(row) => Some(row.id), None => return TrackOk::Inert },

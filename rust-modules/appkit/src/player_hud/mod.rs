@@ -30,20 +30,20 @@ mod ott_footer;
 pub mod pending;
 pub mod seek_jump;
 pub mod state;
-use plx_gfx::gfx::{delete_tex, upload_rgba};
-use plx_machine::machine::Measure;
+use ott_gfx::gfx::{delete_tex, upload_rgba};
+use ott_machine::machine::Measure;
 // The caption's look (face, pitch, wrap, lift, anchors) is one definition, media's `text_style`,
 // shared with the synthesized ASS header (plan `libass-text-subs` §2.5, PR 5a).
-pub use plx_media::player::text_style::{HudBand, CAPSULE_BOTTOM_Y};
-use plx_media::player::text_style::{
+pub use ott_media::player::text_style::{HudBand, CAPSULE_BOTTOM_Y};
+use ott_media::player::text_style::{
     position_lift, size_scale, wrap_width, CAPTION_ANCHOR_LINES, CAPTION_FACE, CAPTION_FLOOR_Y,
     CAPTION_INK_CLEARANCE, CAPTION_LINE_PITCH, CAPTION_TEXT_INSET, SUB_BASE_Y,
 };
 pub use state::*;
 use model::HudModel;
-use plx_ui::consts::{SAFE, SCR_H, SCR_W};
-use plx_ui::theme;
-use plx_ui::{Painter, Rect};
+use ott_ui::consts::{SAFE, SCR_H, SCR_W};
+use ott_ui::theme;
+use ott_ui::{Painter, Rect};
 use std::ffi::CString;
 use std::os::raw::{c_int, c_uint};
 
@@ -73,8 +73,8 @@ fn caption_geometry(model: &HudModel, hud_up: bool, band: HudBand) -> (f32, f32,
 
 /// [`caption_geometry`] for explicit picks (the tie test pins it against `text_style::today_baseline`).
 fn caption_geometry_for(
-    size: plx_plex::plex::session::SubtitleSize,
-    position: plx_plex::plex::session::SubtitlePosition,
+    size: ott_plex::plex::session::SubtitleSize,
+    position: ott_plex::plex::session::SubtitlePosition,
     hud_up: bool,
     band: HudBand,
 ) -> (f32, f32, f32) {
@@ -186,7 +186,7 @@ fn caption_layout(lines: usize, scale: f32, baseline: f32, floor: f32) -> Captio
 /// pixel so the bound is never optimistic. A plain fn on purpose: a lazy static would be a new
 /// global. Not a `MAX_*` constant, so `ci/list-caps.ini` has nothing to classify.
 pub fn min_controls_top_y() -> f32 {
-    use plx_plex::plex::session::{SubtitlePosition, SubtitleSize};
+    use ott_plex::plex::session::{SubtitlePosition, SubtitleSize};
     let scale = SubtitleSize::LADDER.iter().map(|&s| size_scale(s)).fold(0.0, f32::max);
     let raise = SubtitlePosition::LADDER.iter().map(|&p| position_lift(p)).fold(0.0, f32::max);
     // A block whose bottom is on y = 0 has its top at minus its height.
@@ -201,7 +201,7 @@ pub fn subtitle_ink(model: &HudModel) -> [f32; 4] {
     subtitle_ink_for(model.sub_tone)
 }
 
-fn subtitle_ink_for(tone: plx_plex::plex::session::SubtitleTone) -> [f32; 4] {
+fn subtitle_ink_for(tone: ott_plex::plex::session::SubtitleTone) -> [f32; 4] {
     theme::SUBTITLE_INKS
         .get(tone.index() as usize)
         .copied()
@@ -232,7 +232,7 @@ fn sub_screen_rect(r: (i32, i32, i32, i32), cw: i32, ch: i32) -> Rect {
 /// The output may extend beyond the screen; callers retain the full quad and clip its draw,
 /// preserving texture coordinates. Never use this destination size to rasterize libass.
 pub fn subtitle_picture_rect(r: Rect, canvas: (i32, i32),
-    picture: plx_media::player::video_geometry::Viewport) -> Rect {
+    picture: ott_media::player::video_geometry::Viewport) -> Rect {
     if canvas.0 <= 0 || canvas.1 <= 0 || picture.width <= 0 || picture.height <= 0 {
         return r;
     }
@@ -333,7 +333,7 @@ pub fn draw_subtitle_bitmap(cache: &mut SubtitleBitmaps, hud_up: bool, band: Hud
             // authored colours and outline and only gives up light (white is the identity)
             let tint = subtitle_ink(model);
             let p = Painter::root();
-            let _clip = plx_ui::screen::ClipScope::open_in(p, Rect::FULL);
+            let _clip = ott_ui::screen::ClipScope::open_in(p, Rect::FULL);
             for (tex, cached) in set.iter() {
                 let r = placed(*cached);
                 let dy = if overhangs(r, band) { lift } else { 0.0 };
@@ -384,8 +384,8 @@ impl SubtitleBitmaps {
     }
     /// What this display set holds of the frame's render residency: one texture per rect of the
     /// set, and the pixels behind them.
-    pub fn render_report(&self) -> plx_ui::frame::RenderReport {
-        plx_ui::frame::RenderReport {
+    pub fn render_report(&self) -> ott_ui::frame::RenderReport {
+        ott_ui::frame::RenderReport {
             textures: self.set.len() as u32,
             bytes: self.bytes,
         }
@@ -419,7 +419,7 @@ impl SubtitleBitmaps {
 }
 
 /// **The transport's outermost drawn chrome, for the overscan audit**
-/// ([`plx_ui::consts::SAFE`]). Private geometry, so the rects are built where they are drawn
+/// ([`ott_ui::consts::SAFE`]). Private geometry, so the rects are built where they are drawn
 /// rather than restated in the module that grades them.
 ///
 /// The bottom tab row is measured at its widest — `Info` + `Chapters`, the pair an item with

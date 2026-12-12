@@ -6,8 +6,8 @@
 //! These read `WatchlistScreen::drawn_probe`, which is `Grid::draw`'s own plan with the rects it
 //! paints; the Harness feeds the page BEFORE it ticks it, the order the app's frame now keeps
 //! (`app::bridge::frame_ingest`).
-use plx_ui::cards::DrawRole;
-use plx_ui::Rect;
+use ott_ui::cards::DrawRole;
+use ott_ui::Rect;
 
 use super::cards_harness::{tile, tiles, Harness};
 use super::header::Count;
@@ -22,7 +22,7 @@ fn visible(h: &Harness) -> Vec<(String, [i32; 4], i32)> {
         .screen
         .drawn_probe(h.focus.map(|k| k.elem))
         .into_iter()
-        .filter(|d| d.alpha > 0.001 && d.rect.y < plx_ui::consts::SCR_H)
+        .filter(|d| d.alpha > 0.001 && d.rect.y < ott_ui::consts::SCR_H)
         .map(|d| (d.guid, rect_key(d.rect), (d.alpha * 1000.0).round() as i32))
         .collect();
     v.sort();

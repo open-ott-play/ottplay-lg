@@ -1,7 +1,7 @@
 //! Physical Mac input against the real native Plex catalogue fixture.
 //! Only admission is exercised: installed decoder and queue ownership stay native.
 use super::*;
-use plx_ui::consts::{SDLK_DOWN, SDLK_UP};
+use ott_ui::consts::{SDLK_DOWN, SDLK_UP};
 
 fn physical_edge(app: &mut App, sym: u32, down: bool, repeat: bool) {
     app.ev = [0; 128];
@@ -31,7 +31,7 @@ fn bare_native(app: &mut App) {
 
 #[test]
 fn physical_native_plex_arrows_use_the_bound_category_order_without_adopting_playback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     for (sym, expected) in [(SDLK_UP, 44), (SDLK_DOWN, 43)] {
@@ -64,7 +64,7 @@ fn physical_native_plex_arrows_use_the_bound_category_order_without_adopting_pla
 
 #[test]
 fn physical_native_plex_next_uses_the_mixed_favorite_destination_binding() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = list_app(&[42, 43], 42);
@@ -95,7 +95,7 @@ fn physical_native_plex_next_uses_the_mixed_favorite_destination_binding() {
 
 #[test]
 fn physical_native_plex_missing_binding_refuses_without_loading_a_catalogue() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
     let mut app = app();

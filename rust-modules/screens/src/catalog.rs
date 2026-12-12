@@ -5,7 +5,7 @@
 //! It is NOT a Detail mode: it never reads the metadata singleton (no MORE, no Tracks, no Play, no
 //! Restart, no Also available, no Mark watched, no extras, seasons, episodes, cast or Related), and
 //! its one focus group holds one element, the primary pill. The view-model is the screen's OWN type
-//! (the store-side `plx_data::catalog::{Load, Membership}` maps onto it in the app's mount glue), so
+//! (the store-side `ott_data::catalog::{Load, Membership}` maps onto it in the app's mount glue), so
 //! the screen is drawn and tested without a store.
 //!
 //! **What it draws.** The art ground (the discover art through a reachable server's photo proxy,
@@ -36,25 +36,25 @@
 //! The board's 26 px status icon is `size::LABEL`, the line's own rung.
 use std::ffi::CString;
 
-use plx_appkit::hero_layout;
-use plx_data::watchlist::model::Kind;
-use plx_machine::machine::{
+use ott_appkit::hero_layout;
+use ott_data::watchlist::model::Kind;
+use ott_machine::machine::{
     Canon, Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key, LogicalState, Machine, Measure,
     Tick,
 };
-use plx_machine::present::Provenance;
-use plx_plex::plex::ServerId;
-use plx_ui::hero_logo::{HeroLogo, LogoRung};
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::icons::Icon;
-use plx_ui::label::{HAlign, Label, VAlign};
-use plx_ui::screen::{
+use ott_machine::present::Provenance;
+use ott_plex::plex::ServerId;
+use ott_ui::hero_logo::{HeroLogo, LogoRung};
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::icons::Icon;
+use ott_ui::label::{HAlign, Label, VAlign};
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupKind, GroupSpec, HitSource,
     Hover, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step, Stop,
 };
-use plx_ui::vstack::VFlow;
-use plx_ui::widgets::{Button, ControlGround, CtlPop, StatusKind, StatusOverlay};
-use plx_ui::{detail_layout, theme, Env, Painter, Rect, View};
+use ott_ui::vstack::VFlow;
+use ott_ui::widgets::{Button, ControlGround, CtlPop, StatusKind, StatusOverlay};
+use ott_ui::{detail_layout, theme, Env, Painter, Rect, View};
 
 use crate::registry::{AppFx, ContentLike, ContentReq};
 
@@ -111,30 +111,30 @@ impl Default for CatalogViewModel {
     }
 }
 
-impl From<plx_data::catalog::Membership> for Membership {
-    fn from(m: plx_data::catalog::Membership) -> Self {
+impl From<ott_data::catalog::Membership> for Membership {
+    fn from(m: ott_data::catalog::Membership) -> Self {
         match m {
-            plx_data::catalog::Membership::On => Self::On,
-            plx_data::catalog::Membership::Off => Self::Off,
-            plx_data::catalog::Membership::Unknown => Self::Unknown,
+            ott_data::catalog::Membership::On => Self::On,
+            ott_data::catalog::Membership::Off => Self::Off,
+            ott_data::catalog::Membership::Unknown => Self::Unknown,
         }
     }
 }
 
-impl From<plx_data::catalog::CatalogStatus> for Status {
-    fn from(s: plx_data::catalog::CatalogStatus) -> Self {
+impl From<ott_data::catalog::CatalogStatus> for Status {
+    fn from(s: ott_data::catalog::CatalogStatus) -> Self {
         match s {
-            plx_data::catalog::CatalogStatus::None => Self::None,
-            plx_data::catalog::CatalogStatus::ComingSoon => Self::ComingSoon,
-            plx_data::catalog::CatalogStatus::NotOnAnyServer => Self::NotOnAnyServer,
-            plx_data::catalog::CatalogStatus::ServerOffline => Self::ServerOffline,
+            ott_data::catalog::CatalogStatus::None => Self::None,
+            ott_data::catalog::CatalogStatus::ComingSoon => Self::ComingSoon,
+            ott_data::catalog::CatalogStatus::NotOnAnyServer => Self::NotOnAnyServer,
+            ott_data::catalog::CatalogStatus::ServerOffline => Self::ServerOffline,
         }
     }
 }
 
-impl From<&plx_data::catalog::Load> for Load {
-    fn from(l: &plx_data::catalog::Load) -> Self {
-        use plx_data::catalog::Load as S;
+impl From<&ott_data::catalog::Load> for Load {
+    fn from(l: &ott_data::catalog::Load) -> Self {
+        use ott_data::catalog::Load as S;
         match l {
             S::Loading => Self::Loading,
             S::NotFound => Self::NotFound,
@@ -189,8 +189,8 @@ pub fn pill_face(m: Membership) -> PillFace {
 
 fn pill_label(m: Membership) -> &'static std::ffi::CStr {
     match m {
-        Membership::On => plx_platform::i18n::msg::watchlist_action_on_list_c(),
-        Membership::Off | Membership::Unknown => plx_platform::i18n::msg::watchlist_action_add_c(),
+        Membership::On => ott_platform::i18n::msg::watchlist_action_on_list_c(),
+        Membership::Off | Membership::Unknown => ott_platform::i18n::msg::watchlist_action_add_c(),
     }
 }
 
@@ -207,7 +207,7 @@ pub fn coming_line(status: Status, release: Option<&str>) -> Option<String> {
     if status != Status::ComingSoon {
         return None;
     }
-    plx_ui::fmt::coming_on(release?, plx_platform::i18n::MonthWidth::Long)
+    ott_ui::fmt::coming_on(release?, ott_platform::i18n::MonthWidth::Long)
 }
 
 /// The status line's icon. A dated coming-soon title says it in the larger *Coming ...* line
@@ -226,8 +226,8 @@ pub fn status_icon(status: Status, release: Option<&str>) -> Option<Icon> {
 /// no separate not-found string (docs/watchlist.md, "A record the service does not know").
 pub fn verdict_text(load: &Load) -> Option<&'static str> {
     match load {
-        Load::NotFound => Some(plx_platform::i18n::msg::watchlist_state_on_no_server()),
-        Load::Unreachable => Some(plx_platform::i18n::msg::watchlist_empty_unreachable()),
+        Load::NotFound => Some(ott_platform::i18n::msg::watchlist_state_on_no_server()),
+        Load::Unreachable => Some(ott_platform::i18n::msg::watchlist_empty_unreachable()),
         Load::Loaded { .. } | Load::Loading => None,
     }
 }
@@ -235,17 +235,17 @@ pub fn verdict_text(load: &Load) -> Option<&'static str> {
 /// The status line's words, present exactly when [`status_icon`] is.
 pub fn status_text(status: Status, release: Option<&str>) -> Option<&'static str> {
     match (status_icon(status, release)?, status) {
-        (Icon::Clock, _) => Some(plx_platform::i18n::msg::watchlist_state_coming_soon()),
-        (_, Status::ServerOffline) => Some(plx_platform::i18n::msg::watchlist_state_server_offline()),
-        _ => Some(plx_platform::i18n::msg::watchlist_state_on_no_server()),
+        (Icon::Clock, _) => Some(ott_platform::i18n::msg::watchlist_state_coming_soon()),
+        (_, Status::ServerOffline) => Some(ott_platform::i18n::msg::watchlist_state_server_offline()),
+        _ => Some(ott_platform::i18n::msg::watchlist_state_on_no_server()),
     }
 }
 
 /// The meta line's runs: kind, up to two genres, year.
 pub fn meta_parts(kind: Kind, genres: &[String], year: Option<i32>) -> Vec<String> {
     let mut parts = vec![match kind {
-        Kind::Movie => plx_platform::i18n::msg::browse_kind_movie().to_string(),
-        Kind::Show => plx_platform::i18n::msg::browse_kind_tv_show().to_string(),
+        Kind::Movie => ott_platform::i18n::msg::browse_kind_movie().to_string(),
+        Kind::Show => ott_platform::i18n::msg::browse_kind_tv_show().to_string(),
     }];
     parts.extend(genres.iter().filter(|g| !g.is_empty()).take(2).cloned());
     parts.extend(year.filter(|&y| y > 0).map(|y| y.to_string()));
@@ -279,7 +279,7 @@ pub fn stack(has_coming: bool, has_status: bool, summary: &str, measure: &dyn Me
     let summary_h = if summary.is_empty() {
         0.0
     } else {
-        plx_ui::hero_synopsis(summary, "").with_measure(measure).measure_h(detail_layout::HERO_TEXT_W)
+        ott_ui::hero_synopsis(summary, "").with_measure(measure).measure_h(detail_layout::HERO_TEXT_W)
     };
     // An empty summary is a present, zero-high row with no gap of its own (`before(0)`): it stands
     // where the last row ends and the action pill still sits one LG under that.
@@ -318,7 +318,7 @@ impl CatalogScreen {
     pub fn input(&mut self, vm: CatalogViewModel) {
         if self.vm != vm {
             self.vm = vm;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
@@ -326,7 +326,7 @@ impl CatalogScreen {
     pub fn set_art_server(&mut self, server: Option<ServerId>) {
         if self.art_server != server {
             self.art_server = server;
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     }
 
@@ -372,24 +372,24 @@ impl CatalogScreen {
 
     fn draw_ground(&self, p: Painter) {
         {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         if let (Load::Loaded { art_url, .. }, Some(server)) = (&self.vm.load, self.art_server) {
             if !art_url.is_empty() {
-                let (tex, w, h) = plx_ui::widgets::resolve_tex_wh_on(
+                let (tex, w, h) = ott_ui::widgets::resolve_tex_wh_on(
                     server.raw(),
                     art_url,
-                    plx_ui::consts::SCR_W as i32,
-                    plx_ui::consts::SCR_H as i32,
+                    ott_ui::consts::SCR_W as i32,
+                    ott_ui::consts::SCR_H as i32,
                     0,
                 );
                 if tex != 0 {
-                    p.tex_uv(tex, plx_gfx::gfx::UV_FULL, Rect::FULL.cover(w, h), 0.0, theme::TINT_WHITE);
+                    p.tex_uv(tex, ott_gfx::gfx::UV_FULL, Rect::FULL.cover(w, h), 0.0, theme::TINT_WHITE);
                 }
             }
         }
-        plx_ui::widgets::hero_scrim(p, 1.0, false);
+        ott_ui::widgets::hero_scrim(p, 1.0, false);
     }
 
     fn draw_record<H: ContentLike>(&self, f: &mut DrawFrame<'_, '_, H>, p: Painter) {
@@ -398,10 +398,10 @@ impl CatalogScreen {
         };
         let measure = f.measure;
         let Some(stack) = self.stack(measure) else { return };
-        let x = plx_ui::consts::MARGIN_X;
+        let x = ott_ui::consts::MARGIN_X;
         let release = release_date.as_deref();
 
-        let band_h = plx_ui::hero_logo::band_h(LogoRung::Hero);
+        let band_h = ott_ui::hero_logo::band_h(LogoRung::Hero);
         HeroLogo::new(0, "", title, LogoRung::Hero).draw(
             p,
             Rect::new(x, detail_layout::TITLE_BOTTOM - band_h, detail_layout::HERO_TEXT_W, band_h),
@@ -410,7 +410,7 @@ impl CatalogScreen {
 
         if let (Some(y), Some(line)) = (stack.coming, coming_line(*status, release)) {
             if let Ok(line) = CString::new(line) {
-                Label::new(line.as_ptr(), theme::size::HEADLINE, plx_ui::palette::color(plx_ui::palette::Role::Text, theme::TEXT_PRIMARY))
+                Label::new(line.as_ptr(), theme::size::HEADLINE, ott_ui::palette::color(ott_ui::palette::Role::Text, theme::TEXT_PRIMARY))
                     .bold()
                     .v(VAlign::CapTop)
                     .h(HAlign::Left)
@@ -420,14 +420,14 @@ impl CatalogScreen {
 
         let parts = meta_parts(*kind, genres, *year);
         let runs: Vec<&str> = parts.iter().map(String::as_str).collect();
-        let (cap_top, _) = plx_ui::typography::text_cap_band(theme::size::BODY, 0);
-        plx_ui::widgets::dotted_run(
+        let (cap_top, _) = ott_ui::typography::text_cap_band(theme::size::BODY, 0);
+        ott_ui::widgets::dotted_run(
             p,
             &runs,
             x,
             stack.meta - cap_top,
             theme::size::BODY,
-            plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
+            ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY),
             theme::space::SM,
         );
 
@@ -438,16 +438,16 @@ impl CatalogScreen {
             let row = [Item::new(STATUS_ICON_D), Item::new(detail_layout::HERO_TEXT_W - STATUS_ICON_D - theme::space::SM)];
             let row = HStack::new(&row, theme::space::SM, Align::Leading(x));
             let (Some((icon_x, icon_w)), Some((text_x, text_w))) = (row.span(0), row.span(1)) else { return };
-            plx_ui::icons::draw(p, icon, Rect::new(icon_x, y, icon_w, STATUS_ICON_D), plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY));
+            ott_ui::icons::draw(p, icon, Rect::new(icon_x, y, icon_w, STATUS_ICON_D), ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY));
             if let Ok(text) = CString::new(text) {
-                Label::new(text.as_ptr(), theme::size::LABEL, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
+                Label::new(text.as_ptr(), theme::size::LABEL, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY))
                     .v(VAlign::Middle)
                     .draw(p, Rect::new(text_x, y, text_w, STATUS_ICON_D));
             }
         }
 
         if !summary.is_empty() {
-            plx_ui::hero_synopsis(summary, "")
+            ott_ui::hero_synopsis(summary, "")
                 .with_measure(measure)
                 .draw(p, Rect::new(x, stack.summary, detail_layout::HERO_TEXT_W, 0.0));
         }
@@ -478,7 +478,7 @@ impl CatalogScreen {
     fn draw_verdict(&self, p: Painter, text: &str) {
         let (sz, bold, ink) = StatusOverlay::verdict_face(StatusKind::Failed);
         let Ok(text) = CString::new(text) else { return };
-        let band = Rect::new(0.0, StatusOverlay::FULL_ANCHOR_TOP, plx_ui::consts::SCR_W, sz as f32);
+        let band = Rect::new(0.0, StatusOverlay::FULL_ANCHOR_TOP, ott_ui::consts::SCR_W, sz as f32);
         let label = Label::new(text.as_ptr(), sz, ink).h(HAlign::Center).v(VAlign::CapTop);
         if bold { label.bold() } else { label }.draw(p, band);
     }
@@ -596,7 +596,7 @@ impl<H: ContentLike> Screen<H> for CatalogScreen {
     fn crumb(&self, _: &Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _: &mut plx_ui::frame::Budget, _: &Cx<'_, H>) {}
+    fn prepare(&mut self, _: &mut ott_ui::frame::Budget, _: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
         self.draw_ground(p);

@@ -50,7 +50,7 @@ fn load_thread_with(
 }
 
 pub(super) fn load_thread_before(
-    worker: &plx_base::task::OffFrame,
+    worker: &ott_base::task::OffFrame,
     guard: Option<crate::route::PlexTrackLoadGuard>,
     payload: SendPtr<c_char>, native_epoch: u32,
     route_start: Option<crate::route::RouteStartAttempt>, pcm_lead: super::engine::PcmLead,
@@ -94,7 +94,7 @@ fn load_thread_effects(
     // (the pump's "deferring" line, then, past `NATIVE_LOAD_BUDGET`, the failure read-out) is
     // observable on a real television without a set that hangs here for real. Read AFTER
     // `sf_load` returns and BEFORE `mark_native_load_returned`, matching where this needs to bite.
-    if let Some(ms) = plx_base::devtrig::holdload_delay_ms() {
+    if let Some(ms) = ott_base::devtrig::holdload_delay_ms() {
         super::log(&format!(
             "holdload: armed — holding the Load-returned flag for {ms}ms"
         ));
@@ -219,7 +219,7 @@ pub fn timeline_thread(
     lease: crate::route::TimelineLease,
     stop: std::sync::Arc<ReportStop>,
 ) {
-    use plx_plex::plex::TimelineState;
+    use ott_plex::plex::TimelineState;
     loop {
         if stop.wait_or_stop(REPORT_INTERVAL_S) {
             return;
@@ -267,7 +267,7 @@ mod load_timing_tests {
     #[test]
     fn a_slow_read_is_not_counted_as_load_time_but_is_counted_by_the_budget_clock() {
         const READ: Duration = Duration::from_millis(400);
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         SHARED.reset_session();
         crate::player::ffi_host::force_clocksink_for_test(true);
         let epoch = SHARED.begin_native_session().expect("native session");
@@ -276,7 +276,7 @@ mod load_timing_tests {
             SendPtr(payload.as_ptr() as *mut c_char),
             epoch,
             None,
-            super::super::engine::PcmLead::FromOutput(plx_platform::devcaps::AudioStack::Liblxa),
+            super::super::engine::PcmLead::FromOutput(ott_platform::devcaps::AudioStack::Liblxa),
             |_| {
                 std::thread::sleep(READ);
                 Some(400_000_000)
@@ -304,7 +304,7 @@ mod temporary_load_tests {
     use std::cell::Cell;
     #[test]
     fn a_revoked_guard_after_the_output_read_prevents_the_actual_load_effect() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let allowed = Cell::new(true);
         let read = Cell::new(false);
         let loaded = Cell::new(false);

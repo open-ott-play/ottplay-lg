@@ -1,5 +1,5 @@
 use super::*;
-use plx_appkit::menu_visibility::{self, Item, Visibility};
+use ott_appkit::menu_visibility::{self, Item, Visibility};
 
 struct Reset(Visibility);
 impl Drop for Reset { fn drop(&mut self) { menu_visibility::project(self.0); } }

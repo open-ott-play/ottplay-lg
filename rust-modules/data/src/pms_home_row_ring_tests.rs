@@ -37,12 +37,12 @@ fn unprobed_shelf(slot: u16, row: usize) -> Shelf {
 /// A Home of `rows` pageable rows from one registered server, with the ring applied as a landing
 /// would apply it.
 fn ring_home(rows: usize, make: fn(u16, usize) -> Shelf) -> (Owner, ServerId) {
-    plx_plex::plex::reset_servers_for_test();
-    let id = plx_plex::plex::register_for_test("ring", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    let id = ott_plex::plex::register_for_test("ring", "127.0.0.1", 9, "synthetic", "cid");
     let shelves = (0..rows).map(|r| make(id.raw(), r)).collect();
     let mut o = Owner::default();
     let mut source = src(id.raw(), "", HubState::Ready, Some(built(id.raw(), &[], shelves)));
-    source.key = plx_plex::plex::client_for(id).map(plx_plex::plex::ClientKey::of);
+    source.key = ott_plex::plex::client_for(id).map(ott_plex::plex::ClientKey::of);
     o.state.srcs = vec![source];
     let scope = BrowseScope::standalone();
     let mut srcs = std::mem::take(&mut o.state.srcs);
@@ -129,7 +129,7 @@ impl Ring {
 
 #[test]
 fn a_400_row_home_holds_few_cards_at_every_step_and_leaves_no_row_off() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::new(ROWS);
     assert_eq!(hub_count(&ring.o.state), ROWS, "no row is left off");
     assert!(held_cards(&ring.o.state) <= HELD_CARDS_MAX, "the first publication holds the ring only");
@@ -142,12 +142,12 @@ fn a_400_row_home_holds_few_cards_at_every_step_and_leaves_no_row_off() {
         assert_eq!(hub_count(&ring.o.state), ROWS);
         assert!(row_has_cards(&ring.o.state, row), "row {row} has its cards once the reads landed");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_row_that_left_the_ring_returns_at_its_window_offset() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::new(ROWS);
     {
         let shelf = &mut ring.o.state.srcs[0].last.as_mut().unwrap().shelves[5];
@@ -168,12 +168,12 @@ fn a_row_that_left_the_ring_returns_at_its_window_offset() {
     let row = hub.view().hub(5).unwrap();
     assert_eq!(row.offset, 12);
     assert_eq!(row.items[0].rk, "fresh-5-12", "the first card is the one at the window offset");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn reads_are_bounded_and_none_is_asked_for_a_row_no_longer_held() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::new(ROWS);
     // held Down through every row without a single landing in between
     for row in 0..ROWS { ring.hold(row.saturating_sub(2), (row + 2).min(ROWS - 1)); }
@@ -181,24 +181,24 @@ fn reads_are_bounded_and_none_is_asked_for_a_row_no_longer_held() {
     ring.settle();
     let asked: Vec<usize> = ring.launched.iter().map(|(id, _, _)| id.trim_start_matches("x.").parse().unwrap()).collect();
     assert!(asked.iter().all(|&r| r < 5 || r >= ROWS - 5), "rows the key passed were never asked for: {asked:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn hold_that_does_not_move_does_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::new(40);
     ring.hold(10, 14);
     let gen = ring.o.state.catalog_gen;
     let asked = ring.launched.len();
     ring.hold(10, 14);
     assert_eq!((ring.o.state.catalog_gen, ring.launched.len()), (gen, asked));
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_queued_read_for_a_row_that_left_the_ring_is_dropped_before_it_starts() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::new(ROWS);
     // the fan-out gate had no room for row 5's read, so it waits in the queue, deferred
     let source = &mut ring.o.state.srcs[0];
@@ -209,7 +209,7 @@ fn a_queued_read_for_a_row_that_left_the_ring_is_dropped_before_it_starts() {
     let asked: Vec<&str> = ring.launched.iter().map(|(id, _, _)| id.as_str()).collect();
     assert!(!asked.contains(&"x.5"), "row 5 left the ring before its read started: {asked:?}");
     assert!(asked.iter().any(|id| *id == "x.100"), "the rows the key stopped on were read: {asked:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The cards of a row, by rating key, as the catalog holds them.
@@ -224,7 +224,7 @@ fn the_cards_every_row_showed(rows: usize) -> impl Fn(usize) -> Vec<String> {
 
 #[test]
 fn rows_with_no_pageable_key_are_released_and_return_with_the_same_cards_in_order() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::of(ROWS, opaque_shelf);
     assert!(held_cards(&ring.o.state) <= HELD_CARDS_MAX, "{} cards held by the first publication", held_cards(&ring.o.state));
     let showed = the_cards_every_row_showed(ROWS);
@@ -236,12 +236,12 @@ fn rows_with_no_pageable_key_are_released_and_return_with_the_same_cards_in_orde
         assert!(held_cards(&ring.o.state) <= HELD_CARDS_MAX, "row {row} after landings: {} cards held", held_cards(&ring.o.state));
         assert_eq!(card_keys(&ring.o.state, row), showed(row), "row {row} came back with the cards it showed, in order");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 #[test]
 fn a_released_random_row_returns_with_the_cards_the_user_saw_not_a_fresh_sample() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut ring = Ring::of(ROWS, unprobed_shelf);
     let showed = the_cards_every_row_showed(ROWS);
     ring.hold(100, 104);
@@ -252,7 +252,7 @@ fn a_released_random_row_returns_with_the_cards_the_user_saw_not_a_fresh_sample(
     for row in 1..=5 {
         assert_eq!(card_keys(&ring.o.state, row), showed(row), "row {row}");
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A pageable row that has walked a long way: its ledger holds `WALKED` keys, and every fifth row
@@ -272,7 +272,7 @@ fn walked_shelf(slot: u16, row: usize) -> Shelf {
 
 #[test]
 fn a_released_row_keeps_a_ledger_only_when_its_window_cannot_be_read_without_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (o, _) = ring_home(ROWS, walked_shelf);
     let build = o.state.srcs[0].last.as_ref().unwrap();
     let (mut released, mut kept) = (0, 0);
@@ -289,7 +289,7 @@ fn a_released_row_keeps_a_ledger_only_when_its_window_cannot_be_read_without_it(
     }
     assert!(released > ROWS / 2, "most rows are outside the held range");
     assert_eq!(kept, (0..ROWS).filter(|row| row % 5 == 0 && build.shelves[*row].released()).count());
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A Hold moves the band and the rows that left it give their cards up. The catalog is PATCHED for
@@ -298,9 +298,9 @@ fn a_released_row_keeps_a_ledger_only_when_its_window_cannot_be_read_without_it(
 /// hero in a row that left the band is kept as a card the catalog still holds.
 #[test]
 fn merge_held_equals_a_merge_of_the_settled_ring() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let id = plx_plex::plex::register_for_test("ring", "127.0.0.1", 9, "synthetic", "cid");
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let id = ott_plex::plex::register_for_test("ring", "127.0.0.1", 9, "synthetic", "cid");
     let hero_rows = [2, 60, 61, 300];
     let shelves = (0..ROWS).map(|row| {
         let mut sh = pageable_shelf(id.raw(), row);
@@ -329,7 +329,7 @@ fn merge_held_equals_a_merge_of_the_settled_ring() {
     assert!(patched.2.iter().all(|h| !patched.0[h.idx].rk.is_empty()), "no hero is a placeholder");
     assert!(patched.1.iter().skip(16).all(|h| patched.0[h.start..h.start + h.len].iter().all(|m| m.rk.is_empty())),
         "the rows outside the band are placeholders");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The same equivalence over what the one-source fixture above leaves out: two sources (the pool
@@ -339,10 +339,10 @@ fn merge_held_equals_a_merge_of_the_settled_ring() {
 /// the band. For several bands, the later ones over rows that earlier ones released.
 #[test]
 fn merge_held_equals_a_merge_of_the_settled_ring_across_sources_the_deck_pins_and_rows_that_keep_their_cards() {
-    let _guard = plx_base::testlock::serial();
-    plx_plex::plex::reset_servers_for_test();
-    let a = plx_plex::plex::register_for_test("ring-a", "127.0.0.1", 9, "synthetic", "cid-a");
-    let b = plx_plex::plex::register_for_test("ring-b", "127.0.0.2", 9, "synthetic", "cid-b");
+    let _guard = ott_base::testlock::serial();
+    ott_plex::plex::reset_servers_for_test();
+    let a = ott_plex::plex::register_for_test("ring-a", "127.0.0.1", 9, "synthetic", "cid-a");
+    let b = ott_plex::plex::register_for_test("ring-b", "127.0.0.2", 9, "synthetic", "cid-b");
     let (withheld_row, whole_row, hero_rows) = (7, 30, [2, 45, 50]);
     let shelves = |id: ServerId| -> Vec<Shelf> {
         (0..90).map(|row| {
@@ -402,5 +402,5 @@ fn merge_held_equals_a_merge_of_the_settled_ring_across_sources_the_deck_pins_an
     // (no reads land here, so a row released by one band stays released: only the first two bands
     // hold cards to give up, and the later ones check that a patch with nothing to do is the merge too)
     assert_eq!(&patches[..2], &[true; 2], "the first bands release rows, so each is a patch and not a no-op: {patches:?}");
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

@@ -1,14 +1,14 @@
 use super::*;
 use crate::ott::navigation;
-use plx_machine::machine::{UiMode, FontScale, TypographyMeasure};
+use ott_machine::machine::{UiMode, FontScale, TypographyMeasure};
 
 #[test]
 fn classic_channel_footer_uses_current_capabilities_and_short_labels() {
-    use plx_appkit::menu_visibility::{Item, Visibility};
-    use plx_platform::i18n::msg;
-    let _serial = plx_base::testlock::serial();
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
-    let measure = plx_ui::fixture::FixtureMeasure;
+    use ott_appkit::menu_visibility::{Item, Visibility};
+    use ott_platform::i18n::msg;
+    let _serial = ott_base::testlock::serial();
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     let mut view = (*snapshot(1, &["one", "two"])).clone();
     view.page_id = "channels:filtered-owner".into();
@@ -27,7 +27,7 @@ fn classic_channel_footer_uses_current_capabilities_and_short_labels() {
 
     let second = screen.keys["item:two"];
     classic_deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: second }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: second }, by: ott_ui::screen::By::Dir });
     assert_eq!(ids(&screen), ["nav:description", "nav:categories", "nav:actions", "nav:favorite", "nav:browse"]
         .map(|id| screen.keys[id]), "Description replaces unavailable EPG without a duplicate");
     assert!(!std::rc::Rc::ptr_eq(&before, &screen.header(&measure).unwrap()), "selected capabilities invalidate the footer");
@@ -49,8 +49,8 @@ fn classic_channel_footer_uses_current_capabilities_and_short_labels() {
 
 #[test]
 fn compact_classic_footer_preserves_browse_actions_and_modern_header() {
-    let _serial = plx_base::testlock::serial();
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let _serial = ott_base::testlock::serial();
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one"]));
     screen.refresh_presentation(UiMode::Modern, &measure);
@@ -69,7 +69,7 @@ fn compact_classic_footer_preserves_browse_actions_and_modern_header() {
     let prior: Vec<_> = controls.iter().filter(|(key, _)|
         !["nav:search", "nav:favorite"].iter().any(|id| screen.keys.get(*id) == Some(key))).cloned().collect();
     for percent in [20, 100, 200] {
-        let mut scaled = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+        let mut scaled = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
         scaled.set_font_scale(FontScale::from_percent(percent).unwrap());
         for width in [640.0, 1280.0, 1920.0] {
             let shortcuts = navigation::classic_footer_keys(&screen.snapshot, &controls, &screen.keys);
@@ -102,9 +102,9 @@ fn switching_presentations_preserves_catalogue_selection_and_actions() {
     screen.install(snapshot(1, &["one", "two"]));
     let target = screen.keys["item:two"];
     deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: target }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: target }, by: ott_ui::screen::By::Dir });
     for mode in [UiMode::Classic, UiMode::Modern, UiMode::Classic] {
-        screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
         assert_eq!(screen.form.selected_id().map(String::as_str), Some("item:two"));
         assert_eq!(screen.keys["item:two"], target);
         let out = effects(|fx| screen.activate(target, false, fx));
@@ -121,9 +121,9 @@ fn classic_provider_category_and_settings_lists_use_the_same_content_frame() {
         let mut view = (*snapshot(1, &["one", "two"])).clone();
         view.page_id = page.into();
         screen.install(Arc::new(view));
-        screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
         let layout = screen.classic_layout.get().unwrap();
-        assert_eq!(screen.view(&plx_ui::fixture::FixtureMeasure).table.frame, layout.list);
+        assert_eq!(screen.view(&ott_ui::fixture::FixtureMeasure).table.frame, layout.list);
         assert!(layout.list.y + layout.list.h < layout.hints.y);
     }
 }
@@ -133,7 +133,7 @@ fn classic_editor_keeps_save_cancel_and_back_at_large_font() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one"]));
     editor(&mut screen, "draft source");
-    let mut measure = TypographyMeasure::new(plx_ui::fixture::FixtureMeasure);
+    let mut measure = TypographyMeasure::new(ott_ui::fixture::FixtureMeasure);
     measure.set_font_scale(FontScale::from_percent(200).unwrap());
     screen.refresh_presentation(UiMode::Classic, &measure);
     let frame = screen.view(&measure).table.frame;
@@ -157,7 +157,7 @@ fn classic_disabled_item_remains_unplayable_and_never_becomes_preview() {
     let mut view = (*snapshot(1, &["disabled", "available"])).clone();
     view.rows[0].enabled = false;
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let key = screen.keys["item:disabled"];
     screen.preview_focus(key);
     for hold in [false, true] { assert!(effects(|fx| screen.activate(key, hold, fx)).is_empty()); }
@@ -175,11 +175,11 @@ impl Host for ModeHost {
     type Memory = PageMemory;
     fn ui_mode(mode: &UiMode) -> UiMode { *mode }
 }
-fn tick_mode(screen: &mut OttScreen, ms: u32, mode: UiMode, present: &mut plx_machine::present::Present) {
-    let tick = plx_machine::machine::Tick { ms, dt_us: 0 };
-    let cx = Cx::<ModeHost> { views: mode, tick, measure: &plx_ui::fixture::FixtureMeasure,
+fn tick_mode(screen: &mut OttScreen, ms: u32, mode: UiMode, present: &mut ott_machine::present::Present) {
+    let tick = ott_machine::machine::Tick { ms, dt_us: 0 };
+    let cx = Cx::<ModeHost> { views: mode, tick, measure: &ott_ui::fixture::FixtureMeasure,
         press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
     let mut output = Vec::new();
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(1)), present);
     screen.step(&ScreenEvent::Tick(tick), &cx, &mut fx);
@@ -189,7 +189,7 @@ fn committed_mode_is_observed_on_an_ordinary_tick_without_input() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one"]));
     let key = screen.keys["item:one"];
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     tick_mode(&mut screen, 0, UiMode::Classic, &mut present);
     assert!(screen.classic_mode);
     assert_eq!(screen.keys["item:one"], key);
@@ -206,7 +206,7 @@ fn idle_visible_guide_repaints_on_seconds_and_expiry_but_hidden_or_expired_does_
         next: Some(OttGuideProgramme { title: "two".into(), description: String::new(), start_s: 20, end_s: 30 }) });
     screen.install(Arc::new(view));
     screen.classic_visible = true;
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     tick_mode(&mut screen, 0, UiMode::Classic, &mut present);
     present.take(0);
     tick_mode(&mut screen, 500, UiMode::Classic, &mut present);
@@ -235,7 +235,7 @@ fn classic_retains_current_setting_and_provider_details() {
     for (page, compact) in [("settings", true), ("profile-setup:m3u", false)] {
         view.page_id = page.into();
         screen.install(Arc::new(view.clone()));
-        screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
         assert_eq!(screen.form.table.is_classic_choices(), compact);
         let row = screen.form.table.sections.iter().flat_map(|s| &s.rows)
             .find(|row| row.label == "mode").expect("current setting remains visible");
@@ -260,10 +260,10 @@ fn classic_viewport_targets_browse_forms_without_starting_selected_media() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one"]));
     screen.classic_visible = true;
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let expected = screen.viewport_target().expect("visible Classic list");
     effects(|fx| screen.open_browse(fx));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     assert_eq!(screen.viewport_target(), Some(expected));
     assert!(screen.viewport_aperture().is_none(), "a request is not an admitted hole");
     let requests = effects(|fx| screen.sync_viewport(fx));
@@ -274,7 +274,7 @@ fn classic_viewport_targets_browse_forms_without_starting_selected_media() {
     screen.reading = true;
     assert!(screen.viewport_target().is_none());
     screen.reading = false;
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.viewport_target().is_none());
 }
 
@@ -283,7 +283,7 @@ fn classic_hold_opens_actions_tap_plays_and_modern_hold_still_toggles_favorite()
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one", "two"]));
     let key = screen.keys["item:one"];
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.form.index_of(&"nav:back".into()).is_none(), "media rows have no fake channel footer");
     assert!(screen.form.table.is_classic_catalogue());
     let tap = effects(|fx| screen.activate(key, false, fx));
@@ -297,7 +297,7 @@ fn classic_hold_opens_actions_tap_plays_and_modern_hold_still_toggles_favorite()
     }
     effects(|fx| screen.close_browse(fx));
     assert_eq!(screen.form.selected_id().map(String::as_str), Some("item:one"));
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     let hold = effects(|fx| screen.activate(key, true, fx));
     assert!(!screen.browse);
     assert!(hold.iter().any(|effect| matches!(&effect.fx, Fx::App(AppFx::Ott(OttOut::Action { action: OttAction::ToggleFavorite(id), .. })) if id == "one")));
@@ -308,7 +308,7 @@ fn disabled_only_classic_list_keeps_reachable_controls_and_does_not_open_item_ac
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     let mut view = (*snapshot(1, &["one"])).clone(); view.rows[0].enabled = false;
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     assert!(!screen.form.table.is_classic_catalogue());
     assert!(screen.form.index_of(&"nav:back".into()).is_some());
     let key = screen.keys["item:one"];
@@ -319,9 +319,9 @@ fn disabled_only_classic_list_keeps_reachable_controls_and_does_not_open_item_ac
 
 fn classic_deliver(screen: &mut OttScreen, event: ScreenEvent<ModeHost>) {
     let cx = Cx::<ModeHost> { views: UiMode::Classic, tick: Default::default(),
-        measure: &plx_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
-        owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-    let mut present = plx_machine::present::Present::new(); let mut output = Vec::new();
+        measure: &ott_ui::fixture::FixtureMeasure, press: Default::default(), focus: Default::default(),
+        owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+    let mut present = ott_machine::present::Present::new(); let mut output = Vec::new();
     let mut fx = Effects::new(&mut output, MachineId::Instance(InstanceId(1)), &mut present);
     screen.step(&event, &cx, &mut fx);
 }
@@ -344,10 +344,10 @@ fn classic_context_action_tracks_current_item_without_rebuilding_the_catalogue()
     let mut view = (*snapshot(1, &["one", "two"])).clone();
     for row in &mut view.rows { row.description = "Description".into(); row.guide_available = true; }
     screen.install(Arc::new(view.clone()));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let second = screen.keys["item:two"];
     classic_deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: second }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: second }, by: ott_ui::screen::By::Dir });
     // Both descriptions exist, so this focus move did not require an install.
     assert_eq!(screen.snapshot.revision, 1);
     for (id, expect) in [("nav:play", 0), ("nav:guide", 1), ("nav:favorite", 2)] {
@@ -369,7 +369,7 @@ fn classic_context_action_tracks_current_item_without_rebuilding_the_catalogue()
 
 #[test]
 fn classic_context_controls_preserve_visibility_disabled_rows_and_browse_escape() {
-    use plx_appkit::menu_visibility::{Item, Visibility};
+    use ott_appkit::menu_visibility::{Item, Visibility};
     let mut view = (*snapshot(1, &["one"])).clone();
     view.rows[0].description = "Description".into(); view.rows[0].guide_available = true;
     let mut hidden = Visibility::default();
@@ -383,19 +383,19 @@ fn classic_context_controls_preserve_visibility_disabled_rows_and_browse_escape(
     for id in ["nav:play", "nav:guide", "nav:favorite", "nav:description"] {
         assert!(!actions.iter().any(|a| a.id == id), "disabled row: {id}");
     }
-    let row = navigation::context_header_classic(&plx_ui::fixture::FixtureMeasure,
-        1920.0, 777, &[], false, &[], plx_ui::theme::size::BODY);
+    let row = navigation::context_header_classic(&ott_ui::fixture::FixtureMeasure,
+        1920.0, 777, &[], false, &[], ott_ui::theme::size::BODY);
     assert_eq!(row.stops.len(), 1); assert_eq!(row.stops[0].0, 777);
 }
 
 #[test]
 fn classic_header_focus_restores_the_selected_media_behind_it() {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one", "two"])); screen.refresh_presentation(UiMode::Classic, &measure);
     let second = screen.keys["item:two"];
     classic_deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: second }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: second }, by: ott_ui::screen::By::Dir });
     let categories = screen.keys["nav:categories"];
     let memory = Screen::<TestHost>::memory_at(&screen, Some(FocusKey { entry: EntryId(1), elem: categories }));
     let mut fresh = OttScreen::new(EntryId(1), InstanceId(1)); fresh.refresh_presentation(UiMode::Classic, &measure);
@@ -408,7 +408,7 @@ fn classic_header_focus_restores_the_selected_media_behind_it() {
 #[test]
 fn actual_category_body_with_favorites_and_manage_uses_shared_classic_pages() {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let mut view = (*snapshot(1, &["all", "favorites", "news", "organization.open"])).clone();
     view.page_id = "categories".into();
     view.rows[0].action = OttAction::SelectCategoryAt { context: "scope".into(), category: String::new() };
@@ -416,7 +416,7 @@ fn actual_category_body_with_favorites_and_manage_uses_shared_classic_pages() {
     view.rows[2].action = OttAction::SelectCategoryAt { context: "scope".into(), category: "news".into() };
     view.rows[3].action = OttAction::EditSetting("organization.open".into());
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.form.table.is_classic_catalogue());
     assert!(screen.form.index_of(&"nav:back".into()).is_none());
     assert_eq!(screen.form.table.catalogue_next(0, -1, None), Some(3));
@@ -433,17 +433,17 @@ fn accepted_list_side_snapshot_reflows_preview_and_hit_frame_without_retargeting
     classic_deliver(&mut screen, ScreenEvent::App(AppMsg::OttSnapshot(snapshot(1, &["one", "two"]))));
     let key = screen.keys["item:two"];
     classic_deliver(&mut screen, ScreenEvent::FocusMoved { from: None,
-        to: FocusKey { entry: EntryId(1), elem: key }, by: plx_ui::screen::By::Dir });
+        to: FocusKey { entry: EntryId(1), elem: key }, by: ott_ui::screen::By::Dir });
     let old_target = screen.viewport_target().unwrap();
     let old_layout = screen.classic_layout.get().unwrap();
     let mut next = (*screen.snapshot).clone(); next.revision += 1;
-    next.classic_preferences = plx_appkit::classic_settings::Preferences::from_values(25, 1, 0, 15).unwrap();
+    next.classic_preferences = ott_appkit::classic_settings::Preferences::from_values(25, 1, 0, 15).unwrap();
     classic_deliver(&mut screen, ScreenEvent::App(AppMsg::OttSnapshot(Arc::new(next))));
     let layout = screen.classic_layout.get().unwrap();
     assert_ne!(screen.viewport_target(), Some(old_target));
     assert_eq!(layout.list.w, old_layout.list.w);
     assert!(layout.list.x + layout.list.w < layout.preview.x);
-    assert_eq!(screen.view(&plx_ui::fixture::FixtureMeasure).table.frame, layout.list);
+    assert_eq!(screen.view(&ott_ui::fixture::FixtureMeasure).table.frame, layout.list);
     assert_eq!(screen.form.selected_id().map(String::as_str), Some("item:two"));
     assert_eq!(screen.keys["item:two"], key);
     assert!(screen.viewport_aperture().is_none(), "new geometry does not invent an acknowledged video lease");
@@ -454,12 +454,12 @@ fn accepted_list_side_snapshot_reflows_preview_and_hit_frame_without_retargeting
 
 #[test]
 fn classic_remote_page_uses_fitted_count_and_preserves_row_actions() {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     for wanted in [10, 25, 30] {
         let names: Vec<_> = (0..60).map(|n| format!("channel-{n}")).collect();
         let refs: Vec<_> = names.iter().map(String::as_str).collect();
         let mut view = (*snapshot(1, &refs)).clone();
-        view.classic_preferences = plx_appkit::classic_settings::Preferences::from_values(wanted, 0, 0, 15).unwrap();
+        view.classic_preferences = ott_appkit::classic_settings::Preferences::from_values(wanted, 0, 0, 15).unwrap();
         let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
         screen.install(Arc::new(view));
         screen.refresh_presentation(UiMode::Classic, &measure);
@@ -477,13 +477,13 @@ fn classic_remote_page_uses_fitted_count_and_preserves_row_actions() {
 
 #[test]
 fn classic_preferences_leave_modern_frames_and_generic_settings_paging_unchanged() {
-    let measure = plx_ui::fixture::FixtureMeasure;
+    let measure = ott_ui::fixture::FixtureMeasure;
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(snapshot(1, &["one", "two"]));
     screen.refresh_presentation(UiMode::Modern, &measure);
     let frame = screen.view(&measure).table.frame;
     let mut view = (*screen.snapshot).clone(); view.revision += 1;
-    view.classic_preferences = plx_appkit::classic_settings::Preferences::from_values(10, 1, 3, 120).unwrap();
+    view.classic_preferences = ott_appkit::classic_settings::Preferences::from_values(10, 1, 3, 120).unwrap();
     screen.install(Arc::new(view)); screen.refresh_presentation(UiMode::Modern, &measure);
     assert_eq!(screen.view(&measure).table.frame, frame);
     assert!(screen.form.table.classic_page_rows().is_none());
@@ -507,7 +507,7 @@ fn classic_programme_tone_boundary_tracks_visibility_without_changing_row_identi
     let row = &mut view.rows[0];
     row.title = "1  ČT".into();
     row.content_title = Some("ČT".into());
-    row.current_programme = Some(plx_data::ott::guide::rows::CurrentProgramme { title: "Zprávy".into(), start_s: 10, end_s: 20 });
+    row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme { title: "Zprávy".into(), start_s: 10, end_s: 20 });
     row.guide = None;
     row.guide_available = true;
     let original_id = row.id.clone();
@@ -525,7 +525,7 @@ fn classic_programme_tone_boundary_tracks_visibility_without_changing_row_identi
 
 #[test]
 fn classic_list_ordinals_follow_visible_order_without_changing_row_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     let mut view = (*snapshot(1, &["m3u", "plex", "vportal", "local", "torrent"])).clone();
     for (index, row) in view.rows.iter_mut().enumerate() {
@@ -540,11 +540,11 @@ fn classic_list_ordinals_follow_visible_order_without_changing_row_identity() {
         next.revision += screen.snapshot.revision;
         next.rows = indices.iter().map(|index| view.rows[*index].clone()).collect();
         screen.install(Arc::new(next));
-        screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+        screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
         let frame = screen.classic_layout.get().unwrap().list;
-        screen.form.table.fit_layout(&plx_ui::fixture::FixtureMeasure);
-        let runs = plx_ui::draw_census::capture_runs(|| screen.form.table.draw(
-            plx_ui::Painter::recording(), frame, &plx_ui::fixture::FixtureMeasure));
+        screen.form.table.fit_layout(&ott_ui::fixture::FixtureMeasure);
+        let runs = ott_ui::draw_census::capture_runs(|| screen.form.table.draw(
+            ott_ui::Painter::recording(), frame, &ott_ui::fixture::FixtureMeasure));
         let numbers: Vec<_> = runs.iter().filter(|run| run.align == 2
             && !run.text.is_empty() && run.text.bytes().all(|byte| byte.is_ascii_digit()))
             .map(|run| run.text.clone()).collect();
@@ -563,21 +563,21 @@ fn classic_list_ordinals_follow_visible_order_without_changing_row_identity() {
 
 #[test]
 fn classic_list_number_preference_and_modern_keep_their_existing_identity_and_labels() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     let mut view = (*snapshot(1, &["row"])).clone();
     view.rows[0].title = "2026  News".into();
     view.rows[0].content_title = Some("News".into());
     view.classic_preferences = view.classic_preferences.with_channel_display(0, 1, 1, 1).unwrap();
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let frame = screen.classic_layout.get().unwrap().list;
-    screen.form.table.fit_layout(&plx_ui::fixture::FixtureMeasure);
-    let runs = plx_ui::draw_census::capture_runs(|| screen.form.table.draw(
-        plx_ui::Painter::recording(), frame, &plx_ui::fixture::FixtureMeasure));
+    screen.form.table.fit_layout(&ott_ui::fixture::FixtureMeasure);
+    let runs = ott_ui::draw_census::capture_runs(|| screen.form.table.draw(
+        ott_ui::Painter::recording(), frame, &ott_ui::fixture::FixtureMeasure));
     assert!(runs.iter().any(|run| run.text == "News"));
     assert!(!runs.iter().any(|run| run.text == "1" || run.text == "2026"));
-    screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure);
     assert!(screen.form.table.sections.iter().flat_map(|section| &section.rows)
         .any(|row| row.label == "2026  News"));
     assert_eq!(screen.snapshot.rows[0].id, "row");
@@ -604,18 +604,18 @@ fn category_shortcut_fixture() -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
     screen.classic_visible = true;
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     screen
 }
 
 #[test]
 fn classic_category_badges_and_digits_share_first_nine_real_category_actions() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = category_shortcut_fixture();
     let frame = screen.classic_layout.get().unwrap().list;
-    screen.form.table.fit_layout(&plx_ui::fixture::FixtureMeasure);
-    let runs = plx_ui::draw_census::capture_runs(|| screen.form.table.draw(
-        plx_ui::Painter::recording(), frame, &plx_ui::fixture::FixtureMeasure));
+    screen.form.table.fit_layout(&ott_ui::fixture::FixtureMeasure);
+    let runs = ott_ui::draw_census::capture_runs(|| screen.form.table.draw(
+        ott_ui::Painter::recording(), frame, &ott_ui::fixture::FixtureMeasure));
     let numbers: Vec<_> = runs.iter().filter(|run| run.align == 2 && !run.text.is_empty()
         && run.text.bytes().all(|byte| byte.is_ascii_digit())).map(|run| run.text.clone()).collect();
     assert_eq!(numbers, (1..=9).map(|number| number.to_string()).collect::<Vec<_>>());
@@ -634,15 +634,15 @@ fn classic_category_badges_and_digits_share_first_nine_real_category_actions() {
 
 #[test]
 fn classic_category_digits_do_not_cross_editor_reader_browse_hidden_or_modern_boundaries() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for boundary in 0..6 {
         let mut screen = category_shortcut_fixture();
         match boundary {
-            0 => { editor(&mut screen, "draft"); screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure); }
+            0 => { editor(&mut screen, "draft"); screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure); }
             1 => screen.reading = true,
             2 => { effects(|fx| screen.open_browse(fx)); }
             3 => screen.classic_visible = false,
-            4 => screen.refresh_presentation(UiMode::Modern, &plx_ui::fixture::FixtureMeasure),
+            4 => screen.refresh_presentation(UiMode::Modern, &ott_ui::fixture::FixtureMeasure),
             _ => {
                 let mut view = (*screen.snapshot).clone(); view.page_id = "channels".into();
                 screen.install(Arc::new(view));
@@ -655,8 +655,8 @@ fn classic_category_digits_do_not_cross_editor_reader_browse_hidden_or_modern_bo
 
 #[test]
 fn classic_caption_uses_localized_web_wording_and_opaque_projected_category() {
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         let mut view = (*snapshot(1, &["one"])).clone();
         let category = "<News> / {category} & Music";
         view.title = "Source title".into();
@@ -679,7 +679,7 @@ fn classic_caption_uses_localized_web_wording_and_opaque_projected_category() {
 
 #[test]
 fn classic_caption_keeps_missing_category_and_unrelated_routes_truthful() {
-    let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut view = (*snapshot(1, &["one"])).clone();
     view.title = "Source title".into();
     for page in ["channels:opaque-owner", "favorites:opaque-owner"] {
@@ -704,27 +704,27 @@ fn classic_caption_keeps_missing_category_and_unrelated_routes_truthful() {
 
 #[test]
 fn classic_draw_relabels_caption_without_changing_selection_or_editor_title() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut view = (*snapshot(1, &["one", "two"])).clone();
     view.title = "Channel list".into();
     view.category_label = Some("News".into());
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     screen.install(Arc::new(view));
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let snapshot = screen.snapshot.clone();
     let selected = screen.form.selected_id().cloned();
     let keys = screen.keys.clone();
     let draw = |screen: &mut OttScreen| {
-        plx_ui::draw_census::capture_runs(|| {
+        ott_ui::draw_census::capture_runs(|| {
             let cx = Cx::<ModeHost> { views: UiMode::Classic, tick: Default::default(),
-                measure: &plx_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
-                owner: plx_machine::machine::InputOwner::Entry(EntryId(1)) };
-            let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
-            plx_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
+                measure: &ott_ui::fixture::FixtureMeasure, focus: Default::default(), press: Default::default(),
+                owner: ott_machine::machine::InputOwner::Entry(EntryId(1)) };
+            let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
+            ott_gfx::gfx::without_frame_clear(|| screen.draw(&mut frame));
         }).into_iter().filter(|run| run.ink[3] > 0.0).map(|run| run.text).collect::<Vec<_>>()
     };
-    for language in plx_platform::i18n::SHIPPED {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(language);
+    for language in ott_platform::i18n::SHIPPED {
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(language);
         let expected = msg::ott_classic_channel_category("News");
         assert!(draw(&mut screen).iter().any(|text| text == &expected));
         assert!(Arc::ptr_eq(&snapshot, &screen.snapshot));
@@ -732,7 +732,7 @@ fn classic_draw_relabels_caption_without_changing_selection_or_editor_title() {
         assert_eq!(screen.keys, keys);
     }
     editor(&mut screen, "draft");
-    screen.refresh_presentation(UiMode::Classic, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(UiMode::Classic, &ott_ui::fixture::FixtureMeasure);
     let editor_title = screen.editor.as_ref().unwrap().title.clone();
     let painted = draw(&mut screen);
     assert!(painted.iter().any(|text| text == &editor_title));

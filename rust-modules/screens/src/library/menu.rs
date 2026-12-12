@@ -1,25 +1,25 @@
 //! A registered Library menu surface. Navigation owns its lifetime, phase, and input scope.
-use plx_data::browse::{LibraryType, GenreEntry, SecKind, SortEntry, SrcGroup, SrcRow};
+use ott_data::browse::{LibraryType, GenreEntry, SecKind, SortEntry, SrcGroup, SrcRow};
 use crate::registry::{AppFx, AppMsg, LibraryLike, LibraryMenuArg, LibraryMenuKind};
-use plx_data::stores::browse::{BrowseCmd, LibraryWork, QueryEdit, SectionAddress};
-use plx_data::stores::{StoreCmd, StoreId};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_data::stores::browse::{BrowseCmd, LibraryWork, QueryEdit, SectionAddress};
+use ott_data::stores::{StoreCmd, StoreId};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind, Key,
     LogicalState, Machine, MachineId, NavOp,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, Focusable, GroupKind, GroupSpec,
     Hover, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step, Stop,
 };
-use plx_ui::form::{Binding, Form, FormSection, FormTable, RowKey, RowKind};
-use plx_appkit::source_list::{self, Level, SrcTarget, Tail};
-use plx_ui::popover::Popover;
-use plx_ui::table::{Row, TableView};
+use ott_ui::form::{Binding, Form, FormSection, FormTable, RowKey, RowKind};
+use ott_appkit::source_list::{self, Level, SrcTarget, Tail};
+use ott_ui::popover::Popover;
+use ott_ui::table::{Row, TableView};
 use std::convert::Infallible;
 #[cfg(test)]
-use plx_ui::table::MENU_MAX_W;
-use plx_ui::Rect;
+use ott_ui::table::MENU_MAX_W;
+use ott_ui::Rect;
 use std::borrow::Cow;
 
 // The compact Library menu's existing corner geometry.
@@ -98,30 +98,30 @@ impl Stamp {
     }
 }
 
-fn stamp_kind(stamp: &mut Stamp, kind: Option<plx_data::browse::SecKind>) {
+fn stamp_kind(stamp: &mut Stamp, kind: Option<ott_data::browse::SecKind>) {
     stamp.tag(match kind {
         None => 0,
-        Some(plx_data::browse::SecKind::Movie) => 1,
-        Some(plx_data::browse::SecKind::Show) => 2,
+        Some(ott_data::browse::SecKind::Movie) => 1,
+        Some(ott_data::browse::SecKind::Show) => 2,
     });
 }
 
-fn stamp_state(stamp: &mut Stamp, state: plx_data::browse::SourceState) {
+fn stamp_state(stamp: &mut Stamp, state: ott_data::browse::SourceState) {
     stamp.tag(match state {
-        plx_data::browse::SourceState::NotProbed => 0,
-        plx_data::browse::SourceState::Reachable => 1,
-        plx_data::browse::SourceState::Unauthorized => 2,
-        plx_data::browse::SourceState::Unreachable => 3,
-        plx_data::browse::SourceState::InsecureOnly => 4,
+        ott_data::browse::SourceState::NotProbed => 0,
+        ott_data::browse::SourceState::Reachable => 1,
+        ott_data::browse::SourceState::Unauthorized => 2,
+        ott_data::browse::SourceState::Unreachable => 3,
+        ott_data::browse::SourceState::InsecureOnly => 4,
     });
 }
 
-fn stamp_tier(stamp: &mut Stamp, tier: Option<plx_plex::plex::probe::Location>) {
+fn stamp_tier(stamp: &mut Stamp, tier: Option<ott_plex::plex::probe::Location>) {
     stamp.tag(match tier {
         None => 0,
-        Some(plx_plex::plex::probe::Location::Local) => 1,
-        Some(plx_plex::plex::probe::Location::Remote) => 2,
-        Some(plx_plex::plex::probe::Location::Relay) => 3,
+        Some(ott_plex::plex::probe::Location::Local) => 1,
+        Some(ott_plex::plex::probe::Location::Remote) => 2,
+        Some(ott_plex::plex::probe::Location::Relay) => 3,
     });
 }
 
@@ -129,7 +129,7 @@ fn source_draft(
     epoch: u32,
     current: usize,
     groups: &[SrcGroup],
-    sections: &[plx_data::browse::view::SectionView],
+    sections: &[ott_data::browse::view::SectionView],
     folded: &[u32],
 ) -> MenuDraft {
     let kind = sections.get(current).map(|section| section.kind);
@@ -224,7 +224,7 @@ fn source_draft(
 fn sort_draft(sorts: &[SortEntry], sort_index: usize, sort_desc: bool) -> MenuDraft {
     let mut stamp = Stamp::default();
     let mut selected = None;
-    let section = sort_section(plx_platform::i18n::msg::browse_library_sort_by(), sorts, sort_index, sort_desc, &mut stamp, &mut selected);
+    let section = sort_section(ott_platform::i18n::msg::browse_library_sort_by(), sorts, sort_index, sort_desc, &mut stamp, &mut selected);
     MenuDraft { stamp: stamp.finish(), form: MenuForm::new().section(section), selected }
 }
 
@@ -246,7 +246,7 @@ fn sort_section(title: &str, sorts: &[SortEntry], sort_index: usize, sort_desc: 
         } else {
             sort.default_desc
         };
-        // The name is the shared table's for a fact it knows (`plx_data::sortfacts`), the server's
+        // The name is the shared table's for a fact it knows (`ott_data::sortfacts`), the server's
         // otherwise; the checked row says which end comes first in a WORD, never a chevron.
         let mut row = Row::new(sort.label()).checked(active);
         if !sort.label_is_ours() { row = row.server_label(); }
@@ -274,8 +274,8 @@ fn sort_section(title: &str, sorts: &[SortEntry], sort_index: usize, sort_desc: 
 /// The kind of the library `listing` lists — the section the directory names at the listing's own
 /// address, so the TYPE menu offers what THAT library can list.
 fn listing_kind(
-    listing: plx_data::stores::browse::ListingView<'_>,
-    directory: plx_data::stores::browse::DirectoryView<'_>,
+    listing: ott_data::stores::browse::ListingView<'_>,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
 ) -> SecKind {
     listing.id().and_then(|id| directory.sections().iter()
         .find(|section| section.sid == Some(id.sid) && section.key == id.section))
@@ -286,7 +286,7 @@ fn listing_kind(
 fn type_draft(section_kind: SecKind, current: LibraryType) -> MenuDraft {
     let mut stamp = Stamp::default();
     let mut selected = None;
-    let section = type_section(plx_platform::i18n::msg::browse_library_filter_by(), section_kind, current,
+    let section = type_section(ott_platform::i18n::msg::browse_library_filter_by(), section_kind, current,
         LibraryType::offered(section_kind), &mut stamp, &mut selected);
     MenuDraft { stamp: stamp.finish(), form: MenuForm::new().section(section), selected }
 }
@@ -320,16 +320,16 @@ fn filter_draft(unwatched: bool, genre: Option<&GenreEntry>, genres_supported: b
 
 /// The Unwatched toggle and the Genre row, stamped into `stamp`.
 fn filter_section(unwatched: bool, genre: Option<&GenreEntry>, genres_supported: bool, stamp: &mut Stamp) -> MenuSection {
-    let mut section = MenuSection::new(plx_platform::i18n::msg::browse_library_filter()).item_keyed(
+    let mut section = MenuSection::new(ott_platform::i18n::msg::browse_library_filter()).item_keyed(
         "unwatched".into(),
         RowKey(0),
         RowKind::Toggle,
         Action::Edit(QueryEdit::Unwatched(!unwatched)),
-        Row::new(plx_platform::i18n::msg::browse_library_unwatched_only()).toggle(unwatched),
+        Row::new(ott_platform::i18n::msg::browse_library_unwatched_only()).toggle(unwatched),
     );
     if genres_supported {
-        let mut row = Row::new(plx_platform::i18n::msg::browse_library_genre())
-            .value(genre.map(|g| g.title.as_str()).unwrap_or(plx_platform::i18n::msg::browse_library_all()))
+        let mut row = Row::new(ott_platform::i18n::msg::browse_library_genre())
+            .value(genre.map(|g| g.title.as_str()).unwrap_or(ott_platform::i18n::msg::browse_library_all()))
             .chevron(true);
         // A chosen genre is the server's tag title; "All" is the app's.
         if genre.is_some() { row = row.server_value(); }
@@ -366,10 +366,10 @@ fn sort_filter_draft(
     let shown: Vec<LibraryType> = LibraryType::offered(section_kind).iter().copied()
         .filter(|kind| *kind != LibraryType::Collections).collect();
     if shown.len() > 1 {
-        form = form.section(type_section(plx_platform::i18n::msg::library_header_show(), section_kind,
+        form = form.section(type_section(ott_platform::i18n::msg::library_header_show(), section_kind,
             current, &shown, &mut stamp, &mut selected));
     }
-    form = form.section(sort_section(plx_platform::i18n::msg::browse_library_sort(), sorts, sort_index,
+    form = form.section(sort_section(ott_platform::i18n::msg::browse_library_sort(), sorts, sort_index,
         sort_desc, &mut stamp, &mut selected));
     let filter = filter_section(unwatched, genre, current == LibraryType::Primary, &mut stamp);
     MenuDraft { stamp: stamp.finish(), form: form.section(filter), selected }
@@ -377,10 +377,10 @@ fn sort_filter_draft(
 
 fn genre_draft(genres: &[GenreEntry], current: Option<&GenreEntry>) -> MenuDraft {
     let mut section = choice(
-        MenuSection::new(plx_platform::i18n::msg::browse_library_genre()),
+        MenuSection::new(ott_platform::i18n::msg::browse_library_genre()),
         "genre:all".into(),
         Action::Edit(QueryEdit::Genre(None)),
-        Row::new(plx_platform::i18n::msg::browse_library_all_genres()).checked(current.is_none()),
+        Row::new(ott_platform::i18n::msg::browse_library_all_genres()).checked(current.is_none()),
     );
     let mut stamp = Stamp::default();
     stamp.tag(10);
@@ -419,12 +419,12 @@ enum MenuInputs {
     Filter(bool, Option<GenreEntry>, bool),
     SortFilter(SecKind, LibraryType, Vec<SortEntry>, usize, bool, Option<GenreEntry>, bool),
     Genre(Vec<GenreEntry>, Option<GenreEntry>),
-    Sources(u32, usize, Vec<SrcGroup>, Vec<plx_data::browse::view::SectionView>, Vec<u32>),
+    Sources(u32, usize, Vec<SrcGroup>, Vec<ott_data::browse::view::SectionView>, Vec<u32>),
     NoSources(usize, bool),
 }
 impl MenuInputs {
-    fn capture(menu: &LibraryMenu, listing: plx_data::stores::browse::ListingView<'_>,
-        directory: plx_data::stores::browse::DirectoryView<'_>) -> Self
+    fn capture(menu: &LibraryMenu, listing: ott_data::stores::browse::ListingView<'_>,
+        directory: ott_data::stores::browse::DirectoryView<'_>) -> Self
     {
         let unwatched = menu.desired_unwatched.unwrap_or(listing.unwatched());
         match menu.kind {
@@ -451,8 +451,8 @@ impl MenuInputs {
             Self::Genre(genres, current) => genre_draft(genres, current.as_ref()),
             Self::Sources(epoch, current, groups, sections, folded) => source_draft(*epoch, *current, groups, sections, folded),
             Self::NoSources(index, unwatched) => {
-                let section = choice(MenuSection::new(plx_platform::i18n::msg::browse_library_libraries()),
-                    "recheck".into(), Action::Recheck, Row::new(plx_platform::i18n::msg::browse_library_check_shares()));
+                let section = choice(MenuSection::new(ott_platform::i18n::msg::browse_library_libraries()),
+                    "recheck".into(), Action::Recheck, Row::new(ott_platform::i18n::msg::browse_library_check_shares()));
                 let mut stamp = Stamp::default(); stamp.tag(12); stamp.u32(LibraryMenuKind::Sources as u32);
                 stamp.u32(*index as u32); stamp.bool(*unwatched);
                 MenuDraft { stamp: stamp.finish(), form: MenuForm::new().section(section), selected: None }
@@ -499,26 +499,26 @@ impl LibraryMenu {
     /// width is measured against.
     fn pill(&self) -> Rect {
         let [x, y, w, h] = self.arg.anchor.map(f32::from_bits);
-        plx_ui::widgets::focus_pill(Rect::new(x, y, w, h))
+        ott_ui::widgets::focus_pill(Rect::new(x, y, w, h))
     }
     /// Hugs its rows: width is the shared menu rule ([`TableView::menu_panel_width_from`]: the
     /// rows, never narrower than the control's focused pill), hung off the opener's near edge
-    /// ([`plx_ui::popover::hang_x`]) and held inside the safe frame. ONE placement for every kind: the
+    /// ([`ott_ui::popover::hang_x`]) and held inside the safe frame. ONE placement for every kind: the
     /// "+N" list opens under its "+N" pill exactly as Sort & Filter does; it differs only in its
     /// ceiling, because its rows are library NAMES a user chose: as wide as the widest, up to the
     /// safe width, never cut with room to spare.
-    fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let [_, y, _, h] = self.arg.anchor.map(f32::from_bits);
         let height = self.form.table.measured_height().clamp(120.0, 740.0);
         let pill = self.pill();
         let width = if self.kind == LibraryMenuKind::Sources {
-            self.form.table.menu_panel_width_to(measure, pill, plx_ui::page_header::TEXT_X1 - 96.0)
+            self.form.table.menu_panel_width_to(measure, pill, ott_ui::page_header::TEXT_X1 - 96.0)
         } else {
             self.form.table.menu_panel_width_from(measure, pill)
         };
         Rect::new(
             // The shared rule: the panel's near edge is the opener's outer edge (NV1).
-            plx_ui::popover::hang_x(pill, width, plx_ui::consts::SAFE),
+            ott_ui::popover::hang_x(pill, width, ott_ui::consts::SAFE),
             (y + h + 16.0).clamp(96.0, 984.0 - height),
             width,
             height,
@@ -631,7 +631,7 @@ impl<H: LibraryLike> Machine<H> for LibraryMenu {
                 // engine owner. Never mutate the table selection as a script shortcut.
                 for edge in [Edge::Down, Edge::Up] {
                     fx.push(Fx::Deliver(fx.from(), Delivery::Screen(ScreenEvent::Input(
-                        plx_machine::machine::InputEvent { at: cx.tick, source: plx_machine::machine::Source::Script,
+                        ott_machine::machine::InputEvent { at: cx.tick, source: ott_machine::machine::Source::Script,
                             kind: InputKind::Key { key, sym: 0, wcode: 0, edge, at_edge: false } },
                     ))));
                 }
@@ -793,8 +793,8 @@ impl<H: LibraryLike> Screen<H> for LibraryMenu {
     /// The COMPACT role — the card menu's weight, because this is the same object one page over: a
     /// chip-shaped control on a live page opening a list beside it. The page recedes (inheriting
     /// its own light through the container's field) and stays readable.
-    fn scrim(&self) -> plx_ui::screen::Scrim {
-        plx_ui::screen::Scrim::dim(plx_ui::theme::underlay::DIM_COMPACT)
+    fn scrim(&self) -> ott_ui::screen::Scrim {
+        ott_ui::screen::Scrim::dim(ott_ui::theme::underlay::DIM_COMPACT)
     }
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let p = f.painter.alpha(f.page_alpha);
@@ -807,8 +807,8 @@ impl<H: LibraryLike> Screen<H> for LibraryMenu {
         let field = f.underlay;
         let frame = self.frame(measure);
         let m = self.popover.content_painter_on(f.painter, 0.0);
-        plx_ui::profile::phase("lb.menu", || {
-            self.popover.panel(m, frame, PANEL_RADIUS, field, plx_ui::widgets::Ground::Menu);
+        ott_ui::profile::phase("lb.menu", || {
+            self.popover.panel(m, frame, PANEL_RADIUS, field, ott_ui::widgets::Ground::Menu);
             self.popover.morph_rows(m, frame, PANEL_RADIUS, |m| self.form.table.draw(m, frame, measure));
         });
         for index in 0..self.form.table.n_rows() as usize {
@@ -869,18 +869,18 @@ mod review_actions_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::browse::{SecKind, SourceState};
-    use plx_plex::plex::ServerId;
-    use plx_ui::fixture::FixtureMeasure;
-    use plx_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
-    use plx_ui::screen::ScreenArg;
+    use ott_data::browse::{SecKind, SourceState};
+    use ott_plex::plex::ServerId;
+    use ott_ui::fixture::FixtureMeasure;
+    use ott_machine::machine::{FocusRead, Host, InputOwner, PressRead, Tick};
+    use ott_ui::screen::ScreenArg;
 
     /// A draft as a table lays it out — the drawn sections, and every focusable row as
     /// `(identity, action, table index)` — so a test reads WHAT the menu shows and binds without
     /// reaching into the form's internals.
     struct Laid {
         stamp: Vec<u8>,
-        sections: Vec<plx_ui::table::Section>,
+        sections: Vec<ott_ui::table::Section>,
         rows: Vec<(String, Action, i32)>,
         /// The table index the menu would seat: the draft's own pick, else the first row.
         selected: i32,
@@ -906,11 +906,11 @@ mod tests {
         fn probe(&self, _: &mut String) {}
     }
     impl ScreenArg for Arg {
-        fn chrome(&self) -> plx_machine::machine::Chrome {
-            plx_machine::machine::Chrome::None
+        fn chrome(&self) -> ott_machine::machine::Chrome {
+            ott_machine::machine::Chrome::None
         }
-        fn id(&self) -> plx_machine::machine::ScreenId {
-            plx_machine::machine::ScreenId(1)
+        fn id(&self) -> ott_machine::machine::ScreenId {
+            ott_machine::machine::ScreenId(1)
         }
         fn title(&self) -> Option<&str> {
             None
@@ -922,9 +922,9 @@ mod tests {
     struct HostFixture;
     #[derive(Clone, Copy)]
     struct Views<'a> {
-        listing: plx_data::stores::browse::ListingView<'a>,
-        directory: plx_data::stores::browse::DirectoryView<'a>,
-        hubs: plx_data::stores::browse::HubsView<'a>,
+        listing: ott_data::stores::browse::ListingView<'a>,
+        directory: ott_data::stores::browse::DirectoryView<'a>,
+        hubs: ott_data::stores::browse::HubsView<'a>,
     }
     impl Host for HostFixture {
         type Arg = Arg;
@@ -936,25 +936,25 @@ mod tests {
         type Memory = crate::registry::PageMemory;
     }
     impl LibraryLike for HostFixture {
-        fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> {
+        fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> {
             cx.views.listing
         }
-        fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+        fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
             cx.views.directory
         }
-        fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
+        fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> {
             cx.views.hubs
         }
     }
 
     fn with_cx<R>(test: impl FnOnce(&Cx<'_, HostFixture>) -> R) -> R {
-        let listing = plx_data::browse::view::ListingSnapshot::fixture(
+        let listing = ott_data::browse::view::ListingSnapshot::fixture(
             ServerId::from_raw(1),
             Vec::new(),
             Vec::new(),
         );
-        let directory = plx_data::stores::browse::DirectorySnapshot::default();
-        let hubs = plx_data::stores::browse::HubsSnapshot::empty_for_test();
+        let directory = ott_data::stores::browse::DirectorySnapshot::default();
+        let hubs = ott_data::stores::browse::HubsSnapshot::empty_for_test();
         let measure = FixtureMeasure;
         test(&Cx {
             views: Views {
@@ -972,7 +972,7 @@ mod tests {
 
     #[test]
     fn sort_refresh_updates_the_direction_word_and_the_next_action_direction() {
-        let _g = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _g = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let sorts = vec![SortEntry {
             desc_key: String::new(),
             key: "titleSort".into(),
@@ -1005,7 +1005,7 @@ mod tests {
     #[test]
     fn canonical_menu_state_distinguishes_actions_and_row_order_with_the_same_identity_registry() {
         let mut menu = LibraryMenu::new(EntryId(7), LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(8),
+            host: ott_machine::machine::InstanceId(8),
             target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
             kind: LibraryMenuKind::Sort, anchor: [0; 4], folded: Vec::new(), opener: None,
         });
@@ -1106,7 +1106,7 @@ mod tests {
         assert_ne!(all.stamp, filtered.stamp);
     }
 
-    fn source_sections() -> (Vec<SrcGroup>, Vec<plx_data::browse::view::SectionView>) {
+    fn source_sections() -> (Vec<SrcGroup>, Vec<ott_data::browse::view::SectionView>) {
         let groups = vec![
             SrcGroup {
                 name: "Own NAS".into(),
@@ -1122,7 +1122,7 @@ mod tests {
             },
         ];
         let sections = vec![
-            plx_data::browse::view::SectionView {
+            ott_data::browse::view::SectionView {
                 sid: Some(ServerId::from_raw(1)),
                 key: 7,
                 kind: SecKind::Movie,
@@ -1136,7 +1136,7 @@ mod tests {
                     current: true,
                 },
             },
-            plx_data::browse::view::SectionView {
+            ott_data::browse::view::SectionView {
                 sid: Some(ServerId::from_raw(2)),
                 key: 7,
                 kind: SecKind::Movie,
@@ -1157,7 +1157,7 @@ mod tests {
     #[test]
     fn sources_keep_server_identity_and_align_recheck_after_separator() {
         // with_cx retains the same explicit directory shape a Bridge captures from its owner.
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (groups, sections) = source_sections();
         let draft = lay(source_draft(11, 0, &groups, &sections, &(0..9).collect::<Vec<u32>>()));
         assert_eq!(draft.sections.len(), 2);
@@ -1184,7 +1184,7 @@ mod tests {
         let mut menu = LibraryMenu::new(
             EntryId(7),
             LibraryMenuArg {
-                host: plx_machine::machine::InstanceId(8),
+                host: ott_machine::machine::InstanceId(8),
                 target: SectionAddress {
                     epoch: 11,
                     sid: ServerId::from_raw(1),
@@ -1203,10 +1203,10 @@ mod tests {
                 .expect("recheck remains placed after the separator"));
         assert_eq!(placed.index, Some(3));
         let mut output = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx = Effects::new(
             &mut output,
-            plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(8)),
+            ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(8)),
             &mut present,
         );
         with_cx(|cx| menu.activate(recheck, cx, &mut fx));
@@ -1265,7 +1265,7 @@ mod tests {
         let mut menu = LibraryMenu::new(
             EntryId(7),
             LibraryMenuArg {
-                host: plx_machine::machine::InstanceId(8),
+                host: ott_machine::machine::InstanceId(8),
                 target: SectionAddress {
                     epoch: 11,
                     sid: ServerId::from_raw(1),
@@ -1290,7 +1290,7 @@ mod tests {
         let mut shifted = sections.clone();
         shifted.insert(
             1,
-            plx_data::browse::view::SectionView {
+            ott_data::browse::view::SectionView {
                 sid: Some(ServerId::from_raw(1)),
                 key: 8,
                 kind: SecKind::Movie,
@@ -1319,7 +1319,7 @@ mod tests {
 
     #[test]
     fn the_plus_n_list_shows_only_folded_libraries_one_line_each_then_the_recheck_row() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let (groups, sections) = source_sections();
         let draft = lay(source_draft(11, 0, &groups, &sections, &[1]));
         assert_eq!(draft.sections.len(), 1, "the own server has nothing folded: no group");
@@ -1334,9 +1334,9 @@ mod tests {
 
     #[test]
     fn the_sort_filter_panel_is_flush_with_its_opener_and_lifts_its_control() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let arg = |kind, opener| LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(8),
+            host: ott_machine::machine::InstanceId(8),
             target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
             kind,
             anchor: [1640.0f32.to_bits(), 148.0f32.to_bits(), 150.0f32.to_bits(), 56.0f32.to_bits()],
@@ -1348,7 +1348,7 @@ mod tests {
         let frame = menu.frame(&FixtureMeasure);
         // NV1: the near edge IS the opener's outer edge (the focused pill, 1792), not the header's
         // text edge 1771 that sits 21 px inside the control's plate.
-        let pill_edge = 1640.0 + 150.0 + plx_ui::widgets::PILL_FOCUS_OUTSET;
+        let pill_edge = 1640.0 + 150.0 + ott_ui::widgets::PILL_FOCUS_OUTSET;
         assert!((frame.x + frame.w - pill_edge).abs() < 0.01, "right edge {} is the opener's edge {pill_edge}", frame.x + frame.w);
         assert_eq!(
             <LibraryMenu as Screen<HostFixture>>::opener(&menu),
@@ -1368,12 +1368,12 @@ mod tests {
     /// control's size or a little over, and the settled panel is exactly `frame()`.
     #[test]
     fn the_panel_grows_out_of_its_control_and_settles_on_its_frame() {
-        use plx_machine::machine::MachineId;
-        let _guard = plx_base::testlock::serial();
+        use ott_machine::machine::MachineId;
+        let _guard = ott_base::testlock::serial();
         for kind in [LibraryMenuKind::SortFilter, LibraryMenuKind::Sources] {
             let anchor = Rect::new(1640.0, 148.0, 150.0, 56.0);
             let arg = LibraryMenuArg {
-                host: plx_machine::machine::InstanceId(8),
+                host: ott_machine::machine::InstanceId(8),
                 target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
                 kind,
                 anchor: [anchor.x, anchor.y, anchor.w, anchor.h].map(f32::to_bits),
@@ -1383,9 +1383,9 @@ mod tests {
             let mut menu = LibraryMenu::new(EntryId(7), arg);
             let step = |menu: &mut LibraryMenu, ev: ScreenEvent<HostFixture>| {
                 with_cx(|cx| {
-                    let mut present = plx_machine::present::Present::new();
+                    let mut present = ott_machine::present::Present::new();
                     let mut out = Vec::new();
-                    let mut fx = Effects::new(&mut out, MachineId::Instance(plx_machine::machine::InstanceId(10)), &mut present);
+                    let mut fx = Effects::new(&mut out, MachineId::Instance(ott_machine::machine::InstanceId(10)), &mut present);
                     Machine::<HostFixture>::step(menu, &ev, cx, &mut fx);
                 })
             };
@@ -1393,8 +1393,8 @@ mod tests {
             // frozen field) the surface drew.
             let glass = |menu: &mut LibraryMenu| -> Rect {
                 with_cx(|cx| {
-                    plx_ui::draw_census::capture(|| {
-                        let mut f = DrawFrame::new(cx, plx_ui::Painter::recording());
+                    ott_ui::draw_census::capture(|| {
+                        let mut f = DrawFrame::new(cx, ott_ui::Painter::recording());
                         Screen::<HostFixture>::draw(menu, &mut f);
                     })
                 })
@@ -1433,9 +1433,9 @@ mod tests {
     /// wide as its focused pill, and the right edge still ends on that pill's outer edge.
     #[test]
     fn the_sort_filter_panel_is_never_narrower_than_its_controls_pill() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let arg = LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(8),
+            host: ott_machine::machine::InstanceId(8),
             target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
             kind: LibraryMenuKind::SortFilter,
             anchor: [1371.0f32.to_bits(), 148.0f32.to_bits(), 400.0f32.to_bits(), 56.0f32.to_bits()],
@@ -1445,9 +1445,9 @@ mod tests {
         let mut menu = LibraryMenu::new(EntryId(7), arg);
         menu.apply_draft(filter_draft(false, None, true));
         let frame = menu.frame(&FixtureMeasure);
-        let pill = 400.0 + 2.0 * plx_ui::widgets::PILL_FOCUS_OUTSET;
+        let pill = 400.0 + 2.0 * ott_ui::widgets::PILL_FOCUS_OUTSET;
         assert!(frame.w >= pill, "the panel {} is narrower than its control's pill {pill}", frame.w);
-        let pill_edge = 1371.0 + 400.0 + plx_ui::widgets::PILL_FOCUS_OUTSET;
+        let pill_edge = 1371.0 + 400.0 + ott_ui::widgets::PILL_FOCUS_OUTSET;
         assert!((frame.x + frame.w - pill_edge).abs() < 0.01, "right edge {} is the opener's edge {pill_edge}", frame.x + frame.w);
     }
 
@@ -1459,8 +1459,8 @@ mod tests {
     /// popover actually gets.
     #[test]
     fn every_type_row_fits_the_popover_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
@@ -1473,7 +1473,7 @@ mod tests {
                 out.extend(table.app_fit_failures_hugged(&format!("{} {kind:?}", language.tag())));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 
     /// **The one Sort & Filter popover's sections** (redesign spec, "Header"): Show appears only when
@@ -1486,9 +1486,9 @@ mod tests {
         let show = titles(sort_filter_draft(SecKind::Show, LibraryType::Primary, &sorts, 0, false, None, false));
         let movie = titles(sort_filter_draft(SecKind::Movie, LibraryType::Primary, &sorts, 0, false, None, false));
         assert_eq!(show.len(), 3, "TV libraries open Show, Sort and Filter");
-        assert_eq!(show[0], plx_platform::i18n::msg::library_header_show());
+        assert_eq!(show[0], ott_platform::i18n::msg::library_header_show());
         assert_eq!(movie.len(), 2, "a Movies library has one type to show, so no Show section");
-        assert_eq!(movie[0], plx_platform::i18n::msg::browse_library_sort());
+        assert_eq!(movie[0], ott_platform::i18n::msg::browse_library_sort());
         let laid = lay(sort_filter_draft(SecKind::Show, LibraryType::Primary, &sorts, 0, false, None, false));
         assert!(!laid.rows.iter().any(|(id, ..)| id == &format!("type:{}", LibraryType::Collections.code())), "Collections has its own control");
         assert_ne!(sort_filter_draft(SecKind::Show, LibraryType::Primary, &sorts, 0, false, None, false).stamp,
@@ -1500,14 +1500,14 @@ mod tests {
     /// client-side Plays entry (app text); Filter covers both the "All" value and a chosen genre.
     #[test]
     fn every_sort_filter_and_genre_row_fits_the_popover_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
         let sorts = vec![
             SortEntry { key: "titleSort".into(), desc_key: String::new(), title: "Title".into(), default_desc: false },
-            SortEntry { key: plx_data::browse::PLAYS_SORT_KEY.into(), desc_key: String::new(),
-                title: plx_platform::i18n::msg::browse_library_plays().into(), default_desc: true },
+            SortEntry { key: ott_data::browse::PLAYS_SORT_KEY.into(), desc_key: String::new(),
+                title: ott_platform::i18n::msg::browse_library_plays().into(), default_desc: true },
         ];
         let genres = vec![GenreEntry { id: "1".into(), title: "Drama".into() }];
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
@@ -1531,14 +1531,14 @@ mod tests {
                 out.extend(table.app_fit_failures_hugged(&format!("{tag} {name}")));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
     #[test]
     fn locale_relabels_menu_from_accepted_inputs_without_retargeting_actions() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference, msg};
         let _english = language_on_this_thread_for_test(Preference::En);
         let mut menu = LibraryMenu::new(EntryId(7), LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(8),
+            host: ott_machine::machine::InstanceId(8),
             target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
             kind: LibraryMenuKind::Filter, anchor: [0; 4], folded: Vec::new(), opener: None,
         });
@@ -1558,10 +1558,10 @@ mod tests {
 
     #[test]
     fn locale_only_sort_refresh_keeps_logical_dependencies_and_action_ids() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+        use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
         let _english = language_on_this_thread_for_test(Preference::En);
         let mut menu = LibraryMenu::new(EntryId(7), LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(8),
+            host: ott_machine::machine::InstanceId(8),
             target: SectionAddress { epoch: 11, sid: ServerId::from_raw(1), section: 7 },
             kind: LibraryMenuKind::Sort, anchor: [0; 4], folded: Vec::new(), opener: None,
         });

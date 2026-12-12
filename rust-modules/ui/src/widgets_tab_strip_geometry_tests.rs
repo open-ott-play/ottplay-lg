@@ -113,7 +113,7 @@ fn measured_strip_reuses_shared_padding_gap_and_source_indices() {
     assert_eq!((lays[0].i, lays[1].i), (0, 2));
     assert_eq!(lays[0].x, 96.0);
     for lay in &lays {
-        assert_eq!(lay.w, plx_machine::machine::Measure::width(&measure, &lay.label, size, true));
+        assert_eq!(lay.w, ott_machine::machine::Measure::width(&measure, &lay.label, size, true));
     }
     let first = strip_pill_rect(&lays[0], 10.0, 60.0);
     let second = strip_pill_rect(&lays[1], 10.0, 60.0);
@@ -285,16 +285,16 @@ fn a_stale_pill_index_clamps_instead_of_panicking() {
 /// **The tab row's label memo belongs to the thread that draws, not to the process.** libtest runs
 /// every test on its own thread, and two of them reach `with_tab_metrics_for` with different
 /// vocabularies, so each call replaces (and frees) the entry the other is still reading. Behind a
-/// `static mut` that was a double free / use-after-free under `make test-crate C="plx_ui
-/// plx_screens"` (five test threads), a SIGABRT "pointer being freed was not allocated" in
+/// `static mut` that was a double free / use-after-free under `make test-crate C="ott_ui
+/// ott_screens"` (five test threads), a SIGABRT "pointer being freed was not allocated" in
 /// `with_tab_metrics_for`'s `*cache = Some(..)`. Each thread here alternates between two vocabularies
 /// of its own (a key mismatch on EVERY call, which is what forces the rebuild) and must read back its
 /// own faces, words and widths every time.
 #[test]
 fn every_thread_reads_its_own_tab_labels_back_from_the_memo() {
-    use plx_machine::machine::Measure as _;
+    use ott_machine::machine::Measure as _;
     const ROUNDS: usize = 3000;
-    plx_base::testrace::race(4, |t| {
+    ott_base::testrace::race(4, |t| {
         // Two vocabularies per thread, different from every other thread's in length,
         // wording and generation, so no two threads ever agree on the memo's key.
         let vocab = |k: usize| -> Vec<TabFace> {
@@ -335,7 +335,7 @@ fn the_tab_pulse_envelope_is_zero_at_both_ends_and_one_at_the_peak() {
 /// it: it is decorative, so it adds no layout motion.
 #[test]
 fn a_tab_pulse_runs_its_beat_then_is_gone_without_holding_the_page() {
-    let _g = serial_for_motion(); // asserts `plx_machine::idle`'s process-global flags
+    let _g = serial_for_motion(); // asserts `ott_machine::idle`'s process-global flags
     let faces = [TabFace::Label("Home".into()), TabFace::Icon(crate::icons::Icon::Bookmark)];
     let labels = TabLabels { generation: 1, faces: &faces };
     let mut strip = StripRender::new();
@@ -346,12 +346,12 @@ fn a_tab_pulse_runs_its_beat_then_is_gone_without_holding_the_page() {
     assert_eq!(strip.pulse_read(), None);
     strip.pulse(1);
     assert_eq!(strip.pulse_read(), Some((1, 0.0)));
-    plx_machine::idle::reset_for_test();
+    ott_machine::idle::reset_for_test();
     strip.update(labels, 0, TopFocus::Away, TAB_PULSE_S * 0.5);
     let (at, env) = strip.pulse_read().expect("still running at the peak");
     assert_eq!(at, 1);
     assert!(env > 0.99, "peak envelope {env}");
-    assert!(!plx_machine::idle::page_layout_moving(), "a pulse is not layout motion");
+    assert!(!ott_machine::idle::page_layout_moving(), "a pulse is not layout motion");
     strip.update(labels, 0, TopFocus::Away, TAB_PULSE_S);
     assert_eq!(strip.pulse_read(), None, "ended on its own");
 }
@@ -366,7 +366,7 @@ fn a_tab_pulse_runs_its_beat_then_is_gone_without_holding_the_page() {
 /// against 9.2M the frame it ended.
 #[test]
 fn a_running_tab_pulse_reports_motion_not_page_damage() {
-    let _g = serial_for_motion(); // resets and asserts `plx_machine::idle`'s process-global flags
+    let _g = serial_for_motion(); // resets and asserts `ott_machine::idle`'s process-global flags
     let faces = [TabFace::Label("Home".into()), TabFace::Icon(crate::icons::Icon::Bookmark)];
     let labels = TabLabels { generation: 1, faces: &faces };
     let mut strip = StripRender::new();
@@ -374,20 +374,20 @@ fn a_running_tab_pulse_reports_motion_not_page_damage() {
         strip.update(labels, 0, TopFocus::Away, 1.0 / 60.0);
     }
     strip.pulse(1);
-    plx_machine::idle::reset_for_test();
-    let _ = plx_machine::idle::take_local_damage();
+    ott_machine::idle::reset_for_test();
+    let _ = ott_machine::idle::take_local_damage();
     let mut frames = 0;
     while strip.pulse_read().is_some() {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         strip.update(labels, 0, TopFocus::Away, 1.0 / 60.0);
         if strip.pulse_read().is_none() {
             break;
         }
         frames += 1;
-        assert!(plx_machine::idle::present_moving(), "frame {frames}: the pulse keeps the gate awake");
-        assert!(plx_machine::idle::page_moving(), "frame {frames}: as the page's own motion");
-        assert!(!plx_machine::idle::page_layout_moving(), "frame {frames}: decorative, not layout");
-        assert_eq!(plx_machine::idle::take_local_damage(), 0, "frame {frames}: and raises no damage");
+        assert!(ott_machine::idle::present_moving(), "frame {frames}: the pulse keeps the gate awake");
+        assert!(ott_machine::idle::page_moving(), "frame {frames}: as the page's own motion");
+        assert!(!ott_machine::idle::page_layout_moving(), "frame {frames}: decorative, not layout");
+        assert_eq!(ott_machine::idle::take_local_damage(), 0, "frame {frames}: and raises no damage");
     }
     // A 0.4 s beat at 60 Hz: 24 frames, less the frame that crosses the end.
     assert!(frames >= 22, "the pulse ran its beat ({frames} frames)");
@@ -417,7 +417,7 @@ fn declared(f: impl FnOnce()) -> Vec<std::rc::Rc<crate::frame::backdrop::Paint>>
 /// rrect the pill's size behind the mark.
 #[test]
 fn the_tab_pulse_grows_the_glyph_with_a_white_glow_and_draws_no_plate() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let ir = Rect::new(900.0, 30.0, TAB_ICON_D, TAB_ICON_D);
     let (cx, cy) = (ir.x + ir.w * 0.5, ir.y + ir.h * 0.5);
     // At rest, and at both ends of the beat: the glyph at its own rect and nothing else.

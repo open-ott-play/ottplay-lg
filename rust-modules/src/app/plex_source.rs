@@ -1,22 +1,22 @@
 //! Application worker for a structural, paged native Plex catalogue. Authentication,
 //! endpoint admission, TLS and paging stay with the existing typed PMS client.
-use plx_data::ott::{Catalog, CatalogEntry, CategoryHierarchy, CategoryMembership, CategoryNode, CategorySourceIdentity, MediaLocator, PlexCategoryKind, ProviderProfile};
+use ott_data::ott::{Catalog, CatalogEntry, CategoryHierarchy, CategoryMembership, CategoryNode, CategorySourceIdentity, MediaLocator, PlexCategoryKind, ProviderProfile};
 use std::collections::BTreeMap;
-use plx_plex::plex::{self, Metadata, SectionQuery};
+use ott_plex::plex::{self, Metadata, SectionQuery};
 use std::sync::{atomic::{AtomicBool, Ordering}, Arc};
 
 /// Receipt of the native client's authority at navigation time. This neither
 /// imports a server nor changes the active session, and is never a wire value.
 #[derive(Clone)]
 pub(super) struct ClassicRead {
-    authority: Arc<super::ott_plex_prepare::CapturedAuthority>,
+    authority: Arc<super::plex_prepare::CapturedAuthority>,
     scope: plex::grant::GrantScope,
     read: plex::BoundedRead,
 }
 impl ClassicRead {
     pub(super) fn capture(client: &plex::Client) -> Result<Self, &'static str> {
         let scope = plex::grant::scope();
-        let authority = super::ott_plex_prepare::CapturedAuthority::capture(client)
+        let authority = super::plex_prepare::CapturedAuthority::capture(client)
             .map_err(|_| "Plex server authorization is unavailable")?;
         let registered = plex::client_for(authority.server)
             .filter(|registered| authority.matches(registered))
@@ -34,7 +34,7 @@ impl ClassicRead {
     }
     pub(super) fn matches(&self, machine_id: &str) -> bool { self.authority.machine_id == machine_id }
     pub(super) fn authority_scope(&self)
-        -> Option<(Arc<super::ott_plex_prepare::CapturedAuthority>, plex::grant::GrantScope)>
+        -> Option<(Arc<super::plex_prepare::CapturedAuthority>, plex::grant::GrantScope)>
     {
         self.current().then(|| (Arc::clone(&self.authority), self.scope))
     }
@@ -58,7 +58,7 @@ impl ClassicRead {
 pub(super) fn visit_classic(profile: &ProviderProfile, read: &ClassicRead,
     cancel: &AtomicBool, emit: &mut dyn FnMut(Catalog) -> Result<(), &'static str>) -> Result<(), &'static str> {
     profile.validate().map_err(|_| "Invalid provider profile")?;
-    if profile.kind != plx_data::ott::ProviderKind::Plex || !read.matches(&profile.source) {
+    if profile.kind != ott_data::ott::ProviderKind::Plex || !read.matches(&profile.source) {
         return Err("Plex source does not match");
     }
     visit_with(profile, cancel, emit, &Read::Classic(read))
@@ -89,7 +89,7 @@ pub(super) fn visit_catalog(
 pub(super) fn visit_managed(profile: &ProviderProfile, read: &super::adapters::session::ManagedRead,
     cancel: &AtomicBool, emit: &mut dyn FnMut(Catalog) -> Result<(), &'static str>) -> Result<(), &'static str> {
     profile.validate().map_err(|_| "Invalid provider profile")?;
-    if profile.kind != plx_data::ott::ProviderKind::Plex || !read.matches(&profile.source) {
+    if profile.kind != ott_data::ott::ProviderKind::Plex || !read.matches(&profile.source) {
         return Err("Plex source does not match");
     }
     visit_with(profile, cancel, emit, &Read::Managed(read))
@@ -152,7 +152,7 @@ fn visit_with(profile: &ProviderProfile, cancel: &AtomicBool,
             if cancel.load(Ordering::Acquire) { return Ok(()); }
             if !read.current() { return Err("Plex source is no longer available"); }
             scanned = scanned.saturating_add(page.metadata.len());
-            if scanned > plx_data::ott::MAX_CATALOG_ENTRIES { return Err("Plex catalogue entry limit reached"); }
+            if scanned > ott_data::ott::MAX_CATALOG_ENTRIES { return Err("Plex catalogue entry limit reached"); }
             let count = page.metadata.len() as i64;
             let (next, complete) = page_progress(offset, page.offset, count, page.total_size)?;
             let mut batch = Catalog::default();
@@ -201,13 +201,13 @@ impl Projection {
         source_identity.validate().map_err(|_| "Plex returned an invalid category identity")?;
         let scope = serde_json::to_vec(&(profile.id.as_str(), profile.source.as_str(), section, kind, source_id))
             .map_err(|_| "Plex catalogue identity could not be encoded")?;
-        let id = format!("plex:{kind}:{}", plx_data::ott::favorites_wire::hash(&scope));
+        let id = format!("plex:{kind}:{}", ott_data::ott::favorites_wire::hash(&scope));
         let parent = parent.map(str::to_owned);
         if let Some(known) = self.parents.get(&id) {
             if known != &parent { return Err("Plex returned a different catalogue parent"); }
             return Ok(id);
         }
-        if self.parents.len() >= plx_data::ott::MAX_CATALOG_ENTRIES {
+        if self.parents.len() >= ott_data::ott::MAX_CATALOG_ENTRIES {
             return Err("Plex catalogue category limit reached");
         }
         self.parents.insert(id.clone(), parent.clone());
@@ -321,7 +321,7 @@ mod tests {
     use super::*;
     #[test]
     fn classic_metadata_rejects_invalid_keys_and_revoked_read_before_io() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Reset;
         impl Drop for Reset { fn drop(&mut self) { plex::reset_servers_for_test(); } }
         let _reset = Reset;
@@ -354,7 +354,7 @@ mod tests {
         let profile = ProviderProfile {
             id: "plex-1".into(),
             name: "Home".into(),
-            kind: plx_data::ott::ProviderKind::Plex,
+            kind: ott_data::ott::ProviderKind::Plex,
             source: "server-1".into(),
             source_alias: String::new(),
             enabled: true,
