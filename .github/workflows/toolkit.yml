@@ -27,7 +27,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Resolve and verify the toolkit revision
-        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@1de69ce57ccfcdfc156a828dea8c8034b8e5c909
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@b3dc07945a3960ad92d174b88971ad66b9004577
         with:
           mode: verify
           channel: prototype
@@ -41,7 +41,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run the toolkit's workflow checks
-        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@1de69ce57ccfcdfc156a828dea8c8034b8e5c909
+        uses: victron-venus/venus-os-ci-toolkit/actions/toolkit-entry@b3dc07945a3960ad92d174b88971ad66b9004577
         with:
           mode: contracts
           contracts-mode: all
