@@ -146,3 +146,66 @@ Visual identity (type scale, spacing, colour ramp) has not been compared against
 a reference capture; only the structure and key path above are pinned. The
 design system differences are tracked separately in `plx_ui::classic` and need
 the same screenshot-pair treatment.
+
+## The full-screen menu (LEFT), measured 2026-12-11
+
+The owner's report was that LEFT's menu does not look like the rest of Classic,
+does not keep the video playing in the top-left quarter, and does not carry the
+original's option order. The reference's own menu is `popupList`
+(`src/ui/index.ts`) over `__ottMenuRegistry` (`src/ui/menu-registry.ts`): it
+opens the CLASSIC LIST window — caption "Menu", rows at x520, the selected row's
+name and detail in the left panel, footer "RETURN Close" — while the video keeps
+playing in the 440x248 preview slot.
+
+The original's option order, verbatim from `screenMenuDefinitions`:
+
+| # | Action | Title |
+| --- | --- | --- |
+| 1 | `video.aspect` | Toggle Aspect Ratio |
+| 2 | `video.zoom` | Toggle Zoom Mode |
+| 3 | `audio.track` | Switch sound track |
+| 4 | `subtitle.track` | Switch subtitle |
+| 5 | `channel.previous` | Return to previous channel |
+| 6 | `playback.toggle` | Pause/Play |
+| 7 | `playback.live` | Restart stream / Live |
+| 8 | `archive.seek` | Rewind |
+| 9 | `pip.toggle` | Call PiP / PiP exchange |
+| 10 | `pip.close` | Close PiP |
+| 11 | `channels.categories` | Category selection |
+| 12 | `guide.open` | Show EPG and archive for channel |
+| 13 | `archive.records` | Show list of channel archive records |
+| 14 | `media.open` | Show Media Library |
+| 15 | `provider.*` | provider-specific rows |
+| 16 | `settings.open` | Settings |
+| 17 | `app.restart` | Restart player |
+| 18 | `app.exit` | Exit player |
+| 19 | `information.open` | Information |
+| 20 | `favorites.open` | Favorite lists |
+
+**What the native menu is today:** LEFT opens `OverlayKind::More` — the Plex
+player's menu (`appkit::more_menu::rows_for`: quality ladder, Stats for nerds,
+Audio, Subtitles, Diagnostics). That is a different product's menu: none of the
+twenty rows above exist in it, and the classic presentation draws a full-frame
+ground over the video instead of around a preview aperture.
+
+**What this branch changes:** `more_menu_classic::paint_classic` now lays out the
+classic menu WITH its preview slot and paints the ground around that aperture, so
+a menu over playback can keep the video in the top-left quarter as the channel
+list does (`plx_appkit` 924 tests green). The video still needs the player to
+place its plane into that aperture while an overlay is open — the OTT screen's
+`viewport_target` only answers while it owns the frame.
+
+**Not done, and why it is not a rename:** making the LEFT menu the original's
+twenty rows needs the actions behind them. The native app has no aspect ratio or
+zoom-mode toggle, no subtitle-track switch, no PiP call/exchange or close, no
+"return to previous channel" outside the number notice, and no "restart player" /
+"exit player" rows in a player menu — each is its own feature with its own
+capability checks. Shipping a menu whose rows do nothing would be worse than the
+current one, so the order table above is the spec to implement against.
+
+The same run showed the other two reports are data-side, not layout-side: channel
+logos and the current/next programme need the provider's `tvg-logo` and its
+`url-tvg` guide to be carried into the catalogue rows; the classic left panel
+already draws "Current programme", its description and "Next programme" when a
+guide is present (the fixture capture shows all three), so the missing pieces are
+the guide fetch for an M3U provider and the logo field.
