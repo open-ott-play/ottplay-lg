@@ -305,7 +305,7 @@ fn modern_catalogue() -> App {
         page_id:"channels:fixture".into(),revision:1_000_000,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
         rows:vec![ott_screens::ott::OttRow {
-            current_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
+            current_programme: None, next_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
             description:"Complete description remains in the reader.".into(),
             poster:None,content_title:None,guide:None,guide_available:false,records_available:false,media:None,
             action:ott_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
@@ -371,7 +371,7 @@ fn modern_catalogue_releases_preview_when_large_type_no_longer_fits() {
         page_id:"channels:fixture".into(),revision:1_000_001,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
         rows:vec![ott_screens::ott::OttRow {
-            current_programme: None, id:"fixture".into(),title:"A long programme title with several translated words ".repeat(4),
+            current_programme: None, next_programme: None, id:"fixture".into(),title:"A long programme title with several translated words ".repeat(4),
             detail:"Local videos".into(),description:"Complete description".into(),
             poster:None,content_title:None,guide:None,guide_available:false,records_available:false,media:None,
             action:ott_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
@@ -409,7 +409,7 @@ fn modern_guide_growth_retires_the_acknowledged_claim_and_ignores_its_late_ack()
         page_id:"channels:fixture".into(),revision:1_000_001,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
         rows:vec![ott_screens::ott::OttRow {
-            current_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
+            current_programme: None, next_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
             description:"Complete description remains in the reader.".into(),
             poster:None,content_title:None,guide_available:false,records_available:false,media:None,
             guide:Some(ott_screens::ott::OttNowNext { now_s:1_700_000_010,

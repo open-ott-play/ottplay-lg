@@ -507,7 +507,7 @@ fn classic_programme_tone_boundary_tracks_visibility_without_changing_row_identi
     let row = &mut view.rows[0];
     row.title = "1  ČT".into();
     row.content_title = Some("ČT".into());
-    row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme { title: "Zprávy".into(), start_s: 10, end_s: 20 });
+    row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme { title: "Zprávy".into(), description: String::new(), start_s: 10, end_s: 20 });
     row.guide = None;
     row.guide_available = true;
     let original_id = row.id.clone();

@@ -3773,6 +3773,7 @@ impl Runtime {
                         item.media = ui_projection::entry(e, &e.id, media_resume);
                         item.guide = self.selected_row_guide(&e.id, Some(e));
                         item.current_programme = self.current_row_programme(e);
+                        item.next_programme = self.next_row_programme(e);
                         item.description = e.description.clone();
                         item.poster = if matches!(e.media, MediaLocator::Local { .. }) {
                             self.local_entry_art(e)

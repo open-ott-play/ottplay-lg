@@ -78,18 +78,18 @@ pub(super) fn view(runtime: &Runtime) -> Option<OttView> {
     let visible = visibility(runtime);
     let revision = Stored::read(&runtime.saved).map(|stored| stored.revision).unwrap_or(0);
     let enabled = runtime.settings_write_refusal().is_none();
-    let mut rows: Vec<_> = Item::ALL.into_iter().map(|item| OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
+    let mut rows: Vec<_> = Item::ALL.into_iter().map(|item| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
         media: None, id: format!("menu:{}", item.id()), title: item.title().into(),
         detail: if visible.visible(item) { "Visible" } else { "Hidden" }.into(),
         description: String::new(), poster: None, enabled, favorite: false,
         action: OttAction::MenuVisibility { revision, context: runtime.navigation_epoch,
             change: Change::Set { item, visible: !visible.visible(item) } },
     }).collect();
-    rows.push(OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:reset".into(), title: "Reset menu items".into(),
+    rows.push(OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:reset".into(), title: "Reset menu items".into(),
         detail: "Show all menu items".into(), description: String::new(), poster: None,
         action: OttAction::MenuVisibility { revision, context: runtime.navigation_epoch, change: Change::Reset },
         enabled, favorite: false });
-    rows.push(OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:back".into(), title: "Back to Settings".into(),
+    rows.push(OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:back".into(), title: "Back to Settings".into(),
         detail: String::new(), description: String::new(), poster: None,
         action: OttAction::ShowSettings, enabled: true, favorite: false });
     Some(OttView { preview_context: None, page_id: "menu-items".into(), revision: runtime.revision,

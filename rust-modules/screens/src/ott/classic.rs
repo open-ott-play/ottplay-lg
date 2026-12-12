@@ -219,7 +219,16 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
     let (current, next) = row.guide.as_ref().map(|g| g.at(now.unwrap_or(g.now_s))).unwrap_or((None, None));
     let live = live_guide(row);
     let current_live = current_programme(row, now);
-    let next_programme = next.filter(|_| live);
+    // A compact row without the full guide still names the upcoming programme, so
+    // the Classic panel shows it beside the current one (and its synopsis below).
+    let compact_next = row.guide.is_none().then_some(row.next_programme.as_ref()).flatten()
+        .filter(|next| live && current_live.is_some()
+            && current_live.is_none_or(|current| next.start_s >= current.end_s));
+    let next_programme: Option<ProgrammeView<'_>> = next.filter(|_| live)
+        .map(|programme| ProgrammeView {
+            title: &programme.title, start_s: programme.start_s, end_s: programme.end_s })
+        .or_else(|| compact_next.map(|programme| ProgrammeView {
+            title: &programme.title, start_s: programme.start_s, end_s: programme.end_s }));
     let next_clock = next_programme.map_or_else(String::new, |programme| programme_clock(programme.start_s));
     let next_budget = area.h - status_h.map_or(0.0, |height| height + theme::space::SM) - theme::space::SM;
     let next_view = next_programme.map(|programme| {
@@ -230,7 +239,15 @@ pub(super) fn paint_left(p: Painter, layout: Layout, row: &OttRow, status: &str,
     let bands = DetailBands::new(area, status_h, next_view.as_ref().map(|(_, height)| *height));
     let content_bottom = bands.content.y + bands.content.h;
     let mut flow = VFlow::new(area.y, theme::space::SM);
-    let description = super::metadata::preview_description(row, now);
+    // A compact row's own synopsis is what the panel describes once there is no
+    // full guide; the full guide's description still wins when it is loaded.
+    let compact_description = row.current_programme.as_ref().map(|programme| programme.description.as_str())
+        .unwrap_or("");
+    let description = if row.guide.is_none() && !compact_description.is_empty() {
+        compact_description
+    } else {
+        super::metadata::preview_description(row, now)
+    };
     if let Some(programme) = current_live {
         // Mixed Favorites retain their source labels even when programme metadata
         // replaces the channel details. Empty labels consume no layout space.
@@ -290,7 +307,7 @@ mod tests {
     use super::super::OttGuideProgramme;
 
     fn catalogue_row() -> OttRow {
-        OttRow { current_programme: None, content_title: Some("Station".into()), guide: None,
+        OttRow { current_programme: None, next_programme: None, content_title: Some("Station".into()), guide: None,
             guide_available: false, records_available: false,
             media: Some(super::super::OttMedia { kind: super::super::OttMediaKind::LiveChannel,
                 duration_ms: None, progress: None, synopsis: None }),
@@ -314,7 +331,7 @@ mod tests {
         let mut row = catalogue_row();
         row.guide_available = true;
         row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme {
-            title: "Stale compact".into(), start_s: 10, end_s: 30 });
+            title: "Stale compact".into(), description: String::new(), start_s: 10, end_s: 30 });
         row.guide = Some(OttNowNext { now_s: 21,
             current: Some(OttGuideProgramme { title: "News".into(), description: String::new(), start_s: 10, end_s: 20 }),
             next: Some(OttGuideProgramme { title: "Sports".into(), description: String::new(), start_s: 20, end_s: 30 }) });

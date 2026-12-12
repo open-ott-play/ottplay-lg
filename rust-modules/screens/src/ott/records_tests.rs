@@ -2,7 +2,7 @@ use super::*;
 
 fn view(available: bool) -> OttView {
     OttView { page_id: "channels".into(), rows: vec![OttRow {
-        current_programme: None, content_title: None, guide: None, guide_available: true,
+        current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: true,
         records_available: available, media: None, id: "stable-channel".into(),
         title: "Channel".into(), detail: String::new(), description: String::new(),
         poster: None, action: OttAction::Play("stable-channel".into()),

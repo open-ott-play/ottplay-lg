@@ -491,7 +491,7 @@ mod label_tests {
     use ott_ui::caption_policy::{CaptionPolicy, DetailsKind};
     fn file() -> super::super::OttRow {
         super::super::OttRow {
-            current_programme: None, id: "file-1".into(), title: "7 Fixture One.mp4".into(), content_title: Some("Fixture One.mp4".into()),
+            current_programme: None, next_programme: None, id: "file-1".into(), title: "7 Fixture One.mp4".into(), content_title: Some("Fixture One.mp4".into()),
             detail: "Local videos".into(), description: String::new(), poster: None, guide: None,
             guide_available: false, records_available: false, media: Some(super::super::OttMedia { kind: OttMediaKind::LocalVideo,
                 duration_ms: Some(12_000), progress: None, synopsis: None }),

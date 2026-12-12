@@ -28,7 +28,8 @@ fn indexed_selection_matches_existing_selector_at_overlaps_ties_and_exclusive_en
             let now = origin() + second;
             let selected = guide::select(&source, "one", guide::Query::CurrentNext { now }, shift).unwrap();
             let expected_current = selected.iter().find(|p| p.start <= now && now < p.end)
-                .map(|p| CurrentProgramme { title: p.title.clone(), start_s: p.start, end_s: p.end });
+                .map(|p| CurrentProgramme { title: p.title.clone(), description: p.description.clone(),
+                    start_s: p.start, end_s: p.end });
             let boundary = expected_current.as_ref().map_or(now, |p| p.end_s);
             let expected_next = selected.iter().any(|p| p.start >= boundary);
             let actual = indexed.select(&entry, now).unwrap();
@@ -111,7 +112,7 @@ fn all_channel_times_are_checked_before_shifted_lookup_including_inactive_progra
 #[test]
 fn shared_channel_selectors_keep_independent_shifts_and_catalogue_ids() {
     let indexed = index(&format!("<tv>{}{}</tv>", programme("one",0,100,"Earlier"), programme("one",100,200,"Later")));
-    let mut snapshot = Snapshot { now_s: origin()+125, next_transition_s: None, programmes: Default::default() };
+    let mut snapshot = Snapshot { now_s: origin()+125, next_transition_s: None, programmes: Default::default() , upcoming: Default::default()};
     for n in 0..1000 {
         let mut entry = selector("one"); entry.entry_id = format!("row-{n}"); entry.shift_seconds = if n%2 == 0 {0} else {100};
         let selected = indexed.select(&entry, snapshot.now_s).unwrap();
@@ -162,4 +163,23 @@ fn retained_index_budget_is_bounded_and_failed_charge_does_not_wrap() {
     assert_eq!(retained.0,MAX_CATALOG_MODEL_BYTES);
     assert_eq!(retained.add(usize::MAX),Err(BuildError::Invalid(CatalogError::LimitExceeded)));
     assert_eq!(retained.0,MAX_CATALOG_MODEL_BYTES);
+}
+
+#[test]
+fn compact_rows_carry_the_synopsis_and_the_upcoming_programme() {
+    let xml = format!("<tv><channel id='one'><display-name>One</display-name></channel>{}{}</tv>",
+        programme("one", 0, 100, "Now"), programme("one", 100, 200, "Next"));
+    let indexed = index(&xml);
+    let now = origin() + 50;
+    let mut entry = selector("one");
+    let selection = indexed.select(&entry, now).unwrap();
+    let current = selection.current.expect("current programme");
+    assert_eq!(current.title, "Now");
+    let upcoming = selection.next.expect("the next programme is named");
+    assert_eq!(upcoming.title, "Next");
+    // Shifting the source moves both programmes by the same amount.
+    entry.shift_seconds = 30;
+    let shifted = indexed.select(&entry, now).unwrap();
+    assert_eq!(shifted.next.unwrap().start_s, upcoming.start_s + 30);
+    assert_eq!(shifted.current.unwrap().start_s, current.start_s + 30);
 }

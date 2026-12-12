@@ -234,6 +234,8 @@ pub use ott_data::metadata::{OttGuideProgramme, OttNowNext};
 pub struct OttRow {
     /// Compact current M3U catalogue facts; independent of the selected full guide.
     pub current_programme: Option<ott_data::ott::guide::rows::CurrentProgramme>,
+    /// Upcoming programme from the same compact snapshot; None without one.
+    pub next_programme: Option<ott_data::ott::guide::rows::CurrentProgramme>,
     /// Original content title, independent of the numbered row label.
     pub content_title: Option<String>,
     /// Current selected metadata owner only; None does not mean an empty guide.
@@ -2253,7 +2255,7 @@ mod tests {
     fn snapshot(revision: u64, ids: &[&str]) -> Arc<OttView> {
         Arc::new(OttView { shelf_context: None, shelves: Vec::new(), status_working: false, startup_pending: false, startup_target: None, pending_display: None, osd_opacity: Default::default(), pending_play_ordinal: None, pending_play: None, pending_step: None, pending_step_sdl: false, classic_preferences: Default::default(), volume_available: false, category_label: None, order_context: None, preview_context: Some("source-fixture".into()), random_context: None, catalog_progress: None, page_id: "channels".into(), revision, title: "Channels".into(),
             description: String::new(), status: String::new(), selected_row: None, search: None,
-            rows: ids.iter().map(|id| OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: id.to_string(), title: id.to_string(), detail: String::new(),
+            rows: ids.iter().map(|id| OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: id.to_string(), title: id.to_string(), detail: String::new(),
                 description: "Complete description. A second sentence remains available.".into(), poster: None,
                 action: OttAction::Play(id.to_string()), enabled: true, favorite: false }).collect() })
     }
@@ -2770,7 +2772,7 @@ mod menu_header_tests {
         let mut screen = OttScreen::new(EntryId(92), InstanceId(92));
         let mut view = OttView { revision: 1, page_id: "channels".into(),
             search: Some(OttSearch { query: String::new(), scope: "Home".into() }),
-            rows: vec![OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "film".into(), title: "Film".into(), detail: String::new(),
+            rows: vec![OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "film".into(), title: "Film".into(), detail: String::new(),
                 description: "Details".into(), poster: None, action: OttAction::Play("film".into()),
                 enabled: true, favorite: false }], ..Default::default() };
         screen.install(Arc::new(view.clone()));
@@ -2825,7 +2827,7 @@ mod guide_timer_marker_tests {
             screen.classic_mode = classic;
             screen.form.table.set_classic(classic);
             let mut snapshot = OttView { page_id: "guide".into(), rows: vec![OttRow {
-                current_programme: None, content_title: None, guide: None,
+                current_programme: None, next_programme: None, content_title: None, guide: None,
                 guide_available: false, records_available: false, media: None,
                 id: "programme".into(), title: "Programme".into(), detail: "12:34".into(),
                 description: String::new(), poster: None,
@@ -2854,7 +2856,7 @@ mod catalogue_projection_regression_tests {
     use ott_machine::machine::UiMode;
 
     fn playable_row(id: &str, title: &str, media: OttMedia) -> OttRow {
-        OttRow { current_programme: None, content_title: Some(title.into()), guide: None,
+        OttRow { current_programme: None, next_programme: None, content_title: Some(title.into()), guide: None,
             guide_available: false, records_available: false, media: Some(media),
             id: id.into(), title: title.into(), detail: String::new(), description: String::new(),
             poster: None, action: OttAction::Play(id.into()), enabled: true, favorite: false }
@@ -2867,6 +2869,7 @@ mod catalogue_projection_regression_tests {
         row.records_available = true;
         row.current_programme = Some(ott_data::ott::guide::rows::CurrentProgramme {
             title: "Compact now".into(), start_s: 10, end_s: 20,
+            description: String::new(),
         });
         row.guide = Some(OttNowNext { now_s: 15,
             current: Some(OttGuideProgramme { title: "Guide now".into(), description: String::new(), start_s: 10, end_s: 20 }),

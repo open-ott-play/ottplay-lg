@@ -358,7 +358,7 @@ mod settings_group_tests {
     use ott_screens::ott::OttRow;
 
     fn row(key: &str, title: &str, detail: &str) -> OttRow {
-        OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
+        OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
             media: None, id: key.into(), title: title.into(), detail: detail.into(),
             description: String::new(), poster: None, enabled: true, favorite: false,
             action: OttAction::EditSetting(key.into()) }
@@ -754,7 +754,7 @@ mod tests {
     use ott_screens::ott::{OttCatalogProgress, OttRow, OttSearch};
 
     fn row(id: &str, title: &str, action: OttAction) -> OttRow {
-        OttRow { current_programme: None, content_title: None, guide: None, media: None, id: id.into(), title: title.into(), detail: "Not set".into(),
+        OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, media: None, id: id.into(), title: title.into(), detail: "Not set".into(),
             description: String::new(), poster: None, action, enabled: true, favorite: false, guide_available: false, records_available: false }
     }
 
@@ -1182,7 +1182,7 @@ mod menu_tests {
     fn menu_text_is_localized_but_identically_named_provider_media_is_not() {
         for language in i18n::SHIPPED {
             let cx = LocaleContext::resolve(i18n::Preference::from_tag(language.tag()), None, None, None, None);
-            let base = OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:audio".into(), title: "Audio tracks".into(),
+            let base = OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None, id: "menu:audio".into(), title: "Audio tracks".into(),
                 detail: "Visible".into(), description: String::new(), poster: None, enabled: true, favorite: false,
                 action: OttAction::MenuVisibility { revision: 0, context: 1, change: Change::Set { item: Item::Audio, visible: false } } };
             let mut media = base.clone(); media.id = "film".into(); media.action = OttAction::Play("film".into());
@@ -1208,7 +1208,7 @@ mod remote_discovery_tests {
     fn discovery_copy_is_localized_without_translating_server_identity() {
         for language in i18n::SHIPPED {
             let cx = LocaleContext::resolve(i18n::Preference::from_tag(language.tag()), None, None, None, None);
-            let find = OttRow { current_programme: None, content_title: None, guide: None, media: None, id: "remote.find".into(),
+            let find = OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, media: None, id: "remote.find".into(),
                 title: "Find command server".into(), detail: "Select a command server".into(),
                 description: String::new(), poster: None, action: OttAction::EditSetting("remote.find".into()),
                 enabled: true, favorite: false, guide_available: false, records_available: false };
@@ -1237,7 +1237,7 @@ mod sleep_timer_tests {
     use ott_screens::ott::OttRow;
 
     fn row(id: &str, title: &str, detail: &str, action: OttAction) -> OttRow {
-        OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None,
+        OttRow { current_programme: None, next_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None,
             id: id.into(), title: title.into(), detail: detail.into(), description: String::new(),
             poster: None, enabled: true, favorite: false, action }
     }

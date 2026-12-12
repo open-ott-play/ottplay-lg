@@ -8,7 +8,7 @@ use ott_screens::ott::{OttCatalogProgress, OttMedia, OttMediaKind, OttMediaProgr
 pub(super) fn row(id: String, title: String, detail: String,
     action: ott_screens::ott::OttAction, favorite: bool) -> ott_screens::ott::OttRow
 {
-    ott_screens::ott::OttRow { current_programme: None, content_title: None, guide: None,
+    ott_screens::ott::OttRow { current_programme: None, next_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None, id, title, detail, action,
         description: String::new(), poster: None, enabled: true, favorite,
     }
