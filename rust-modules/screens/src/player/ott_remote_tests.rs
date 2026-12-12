@@ -109,7 +109,7 @@ fn hidden_fullscreen_buttons_emit_one_owned_action_in_both_themes() {
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (sym, raw, expected) in [
             (consts::SDLK_UP, 82, Action::Next), (consts::SDLK_DOWN, 81, Action::Previous),
-            (consts::SDLK_LEFT, 80, Action::OpenMenu), (consts::SDLK_RIGHT, 79, Action::ShowInfo),
+            (consts::SDLK_LEFT, 80, Action::OpenScreenMenu), (consts::SDLK_RIGHT, 79, Action::ShowInfo),
             (consts::SDLK_RETURN, 40, Action::OpenCatalog),
             (0, 300, Action::Next), (0, 301, Action::Previous),
             (consts::SDLK_PAGEUP, 0, Action::Next),
@@ -220,7 +220,7 @@ fn media_arrow_override_and_accept_are_explicit_source_policy() {
         offer.seek_arrows = seek;
         // LEFT opens the menu whatever the sequence: seeking from full screen is UP's
         // dialog in the original, and RIGHT keeps the source's own failure fallback.
-        for (sym, expected) in [(consts::SDLK_LEFT, Action::OpenMenu),
+        for (sym, expected) in [(consts::SDLK_LEFT, Action::OpenScreenMenu),
             (consts::SDLK_RIGHT, if seek { Action::SeekForward } else { Action::ShowInfo })] {
             let (_, requests) = send(&mut bare(&session), &session, Some(&offer), UiMode::Classic,
                 sym, 0, Edge::Down, false, None);
@@ -535,7 +535,7 @@ fn failed_current_source_keeps_catalogue_and_channel_keys_but_never_seeks() {
         let (_, requests) = send(&mut page, &session, Some(&offer), mode, consts::SDLK_RIGHT, 0, Edge::Down, false, None);
         assert!(requests.is_empty(), "dead source cannot receive seek or play/pause");
         let (_, requests) = send(&mut page, &session, Some(&offer), mode, consts::SDLK_LEFT, 0, Edge::Down, false, None);
-        assert_eq!(ott(&requests)[0].action, Action::OpenMenu);
+        assert_eq!(ott(&requests)[0].action, Action::OpenScreenMenu);
         offer.seek_arrows = false;
     }
 }

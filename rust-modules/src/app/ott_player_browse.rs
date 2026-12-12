@@ -362,7 +362,7 @@ fn restricted_presentation(arg: &AppArg) -> bool {
         AppArg::PlayerOverlay(panel) => match panel.kind {
             OverlayKind::Info => false,
             OverlayKind::Tracks { .. } | OverlayKind::Chapters
-                | OverlayKind::More { .. } | OverlayKind::Timing => true,
+                | OverlayKind::More { .. } | OverlayKind::Timing | OverlayKind::ScreenMenu => true,
         },
         _ => false,
     }
