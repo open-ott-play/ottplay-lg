@@ -1528,8 +1528,12 @@ impl PlayerScreen {
         let reveal_only_categories = matches!(remote, Some(RemoteButton::Blue))
             && self.scrub.reveal && !self.scrub.key.engaged && !self.scrub.drag
             && !self.transport_tap;
-        if self.hud_policy != HudPolicy::Normal
-            || (self.scrub.is_live() && !reveal_only_categories)
+        // LEFT is FOSS's menu key and works whether or not the transport is showing;
+        // every other arrow keeps the HUD's own ownership. This is why the menu
+        // appeared to open only sometimes: any press while the HUD was up was dropped.
+        let screen_menu_key = key == Key::Left { alt: false };
+        if (self.hud_policy != HudPolicy::Normal || (self.scrub.is_live() && !reveal_only_categories))
+            && !screen_menu_key
         { return None; }
         // This is the PRE-press sample. note_global_press has already cleared
         // dismissal by this point and must not turn a bare press into HUD input.
@@ -1551,7 +1555,7 @@ impl PlayerScreen {
             actionable_hud_target_focused(self.slot, focused),
         );
         if direction_or_ok && self.hud.visible_at_press && !info_cycle && !open_catalog_on_ok && !recovery_browse
-            && !ott_appkit::player_hud::transport_hidden(ps) {
+            && !screen_menu_key && !ott_appkit::player_hud::transport_hidden(ps) {
             return None;
         }
         let action = match key {
