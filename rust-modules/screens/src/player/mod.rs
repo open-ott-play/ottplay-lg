@@ -1563,7 +1563,10 @@ impl PlayerScreen {
             // so ("LEFT Menu", `joyMenu`), and UP is what opens the seek dialog there.
             // Gating this on a seekable sequence made LEFT seek instead on live M3U
             // channels, where a seek has nowhere to go and nothing appeared to happen.
-            Key::Left { alt: false } => Action::OpenMenu,
+            // FOSS's full-screen LEFT opens its screen menu (its legend: "LEFT Menu"); UP is its
+            // seek dialog. Gating this on a seekable sequence made it seek on live M3U channels,
+            // where nothing appeared to happen.
+            Key::Left { alt: false } => Action::OpenScreenMenu,
             Key::Right { alt: false } => if offer.seek_arrows { Action::SeekForward }
                 else if info_cycle && self.hud.visible_at_press { Action::ShowDescription }
                 else { Action::ShowInfo },

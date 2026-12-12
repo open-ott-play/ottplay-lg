@@ -319,6 +319,10 @@ pub struct MoreMenuState {
     /// it — Auto's readiness gate opening, Force Direct Play flipping — is noticed and the panel
     /// rebuilt and RESIZED ([`Self::refresh`]) rather than left showing a ladder that has moved.
     rows: Vec<Action>,
+    /// Whether these rows are the ORIGINAL player's screen menu (the LEFT overlay) rather than
+    /// this application's player menu. They are one panel with two row sets, not two panels: the
+    /// classic presentation, the placement and the keys are shared, only which rows are built differs.
+    screen_menu: bool,
     visibility: crate::menu_visibility::Visibility,
     catalog_available: bool,
     playback_capabilities: PlaybackMenuCapabilities,
@@ -622,6 +626,7 @@ impl MoreMenuState {
             presentation,
             classic_chrome: classic::Chrome::default(),
             rows,
+            screen_menu: false,
             visibility,
             catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None,
             geometry: None, geometry_pending: false, geometry_failed: false,
@@ -932,6 +937,51 @@ impl MoreMenuState {
         Self::open_focused(ps, page)
     }
 
+    /// The ORIGINAL player's screen menu — what its LEFT key opens over playback. Same panel and
+    /// same classic presentation as the `…` menu; the rows are the original's screen menu
+    /// (`menu-registry`'s `screenMenuDefinitions`), restricted to the actions this application
+    /// has, in its order. Its aspect/zoom/rewind/PiP/previous-channel/restart/exit rows do not
+    /// exist here and are absent rather than reordered.
+    pub fn new_screen_menu(ps: &ott_media::route::PlaybackSession, anchor: Rect) -> Self {
+        // The capabilities arrive with the overlay's own publication (`set_playback_capabilities`);
+        // until then every row this application supports is offered, as `x` above does.
+        let caps = PlaybackMenuCapabilities::default();
+        let rows = screen_menu_rows(true, &|_| true);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
+        form.table.compact = true;
+        form.table.min_panel_w = theme::layout::PLAYER_MENU_MIN_W;
+        let visibility = crate::menu_visibility::projected();
+        let presentation = MorePresentationFacts::capture(ps);
+        let current = ott_media::route::quality();
+        let speed = ott_media::player::play_rate_permille();
+        let speeds = ott_media::player::speed_offer(ps);
+        form.set_or_open(root_form_with_feedback(&presentation, &rows, false, current, speed,
+            &speeds, visibility, None, None), None);
+        Self {
+            form,
+            presentation,
+            classic_chrome: classic::Chrome::default(),
+            rows,
+            screen_menu: true,
+            visibility,
+            catalog_available: true,
+            playback_capabilities: caps,
+            playback_failure: None,
+            track_availability: None,
+            geometry: None,
+            geometry_pending: false,
+            geometry_failed: false,
+            forced: false,
+            current,
+            speed,
+            speeds,
+            pages: PageStack::new(),
+            motion: PanelMotion::new(),
+            anchor,
+            side: std::cell::Cell::new(ott_ui::popover::Side::Above),
+        }
+    }
+
     /// Every row's focus key, in drawn order (for a test that walks the rows).
     #[cfg(any(test, feature = "test-support"))]
     pub fn keys(&self) -> Vec<u32> {
@@ -1184,6 +1234,34 @@ where
 /// the server to convert, and Force forbids conversion, so under it no rung can change what plays:
 /// a row that cannot change the outcome is not offered (the same rule as the failure read-out's
 /// `player::failure_actions`). Pure over the flag so both shapes are testable without a session.
+/// The ORIGINAL player's screen-menu rows, in its own order (`menu-registry`'s
+/// `screenMenuDefinitions`), restricted to what this application offers. Its numbering is kept:
+/// audio, subtitles, pause/play, restart stream, category selection, EPG, channel records, media
+/// library, settings, information, favorite lists. Aspect, zoom, rewind, PiP, previous channel,
+/// restart player and exit player are its rows that this application has no action for, so they are
+/// absent rather than misplaced.
+fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> bool) -> Vec<Action> {
+    let mut v = vec![
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio),
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles),
+    ];
+    for action in [PlaybackMenuAction::TogglePause, PlaybackMenuAction::ReloadStream,
+        PlaybackMenuAction::Categories, PlaybackMenuAction::Guide, PlaybackMenuAction::Records,
+        PlaybackMenuAction::Description, PlaybackMenuAction::Favorites]
+    {
+        if available(action) { v.push(Action::Playback(action)); }
+    }
+    if catalog { v.extend([Action::OpenCatalog, Action::OpenSettings]); }
+    // The Plex player's own rows follow the screen menu: its chapters, playback from the beginning
+    // and item page are not screen-menu rows, and the archive guard is not either.
+    for action in [PlaybackMenuAction::ReturnLive, PlaybackMenuAction::Chapters,
+        PlaybackMenuAction::FromBeginning, PlaybackMenuAction::GoToDetail]
+    {
+        if available(action) { v.push(Action::Playback(action)); }
+    }
+    v
+}
+
 fn rows_for(forced: bool) -> Vec<Action> {
     let mut v: Vec<Action> = if forced {
         Vec::new()
@@ -1411,7 +1489,7 @@ mod tests {
         let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.table.compact = true;
         form.set_or_open(root_form(&ps, &rows, forced, current, ott_media::player::RATE_NORMAL, &ott_media::player::PLAY_RATES), None);
-        MoreMenuState { form, presentation: MorePresentationFacts::capture(&ps), classic_chrome: classic::Chrome::default(), rows, visibility: Default::default(), catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None, geometry: None, geometry_pending: false, geometry_failed: false, forced, current, speed: ott_media::player::RATE_NORMAL, speeds: ott_media::player::PLAY_RATES.to_vec(), pages: PageStack::new(), motion: PanelMotion::new(), anchor: crate::player_hud::classic::frame_geometry().row, side: std::cell::Cell::new(ott_ui::popover::Side::Above) }
+        MoreMenuState { form, presentation: MorePresentationFacts::capture(&ps), classic_chrome: classic::Chrome::default(), rows, screen_menu: false, visibility: Default::default(), catalog_available: false, playback_capabilities: PlaybackMenuCapabilities::default(), playback_failure: None, track_availability: None, geometry: None, geometry_pending: false, geometry_failed: false, forced, current, speed: ott_media::player::RATE_NORMAL, speeds: ott_media::player::PLAY_RATES.to_vec(), pages: PageStack::new(), motion: PanelMotion::new(), anchor: crate::player_hud::classic::frame_geometry().row, side: std::cell::Cell::new(ott_ui::popover::Side::Above) }
     }
 
     /// The same menu with the Quality page pushed (and its slide skipped).
@@ -1701,6 +1779,7 @@ mod tests {
         let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         form.set(quality_form(&MorePresentationFacts::capture(&ps), &rows, Quality::Auto), None);
         let st = MoreMenuState {
+            screen_menu: false,
             form,
             presentation: MorePresentationFacts::capture(&ps),
             classic_chrome: classic::Chrome::default(),
@@ -1750,6 +1829,24 @@ mod tests {
 
     /// **Force Direct Play leaves no Quality row and no page**: no rung can change what plays under
     /// it, so none is offered and a quality entry lands on the root's first row, Playback speed.
+    #[test]
+    fn screen_menu_names_the_originals_rows_in_its_order() {
+        let ps = ott_media::route::PlaybackSession::default();
+        let menu = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
+        let keys = menu.keys();
+        // The original's screen menu, restricted to the rows this application has, in its order:
+        // audio, subtitle, pause/play, restart stream, categories, EPG, records, description,
+        // favorites, media library, settings.
+        let expected = [8, 9, 43, 44, 40, 41, 42, 49, 50, 5, 36];
+        assert_eq!(&keys[..expected.len()], &expected,
+            "screen menu rows follow the original's order: {keys:?}");
+        // The player's own rows are not screen-menu rows: stats, the quality ladder and the Plex
+        // additions stay out of the LEFT menu.
+        for key in [1, 10, 11, 12, 13, 14, 15, 16, 2] {
+            assert!(!keys.contains(&key), "player row {key} in the screen menu: {keys:?}");
+        }
+    }
+
     #[test]
     fn forced_direct_play_offers_no_quality_row_and_lands_on_the_first_option() {
         ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
@@ -2010,6 +2107,7 @@ mod focus_tests {
         form.table.compact = true;
         form.set(Form::new().section(sec), None);
         MoreMenuState {
+            screen_menu: false,
             form,
             presentation: MorePresentationFacts::capture(&ott_media::route::PlaybackSession::IDLE),
             classic_chrome: classic::Chrome::default(),

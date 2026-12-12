@@ -230,6 +230,9 @@ pub enum OttPlayerAction {
     OpenCatalog,
     OpenCategories,
     OpenMenu,
+    /// The ORIGINAL's screen menu — what its LEFT key opens over playback. A separate action
+    /// from `OpenMenu` because it is a separate row set, not the `…` menu.
+    OpenScreenMenu,
     ShowInfo,
     /// Open accepted playing-source information without changing transport.
     ShowDescription,

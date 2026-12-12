@@ -135,7 +135,7 @@ fn action_allowed(offer: &OttPlayerOffer, action: Action) -> bool {
         Action::TogglePause => offer.accept == Action::TogglePause,
         Action::ShowDescription => true,
         Action::Previous | Action::Next | Action::OpenCatalog | Action::OpenCategories
-            | Action::OpenMenu | Action::ShowInfo => true,
+            | Action::OpenMenu | Action::OpenScreenMenu | Action::ShowInfo => true,
     }
 }
 
@@ -175,6 +175,8 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &OttPlayerR
                 .ok_or("Seeking requires a finite video timeline")?;
             Some(PlayerReq::CommitSeek(target))
         }
+        Action::OpenScreenMenu => Some(PlayerReq::OpenOverlay(
+            ott_screens::player::overlay::OverlayKind::ScreenMenu)),
         Action::OpenMenu => Some(PlayerReq::OpenOverlay(
             ott_screens::player::overlay::OverlayKind::More { page: None })),
         Action::ShowInfo => Some(PlayerReq::ExtendDefaultHud),

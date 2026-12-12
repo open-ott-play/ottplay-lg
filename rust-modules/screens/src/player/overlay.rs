@@ -91,6 +91,11 @@ pub enum OverlayKind {
     Info,
     /// The chapter strip (`appkit/chapters_panel.rs`).
     Chapters,
+    /// The ORIGINAL player's screen menu (`appkit/more_menu.rs`'s `new_screen_menu`) — what its
+    /// LEFT key opens over playback: the same panel and classic presentation as `More`, built from the
+    /// original's own screen-menu rows in its order. It is a separate kind because it is a separate
+    /// row set, not a page of the `…` menu, and it never opens on a drill-in page.
+    ScreenMenu,
     /// The `…` overflow popover (`appkit/more_menu.rs`). `page` opens it on a drill-in page
     /// instead of the root: Quality, focused on the active rung, is the failure read-out's recovery
     /// path (which is also why this is the one overlay whose style `survives_failure`); Speed is
@@ -110,12 +115,13 @@ impl OverlayKind {
     /// navigation tests), so a new kind is added here once rather than to each of them.
     /// `every_kind_is_listed_once` fails to compile when a variant is added and not listed.
     #[cfg(any(test, feature = "test-support"))]
-    pub const ALL: [OverlayKind; 5] = [
+    pub const ALL: [OverlayKind; 6] = [
         OverlayKind::Tracks { tab: 0 },
         OverlayKind::Info,
         OverlayKind::Chapters,
         OverlayKind::More { page: None },
         OverlayKind::Timing,
+        OverlayKind::ScreenMenu,
     ];
 
     /// The heartbeat's `overlay=` word. These spellings are the ones `tests/manifest.json`'s
@@ -139,6 +145,7 @@ impl OverlayKind {
             OverlayKind::Chapters => 2,
             OverlayKind::More { .. } => 3,
             OverlayKind::Timing => 4,
+            OverlayKind::ScreenMenu => 5,
         }
     }
 
@@ -149,6 +156,7 @@ impl OverlayKind {
             OverlayKind::Chapters => "chapters",
             OverlayKind::More { .. } => "more",
             OverlayKind::Timing => "timing",
+            OverlayKind::ScreenMenu => "screen-menu",
         }
     }
 
@@ -161,9 +169,8 @@ impl OverlayKind {
     pub fn hud_policy(self) -> HudPolicy {
         match self {
             OverlayKind::Timing => HudPolicy::Hidden,
-            OverlayKind::Tracks { .. } | OverlayKind::Info | OverlayKind::Chapters | OverlayKind::More { .. } => {
-                HudPolicy::Lifted
-            }
+            OverlayKind::Tracks { .. } | OverlayKind::Info | OverlayKind::Chapters
+                | OverlayKind::More { .. } | OverlayKind::ScreenMenu => HudPolicy::Lifted
         }
     }
 
@@ -186,6 +193,13 @@ impl OverlayKind {
         matches!(self, OverlayKind::More { .. })
     }
 
+    /// **Does this panel keep the VIDEO in the top-left quarter while it is up?** The screen menu does,
+    /// exactly as the channel list does: it is the original's list-over-playback presentation, so the
+    /// player keeps its plane in the preview slot and the ground is painted around it.
+    pub fn keeps_preview(self) -> bool {
+        matches!(self, OverlayKind::ScreenMenu)
+    }
+
     /// **Does this panel swallow a TRANSPORT key rather than letting it reach the toggle?**
     ///
     /// The successor of `app::playback::overlay_swallows_key`'s `key` term, and the same answer:
@@ -193,7 +207,7 @@ impl OverlayKind {
     /// deliberately excluded from that exception — it was reported and reproduced against
     /// Info/Chapters/Tracks, and its own arm never consulted the predicate at all.
     pub fn swallows_transport(self) -> bool {
-        matches!(self, OverlayKind::More { .. })
+        matches!(self, OverlayKind::More { .. } | OverlayKind::ScreenMenu)
     }
 }
 
@@ -212,6 +226,7 @@ impl LogicalState for PlayerOverlayArg {
             OverlayKind::Tracks { tab } => {
                 c.u32(tab as u32);
             }
+            OverlayKind::ScreenMenu => {}
             OverlayKind::More { page } => {
                 c.u8(match page {
                     None => 0,
@@ -369,6 +384,9 @@ impl PlayerOverlayScreen {
             // A quality entry is the ordinary menu under Force Direct Play, which offers no
             // Quality section so there is no rung to land on, and so is a Speed entry when the
             // playback takes one speed only: `MoreMenuState::new_on` falls back to the root.
+            OverlayKind::ScreenMenu => {
+                Panel::More(ott_appkit::more_menu::MoreMenuState::new_screen_menu(ps, anchor))
+            }
             OverlayKind::More { page } => {
                 Panel::More(ott_appkit::more_menu::MoreMenuState::new_on(ps, page)
                     .with_track_availability(ps, ott_appkit::more_menu::TrackMenuAvailability::for_playback(ps, meta))
