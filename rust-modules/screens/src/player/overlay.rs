@@ -156,7 +156,7 @@ impl OverlayKind {
             OverlayKind::Chapters => "chapters",
             OverlayKind::More { .. } => "more",
             OverlayKind::Timing => "timing",
-            OverlayKind::ScreenMenu => "screen-menu",
+            OverlayKind::ScreenMenu => "screen_menu",
         }
     }
 

@@ -176,6 +176,7 @@ pub enum MoreOk {
 }
 
 type MoreForm = Form<MoreRow, Action, MorePage>;
+type MoreSection = ott_ui::form::FormSection<MoreRow, Action, MorePage>;
 type MoreTable = FormTable<MoreRow, Action, MorePage>;
 
 /// Source-dependent actions offered by the application to the current More panel.
@@ -461,29 +462,6 @@ fn root_form_with_feedback(
     geometry: Option<Transform>,
     failure: Option<(PlaybackMenuAction, &str)>,
 ) -> MoreForm {
-    let mut options = FormSection::new(ott_platform::i18n::msg::widgets_menu_options());
-    let visible_failure_row = failure.is_some_and(|(action, _)| rows.contains(&Action::Playback(action))
-        && (action != PlaybackMenuAction::Categories || visibility.visible(crate::menu_visibility::Item::Categories)));
-    if !visible_failure_row {
-        if let Some((_, note)) = failure { options = options.note(note); }
-    }
-    for a in rows.iter().copied().filter(|a| !matches!(a, Action::SetQuality(_))) {
-        let item = match a {
-            Action::Playback(PlaybackMenuAction::Categories) => Some(crate::menu_visibility::Item::Categories),
-            Action::Playback(PlaybackMenuAction::Description) => Some(crate::menu_visibility::Item::Description),
-            Action::Playback(PlaybackMenuAction::Favorites) => Some(crate::menu_visibility::Item::Favorites),
-            Action::ToggleStats => Some(crate::menu_visibility::Item::Stats),
-            Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => Some(crate::menu_visibility::Item::Audio),
-            Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => Some(crate::menu_visibility::Item::Subtitles),
-            _ => None,
-        };
-        if item.is_some_and(|item| !visibility.visible(item)) { continue; }
-        options = options.item(MoreRow::Act(a), RowKind::Button, a, row_for(presentation, a));
-        if let Some((action, note)) = failure.filter(|(action, _)| a == Action::Playback(*action)) {
-            let _ = action;
-            options = options.note(note);
-        }
-    }
     let quality = FormSection::new("").item_if(
         quality_offered(rows, forced) && visibility.visible(crate::menu_visibility::Item::Quality),
         MoreRow::OpenQuality,
@@ -509,7 +487,41 @@ fn root_form_with_feedback(
             .item(MoreRow::OpenZoom, RowKind::Nav(MorePage::Zoom), Action::None,
                 Row::new(ott_platform::i18n::msg::widgets_menu_zoom()).value(zoom_label(value.zoom))));
     }
-    form.section(options)
+    form.section(options_form(presentation, rows, visibility, failure))
+}
+
+/// The menu's own rows — the section the `…` popover and the original's screen menu share, so the
+/// two differ by their ROW SET only, never by a row's kind or its read-out.
+fn options_form(
+    presentation: &MorePresentationFacts,
+    rows: &[Action],
+    visibility: crate::menu_visibility::Visibility,
+    failure: Option<(PlaybackMenuAction, &str)>,
+) -> MoreSection {
+    let mut options = FormSection::new(ott_platform::i18n::msg::widgets_menu_options());
+    let visible_failure_row = failure.is_some_and(|(action, _)| rows.contains(&Action::Playback(action))
+        && (action != PlaybackMenuAction::Categories || visibility.visible(crate::menu_visibility::Item::Categories)));
+    if !visible_failure_row {
+        if let Some((_, note)) = failure { options = options.note(note); }
+    }
+    for a in rows.iter().copied().filter(|a| !matches!(a, Action::SetQuality(_))) {
+        let item = match a {
+            Action::Playback(PlaybackMenuAction::Categories) => Some(crate::menu_visibility::Item::Categories),
+            Action::Playback(PlaybackMenuAction::Description) => Some(crate::menu_visibility::Item::Description),
+            Action::Playback(PlaybackMenuAction::Favorites) => Some(crate::menu_visibility::Item::Favorites),
+            Action::ToggleStats => Some(crate::menu_visibility::Item::Stats),
+            Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => Some(crate::menu_visibility::Item::Audio),
+            Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => Some(crate::menu_visibility::Item::Subtitles),
+            _ => None,
+        };
+        if item.is_some_and(|item| !visibility.visible(item)) { continue; }
+        options = options.item(MoreRow::Act(a), RowKind::Button, a, row_for(presentation, a));
+        if let Some((action, note)) = failure.filter(|(action, _)| a == Action::Playback(*action)) {
+            let _ = action;
+            options = options.note(note);
+        }
+    }
+    options
 }
 
 /// The Speed PAGE: one checked row per offered speed (Plex Web's seven, in its order, less any this
@@ -955,8 +967,8 @@ impl MoreMenuState {
         let current = ott_media::route::quality();
         let speed = ott_media::player::play_rate_permille();
         let speeds = ott_media::player::speed_offer(ps);
-        form.set_or_open(root_form_with_feedback(&presentation, &rows, false, current, speed,
-            &speeds, visibility, None, None), None);
+        // No drill-in rows: the original's screen menu has no quality or speed page.
+        form.set_or_open(Form::new().section(options_form(&presentation, &rows, visibility, None)), None);
         Self {
             form,
             presentation,
