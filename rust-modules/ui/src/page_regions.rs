@@ -56,12 +56,12 @@
 //! (the focus capsule that travels, the selection plate that lands) is held by the SCREEN, stepped
 //! from the engine's current focus, so rebuilding the row for a new library moves nothing on screen.
 //!
-//! The module lives in `plx_ui` because both the screens and the application name it, and it
+//! The module lives in `ott_ui` because both the screens and the application name it, and it
 //! names only `screen` types, `GroupId` and `dispatch::STRIP_BASE`.
 use crate::containers::tabs::STRIP;
 use crate::dispatch::STRIP_BASE;
 use crate::screen::{AxisMask, Dir, EdgeRule, ElemKind, FocusTarget, GroupKind, GroupSpec, Link, Seat, Step};
-use plx_machine::machine::{EntryId, FocusKey, GroupId};
+use ott_machine::machine::{EntryId, FocusKey, GroupId};
 
 /// Where focus is on a page, in the column's terms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

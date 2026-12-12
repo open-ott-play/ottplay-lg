@@ -49,7 +49,7 @@ fn read_pcm_full(
     let _pcm = PcmRestore::install();
     let mut video = crate::aq::aq_new(video_bytes);
     let mut audio = crate::aq::aq_new(audio_bytes);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let result = external_hls::demux(
         &format!("{}/{name}", http.url),
         "mp2",
@@ -81,7 +81,7 @@ fn read_pcm_full(
             }
         }
     }
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video);
     crate::aq::aq_destroy(&mut *audio);
     assert!(result.is_ok(), "MP2 embedded HLS failed: {result:?}");
@@ -95,9 +95,9 @@ fn read_pcm_full(
 #[test]
 #[ignore = "requires an explicitly provided private H264/MP2 recovery-point TS and host FFmpeg"]
 fn private_zero_recovery_hls_mp2_reaches_both_playback_queues() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let fixture = std::env::var_os("OTTPLAY_HLS_RECOVERY_TS")
         .expect("set OTTPLAY_HLS_RECOVERY_TS to an authorized local TS fixture");
@@ -122,9 +122,9 @@ fn private_zero_recovery_hls_mp2_reaches_both_playback_queues() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg/libx264/MP2; synthetic localhost only"]
 fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     for rate in [48_000, 44_100] {
         let rate_arg = rate.to_string();
@@ -186,7 +186,7 @@ fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
         assert_eq!((&*info.video_codec, &*info.audio_codec), ("h264", "mp2"));
         assert!(info.tracks.audio[0].decoder_available);
         let selected = hls_audio::Selection::new(&info.tracks, 0).unwrap();
-        let mut caps = plx_platform::devcaps::Caps::assumed();
+        let mut caps = ott_platform::devcaps::Caps::assumed();
         assert!(!hls_mp2::supported(&info.tracks.audio[0], &caps));
         caps.audio.push_str(",pcm");
         caps.audio_channels.insert("pcm".into(), 2);
@@ -218,7 +218,7 @@ fn embedded_hls_mp2_decodes_pcm_with_continuity_discontinuity_and_seek() {
             source.clone(),
             "Fixture",
             "M3U",
-            plx_platform::devcaps::assumed_shared()
+            ott_platform::devcaps::assumed_shared()
         )
         .is_err());
         crate::route::reset_player_control_for_test(&refused);

@@ -200,13 +200,13 @@ fn enforced_limit() -> Option<f32> {
         #[cfg(test)]
         let text: Option<String> = None;
         #[cfg(not(test))]
-        let text = plx_base::devtrig::read("cardspeed");
+        let text = ott_base::devtrig::read("cardspeed");
         let text = text?;
         let limit = parse_limit(&text);
         match limit {
-            Some(limit) => plx_base::eventlog::log(&format!(
+            Some(limit) => ott_base::eventlog::log(&format!(
                 "card_motion: moving cards above {limit} px/s decline poster work (plxnative-cardspeed)")),
-            None => plx_base::eventlog::log(&format!(
+            None => ott_base::eventlog::log(&format!(
                 "card_motion: plxnative-cardspeed {:?} ignored (want px/s > 0); moving cards keep their poster work",
                 text.trim())),
         }
@@ -281,7 +281,7 @@ impl Scope {
             }
             None => HISTORY.with(|h| h.borrow().art_of(slot)),
         };
-        if matches!(phase, ArtPhase::Arriving { .. }) { plx_machine::idle::invalidate(); }
+        if matches!(phase, ArtPhase::Arriving { .. }) { ott_machine::idle::invalidate(); }
         shown
     }
     #[cfg(any(test, feature = "test-support"))]
@@ -321,7 +321,7 @@ fn declines_moving() -> bool {
 /// Should a card DRAW decline to start art work for this card? An `Unknown` placement always does
 /// (one sample is needed to know a speed); a `Moving` one only under `plxnative-cardspeed`.
 ///
-/// **Never in a frame dump** ([`plx_gfx::dump`]): a held repeat samples at `dt == 0`, which is
+/// **Never in a frame dump** ([`ott_gfx::dump`]): a held repeat samples at `dt == 0`, which is
 /// `Unknown` by construction, and a card that scrolled in `Moving` is `Moving` for the same reason
 /// on every repeat, so under a frozen clock the verdict can never settle and the declined request
 /// would never be made (measured: one `down` on Home held 56,670 iterations on `card-skeleton`).
@@ -329,7 +329,7 @@ fn declines_moving() -> bool {
 /// and holds until every placeholder is gone. Outside the simulator `armed()` is a constant
 /// `false` and this is the verdict test alone.
 pub fn declines_request() -> bool {
-    declines_in(plx_gfx::dump::armed(), verdict(), declines_moving())
+    declines_in(ott_gfx::dump::armed(), verdict(), declines_moving())
 }
 
 /// [`declines_request`] as a pure function of the dump switch, the verdict and whether a `Moving`
@@ -345,7 +345,7 @@ fn declines_in(dump: bool, verdict: Option<Verdict>, moving_declines: bool) -> b
 
 /// A declined miss has no worker whose completion could wake it. The next sample
 /// MUST present, including an unknown card first appearing on an otherwise idle page.
-pub fn deferred() { plx_machine::idle::invalidate(); }
+pub fn deferred() { ott_machine::idle::invalidate(); }
 
 #[cfg(test)]
 mod tests {
@@ -519,7 +519,7 @@ mod tests {
 
     #[test]
     fn scopes_exclude_hero_work_restore_on_exit_and_unknown_misses_wake() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _enforce = enforce_for_test();
         assert!(!declines_request());
         {
@@ -529,14 +529,14 @@ mod tests {
             assert!(!declines_request());
         }
         assert!(!declines_request(), "hero/heading work outside card() has no motion scope");
-        plx_machine::idle::take_local_damage();
+        ott_machine::idle::take_local_damage();
         deferred();
-        assert!(plx_machine::idle::take_local_damage() > 0, "a declined miss must request its next observation");
+        assert!(ott_machine::idle::take_local_damage() > 0, "a declined miss must request its next observation");
     }
 
     #[test]
     fn by_default_only_an_unknown_placement_declines() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let _default = default_for_test();
         {
             let _scope = Scope::moving_for_test();

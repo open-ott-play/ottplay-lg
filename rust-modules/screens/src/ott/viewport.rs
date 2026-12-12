@@ -2,8 +2,8 @@
 //! capabilities are process-local; this state never chooses or starts media.
 use super::*;
 use crate::registry::{PlayerReq, PlayerViewportAction, PlayerViewportOutcome, PlayerViewportRequest};
-use plx_machine::machine::{Addr, RequestId};
-use plx_media::player::viewport::{LogicalRect, Source, Target};
+use ott_machine::machine::{Addr, RequestId};
+use ott_media::player::viewport::{LogicalRect, Source, Target};
 
 pub(super) struct ViewportState {
     source: Option<Source>,
@@ -43,7 +43,7 @@ fn write_action(out: &mut Canon, action: PlayerViewportAction) {
 }
 
 impl OttScreen {
-    pub(super) fn refresh_viewport(&mut self, measure:&dyn plx_machine::machine::Measure) {
+    pub(super) fn refresh_viewport(&mut self, measure:&dyn ott_machine::machine::Measure) {
         self.viewport.modern_rect=if self.classic_mode || self.browse || self.editor.is_some() || self.reading { None }
             else { self.media.and_then(|i| self.snapshot.rows.get(i))
                 .and_then(|row| metadata::preview_rect(row,&self.status,measure,self.route(),self.guide_clock.now_for(row.guide.as_ref()))) };
@@ -120,7 +120,7 @@ impl OttScreen {
                 if self.viewport.source != *source {
                     self.viewport.source = source.clone(); self.viewport.pending = None;
                     self.viewport.submitted = None; self.viewport.blocked = None;
-                    fx.invalidate(plx_machine::present::Provenance::Lifecycle);
+                    fx.invalidate(ott_machine::present::Provenance::Lifecycle);
                 }
                 true
             }
@@ -137,7 +137,7 @@ impl OttScreen {
                     }
                     (PlayerViewportAction::Release { .. }, _) => { self.viewport.submitted = None; }
                 }
-                fx.invalidate(plx_machine::present::Provenance::Lifecycle);
+                fx.invalidate(ott_machine::present::Provenance::Lifecycle);
                 true
             }
             ScreenEvent::Resume | ScreenEvent::Uncover => { self.viewport.blocked = None; false }

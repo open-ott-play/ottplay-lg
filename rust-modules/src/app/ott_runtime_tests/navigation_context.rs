@@ -133,7 +133,7 @@ fn modeled_saved(app: &mut App, saved: Saved, pending: (Option<Invocation>, bool
 
 #[test]
 fn initial_loaded_without_navigation_restores_saved_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     deliver(&mut app, Job::Loaded(Ok((fixture_saved(), [1; 16]))));
     assert_eq!(browse(&app), ("channels", ProviderKind::Local));
@@ -147,7 +147,7 @@ fn initial_loaded_without_navigation_restores_saved_profile() {
 
 #[test]
 fn late_loaded_preserves_newer_provider_profiles_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // This is a late completion race after verified empty state, not authority
     // to navigate while the initial protected-state result is unavailable.
     let mut app = mounted_ready();
@@ -160,7 +160,7 @@ fn late_loaded_preserves_newer_provider_profiles_page() {
 
 #[test]
 fn late_loaded_cannot_reclaim_browse_after_navigation_aba() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // This is a late completion race after verified empty state, not authority
     // to navigate while the initial protected-state result is unavailable.
     let mut app = mounted_ready();
@@ -184,7 +184,7 @@ fn late_loaded_cannot_reclaim_browse_after_navigation_aba() {
 
 #[test]
 fn preview_does_not_retire_initial_profile_restoration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     ui(&mut app, OttAction::Preview("not-loaded-yet".into()));
     deliver(&mut app, Job::Loaded(Ok((fixture_saved(), [1; 16]))));
@@ -193,7 +193,7 @@ fn preview_does_not_retire_initial_profile_restoration() {
 
 #[test]
 fn rejected_action_without_navigation_keeps_initial_restoration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // This is a late completion race after verified empty state, not authority
     // to navigate while the initial protected-state result is unavailable.
     let mut app = mounted_ready();
@@ -208,7 +208,7 @@ fn rejected_action_without_navigation_keeps_initial_restoration() {
 
 #[test]
 fn unrelated_saved_setting_preserves_browsed_provider_without_newer_navigation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -230,7 +230,7 @@ fn unrelated_saved_setting_preserves_browsed_provider_without_newer_navigation()
 
 #[test]
 fn accepted_select_profile_still_activates_current_intent() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -253,7 +253,7 @@ fn accepted_select_profile_still_activates_current_intent() {
 
 #[test]
 fn newer_navigation_blocks_old_select_profile_browse_effect() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -278,7 +278,7 @@ fn newer_navigation_blocks_old_select_profile_browse_effect() {
 
 #[test]
 fn remote_provider_reselection_without_profiles_keeps_explicit_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     {
         let runtime = app.ott.as_mut().unwrap();
@@ -305,7 +305,7 @@ fn remote_provider_reselection_without_profiles_keeps_explicit_authority() {
 
 #[test]
 fn uncertain_visible_image_cannot_replace_browsed_provider() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -325,7 +325,7 @@ fn uncertain_visible_image_cannot_replace_browsed_provider() {
 
 #[test]
 fn background_catalog_refresh_preserves_provider_and_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -347,26 +347,26 @@ fn background_catalog_refresh_preserves_provider_and_page() {
 
 #[test]
 fn partially_failed_plex_navigation_still_fences_late_loaded() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _cleanup = Cleanup;
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     // This is a late completion race after verified empty state, not authority
     // to navigate while the initial protected-state result is unavailable.
     let mut app = mounted_ready();
-    let sid = plx_plex::plex::register_for_test(
+    let sid = ott_plex::plex::register_for_test(
         "nav-fixture-machine",
         "127.0.0.1",
         1,
         "fixture-token",
         "fixture-client",
     );
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     // A real writer is admitted, then its pre-IO revoked-permit refusal is
     // held so recovery cannot admit a competing settings write.
     let saved = app.ott.as_ref().unwrap().saved.clone();
@@ -431,7 +431,7 @@ fn first_batch(app: &mut App, id: &str) {
 
 #[test]
 fn late_loaded_batch_cannot_start_behind_newer_settings() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // This is a late completion race after verified empty state, not authority
     // to navigate while the initial protected-state result is unavailable.
     let mut app = mounted_ready();
@@ -453,7 +453,7 @@ fn late_loaded_batch_cannot_start_behind_newer_settings() {
 
 #[test]
 fn late_saved_batch_cannot_start_behind_newer_settings() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProfile("m3u".into()));
@@ -474,7 +474,7 @@ fn late_saved_batch_cannot_start_behind_newer_settings() {
 
 #[test]
 fn current_profile_completion_still_starts_first_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProfile("m3u".into()));
@@ -502,7 +502,7 @@ fn current_profile_completion_still_starts_first_batch() {
 
 #[test]
 fn ui_saved_after_outer_navigation_cannot_start_its_first_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for departure in ["left", "replaced", "pending"] {
         let mut app = mounted_ready();
         seed_saved(&mut app);
@@ -549,7 +549,7 @@ fn ui_saved_after_outer_navigation_cannot_start_its_first_batch() {
 
 #[test]
 fn remote_profile_saved_outside_ott_still_starts_its_first_batch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProvider("m3u".into()));
@@ -582,7 +582,7 @@ fn remote_profile_saved_outside_ott_still_starts_its_first_batch() {
 
 #[test]
 fn passive_saved_refresh_retains_newer_queued_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     app.ott.as_mut().unwrap().catalog.entries = vec![entry("chosen")];
@@ -625,7 +625,7 @@ fn passive_saved_refresh_retains_newer_queued_selection() {
 
 #[test]
 fn stale_changed_profile_cannot_rebind_old_restore_to_matching_new_id() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     {
@@ -665,7 +665,7 @@ fn stale_changed_profile_cannot_rebind_old_restore_to_matching_new_id() {
 
 #[test]
 fn stale_same_profile_reload_preserves_bound_restore() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     {
@@ -703,7 +703,7 @@ fn stale_same_profile_reload_preserves_bound_restore() {
 
 #[test]
 fn stale_changed_profile_retires_unbound_parked_resume_before_wake() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted_ready();
     seed_saved(&mut app);
     ui(&mut app, OttAction::SelectProfile("m3u".into()));
@@ -730,19 +730,19 @@ fn stale_changed_profile_retires_unbound_parked_resume_before_wake() {
 // capture_refused_write and deliver helpers. No module registration is needed.
 #[test]
 fn plex_verified_save_hop_retains_pre_remote_play_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     use crate::app::ott_import;
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
             let _ = ott_import::set_authorized_sources(&[]);
-            plx_plex::plex::reset_servers_for_test();
-            plx_plex::plex::grant::reset_for_test();
+            ott_plex::plex::reset_servers_for_test();
+            ott_plex::plex::grant::reset_for_test();
         }
     }
     let _cleanup = Cleanup;
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::grant::reset_for_test();
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::grant::reset_for_test();
     ott_import::set_authorized_sources(&[]).unwrap();
     let mut app = mounted_ready();
     seed_saved(&mut app);
@@ -779,7 +779,7 @@ fn plex_verified_save_hop_retains_pre_remote_play_epoch() {
     let accepted_generation = runtime.play_generation;
     app.ott = Some(runtime);
 
-    let source = plx_plex::plex::session::SourceRef {
+    let source = ott_plex::plex::session::SourceRef {
         machine_id: "navigation-verifier-fixture".into(),
         name: "Plex fixture".into(),
         address: "127.0.0.1".into(),
@@ -833,7 +833,7 @@ fn plex_verified_save_hop_retains_pre_remote_play_epoch() {
 
 #[test]
 fn unavailable_policy_denies_navigation_without_minting_browse_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for actions in [
         vec![OttAction::SelectProvider("m3u".into())],
         vec![OttAction::SelectProvider("m3u".into()), OttAction::ShowProviders],

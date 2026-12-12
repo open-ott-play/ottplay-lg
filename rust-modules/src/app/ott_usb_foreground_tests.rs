@@ -16,7 +16,7 @@ fn suspend_and_resume(runtime: &mut Runtime, app: &mut App) {
 
 #[test]
 fn foreground_retries_failed_initial_usb_only_after_old_catalogue_finishes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut runtime = runtime();
     let expected = runtime.active().unwrap().clone();
@@ -41,11 +41,11 @@ fn foreground_retries_failed_initial_usb_only_after_old_catalogue_finishes() {
 
 #[test]
 fn foreground_does_not_rearm_usb_after_new_native_ticket() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut runtime = runtime();
     failed_initial_restore(&mut runtime);
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
     suspend_and_resume(&mut runtime, &mut app);
     runtime.catalog_done.store(true, Ordering::Release);
     runtime.rearm_source_work(&mut app);
@@ -55,7 +55,7 @@ fn foreground_does_not_rearm_usb_after_new_native_ticket() {
 
 #[test]
 fn foreground_does_not_rearm_usb_after_new_navigation_playback_or_profile() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for changed in 0..3 {
         let mut app = app();
         let mut runtime = runtime();
@@ -75,7 +75,7 @@ fn foreground_does_not_rearm_usb_after_new_navigation_playback_or_profile() {
 
 #[test]
 fn foreground_rearms_cancelled_inflight_usb_once_and_ignores_late_old_result() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut runtime = runtime();
     let expected = runtime.active().unwrap().clone();

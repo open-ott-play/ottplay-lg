@@ -45,7 +45,7 @@ has no outbox and no `Stores` wiring, so rule 6 does not apply to it.
    store joins `Stores::take_jobs_of`, `has_jobs_of` and the `*_FILLS` list of every fanning call
    that reaches it; one that does not strands its jobs until the Bridge's backstop, which the test
    rigs count as a bypass.
-7. **Results return through the landing and its gate** (`plx_machine::landgate`), where the pump
+7. **Results return through the landing and its gate** (`ott_machine::landgate`), where the pump
    takes them by value, so the replay anchors hold; Catalog's mailbox and Metadata's episode-page
    and Related-window takes are ungated. For a writer (`viewstate.rs`): one write is out at a time,
    a refused one never reached the server and is judged again, and a worker that panics answers

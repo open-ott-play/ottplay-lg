@@ -1,10 +1,10 @@
 //! Read-only display of an already admitted current/next guide reply.
 //! The caller retains source/selection authority; no request or playback starts here.
-use plx_data::ott::{
+use ott_data::ott::{
     epg::Programme,
     guide::{Query, ResultSet},
 };
-use plx_screens::ott::{OttGuideProgramme, OttNowNext};
+use ott_screens::ott::{OttGuideProgramme, OttNowNext};
 
 fn programme(value: &Programme) -> OttGuideProgramme {
     OttGuideProgramme {
@@ -88,7 +88,7 @@ pub(super) fn advance(snapshot: &OttNowNext, now_s: i64) -> Option<OttNowNext> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::ott::guide::{Context, Coverage};
+    use ott_data::ott::guide::{Context, Coverage};
 
     fn row(start: i64, end: i64, title: &str) -> Programme {
         Programme {
@@ -169,7 +169,7 @@ mod tests {
         let projected = current_next(&source, 150).unwrap();
         assert_eq!(projected.current.unwrap().title, "Current");
         assert_eq!(projected.next.unwrap().title, "Next");
-        let selected = plx_data::ott::guide::select(
+        let selected = ott_data::ott::guide::select(
             &source.programmes,
             "fixture-channel",
             Query::CurrentNext { now: 150 },

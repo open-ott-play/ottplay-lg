@@ -10,20 +10,20 @@
 //! `PANEL_REPEAT_MS`, the same one every other panel here paces a held direction with) and asks
 //! [`TimingCapsule::key`] only for an ADMITTED press — a `Down` or an already-gated `Repeat`, never
 //! a raw hardware repeat this module would have to re-gate itself.
-use plx_ui::consts::Key;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::icons::{self, Icon};
-use plx_ui::label::{HAlign, Label};
-use plx_machine::machine::Edge;
-use plx_ui::{theme, Painter, Rect, Spring};
+use ott_ui::consts::Key;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::icons::{self, Icon};
+use ott_ui::label::{HAlign, Label};
+use ott_machine::machine::Edge;
+use ott_ui::{theme, Painter, Rect, Spring};
 use std::ffi::CString;
 
 /// The capsule's step for an ordinary tap or the first few repeats of a held press
-/// ([`plx_media::player::SUBTITLE_OFFSET_STEP_MS`]).
-const STEP_MS: i64 = plx_media::player::SUBTITLE_OFFSET_STEP_MS;
+/// ([`ott_media::player::SUBTITLE_OFFSET_STEP_MS`]).
+const STEP_MS: i64 = ott_media::player::SUBTITLE_OFFSET_STEP_MS;
 /// The faster step a held press earns after [`FAST_AFTER_REPEATS`] admitted repeats
-/// ([`plx_media::player::SUBTITLE_OFFSET_FAST_STEP_MS`]).
-const FAST_STEP_MS: i64 = plx_media::player::SUBTITLE_OFFSET_FAST_STEP_MS;
+/// ([`ott_media::player::SUBTITLE_OFFSET_FAST_STEP_MS`]).
+const FAST_STEP_MS: i64 = ott_media::player::SUBTITLE_OFFSET_FAST_STEP_MS;
 /// How many ADMITTED repeats (not raw hardware ticks — the overlay's own `RepeatGate` already
 /// thinned those) a held press takes before [`FAST_STEP_MS`] replaces [`STEP_MS`].
 const FAST_AFTER_REPEATS: u32 = 8;
@@ -63,20 +63,20 @@ const CHEVRON_SZ: f32 = 30.0;
 /// seconds unit (`core.seconds`). `signed` prefixes `+`/`-` (the Subtitles panel's Timing
 /// read-out); unsigned is the bare magnitude this capsule's sentence says "later"/"earlier" about.
 /// ASCII hyphen-minus rather than U+2212, which the UI font is not guaranteed to carry.
-pub fn offset_seconds_in(ms: i64, signed: bool, locale: &plx_platform::i18n::LocaleContext) -> String {
+pub fn offset_seconds_in(ms: i64, signed: bool, locale: &ott_platform::i18n::LocaleContext) -> String {
     let sign = match ms.signum() {
         1 if signed => "+",
         -1 if signed => "-",
         _ => "",
     };
     let tenths = (ms.unsigned_abs() / 100) as i64;
-    plx_platform::i18n::msg::core_seconds_in(locale, &format!("{sign}{}", locale.decimal(tenths, 1)))
+    ott_platform::i18n::msg::core_seconds_in(locale, &format!("{sign}{}", locale.decimal(tenths, 1)))
 }
 
 /// The capsule's sentence for `offset_ms` in `locale` — catalog text, with the magnitude from
 /// [`offset_seconds_in`], as the Timing row's read-out uses.
-fn text_in(offset_ms: i64, locale: &plx_platform::i18n::LocaleContext) -> String {
-    use plx_platform::i18n::msg;
+fn text_in(offset_ms: i64, locale: &ott_platform::i18n::LocaleContext) -> String {
+    use ott_platform::i18n::msg;
     if offset_ms == 0 {
         return msg::widgets_tracks_capsule_original_in(locale).to_string();
     }
@@ -101,7 +101,7 @@ pub enum CapsuleOut {
 
 /// The capsule's whole state. `offset_ms` starts at whatever the Subtitles panel's Timing row was
 /// showing (`TrackMenuState::offset_ms`), and `lo`/`hi` are seeded once, at open, from
-/// [`plx_media::player::subtitle_offset_range_ms`] — the ONE range rule the player's own clamp
+/// [`ott_media::player::subtitle_offset_range_ms`] — the ONE range rule the player's own clamp
 /// (`player::set_subtitle_offset`) also obeys, so this control can never offer a step the player
 /// refuses.
 pub struct TimingCapsule {
@@ -144,7 +144,7 @@ impl TimingCapsule {
     /// Refresh only the sentence; the offset, repeat/detent and motion are unchanged.
     pub fn relabel(&mut self) {
         // Catalog text never carries a NUL; an empty caption is the harmless fallback.
-        self.caption = CString::new(text_in(self.offset_ms, plx_platform::i18n::current())).unwrap_or_default();
+        self.caption = CString::new(text_in(self.offset_ms, ott_platform::i18n::current())).unwrap_or_default();
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -259,7 +259,7 @@ impl TimingCapsule {
         }
         // the container's appear fraction fades the capsule in and out, as every player panel does
         let p = Painter::root().alpha(appear);
-        let cx = plx_ui::consts::SCR_W * 0.5 + self.shake.pos;
+        let cx = ott_ui::consts::SCR_W * 0.5 + self.shake.pos;
         let (r, [left_x, text_x, right_x]) = Self::geometry(cx, bottom_y);
         p.rect(r, CAPSULE_H * 0.5, theme::PANEL_TOP, theme::PANEL_BOT, 0.0);
         let left_ink = if self.at_lo() { theme::INK_DISABLED } else { theme::TEXT_PRIMARY };
@@ -407,7 +407,7 @@ mod tests {
     /// The sentence is catalog text with the locale's decimal and seconds unit.
     #[test]
     fn the_text_is_localized() {
-        use plx_platform::i18n::{LocaleContext, Preference};
+        use ott_platform::i18n::{LocaleContext, Preference};
         let es = LocaleContext::resolve(Preference::Es, None, Some("es-ES"), None, None);
         let be = LocaleContext::resolve(Preference::Be, None, Some("be-BY"), None, None);
         let fr = LocaleContext::resolve(Preference::Fr, None, Some("fr-FR"), None, None);
@@ -422,12 +422,12 @@ mod tests {
     /// whole-pixel advances in the bold face `draw` uses.
     #[test]
     fn the_capsule_sentence_fits_its_block_in_every_language() {
-        use plx_base::fontcov::advances::ShippedMeasure;
-        use plx_ui::fit::HEADROOM;
-        use plx_platform::i18n::{LocaleContext};
-        use plx_machine::machine::Measure;
+        use ott_base::fontcov::advances::ShippedMeasure;
+        use ott_ui::fit::HEADROOM;
+        use ott_platform::i18n::{LocaleContext};
+        use ott_machine::machine::Measure;
         let mut out = Vec::new();
-        for language in plx_platform::i18n::SHIPPED {
+        for language in ott_platform::i18n::SHIPPED {
             // No format locale: the language's own region (the registry's), as a fresh launch resolves.
             let locale = LocaleContext::resolve(language, None, None, None, None);
             for ms in [-60_000, 60_000, 0] {

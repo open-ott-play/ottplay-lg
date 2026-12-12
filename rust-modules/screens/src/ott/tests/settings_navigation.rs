@@ -1,16 +1,16 @@
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
-struct VisibilityReset(plx_appkit::menu_visibility::Visibility);
+struct VisibilityReset(ott_appkit::menu_visibility::Visibility);
 impl VisibilityReset {
     fn all_visible() -> Self {
-        let old = plx_appkit::menu_visibility::projected();
-        plx_appkit::menu_visibility::project(Default::default());
+        let old = ott_appkit::menu_visibility::projected();
+        ott_appkit::menu_visibility::project(Default::default());
         Self(old)
     }
 }
 impl Drop for VisibilityReset {
-    fn drop(&mut self) { plx_appkit::menu_visibility::project(self.0); }
+    fn drop(&mut self) { ott_appkit::menu_visibility::project(self.0); }
 }
 
 fn action(screen: &OttScreen, id: &str) -> Option<FormAction> {
@@ -38,13 +38,13 @@ fn static_page(page: &str, owner_back: Option<(&str, OttAction)>, revision: u64)
 }
 fn screen(mode: UiMode) -> OttScreen {
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
-    screen.refresh_presentation(mode, &plx_ui::fixture::FixtureMeasure);
+    screen.refresh_presentation(mode, &ott_ui::fixture::FixtureMeasure);
     screen
 }
 
 #[test]
 fn static_choice_keeps_one_owner_back_and_no_generic_refresh_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (page, back_id) in [("interface-mode", "interface:back"), ("menu-items", "menu:back")] {
@@ -66,7 +66,7 @@ fn static_choice_keeps_one_owner_back_and_no_generic_refresh_in_both_modes() {
 
 #[test]
 fn neighboring_static_settings_keep_a_back_path_without_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for page in ["settings", "profile-setup:m3u"] {
@@ -86,7 +86,7 @@ fn neighboring_static_settings_keep_a_back_path_without_refresh() {
 
 #[test]
 fn disabled_or_mismatched_return_cannot_remove_fallback_and_browse_keeps_close() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen(mode);
@@ -111,7 +111,7 @@ fn disabled_or_mismatched_return_cannot_remove_fallback_and_browse_keeps_close()
 
 #[test]
 fn refreshing_catalogs_still_works_after_static_settings_and_live_updates() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen(mode);
@@ -137,7 +137,7 @@ fn refreshing_catalogs_still_works_after_static_settings_and_live_updates() {
 
 #[test]
 fn torrent_configure_keeps_one_owner_back_and_no_inert_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen(mode);
@@ -166,7 +166,7 @@ fn torrent_configure_keeps_one_owner_back_and_no_inert_refresh() {
 
 #[test]
 fn torrent_source_list_still_offers_refresh_after_configuration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen(mode);
@@ -180,7 +180,7 @@ fn torrent_source_list_still_offers_refresh_after_configuration() {
 
 #[test]
 fn sleep_selector_keeps_one_settings_return_and_no_catalog_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut screen = screen(mode);
@@ -214,7 +214,7 @@ fn sleep_selector_keeps_one_settings_return_and_no_catalog_refresh() {
 
 #[test]
 fn browse_settings_emits_a_causal_request_with_original_list_memory() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for page in ["channels", "channels:context-a", "favorites", "favorites:context-a", "categories"] {
@@ -244,7 +244,7 @@ fn browse_settings_emits_a_causal_request_with_original_list_memory() {
 
 #[test]
 fn browse_return_is_fresh_idempotent_and_back_restores_the_original_list() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for mode in [UiMode::Classic, UiMode::Modern] {
         for page in ["channels", "channels:context-a", "favorites", "favorites:context-a", "categories"] {
@@ -265,7 +265,7 @@ fn browse_return_is_fresh_idempotent_and_back_restores_the_original_list() {
             assert_eq!(screen.form.selected_id().map(String::as_str), Some("nav:settings"));
             assert_eq!(sent.iter().filter(|item| matches!(&item.fx,
                 Fx::Deliver(MachineId::Instance(owner), Delivery::Screen(ScreenEvent::Enter(
-                    plx_ui::screen::Enter::Fresh { focus: plx_ui::screen::FocusTarget::Elem(key) })))
+                    ott_ui::screen::Enter::Fresh { focus: ott_ui::screen::FocusTarget::Elem(key) })))
                     if *owner == screen.instance && key.entry == screen.entry && key.elem == screen.keys["nav:settings"])).count(), 1);
             assert!(!sent.iter().any(|item| matches!(&item.fx, Fx::App(_))));
             let repeated = effects(|fx| assert!(!screen.return_to_browse(caller.clone(), memory.clone(), mode == UiMode::Classic, fx)));
@@ -284,7 +284,7 @@ fn browse_return_is_fresh_idempotent_and_back_restores_the_original_list() {
 
 #[test]
 fn browse_return_rejects_covered_changed_mode_and_wrong_caller() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _visibility = VisibilityReset::all_visible();
     for page in ["channels", "channels:context-a", "favorites", "favorites:context-a"] {
         for changed in ["cover", "mode", "caller", "context"] {

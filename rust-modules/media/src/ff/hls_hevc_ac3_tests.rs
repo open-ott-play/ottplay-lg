@@ -44,9 +44,9 @@ fn generated_h264_ac3_hls_preserves_each_audio_pid_and_feeds_both_lanes() {
 }
 
 fn check_native_ac3_transport(fixture: &Path, video_codec: &str, start_live: bool) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let _restore = Restore(FEED_AUDIO.swap(true, Ordering::Relaxed));
     let size = std::fs::metadata(fixture).unwrap().len();
@@ -82,7 +82,7 @@ fn check_native_ac3_transport(fixture: &Path, video_codec: &str, start_live: boo
         assert!(selected.requires_transport_identity());
         let mut video = crate::aq::aq_new(32 * 1024 * 1024);
         let mut audio = crate::aq::aq_new(16 * 1024 * 1024);
-        let mut hs = plx_net::stream::http_stream_boxed();
+        let mut hs = ott_net::stream::http_stream_boxed();
         let result = external_hls::demux_video(&url, &info.video_codec, &info.audio_codec, Some(&selected),
             &mut *video, &mut *audio, &mut *hs, None);
         let mut videos = 0;
@@ -124,7 +124,7 @@ fn check_native_ac3_transport(fixture: &Path, video_codec: &str, start_live: boo
                 }
             }
         }
-        plx_net::stream::http_close(&mut *hs);
+        ott_net::stream::http_close(&mut *hs);
         crate::aq::aq_destroy(&mut *video);
         crate::aq::aq_destroy(&mut *audio);
         assert!(result.is_ok(), "{video_codec}/AC3 HLS failed: {result:?}");

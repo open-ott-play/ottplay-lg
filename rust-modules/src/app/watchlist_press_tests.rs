@@ -8,16 +8,16 @@
 
 use super::*;
 use super::test_support::tick;
-use plx_data::catalog::{CatalogIo, Load, Membership};
-use plx_data::stores::catalog::CatalogStore;
-use plx_data::stores::watchlist::WatchlistStore;
-use plx_data::watchlist::ledger::Intent;
-use plx_data::watchlist::model::{Kind, Reach, ServerMatch, TileState};
-use plx_data::watchlist::{decode_hex, encode_hex, WatchlistAuth, WatchlistIo};
-use plx_plex::plex::watchlist::{CatalogItem, WatchItem, WatchKind, WatchPage, WatchlistError};
-use plx_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ListingFacts, ServerId};
-use plx_screens::catalog::CatalogScreen;
-use plx_screens::registry::ContentArg;
+use ott_data::catalog::{CatalogIo, Load, Membership};
+use ott_data::stores::catalog::CatalogStore;
+use ott_data::stores::watchlist::WatchlistStore;
+use ott_data::watchlist::ledger::Intent;
+use ott_data::watchlist::model::{Kind, Reach, ServerMatch, TileState};
+use ott_data::watchlist::{decode_hex, encode_hex, WatchlistAuth, WatchlistIo};
+use ott_plex::plex::watchlist::{CatalogItem, WatchItem, WatchKind, WatchPage, WatchlistError};
+use ott_plex::plex::{GuidKind, GuidLookupError, GuidMatch, ListingFacts, ServerId};
+use ott_screens::catalog::CatalogScreen;
+use ott_screens::registry::ContentArg;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -179,7 +179,7 @@ pub(super) fn hold_reads(rig: &mut Bridge) {
 pub(super) fn release_reads(rig: &mut Bridge) {
     let store = std::mem::take(rig.watchlist_for_test());
     *rig.watchlist_for_test() = store.with_spawn_for_test(inline);
-    rig.watchlist_for_test().run_with_input(plx_data::stores::watchlist::WatchlistCmd::Open, &Bridge::watchlist_input());
+    rig.watchlist_for_test().run_with_input(ott_data::stores::watchlist::WatchlistCmd::Open, &Bridge::watchlist_input());
 }
 
 /// A rig on Home, the Watchlist store over `script` and the catalog store over [`Discover`].
@@ -199,7 +199,7 @@ pub(super) fn rig_over(script: &Arc<Script>) -> (Dispatcher<AppHost>, Bridge) {
 /// jobs run: a Detail fetch another test is holding stays parked.
 pub(super) fn feed_catalog(rig: &mut Bridge, d: &mut Dispatcher<AppHost>) {
     rig.catalog_feed(d);
-    rig.run_held_store_jobs_of_for_test(plx_data::stores::StoreId::Catalog);
+    rig.run_held_store_jobs_of_for_test(ott_data::stores::StoreId::Catalog);
 }
 
 /// Land what the workers brought and feed the pages, a few frames.
@@ -214,7 +214,7 @@ pub(super) fn settle(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, from: u32) {
 
 /// Read the list once, as the tab or a page that needs membership does.
 fn read_list(d: &mut Dispatcher<AppHost>, rig: &mut Bridge) {
-    rig.watchlist_for_test().run_with_input(plx_data::stores::watchlist::WatchlistCmd::Open, &Bridge::watchlist_input());
+    rig.watchlist_for_test().run_with_input(ott_data::stores::watchlist::WatchlistCmd::Open, &Bridge::watchlist_input());
     settle(d, rig, 1);
 }
 
@@ -235,7 +235,7 @@ fn catalog_page(d: &Dispatcher<AppHost>) -> &CatalogScreen {
 /// PMS identity and a Remove face (the tile IS on the list), and OK opens the catalog page of its id.
 #[test]
 fn the_state_by_press_table_holds_and_opens_the_right_thing_in_all_six_states() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1, 2, 3]);
     let (mut d, mut rig) = rig_over(&script);
     super::nav_tab(&mut d, &mut rig, HomeTab::Watchlist, None, None);
@@ -285,7 +285,7 @@ fn the_state_by_press_table_holds_and_opens_the_right_thing_in_all_six_states() 
 /// membership, and its pill's press is the same write as every other route (a flip, then a pulse).
 #[test]
 fn the_catalog_page_loads_its_record_and_its_pill_flips_the_membership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     let (mut d, mut rig) = rig_over(&script);
     let hex = [9u8; 12];
@@ -295,13 +295,13 @@ fn the_catalog_page_loads_its_record_and_its_pill_flips_the_membership() {
     }
     settle(&mut d, &mut rig, 60);
     let vm = catalog_page(&d).view_model().clone();
-    assert!(matches!(vm.load, plx_screens::catalog::Load::Loaded { .. }), "the record landed: {:?}", vm.load);
-    assert_eq!(vm.membership, plx_screens::catalog::Membership::Off, "the list was read and the title is absent");
+    assert!(matches!(vm.load, ott_screens::catalog::Load::Loaded { .. }), "the record landed: {:?}", vm.load);
+    assert_eq!(vm.membership, ott_screens::catalog::Membership::Off, "the list was read and the title is absent");
     // The pill's press, as the app receives it.
-    rig.catalog_effect(plx_screens::catalog::CatalogOut::Add { hex });
+    rig.catalog_effect(ott_screens::catalog::CatalogOut::Add { hex });
     assert!(member(&mut rig, 9), "the face flipped at the press");
     settle(&mut d, &mut rig, 80);
-    assert_eq!(catalog_page(&d).view_model().membership, plx_screens::catalog::Membership::On);
+    assert_eq!(catalog_page(&d).view_model().membership, ott_screens::catalog::Membership::On);
     assert_eq!(*script.writes.lock().unwrap(), vec![(hex, Intent::Add)]);
     // …and the page going away forgets the title.
     super::nav_pop(&mut d);
@@ -317,7 +317,7 @@ fn the_catalog_page_loads_its_record_and_its_pill_flips_the_membership() {
 /// press and reverts when the answer comes. Nothing is said.
 #[test]
 fn a_press_flips_then_reverts_when_the_write_is_refused() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     script.fail_writes.store(true, Ordering::SeqCst);
     let (mut d, mut rig) = rig_over(&script);
@@ -335,7 +335,7 @@ fn a_press_flips_then_reverts_when_the_write_is_refused() {
 /// `watchlist_disc::Disc::set`), and `On` -> `Unknown` at the Remove.
 #[test]
 fn an_add_on_an_unread_list_feeds_unknown_then_on() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     script.fail_reads.store(true, Ordering::SeqCst);
     let (mut d, mut rig) = rig_over(&script);
@@ -351,16 +351,16 @@ fn an_add_on_an_unread_list_feeds_unknown_then_on() {
 /// (outline) face and a menu offers no Watchlist row; a press still flips, then reverts.
 #[test]
 fn with_plex_tv_unreachable_the_face_is_outline_the_menu_row_is_omitted_and_a_press_reverts() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     script.fail_reads.store(true, Ordering::SeqCst);
     script.fail_writes.store(true, Ordering::SeqCst);
     let (mut d, mut rig) = rig_over(&script);
     read_list(&mut d, &mut rig);
-    let card = plx_data::pms::PmsMovie { kind: 0, guid: Some([4; 12]), ..Default::default() };
+    let card = ott_data::pms::PmsMovie { kind: 0, guid: Some([4; 12]), ..Default::default() };
     assert!(rig.watchlist_card_face(&card).is_none(), "the menu row is omitted (no face)");
     let hex = [4u8; 12];
-    assert!(matches!(rig.stores.watchlist.view().status(), plx_data::stores::watchlist::Status::Failed(_)),
+    assert!(matches!(rig.stores.watchlist.view().status(), ott_data::stores::watchlist::Status::Failed(_)),
         "the first read failed");
     // (The disc's and the pill's Unknown -> outline/Add face and the Add press are the pure tables in
     // `detail::hero_watchlist_tests` and `catalog::tests`; here the store is what is unreachable.)
@@ -375,12 +375,12 @@ fn with_plex_tv_unreachable_the_face_is_outline_the_menu_row_is_omitted_and_a_pr
 /// its show, with the "Show" labels; an unread list wears Add (Unknown); a read one says On / Off.
 #[test]
 fn the_menu_face_carries_the_title_identity_and_the_membership_read_at_open() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1, 2]);
     let (mut d, mut rig) = rig_over(&script);
-    let movie = plx_data::pms::PmsMovie { kind: 0, guid: Some([1; 12]), ..Default::default() };
-    let episode = plx_data::pms::PmsMovie { kind: 3, guid: Some([8; 12]), show_guid: Some([2; 12]), ..Default::default() };
-    let no_guid = plx_data::pms::PmsMovie { kind: 0, ..Default::default() };
+    let movie = ott_data::pms::PmsMovie { kind: 0, guid: Some([1; 12]), ..Default::default() };
+    let episode = ott_data::pms::PmsMovie { kind: 3, guid: Some([8; 12]), show_guid: Some([2; 12]), ..Default::default() };
+    let no_guid = ott_data::pms::PmsMovie { kind: 0, ..Default::default() };
     let unread = rig.watchlist_card_face(&movie).expect("an unread list is Unknown, not unreachable");
     assert_eq!(unread.member, Membership::Unknown, "wears the Add face");
     read_list(&mut d, &mut rig);
@@ -389,7 +389,7 @@ fn the_menu_face_carries_the_title_identity_and_the_membership_read_at_open() {
     let ep = rig.watchlist_card_face(&episode).unwrap();
     assert_eq!((ep.hex, ep.member, ep.kind, ep.from_episode), ([2; 12], Membership::On, Kind::Show, true),
         "an episode acts on its SHOW");
-    let off = rig.watchlist_card_face(&plx_data::pms::PmsMovie { kind: 1, guid: Some([6; 12]), ..Default::default() }).unwrap();
+    let off = rig.watchlist_card_face(&ott_data::pms::PmsMovie { kind: 1, guid: Some([6; 12]), ..Default::default() }).unwrap();
     assert_eq!(off.member, Membership::Off);
     assert!(rig.watchlist_card_face(&no_guid).is_none(), "no catalog id, no row");
 }
@@ -398,17 +398,17 @@ fn the_menu_face_carries_the_title_identity_and_the_membership_read_at_open() {
 /// strip without the mark drops the request.
 #[test]
 fn an_add_pulses_the_watchlist_tab_and_a_removal_does_not() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     let (mut d, mut rig) = rig_over(&script);
     super::nav_tab(&mut d, &mut rig, HomeTab::Watchlist, None, None);
     super::frame(&mut d, &mut rig, tick(1), vec![]);
     settle(&mut d, &mut rig, 2);
-    let key = plx_ui::widgets::TAB_KEY_WATCHLIST;
+    let key = ott_ui::widgets::TAB_KEY_WATCHLIST;
     let at = rig.chrome.keys.iter().position(|k| *k == key).expect("the mark is on the strip");
     rig.watchlist_press([1; 12], Intent::Remove);
     assert_eq!(rig.chrome.take_pulse(), None, "a removal does not pulse");
-    rig.catalog_effect(plx_screens::catalog::CatalogOut::Remove { hex: [1; 12] });
+    rig.catalog_effect(ott_screens::catalog::CatalogOut::Remove { hex: [1; 12] });
     assert_eq!(rig.chrome.take_pulse(), None, "nor does the catalog pill's removal");
     rig.watchlist_add([7; 12]);
     assert_eq!(rig.chrome.take_pulse(), Some(at), "an add pulses the Watchlist mark");
@@ -428,12 +428,12 @@ fn an_add_pulses_the_watchlist_tab_and_a_removal_does_not() {
 /// open. The scripted record is dated ahead of "today", so the date rule alone would say coming soon.
 #[test]
 fn the_catalog_status_follows_the_tile_state_and_moves_when_it_does() {
-    use plx_screens::catalog::{Load as ScreenLoad, Status};
+    use ott_screens::catalog::{Load as ScreenLoad, Status};
     let status = |d: &Dispatcher<AppHost>| match &catalog_page(d).view_model().load {
         ScreenLoad::Loaded { status, .. } => *status,
         other => panic!("the record should have landed: {other:?}"),
     };
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     // No server on the roster: the title is Unknown, which says nothing (never "on no server").
     let silent = Script::new(&[1]);
     let (mut d, mut rig) = rig_over(&silent);
@@ -475,7 +475,7 @@ fn the_catalog_status_follows_the_tile_state_and_moves_when_it_does() {
     settle(&mut d, &mut rig, 100);
     assert_eq!(rig.watchlist_for_test().view().tile_state_of(&[1; 12]), Some(TileState::ServerOffline));
     assert_eq!(status(&d), Status::ServerOffline, "the match landing re-derived the status line");
-    assert_eq!(plx_screens::catalog::status_icon(Status::ServerOffline, None), Some(plx_ui::icons::Icon::ServerSlash));
+    assert_eq!(ott_screens::catalog::status_icon(Status::ServerOffline, None), Some(ott_ui::icons::Icon::ServerSlash));
 }
 
 /// A card row that carries no catalog id is resolved through its own server record
@@ -483,7 +483,7 @@ fn the_catalog_status_follows_the_tile_state_and_moves_when_it_does() {
 /// one offers it, and its press ends in the write for the RESOLVED id.
 #[test]
 fn a_card_row_with_no_guid_resolves_through_its_record_and_the_press_writes_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     let sid = ServerId::from_raw(1);
     let hex = [7u8; 12];
@@ -493,9 +493,9 @@ fn a_card_row_with_no_guid_resolves_through_its_record_and_the_press_writes_it()
     script.records.lock().unwrap().insert((sid, "12".into()), "local://12".into());
     let (mut d, mut rig) = rig_over(&script);
     read_list(&mut d, &mut rig);
-    let movie = plx_data::pms::PmsMovie { sid, rk: "11".into(), kind: 0, ..Default::default() };
-    let episode = plx_data::pms::PmsMovie { sid, rk: "99".into(), show_rk: "5".into(), kind: 3, ..Default::default() };
-    let local = plx_data::pms::PmsMovie { sid, rk: "12".into(), kind: 0, ..Default::default() };
+    let movie = ott_data::pms::PmsMovie { sid, rk: "11".into(), kind: 0, ..Default::default() };
+    let episode = ott_data::pms::PmsMovie { sid, rk: "99".into(), show_rk: "5".into(), kind: 3, ..Default::default() };
+    let local = ott_data::pms::PmsMovie { sid, rk: "12".into(), kind: 0, ..Default::default() };
     for item in [&movie, &episode, &local] {
         assert!(rig.watchlist_card_face(item).is_none(), "nothing is known until the record is read");
     }
@@ -509,13 +509,13 @@ fn a_card_row_with_no_guid_resolves_through_its_record_and_the_press_writes_it()
     settle(&mut d, &mut rig, 20);
     assert_eq!(script.record_reads.load(Ordering::SeqCst), 3, "an answered title is not asked again");
     // The press: the menu's row is Add for the resolved id, and the write goes out for it.
-    let (_, action, _) = plx_screens::item_menu::watchlist::face_row(&face);
-    assert_eq!(action, plx_screens::item_menu::Action::WatchlistAdd { hex });
+    let (_, action, _) = ott_screens::item_menu::watchlist::face_row(&face);
+    assert_eq!(action, ott_screens::item_menu::Action::WatchlistAdd { hex });
     rig.watchlist_add(hex);
     settle(&mut d, &mut rig, 30);
     assert_eq!(*script.writes.lock().unwrap(), vec![(hex, Intent::Add)]);
     // A row that already carries its id costs no record read.
-    let carried = plx_data::pms::PmsMovie { sid, rk: "11".into(), kind: 0, guid: Some([3; 12]), ..Default::default() };
+    let carried = ott_data::pms::PmsMovie { sid, rk: "11".into(), kind: 0, guid: Some([3; 12]), ..Default::default() };
     assert_eq!(rig.watchlist_card_face(&carried).map(|f| f.hex), Some([3; 12]));
     assert_eq!(script.record_reads.load(Ordering::SeqCst), 3);
 }
@@ -525,7 +525,7 @@ fn a_card_row_with_no_guid_resolves_through_its_record_and_the_press_writes_it()
 /// never faded out as removed.
 #[test]
 fn a_remove_from_another_page_leaves_the_watchlist_page_no_removal_to_replay() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1, 2]);
     let (mut d, mut rig) = rig_over(&script);
     super::nav_tab(&mut d, &mut rig, HomeTab::Watchlist, None, None);
@@ -550,23 +550,23 @@ fn a_remove_from_another_page_leaves_the_watchlist_page_no_removal_to_replay() {
 /// the catalog page by the identity the menu captured (a guid with no catalog id opens nothing).
 #[test]
 fn the_item_menu_watchlist_arms_queue_the_write_pulse_and_route() {
-    use plx_screens::item_menu::Action;
-    let _serial = plx_base::testlock::serial();
+    use ott_screens::item_menu::Action;
+    let _serial = ott_base::testlock::serial();
     let script = Script::new(&[1]);
     let (mut d, mut rig) = rig_over(&script);
     super::nav_tab(&mut d, &mut rig, HomeTab::Watchlist, None, None);
     super::frame(&mut d, &mut rig, tick(1), vec![]);
     settle(&mut d, &mut rig, 2);
-    let key = plx_ui::widgets::TAB_KEY_WATCHLIST;
+    let key = ott_ui::widgets::TAB_KEY_WATCHLIST;
     let at = rig.chrome.keys.iter().position(|k| *k == key).expect("the mark is on the strip");
-    let mut ps = plx_media::route::PlaybackSession::default();
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let mut pa = plx_media::player::adapter::PlayerAdapter::new(mt);
+    let mut ps = ott_media::route::PlaybackSession::default();
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let mut pa = ott_media::player::adapter::PlayerAdapter::new(mt);
     let mut await_play = None;
     let mut apply = |d: &mut Dispatcher<AppHost>, rig: &mut Bridge, act: Action| unsafe {
         crate::app::input::apply_item_action(
             &mut ps, &mut pa,
-            plx_screens::registry::ItemMenuReq { act, sid: ServerId::UNSET, item: None, season: None,
+            ott_screens::registry::ItemMenuReq { act, sid: ServerId::UNSET, item: None, season: None,
                 loaded_episode: false, from_home: false },
             d, rig, &mut crate::app::playback::LivePlaybackResources, &mut await_play, 0,
         );
@@ -602,7 +602,7 @@ fn the_item_menu_watchlist_arms_queue_the_write_pulse_and_route() {
 fn a_matched_titles_caption_reads_its_copys_facts_under_every_details_pick() {
     use super::test_support::World;
     use super::under_posters_shelf_route_tests::{set, Cell};
-    use plx_plex::plex::session::UnderPostersDetails as Details;
+    use ott_plex::plex::session::UnderPostersDetails as Details;
     let script = Script::new(&[1]);
     *script.roster.lock().unwrap() = vec![ServerId::from_raw(1)];
     script.up.store(true, Ordering::SeqCst);

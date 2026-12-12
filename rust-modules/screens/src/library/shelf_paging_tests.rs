@@ -2,8 +2,8 @@
 // edge, and the page tells the store which rows it holds cards for, only when that changes.
 use super::*;
 use super::recommended_tests::{deliver, direction, Fixture, HostFixture, OWNER};
-use plx_machine::machine::Tick;
-use plx_ui::focus::{FocusEngine, Outcome};
+use ott_machine::machine::Tick;
+use ott_ui::focus::{FocusEngine, Outcome};
 
 const GENRE: (&str, &str, &str) = ("movie.genre", "/hubs/sections/1/genre/5", "Genre");
 
@@ -19,7 +19,7 @@ fn focus_shelf_card(page: &mut RecommendedScreen, engine: &mut FocusEngine<u32>,
 
 fn works(page: &mut RecommendedScreen, engine: &FocusEngine<u32>, fixture: &Fixture, ms: u32) -> Vec<LibraryWork> {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }), &fixture.cx(engine.current(OWNER)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     out.into_iter().filter_map(|e| match e.fx {
@@ -41,7 +41,7 @@ fn holds(works: &[LibraryWork]) -> Vec<(usize, usize)> {
 
 #[test]
 fn a_shelf_asks_for_its_next_window_at_its_trailing_edge_once() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = genre_and_plain();
     let mut page = fixture.screen();
     page.initial = false;
@@ -67,7 +67,7 @@ fn seen_by(works: &[LibraryWork]) -> Vec<u64> {
 /// climbing to half a minute) while the row's trailing cells paint as skeletons.
 #[test]
 fn a_kept_rows_refused_ask_is_asked_again_on_the_next_tick_after_a_publication() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let other = ("movie.other".to_string(), "/hubs/sections/1/other/6".to_string(), "Other".to_string());
     let mut fixture = Fixture::named_shelves(&[(GENRE.0.into(), GENRE.1.into(), GENRE.2.into()), other], 12);
     let mut page = fixture.screen();
@@ -83,7 +83,7 @@ fn a_kept_rows_refused_ask_is_asked_again_on_the_next_tick_after_a_publication()
     let first = works(&mut page, &engine, &fixture, 9000);
     let seen = seen_by(&first);
     assert_eq!(seen.len(), 1, "premise: the trailing edge asks: {first:?}");
-    let target = plx_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section };
+    let target = ott_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section };
     for work in first { stores.browse_run_for_test(BrowseCmd::Addressed { target, work }); }
     fixture.republish();
     let now = fixture.hubs.view().revision().expect("a published section");
@@ -105,7 +105,7 @@ fn cancels(works: &[LibraryWork]) -> Vec<String> {
 /// window keeps: the first card out of the edge's zone withdraws it, and so does moving to another row.
 #[test]
 fn a_shelf_withdraws_its_ask_when_focus_leaves_the_edge_it_was_sent_from() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = genre_and_plain();
     let mut page = fixture.screen();
     page.initial = false;
@@ -127,7 +127,7 @@ fn a_shelf_withdraws_its_ask_when_focus_leaves_the_edge_it_was_sent_from() {
 
 #[test]
 fn a_row_with_no_pageable_key_never_asks() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let fixture = genre_and_plain();
     let mut page = fixture.screen();
     page.initial = false;
@@ -139,7 +139,7 @@ fn a_row_with_no_pageable_key_never_asks() {
 
 #[test]
 fn the_held_range_is_sent_when_it_changes_and_not_otherwise() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows: Vec<_> = (0..30).map(|i| (format!("movie.row{i}"), format!("/hubs/sections/1/row{i}"), format!("Row {i}"))).collect();
     let fixture = Fixture::named_shelves(&rows, 12);
     let mut page = fixture.screen();
@@ -166,7 +166,7 @@ fn settle_holds(
     let stores = fixture.stores.take().unwrap();
     for &(lo, hi) in asked {
         stores.browse_run_for_test(BrowseCmd::Addressed {
-            target: plx_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
+            target: ott_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
             work: LibraryWork::HubHold { lo, hi },
         });
     }
@@ -188,7 +188,7 @@ fn settle_holds(
 /// read behind them.
 #[test]
 fn back_to_the_top_from_deep_rows_leaves_the_top_rows_held_not_placeholders() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows: Vec<_> = (0..30).map(|i| (format!("movie.row{i}"), format!("/hubs/sections/1/row{i}"), format!("Row {i}"))).collect();
     let mut fixture = Fixture::named_shelves(&rows, 12);
     let mut page = fixture.screen();
@@ -231,7 +231,7 @@ fn back_to_the_top_from_deep_rows_leaves_the_top_rows_held_not_placeholders() {
 
 #[test]
 fn a_row_the_store_gave_its_cards_up_is_laid_out_as_placeholders_and_keeps_its_length() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows: Vec<_> = (0..30).map(|i| (format!("movie.row{i}"), format!("/hubs/sections/1/row{i}"), format!("Row {i}"))).collect();
     let mut fixture = Fixture::named_shelves(&rows, 12);
     let page = fixture.screen();
@@ -242,7 +242,7 @@ fn a_row_the_store_gave_its_cards_up_is_laid_out_as_placeholders_and_keeps_its_l
     let id = fixture.listing.view().id().unwrap();
     let stores = fixture.stores.take().unwrap();
     stores.browse_run_for_test(BrowseCmd::Addressed {
-        target: plx_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
+        target: ott_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
         work: LibraryWork::HubHold { lo: 20, hi: 25 },
     });
     let publication = stores.capture_browse(&mut fixture.directory);
@@ -253,7 +253,7 @@ fn a_row_the_store_gave_its_cards_up_is_laid_out_as_placeholders_and_keeps_its_l
     assert!(fixture.hubs.view().shelves()[0].released(), "a row left behind gave its cards up");
     assert_eq!(page.shelves[0].elems.len(), 12, "and still lays out its twelve slots");
     let src = HubSrc { elems: &page.shelves[0].elems, shelf: fixture.hubs.view().shelves().first(), paging: false };
-    assert!(!<HubSrc as plx_ui::cards::CardSource<HostFixture>>::loaded(&src, 0), "a slot draws nothing");
+    assert!(!<HubSrc as ott_ui::cards::CardSource<HostFixture>>::loaded(&src, 0), "a slot draws nothing");
 }
 
 /// The shelf and column a key sits at.
@@ -263,7 +263,7 @@ fn shelf_cell(page: &RecommendedScreen, elem: u32) -> Option<(usize, usize)> {
 
 #[test]
 fn holding_down_onto_a_row_whose_cards_have_not_landed_keeps_row_and_column_when_they_land() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let rows: Vec<_> = (0..30).map(|i| (format!("movie.row{i}"), format!("/hubs/sections/1/row{i}"), format!("Row {i}"))).collect();
     let mut fixture = Fixture::named_shelves(&rows, 12);
     let mut page = fixture.screen();
@@ -278,10 +278,10 @@ fn holding_down_onto_a_row_whose_cards_have_not_landed_keeps_row_and_column_when
     assert_eq!(shelf_cell(&page, slot.elem), Some((target, col)), "the key reached the row and kept its column");
     assert!(fixture.hubs.view().shelves()[target].released(), "its cards have not landed");
     let src = HubSrc { elems: &page.shelves[target].elems, shelf: fixture.hubs.view().shelves().get(target), paging: false };
-    assert!(!<HubSrc as plx_ui::cards::CardSource<HostFixture>>::loaded(&src, col), "the card is a placeholder");
+    assert!(!<HubSrc as ott_ui::cards::CardSource<HostFixture>>::loaded(&src, col), "the card is a placeholder");
     // OK on a placeholder opens nothing
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&ScreenEvent::Activate(slot.elem), &fixture.cx(Some(slot)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(out.is_empty(), "OK on a placeholder is inert");
@@ -289,7 +289,7 @@ fn holding_down_onto_a_row_whose_cards_have_not_landed_keeps_row_and_column_when
     let id = fixture.listing.view().id().unwrap();
     let stores = fixture.stores.take().unwrap();
     stores.browse_run_for_test(BrowseCmd::Addressed {
-        target: plx_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
+        target: ott_data::stores::browse::SectionAddress { epoch: id.epoch, sid: id.sid, section: id.section },
         work: LibraryWork::HubHold { lo: target - 3, hi: target + 3 },
     });
     stores.browse.borrow_mut().land_held_rows_for_test(0);
@@ -307,7 +307,7 @@ fn holding_down_onto_a_row_whose_cards_have_not_landed_keeps_row_and_column_when
     assert_ne!(landed.elem, slot.elem, "the slot key became the card's");
     assert_eq!(shelf_cell(&page, landed.elem), Some((target, col)), "the same row and column");
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     page.step(&ScreenEvent::Activate(landed.elem), &fixture.cx(Some(landed)),
         &mut Effects::new(&mut out, MachineId::Instance(InstanceId(19)), &mut present));
     assert!(!out.is_empty(), "and OK on the landed card does something, so the inert press above proves something");
@@ -317,8 +317,8 @@ fn holding_down_onto_a_row_whose_cards_have_not_landed_keeps_row_and_column_when
 /// starts at twelve puts its slot 11 at position 23.
 #[test]
 fn a_slid_hub_window_names_its_cards_by_listing_position() {
-    let global = |src: &HubSrc, i| <HubSrc as plx_ui::cards::CardSource<HostFixture>>::global(src, i);
-    let mut shelf = plx_data::browse::section_hubs::Shelf::default();
+    let global = |src: &HubSrc, i| <HubSrc as ott_ui::cards::CardSource<HostFixture>>::global(src, i);
+    let mut shelf = ott_data::browse::section_hubs::Shelf::default();
     shelf.offset = 12;
     shelf.positions = (12..24).collect();
     assert_eq!(global(&HubSrc { elems: &[], shelf: Some(&shelf), paging: false }, 11), 23);

@@ -1,17 +1,17 @@
 //! More is a presentation of the installed source, never the browse highlight.
 //! Requests retain the opening source and their actual modal input owner.
 use super::*;
-use plx_appkit::more_menu::{PlaybackMenuAction as Action, PlaybackMenuCapabilities};
-use plx_machine::machine::{EntryId, InputOwner};
-use plx_screens::registry::{PlayerMenuOffer, PlayerMenuRequest, PlayerReq};
-use plx_ui::containers::modal::Phase;
+use ott_appkit::more_menu::{PlaybackMenuAction as Action, PlaybackMenuCapabilities};
+use ott_machine::machine::{EntryId, InputOwner};
+use ott_screens::registry::{PlayerMenuOffer, PlayerMenuRequest, PlayerReq};
+use ott_ui::containers::modal::Phase;
 
 const CHANGED: &str = "Playback changed; reopen the menu";
 const UNAVAILABLE: &str = "This action is no longer available for the playing source";
 
 fn eligible(runtime: &Runtime, app: &App) -> bool {
-    runtime.interface_mode() == plx_machine::machine::UiMode::Classic
-        && app.bridge.ui_mode() == plx_machine::machine::UiMode::Classic
+    runtime.interface_mode() == ott_machine::machine::UiMode::Classic
+        && app.bridge.ui_mode() == ott_machine::machine::UiMode::Classic
         && runtime.setup.is_none() && runtime.edit_session.is_none()
         && runtime.play_target.is_none() && runtime.resolver_next.is_none()
         && runtime.pending_play.is_none() && !retained_request_replaces_installed(app)
@@ -44,11 +44,11 @@ fn bound_playing<'a>(runtime: &'a Runtime, app: &App) -> Result<&'a Playing, &'s
 
 /// The playing inventory belongs to the installed Plex leaf. A retained Info
 /// caption or the current browsing Detail is not evidence of that ownership.
-fn installed_leaf(app: &App) -> Option<&plx_data::metadata::PlayingItem> {
-    if plx_media::route::external_source(&app.player.session).is_some() { return None; }
+fn installed_leaf(app: &App) -> Option<&ott_data::metadata::PlayingItem> {
+    if ott_media::route::external_source(&app.player.session).is_some() { return None; }
     let leaf = app.bridge.metadata_view().playing()?;
-    let sid = plx_media::route::cur_sid(&app.player.session);
-    let rk = plx_media::route::cur_rk(&app.player.session);
+    let sid = ott_media::route::cur_sid(&app.player.session);
+    let rk = ott_media::route::cur_rk(&app.player.session);
     (!rk.is_empty() && leaf.sid == sid && leaf.rk == rk).then_some(leaf)
 }
 
@@ -65,7 +65,7 @@ fn finite_seek(runtime: &Runtime, app: &App) -> bool {
     // The player exposes seek strategies (segment/native/reload), not a separate
     // seekable flag. Reuse its finite timing contract, never a live EPG duration.
     if !commands::playback_ready(app) || playback::dur() <= 0
-        || plx_appkit::player_hud::transport_hidden(&app.player.session) { return false; }
+        || ott_appkit::player_hud::transport_hidden(&app.player.session) { return false; }
     match runtime.playing.as_ref() {
         Some(_) => bound_playing(runtime, app).is_ok_and(|playing|
             playing.archive.is_some() || !guide_ui::is_live(&playing.profile, &playing.entry)),
@@ -85,7 +85,7 @@ fn permit_detail(runtime: &mut Runtime, app: &App) -> Result<(), &'static str> {
         if policy.protects(parental::Target::Channel { marked: true }) {
             let profile = classic_source::profile(runtime).ok_or(UNAVAILABLE)?;
             if runtime.effective_profile() != Some(profile) || profile.kind != ProviderKind::Plex
-                || plx_plex::plex::id_of_machine(&profile.source) != Some(sid)
+                || ott_plex::plex::id_of_machine(&profile.source) != Some(sid)
             { return Err(UNAVAILABLE); }
             classic_source::guard_profile(runtime, app, profile)?;
             if classic_source::parental_authority(runtime)?.is_none() { return Err(UNAVAILABLE); }
@@ -116,13 +116,13 @@ fn permit_detail(runtime: &mut Runtime, app: &App) -> Result<(), &'static str> {
 /// Callers retain their source-bound offer and revalidate it before opening.
 pub(super) fn description_available(runtime: &Runtime, app: &App) -> bool {
     let meta = app.bridge.metadata_view();
-    plx_appkit::info_panel::live_information_available(meta, (runtime.wall_clock_ms / 1000) as i64)
-        || !plx_appkit::info_panel::description(meta).trim().is_empty()
+    ott_appkit::info_panel::live_information_available(meta, (runtime.wall_clock_ms / 1000) as i64)
+        || !ott_appkit::info_panel::description(meta).trim().is_empty()
 }
 
 fn capabilities(runtime: &Runtime, app: &App) -> PlaybackMenuCapabilities {
     let mut actions = PlaybackMenuCapabilities {
-        categories: menu_visibility::visibility(runtime).visible(plx_appkit::menu_visibility::Item::Categories),
+        categories: menu_visibility::visibility(runtime).visible(ott_appkit::menu_visibility::Item::Categories),
         reload_stream: commands::restartable(runtime, app),
         ..Default::default()
     };
@@ -130,9 +130,9 @@ fn capabilities(runtime: &Runtime, app: &App) -> PlaybackMenuCapabilities {
     actions.chapters = actions.from_beginning
         && installed_leaf(app).is_some_and(|leaf| !leaf.chapters.is_empty());
     actions.go_to_detail = detail_target(app).is_some();
-    actions.description = menu_visibility::visibility(runtime).visible(plx_appkit::menu_visibility::Item::Description)
+    actions.description = menu_visibility::visibility(runtime).visible(ott_appkit::menu_visibility::Item::Description)
         && description_available(runtime, app);
-    actions.favorites = menu_visibility::visibility(runtime).visible(plx_appkit::menu_visibility::Item::Favorites)
+    actions.favorites = menu_visibility::visibility(runtime).visible(ott_appkit::menu_visibility::Item::Favorites)
         && runtime.settings_write_refusal().is_none();
     if let Some(playing) = runtime.playing.as_ref() {
         let live = guide_ui::is_live(&playing.profile, &playing.entry);
@@ -165,11 +165,11 @@ fn owner(app: &App, request: &PlayerMenuRequest) -> Result<EntryId, &'static str
         .find(|surface| surface.entry.id == entry).ok_or(CHANGED)?;
     if !matches!(surface.phase, Phase::Opening | Phase::Open)
         || !matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
-            if matches!(arg.kind, plx_screens::player::overlay::OverlayKind::More { .. }))
+            if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
         || surface.entry.inst.as_ref().is_none_or(|body| body.staged || body.id != request.owner)
     { return Err(CHANGED); }
     if surface.entry.inst.as_ref().and_then(|body| body.screen.as_any())
-        .and_then(|screen| screen.downcast_ref::<plx_screens::player::overlay::PlayerOverlayScreen>())
+        .and_then(|screen| screen.downcast_ref::<ott_screens::player::overlay::PlayerOverlayScreen>())
         .is_none_or(|screen| !screen.accepts_menu_request(request))
     { return Err(CHANGED); }
     Ok(entry)
@@ -226,13 +226,13 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &PlayerMenu
             None
         }
         Action::Chapters => {
-            Some(PlayerReq::OpenOverlay(plx_screens::player::overlay::OverlayKind::Chapters))
+            Some(PlayerReq::OpenOverlay(ott_screens::player::overlay::OverlayKind::Chapters))
         }
         Action::FromBeginning => {
-            Some(PlayerReq::Info(plx_appkit::info_panel::InfoAction::FromBeginning))
+            Some(PlayerReq::Info(ott_appkit::info_panel::InfoAction::FromBeginning))
         }
         Action::Description => Some(PlayerReq::OpenOverlay(
-            plx_screens::player::overlay::OverlayKind::Info)),
+            ott_screens::player::overlay::OverlayKind::Info)),
         Action::Favorites => {
             // Admit the ordinary durable selection before retiring this menu.
             // Start it AFTER presentation so its navigation/screen receipt is
@@ -249,10 +249,10 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &PlayerMenu
             permit_detail(runtime, app)?;
             // Exact playing sid/rk was checked above, so the existing executor
             // reads that server and cannot enter its current_server fallback.
-            Some(PlayerReq::Info(plx_appkit::info_panel::InfoAction::GoToDetail(target)))
+            Some(PlayerReq::Info(ott_appkit::info_panel::InfoAction::GoToDetail(target)))
         }
     };
-    app.pages.request(MachineId::Nav, plx_machine::machine::NavOp::Dismiss(entry));
+    app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
     runtime.changed();
     Ok(forward)
 }
@@ -261,9 +261,9 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &PlayerMenu
 /// overlay also checks its exact pending request before showing the shared note.
 pub(super) fn refused(app: &mut App, request: &PlayerMenuRequest, reason: &'static str) {
     if owner(app, request).is_err()
-        || !plx_media::route::playback_identity_matches(&app.player.session, &request.offer.source)
+        || !ott_media::route::playback_identity_matches(&app.player.session, &request.offer.source)
     { return; }
     app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(request.owner),
-        Delivery::Screen(plx_ui::screen::ScreenEvent::Async(request.id,
+        Delivery::Screen(ott_ui::screen::ScreenEvent::Async(request.id,
             AppMsg::PlayerMenuResult { request: request.clone(), outcome: Err(reason) }))));
 }

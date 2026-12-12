@@ -9,7 +9,7 @@
 //!    [`RetranscodeFallback`], the plan types behind them) — the worker never sees a
 //!    `PlaybackSession`.
 //! 2. **PMS, on a worker.** [`spawn_flight`] runs [`run_retranscode_claim_worker`] (handing it the
-//!    [`OffFrame`](plx_base::task::OffFrame) token the frame thread cannot mint) under
+//!    [`OffFrame`](ott_base::task::OffFrame) token the frame thread cannot mint) under
 //!    `catch_unwind` and posts the verdict ([`RetranscodeClaimResult`]) to a one-slot mailbox,
 //!    [`RETRANSCODE_CLAIM_SLOT`]. A worker does PMS. A claim's and an Original recovery's worker
 //!    commit their replacement as the route's encoder (so their discard stops it AND the one it
@@ -136,7 +136,7 @@ pub(super) enum RetranscodeFallback {
     /// No PMS I/O — `run_legacy`'s own `LegacyAction::Native`. Staged on the main thread once the
     /// worker lands, since `stage_native_audio` writes `PlaybackSession`.
     Native { ordinal: i32, codec: String },
-    Retranscode(plx_plex::plex::EncodeContract),
+    Retranscode(ott_plex::plex::EncodeContract),
 }
 
 /// The worker's verdict, applied to `PlaybackSession` by [`take_ready_retranscode_claim`].
@@ -208,7 +208,7 @@ impl RetranscodeClaimResult {
 /// What the claim worker tries first.
 pub(super) enum ClaimWork {
     /// One `/decision` attempt for this contract ([`try_retranscode`]).
-    Encode(plx_plex::plex::EncodeContract),
+    Encode(ott_plex::plex::EncodeContract),
     /// A recovery back to the Original ([`run_original_recovery`]).
     RecoverOriginal(Box<OriginalRecoveryPlan>),
     /// A transcode rebuilt at an offset ([`run_rebase`]): an adaptive refresh, or a seek.
@@ -279,7 +279,7 @@ fn take_claim_landing_for(recovery: bool) -> Option<RetranscodeClaimLanding> {
 /// The worker body: try the primary attempt, and on refusal run whichever fallback the claim owes
 /// — all off the frame thread, all before anything reaches [`RETRANSCODE_CLAIM_SLOT`].
 fn run_retranscode_claim_worker(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     inputs: Option<&RetranscodeClaimInputs>,
     work: ClaimWork,
     fallback: RetranscodeFallback,
@@ -413,7 +413,7 @@ fn spawn_flight_worker(
     if take_fault(Fault::SpawnRefusal) {
         return false;
     }
-    plx_base::task::spawn_off_frame("retransc-claim", move |off| {
+    ott_base::task::spawn_off_frame("retransc-claim", move |off| {
         // catch_unwind OUTSIDE the mailbox write, like the resolve worker: a panicking attempt must
         // still land (as a `Rejected`) or `ControlPhase::Applying` waits forever for a mailbox
         // entry that will now never arrive.
@@ -465,14 +465,14 @@ pub fn discard_stale_flight_landing() {
 /// (a teardown, a fresh playback request, a stale drain, the reload's retirement), and
 /// `transcode_stop` is a blocking round trip. It runs on a short-lived worker; if the OS refuses
 /// the thread the stop still happens inline under the "(worker thread refused)" exception
-/// ([`plx_base::task::spawn_small_or_inline`]), because a session left running is a server leak.
-pub(super) fn stop_encoder_session(client: &'static plx_plex::plex::Client, session: String) {
+/// ([`ott_base::task::spawn_small_or_inline`]), because a session left running is a server leak.
+pub(super) fn stop_encoder_session(client: &'static ott_plex::plex::Client, session: String) {
     if session.is_empty() {
         return;
     }
-    plx_base::task::spawn_small_or_inline(
+    ott_base::task::spawn_small_or_inline(
         "retransc-stop",
-        const { &plx_base::task::BlockingLabel::new("encoder stop (worker thread refused)") },
+        const { &ott_base::task::BlockingLabel::new("encoder stop (worker thread refused)") },
         move || {
             let _ = client.transcode_stop(&session);
         },
@@ -490,7 +490,7 @@ fn stop_discarded_landing(applied: AppliedRetranscode) {
 /// The encoder an ACCEPTED landing replaced, waiting for the reload that moves the Engine off it.
 /// Written by [`take_ready_retranscode_claim`] once the landing is installed; read by
 /// [`retire_superseded_encoder`] after the pump has run the claim's tail.
-static SUPERSEDED_ENCODER: std::sync::Mutex<Option<(&'static plx_plex::plex::Client, String)>> =
+static SUPERSEDED_ENCODER: std::sync::Mutex<Option<(&'static ott_plex::plex::Client, String)>> =
     std::sync::Mutex::new(None);
 
 /// Stop the encoder an accepted claim replaced. The pump calls this AFTER the claim's reload, not

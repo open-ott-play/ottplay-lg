@@ -91,14 +91,14 @@ fn finish_empty_roots(
 
 #[test]
 fn accepted_browser_roots_precedes_idle_terminal_or_retrying_cold_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     for retryable in [false, true] {
         let (mut app, mut r) = idle_cold_owner(retryable);
         let before = serde_json::to_value(&r.saved).unwrap();
         let generation = r.generation;
         let cancel = r.cancel.clone();
-        let native = plx_media::route::play_request_ticket();
+        let native = ott_media::route::play_request_ticket();
         let invocation = queue_roots(&mut r, 0xc401);
         let task = r
             .take_catalog_task()
@@ -107,7 +107,7 @@ fn accepted_browser_roots_precedes_idle_terminal_or_retrying_cold_owner() {
         finish_empty_roots(&mut app, &mut r, task, &invocation);
         assert_eq!(r.generation, generation);
         assert!(Arc::ptr_eq(&r.cancel, &cancel) && !cancel.load(Ordering::Acquire));
-        assert!(plx_media::route::play_request_is_current(native));
+        assert!(ott_media::route::play_request_is_current(native));
         assert_eq!(serde_json::to_value(&r.saved).unwrap(), before);
         assert!(r.local_inventory.sources.is_empty());
         assert!(
@@ -120,7 +120,7 @@ fn accepted_browser_roots_precedes_idle_terminal_or_retrying_cold_owner() {
 
 #[test]
 fn queued_and_running_browser_preserve_due_cold_retry_until_settlement() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = NativeReset;
     let (mut app, mut r) = idle_cold_owner(true);
     let now = r.now_ms();
@@ -133,7 +133,7 @@ fn queued_and_running_browser_preserve_due_cold_retry_until_settlement() {
         .deadline_ms;
     let generation = r.generation;
     let cancel = r.cancel.clone();
-    let native = plx_media::route::play_request_ticket();
+    let native = ott_media::route::play_request_ticket();
     let invocation = queue_roots(&mut r, 0xc402);
 
     // Queued browser work is busy before waiting_result becomes true.
@@ -174,7 +174,7 @@ fn queued_and_running_browser_preserve_due_cold_retry_until_settlement() {
             deadline
         );
         assert!(Arc::ptr_eq(&r.cancel, &cancel) && !cancel.load(Ordering::Acquire));
-        assert!(plx_media::route::play_request_is_current(native));
+        assert!(ott_media::route::play_request_is_current(native));
         assert!(r.take_catalog_task().is_none());
     }
     finish_empty_roots(&mut app, &mut r, task, &invocation);
@@ -197,7 +197,7 @@ fn queued_and_running_browser_preserve_due_cold_retry_until_settlement() {
         Some(ott_catalog::Task::Usb(usb::Task::Restore { .. }))
     ));
     assert!(r.local_inventory.sources.is_empty());
-    assert!(plx_media::route::play_request_is_current(native));
+    assert!(ott_media::route::play_request_is_current(native));
 }
 
 #[path = "ott_usb_cold_select_tests.rs"]

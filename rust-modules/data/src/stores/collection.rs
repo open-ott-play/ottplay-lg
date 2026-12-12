@@ -4,8 +4,8 @@
 //! which client a server holds arrives as [`ClientKeys`], filled by the host right before the call.
 
 use crate::collection::{CollectionAdapter, CollectionPort, CollectionState, CollectionTarget, CollectionView};
-use plx_machine::machine::{Cx, Effects, Handled, Host, Machine};
-use plx_plex::plex::ClientKeys;
+use ott_machine::machine::{Cx, Effects, Handled, Host, Machine};
+use ott_plex::plex::ClientKeys;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
@@ -79,7 +79,7 @@ impl CollectionStore {
     /// takes it with [`CollectionStore::take_jobs`] and hands it to a runner in the same turn (the
     /// one production caller is `Bridge::collection_pump`; the application's test rigs fail a frame
     /// that ends with a job still here, `Bridge::assert_no_store_jobs_left_for_test`).
-    pub fn pump(&mut self, gate: &plx_machine::landgate::Gate, keys: &ClientKeys) -> bool {
+    pub fn pump(&mut self, gate: &ott_machine::landgate::Gate, keys: &ClientKeys) -> bool {
         let changed = self.state.pump_with_gate(&self.adapter, gate, keys);
         if changed { self.bump(); }
         changed
@@ -136,7 +136,7 @@ impl<H: Host> Machine<H> for CollectionStore {
         let keys = ClientKeys::default();
         match ev {
             StoreEv::Cmd(cmd) => { self.run(cmd.clone(), &keys); }
-            StoreEv::Pump { .. } => { self.pump(&plx_machine::landgate::Gate::default(), &keys); }
+            StoreEv::Pump { .. } => { self.pump(&ott_machine::landgate::Gate::default(), &keys); }
         }
         Handled::Yes
     }

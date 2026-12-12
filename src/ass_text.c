@@ -4,10 +4,10 @@
  * reorder (include/ass.h says why that matters). This file gives it the two halves it lacks, from
  * the font stack this library already links for the subtitles:
  *
- *   plx_ass_text_bidi     FriBidi: resolved levels (rule L1 applied), the visual order (L2) and
+ *   ott_ass_text_bidi     FriBidi: resolved levels (rule L1 applied), the visual order (L2) and
  *                         mirrored brackets for one line. The caller cuts the line into runs.
- *   plx_ass_text_measure  HarfBuzz shapes one directional run of one face; FreeType rasterizes
- *   plx_ass_text_render   it into an 8-bit coverage box with its own baseline.
+ *   ott_ass_text_measure  HarfBuzz shapes one directional run of one face; FreeType rasterizes
+ *   ott_ass_text_render   it into an 8-bit coverage box with its own baseline.
  *
  * Positions come from HarfBuzz's own OpenType functions at the requested pixel size, unhinted and
  * exact, so the joins of a cursive script meet where the font draws them at every size. Each glyph
@@ -93,7 +93,7 @@ static hb_face_t *shared_face(const char *path)
     return NULL;
 }
 
-void plx_ass_text_close(PlxText *text)
+void ott_ass_text_close(PlxText *text)
 {
     if (!text)
         return;
@@ -104,7 +104,7 @@ void plx_ass_text_close(PlxText *text)
     free(text);
 }
 
-PlxText *plx_ass_text_open(const char *path, int px)
+PlxText *ott_ass_text_open(const char *path, int px)
 {
     if (!path || px < TEXT_MIN_PX || px > TEXT_MAX_PX)
         return NULL;
@@ -122,11 +122,11 @@ PlxText *plx_ass_text_open(const char *path, int px)
      * em; the same here keeps a run's em equal to the Inter beside it. */
     if (FT_New_Face(library, path, 0, &text->ft) != 0) {
         text->ft = NULL;
-        plx_ass_text_close(text);
+        ott_ass_text_close(text);
         return NULL;
     }
     if (FT_Set_Char_Size(text->ft, 0, (FT_F26Dot6)px * 64, 72, 72) != 0) {
-        plx_ass_text_close(text);
+        ott_ass_text_close(text);
         return NULL;
     }
     text->hb = hb_font_create(face);
@@ -260,17 +260,17 @@ static int layout(PlxText *text, const char *utf8, size_t len, int rtl, PlxTextR
     return 0;
 }
 
-int plx_ass_text_measure(PlxText *text, const char *utf8, size_t len, int rtl, PlxTextRun *out)
+int ott_ass_text_measure(PlxText *text, const char *utf8, size_t len, int rtl, PlxTextRun *out)
 {
     return layout(text, utf8, len, rtl, out, 0);
 }
 
-int plx_ass_text_render(PlxText *text, const char *utf8, size_t len, int rtl, PlxTextRun *out)
+int ott_ass_text_render(PlxText *text, const char *utf8, size_t len, int rtl, PlxTextRun *out)
 {
     return layout(text, utf8, len, rtl, out, 1);
 }
 
-int plx_ass_text_bidi(const uint32_t *chars, int n, uint8_t *levels, int32_t *visual,
+int ott_ass_text_bidi(const uint32_t *chars, int n, uint8_t *levels, int32_t *visual,
                       uint32_t *mirrored)
 {
     if (!chars || !levels || !visual || !mirrored || n < 1 || n > TEXT_MAX_BIDI_CHARS)

@@ -1356,7 +1356,7 @@ mod tests {
             }
             std::ptr::null_mut()
         }
-        let root = plx_base::testscratch::process_dir("storage-readdir-error");
+        let root = ott_base::testscratch::process_dir("storage-readdir-error");
         let directory = validate_root(&root).unwrap();
         assert_eq!(
             directory_names_with(&directory, failed_read)

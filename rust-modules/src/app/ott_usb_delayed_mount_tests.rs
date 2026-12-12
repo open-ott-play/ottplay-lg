@@ -6,7 +6,7 @@ use super::*;
 fn sampled_runtime(app: &App) -> Box<Runtime> {
     let mut runtime = runtime();
     runtime.clock_sample = Some(
-        plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("real monotonic frame input"),
     );
     runtime
@@ -23,7 +23,7 @@ fn start() -> (App, Box<Runtime>) {
 
 #[test]
 fn missing_frame_clock_does_not_invent_a_retry_deadline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut r = runtime();
     assert!(r.clock_sample.is_none());
@@ -63,7 +63,7 @@ fn release_slots(runtime: &mut Runtime) {
 
 #[test]
 fn absent_then_same_uuid_retries_and_reaches_real_relocation_without_new_input() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let disk = Directory::new();
     let (mut app, mut runtime) = start();
     let before = serde_json::to_value(&runtime.saved).unwrap();
@@ -132,7 +132,7 @@ fn absent_then_same_uuid_retries_and_reaches_real_relocation_without_new_input()
 
 #[test]
 fn delayed_retry_never_releases_or_overlaps_an_occupied_shared_slot() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for held in 0..3 {
         let (mut app, mut r) = start();
         missing(&mut app, &mut r);
@@ -161,7 +161,7 @@ fn delayed_retry_never_releases_or_overlaps_an_occupied_shared_slot() {
 
 #[test]
 fn old_failed_observation_cannot_retire_the_retried_source_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut app, mut r) = start();
     let old_generation = r.generation;
     missing(&mut app, &mut r);
@@ -182,14 +182,14 @@ fn old_failed_observation_cannot_retire_the_retried_source_owner() {
 
 #[test]
 fn delayed_retry_is_retired_by_stop_native_intent_profile_binding_or_navigation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for change in 0..6 {
         let (mut app, mut r) = start();
         missing(&mut app, &mut r);
         release_slots(&mut r);
         match change {
             0 => r.stop_catalog(&mut app),
-            1 => plx_media::route::cancel_play(&mut app.player.session),
+            1 => ott_media::route::cancel_play(&mut app.player.session),
             2 => r.saved.profiles.profiles[0].source.push_str("/different"),
             3 => {
                 let folders = RememberedFolders::read(&r.saved.settings).unwrap();
@@ -215,7 +215,7 @@ fn delayed_retry_is_retired_by_stop_native_intent_profile_binding_or_navigation(
 
 #[test]
 fn standby_retires_timer_and_foreground_keeps_its_existing_single_rearm() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut app, mut r) = start();
     missing(&mut app, &mut r);
     r.suspend_source_work(&mut app);
@@ -236,7 +236,7 @@ fn standby_retires_timer_and_foreground_keeps_its_existing_single_rearm() {
 
 #[test]
 fn wrong_volume_is_never_adopted_and_ambiguous_or_terminal_errors_are_not_retried() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let disk = Directory::new();
     let (mut app, mut r) = start();
     let Some(ott_catalog::Task::Usb(task)) = r.take_usb_task() else {
@@ -285,7 +285,7 @@ fn wrong_volume_is_never_adopted_and_ambiguous_or_terminal_errors_are_not_retrie
 
 #[test]
 fn missing_identity_never_acquires_ordinary_retry_policy() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let app = app();
     let mut r = sampled_runtime(&app);
     let folders = RememberedFolders::read(&r.saved.settings).unwrap();
@@ -310,8 +310,8 @@ fn missing_identity_never_acquires_ordinary_retry_policy() {
 #[test]
 fn kiosk_unavailable_stays_with_its_existing_owner_not_the_ordinary_timer() {
     use crate::app::ott_kiosk_stored::{self as stored, Stored};
-    use plx_data::ott::favorites::Origin;
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::favorites::Origin;
+    let _lock = ott_base::testlock::serial();
     let mut app = app();
     let mut r = sampled_runtime(&app);
     let source = BoundSource {
@@ -356,7 +356,7 @@ fn kiosk_unavailable_stays_with_its_existing_owner_not_the_ordinary_timer() {
 
 #[test]
 fn ordinary_retry_expires_without_resetting_its_window_or_rewriting_saved() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let (mut app, mut r) = start();
     missing(&mut app, &mut r);
     let before = serde_json::to_value(&r.saved).unwrap();

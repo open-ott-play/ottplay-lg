@@ -4,9 +4,9 @@ use super::*;
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg/libx265/AAC; synthetic localhost only"]
 fn muxed_hevc_aac_keeps_native_caps_and_complete_av_timing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let generated = std::process::Command::new("ffmpeg")
@@ -25,7 +25,7 @@ fn muxed_hevc_aac_keeps_native_caps_and_complete_av_timing() {
     assert_eq!((&*info.video_codec, &*info.audio_codec), ("hevc", "aac"));
     let source = info.resolved_source.clone().unwrap();
     for (hevc, aac, allowed) in [(true,true,true), (false,true,false), (true,false,false)] {
-        let mut caps = plx_platform::devcaps::Caps::assumed();
+        let mut caps = ott_platform::devcaps::Caps::assumed();
         caps.hevc = hevc;
         if !aac {
             caps.audio_channels.insert("aac".into(), 0);
@@ -43,7 +43,7 @@ fn muxed_hevc_aac_keeps_native_caps_and_complete_av_timing() {
     SHARED.reset_session();
     let mut video = crate::aq::aq_new(8 * 1024 * 1024);
     let mut audio = crate::aq::aq_new(4 * 1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let result = external_hls::demux_video(&url, "hevc", "aac", Some(&selected),
         &mut *video, &mut *audio, &mut *hs, None);
     let mut videos = 0;
@@ -77,7 +77,7 @@ fn muxed_hevc_aac_keeps_native_caps_and_complete_av_timing() {
             }
         }
     }
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video); crate::aq::aq_destroy(&mut *audio);
     FEED_AUDIO.store(previous_audio, Ordering::Relaxed); SHARED.reset_session();
     assert!(result.is_ok(), "HEVC/AAC HLS failed: {result:?}");

@@ -1,4 +1,4 @@
-//! The runner for the jobs the data layer's stores emit (`plx_data::stores::StoreJob`).
+//! The runner for the jobs the data layer's stores emit (`ott_data::stores::StoreJob`).
 //!
 //! A store's step asks for IO by pushing a typed job on its outbox; it starts no thread and reads
 //! no clock. The `Bridge` takes the jobs right after the step that emitted them
@@ -16,7 +16,7 @@
 //! spawn was. The detail pump keeps a counted backstop for a sender that did neither
 //! (`Bridge::start_late_store_jobs`).
 //!
-//! **Three admission families** (`plx_data::stores::Admission`, stated by the job kind and matched
+//! **Three admission families** (`ott_data::stores::Admission`, stated by the job kind and matched
 //! exhaustively): `Tape` kinds record their launch on the tape; `Direct` kinds are started with no
 //! record; a `Home` kind (the Hubs read and the Library's source discovery) records its launch in a
 //! controlled Home run's own ordered ledger (`HomeIo::admit`). A controlled arm starts its Home jobs with
@@ -41,42 +41,42 @@
 //! every kind. Every held runner parks episode-page and Related window jobs.
 //!
 //! **The registry is read here, not in a step.** A step that decides from "which client does this
-//! server slot hold" is handed the answer as an input (`plx_plex::plex::ClientKeys`), which the
+//! server slot hold" is handed the answer as an input (`ott_plex::plex::ClientKeys`), which the
 //! Bridge fills with [`refill_client_keys`] immediately before the step, in the same call. A job
 //! carries the key its step decided on, and the runner starts it only if the registry still holds
 //! that client at the moment of the launch. (A view-state write also carries the whole snapshot its
 //! step decided under: its worker reaches the title's OTHER copies only through
-//! `plx_plex::plex::KeyedClients` built from it, with the registry read passed in from here. The
+//! `ott_plex::plex::KeyedClients` built from it, with the registry read passed in from here. The
 //! Detail job carries no key: `start_detail` resolves its server once, at the admission, and the
 //! whole chain runs through that client. The season, episode-page and Related window jobs carry
 //! none either: `start_meta_season`, `start_meta_episodes` and `start_meta_related` resolve the
 //! server's client once, at the launch, and hand it to the worker body; a server with none answers
 //! the failure without a GET; `docs/sans-io.md`, "The store job lane".)
 
-use plx_data::browse::discovery_job::{
+use ott_data::browse::discovery_job::{
     finish_browse_discovery_job, BrowseDiscoveryPort, BrowseDiscoveryReq,
 };
-use plx_data::browse::listing_jobs::{
+use ott_data::browse::listing_jobs::{
     finish_browse_directory_job, finish_browse_page_job, BrowseDirectoryPort, BrowseDirectoryReq,
     BrowsePagePort, BrowsePageReq,
 };
-use plx_data::browse::section_hubs::{finish_browse_hubs_job, BrowseHubsPort, BrowseHubsReq};
-use plx_data::collection::{finish_collection_job, CollectionPort, CollectionReq};
-use plx_data::metadata::{
+use ott_data::browse::section_hubs::{finish_browse_hubs_job, BrowseHubsPort, BrowseHubsReq};
+use ott_data::collection::{finish_collection_job, CollectionPort, CollectionReq};
+use ott_data::metadata::{
     fetch_full, finish_detail_fetch, finish_episodes_job, finish_related_job, finish_season_job, DetailPort,
     DetailReq, MetaEpisodesPort, MetaEpisodesReq, MetaRelatedPort, MetaRelatedReq, MetaSeasonPort, MetaSeasonReq,
 };
-use plx_data::person::{finish_person_job, PersonInput, PersonPort, PersonReq};
-use plx_data::stores::catalog::{finish_catalog_job, CatalogPort, CatalogReq};
-use plx_data::stores::viewreconcile::{finish_reconcile_job, ReconcilePort, ReconcileReq};
-use plx_data::pms::{launch_hubs_job, HubRequest, HubsPort};
-use plx_data::stores::{Admission, StoreJob};
-use plx_data::search::recents::{finish_save_recents_job, SaveRecentsPort, SaveRecentsReq};
-use plx_data::search::{finish_search_job, SearchPort, SearchReq};
-use plx_data::subsearch::{finish_subsearch_job, SubSearchPort, SubSearchReq};
-use plx_data::viewstate::{finish_view_write_job, ViewWritePort, ViewWriteReq};
-use plx_machine::job::{Job, Port};
-use plx_plex::plex::{Client, ClientKey, ClientKeys};
+use ott_data::person::{finish_person_job, PersonInput, PersonPort, PersonReq};
+use ott_data::stores::catalog::{finish_catalog_job, CatalogPort, CatalogReq};
+use ott_data::stores::viewreconcile::{finish_reconcile_job, ReconcilePort, ReconcileReq};
+use ott_data::pms::{launch_hubs_job, HubRequest, HubsPort};
+use ott_data::stores::{Admission, StoreJob};
+use ott_data::search::recents::{finish_save_recents_job, SaveRecentsPort, SaveRecentsReq};
+use ott_data::search::{finish_search_job, SearchPort, SearchReq};
+use ott_data::subsearch::{finish_subsearch_job, SubSearchPort, SubSearchReq};
+use ott_data::viewstate::{finish_view_write_job, ViewWritePort, ViewWriteReq};
+use ott_machine::job::{Job, Port};
+use ott_plex::plex::{Client, ClientKey, ClientKeys};
 
 use crate::app::bootstrap::HomeIo;
 
@@ -86,8 +86,8 @@ use crate::app::bootstrap::HomeIo;
 /// ones that answer, which makes `keys.key(sid)` equal `client_for(sid).map(ClientKey::of)` for
 /// every `sid`, a retired or unregistered one included.
 pub(crate) fn refill_client_keys(keys: &mut ClientKeys) {
-    keys.refill(plx_plex::plex::server_ids().filter_map(|sid| {
-        plx_plex::plex::client_for(sid).map(|client| (sid, ClientKey::of(client)))
+    keys.refill(ott_plex::plex::server_ids().filter_map(|sid| {
+        ott_plex::plex::client_for(sid).map(|client| (sid, ClientKey::of(client)))
     }));
 }
 
@@ -101,8 +101,8 @@ pub(crate) fn refill_client_keys(keys: &mut ClientKeys) {
 /// worker that asked which server is current would answer for whichever machine the user has since
 /// walked onto. The key compare is what makes the step's decision and the launch agree on one
 /// object, since the registry can move between the two.
-fn resolve(sid: plx_plex::plex::ServerId, key: ClientKey) -> Option<&'static Client> {
-    plx_plex::plex::client_for(sid).filter(|client| ClientKey::of(client) == key)
+fn resolve(sid: ott_plex::plex::ServerId, key: ClientKey) -> Option<&'static Client> {
+    ott_plex::plex::client_for(sid).filter(|client| ClientKey::of(client) == key)
 }
 
 /// The registry no longer holds the client a job's step decided on.
@@ -122,29 +122,29 @@ fn person_client(req: &PersonReq) -> Result<Option<&'static Client>, Gone> {
 /// Session supplies readiness/client id and comparison evidence for the legacy
 /// fallback; only the profile credential resolver can supply a job's token.
 pub(crate) fn person_input() -> PersonInput {
-    if plx_data::stores::tape::active() { return PersonInput::controlled(); }
+    if ott_data::stores::tape::active() { return PersonInput::controlled(); }
     person_live_input()
 }
 
 /// Capture without consulting the pump thread's tape state. A worker uses this
 /// only for a job that already carries a live account identity.
 fn person_live_input() -> PersonInput {
-    let profile = plx_plex::plex::session::current_snapshot();
-    let session = plx_plex::plex::session::peek_settled();
+    let profile = ott_plex::plex::session::current_snapshot();
+    let session = ott_plex::plex::session::peek_settled();
     let credential = session.as_ref().and_then(|settled| {
         let user = profile.user.as_ref()?;
         let explicit = user.plex_tv_token.as_ref().is_some_and(|token| !token.trim().is_empty());
-        if !explicit && profile.stamp != plx_plex::plex::grant::account_key(&settled.account_token) {
+        if !explicit && profile.stamp != ott_plex::plex::grant::account_key(&settled.account_token) {
             return None;
         }
-        let credential = plx_plex::plex::session::plex_tv_credential(user)?;
+        let credential = ott_plex::plex::session::plex_tv_credential(user)?;
         if !explicit && credential != settled.account_token { return None; }
         Some(credential)
     });
     let client_id = session.as_ref().map(|s| s.client_id.as_str());
     let captured = PersonInput::live(profile, client_id, credential.clone());
-    let after_session = plx_plex::plex::session::peek_settled();
-    let after_profile = plx_plex::plex::session::current_snapshot();
+    let after_session = ott_plex::plex::session::peek_settled();
+    let after_profile = ott_plex::plex::session::current_snapshot();
     let stable_session = match (&session, &after_session) {
         (Some(before), Some(after)) => std::sync::Arc::ptr_eq(before, after),
         (None, None) => true,
@@ -383,8 +383,8 @@ impl StoreRunner {
         match (&mut *self, hubs_launch_for_test()) {
             // The OS refusing the thread, below the claim.
             (_, HubsLaunch::Refused) => return launch_hubs_job(job, port, client, |_work| false),
-            (_, HubsLaunch::Late { extra, items }) => return plx_data::pms::launch_late_hubs_job_for_test(
-                job, port, client, |work| plx_base::task::spawn_small("hubs", work), extra, items),
+            (_, HubsLaunch::Late { extra, items }) => return ott_data::pms::launch_late_hubs_job_for_test(
+                job, port, client, |work| ott_base::task::spawn_small("hubs", work), extra, items),
             (Self::Held { parked, live }, HubsLaunch::Real) if !live.contains(&LiveKind::Hubs) => {
                 port.claim();
                 parked.push(StoreJob::Hubs(job, port));
@@ -392,7 +392,7 @@ impl StoreRunner {
             }
             _ => {}
         }
-        launch_hubs_job(job, port, client, |work| plx_base::task::spawn_small("hubs", work))
+        launch_hubs_job(job, port, client, |work| ott_base::task::spawn_small("hubs", work))
     }
 
     fn start_detail(&mut self, job: Job<DetailReq>, port: DetailPort) {
@@ -410,12 +410,12 @@ impl StoreRunner {
         // carries no `ClientKey` (the step that emitted it reads no registry), so what the
         // registry holds NOW is the client the page is opened on; the capture is made here, at the
         // admission, and the whole chain, the opening season's episodes included, runs through it.
-        let client = plx_plex::plex::client_for(sid);
+        let client = ott_plex::plex::client_for(sid);
         let request = serde_json::json!({"store":"metadata",
             "sid":sid.raw(),"rk":job.req.rk,"gen":gen,
             "client":client.map(|c| c.instance_gen())});
         let admission = port.clone();
-        if !plx_data::stores::tape::admit(request, || self.launch_detail(job, port, client)) {
+        if !ott_data::stores::tape::admit(request, || self.launch_detail(job, port, client)) {
             // Nothing was started, so nothing will ever answer on its own: the refusal is what
             // settles the spinner, exactly one event for the request.
             admission.refused(addr);
@@ -466,7 +466,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req: DetailReq { sid, rk, prefer } } = job;
-                plx_base::task::spawn_small("detail", move || {
+                ott_base::task::spawn_small("detail", move || {
                     finish_detail_fetch(&port, addr, (sid, rk.clone()), client, |client| {
                         fetch_full(client, sid, &rk, prefer)
                     });
@@ -484,7 +484,7 @@ impl StoreRunner {
         let addr = job.addr;
         let request = job.req.admission(addr);
         let admission = port.clone();
-        if !plx_data::stores::tape::admit(request, || self.launch_collection(job, port)) {
+        if !ott_data::stores::tape::admit(request, || self.launch_collection(job, port)) {
             // Nothing was started, so nothing will ever answer on its own: the refusal hands the
             // page's claim back, and the next pump asks again.
             admission.refused(addr);
@@ -500,7 +500,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("collection", move || {
+                ott_base::task::spawn_small("collection", move || {
                     finish_collection_job(&port, addr, client, req);
                 })
             }
@@ -516,7 +516,7 @@ impl StoreRunner {
         let addr = job.addr;
         let request = job.req.admission();
         let admission = port.clone();
-        if !plx_data::stores::tape::admit(request, || self.launch_person(job, port)) {
+        if !ott_data::stores::tape::admit(request, || self.launch_person(job, port)) {
             // Nothing was started, so nothing will ever answer on its own: the refusal hands the
             // slot's claim back, and the next pump asks again.
             admission.refused(addr);
@@ -532,7 +532,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("person", move || {
+                ott_base::task::spawn_small("person", move || {
                     let current = person_worker_input(&req);
                     finish_person_job(&port, addr, client, req, &current);
                 })
@@ -561,7 +561,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("catalog-fetch", move || {
+                ott_base::task::spawn_small("catalog-fetch", move || {
                     finish_catalog_job(&port, addr, req);
                 })
             }
@@ -592,7 +592,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("subsearch", move || {
+                ott_base::task::spawn_small("subsearch", move || {
                     finish_subsearch_job(&port, addr, client, req);
                 })
             }
@@ -628,7 +628,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("search", move || {
+                ott_base::task::spawn_small("search", move || {
                     finish_search_job(&port, addr, client, req);
                 })
             }
@@ -655,7 +655,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("recents-save", move || {
+                ott_base::task::spawn_small("recents-save", move || {
                     finish_save_recents_job(&port, addr, req);
                 })
             }
@@ -697,9 +697,9 @@ impl StoreRunner {
     }
 
     fn spawn_meta_season(job: Job<MetaSeasonReq>, port: MetaSeasonPort) -> bool {
-        let client = plx_plex::plex::client_for(job.req.sid);
+        let client = ott_plex::plex::client_for(job.req.sid);
         let Job { addr, req } = job;
-        plx_base::task::spawn_small("season", move || finish_season_job(&port, addr, client, req))
+        ott_base::task::spawn_small("season", move || finish_season_job(&port, addr, client, req))
     }
 
     /// An episode-page window is not on the tape either. A launch that did not happen is refused,
@@ -716,9 +716,9 @@ impl StoreRunner {
     fn launch_meta_episodes(&mut self, job: Job<MetaEpisodesReq>, port: MetaEpisodesPort) -> bool {
         match self {
             Self::Live => {
-                let client = plx_plex::plex::client_for(job.req.sid);
+                let client = ott_plex::plex::client_for(job.req.sid);
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("episode-pages", move || finish_episodes_job(&port, addr, client, req))
+                ott_base::task::spawn_small("episode-pages", move || finish_episodes_job(&port, addr, client, req))
             }
             #[cfg(test)]
             Self::Held { parked, .. } => {
@@ -745,9 +745,9 @@ impl StoreRunner {
     fn launch_meta_related(&mut self, job: Job<MetaRelatedReq>, port: MetaRelatedPort) -> bool {
         match self {
             Self::Live => {
-                let client = plx_plex::plex::client_for(job.req.sid);
+                let client = ott_plex::plex::client_for(job.req.sid);
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("related-tail", move || finish_related_job(&port, addr, client, req))
+                ott_base::task::spawn_small("related-tail", move || finish_related_job(&port, addr, client, req))
             }
             #[cfg(test)]
             Self::Held { parked, .. } => {
@@ -775,7 +775,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("viewreconcile", move || {
+                ott_base::task::spawn_small("viewreconcile", move || {
                     finish_reconcile_job(&port, addr, client, req);
                 })
             }
@@ -811,8 +811,8 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("viewstate", move || {
-                    finish_view_write_job(&port, addr, origin, plx_plex::plex::client_for, req);
+                ott_base::task::spawn_small("viewstate", move || {
+                    finish_view_write_job(&port, addr, origin, ott_plex::plex::client_for, req);
                 })
             }
             #[cfg(test)]
@@ -850,7 +850,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("libhubs", move || {
+                ott_base::task::spawn_small("libhubs", move || {
                     finish_browse_hubs_job(&port, addr, client, req);
                 })
             }
@@ -889,7 +889,7 @@ impl StoreRunner {
         match self {
             Self::Live => {
                 let Job { addr, req } = job;
-                plx_base::task::spawn_small("directory", move || {
+                ott_base::task::spawn_small("directory", move || {
                     finish_browse_directory_job(&port, addr, client, req);
                 })
             }
@@ -929,7 +929,7 @@ impl StoreRunner {
             }
         }
         let Job { addr, req } = job;
-        plx_base::task::spawn_small("page", move || {
+        ott_base::task::spawn_small("page", move || {
             finish_browse_page_job(&port, addr, client, req);
         })
     }
@@ -970,7 +970,7 @@ impl StoreRunner {
         let Job { addr, req } = job;
         // Not counted by `drain_workers_for_test` (`task.rs`): it dials whatever a roster names, so
         // a test that runs one waits on its answer instead.
-        plx_base::task::spawn_small("sources", move || {
+        ott_base::task::spawn_small("sources", move || {
             finish_browse_discovery_job(&port, addr, client, req);
         })
     }
@@ -1002,7 +1002,7 @@ impl StoreRunner {
     /// rig that feeds one page runs only that page's reads, as a worker thread would have, and
     /// does not settle a Detail fetch some other test is holding on purpose.
     #[cfg(test)]
-    pub(crate) fn run_held_of(&mut self, id: plx_data::stores::StoreId) -> usize {
+    pub(crate) fn run_held_of(&mut self, id: ott_data::stores::StoreId) -> usize {
         self.run_held_where(|job| job.store() == id)
     }
 
@@ -1018,7 +1018,7 @@ impl StoreRunner {
                     // The client is resolved when the job runs (a live one is resolved by
                     // `start_detail`, at the admission); a server with none answers the failure.
                     let DetailReq { sid, rk, prefer } = job.req;
-                    finish_detail_fetch(&port, job.addr, (sid, rk.clone()), plx_plex::plex::client_for(sid), |client| {
+                    finish_detail_fetch(&port, job.addr, (sid, rk.clone()), ott_plex::plex::client_for(sid), |client| {
                         fetch_full(client, sid, &rk, prefer)
                     });
                 }
@@ -1047,7 +1047,7 @@ impl StoreRunner {
                     // launch would have refused it before raising it.
                     let (sid, key) = job.req.server();
                     match resolve(sid, key) {
-                        Some(client) => plx_data::pms::finish_hubs_job(job, client, &port),
+                        Some(client) => ott_data::pms::finish_hubs_job(job, client, &port),
                         None => {
                             port.unclaim();
                             port.refused(job.addr);
@@ -1123,20 +1123,20 @@ impl StoreRunner {
                     let (sid, key) = job.req.server();
                     match resolve(sid, key) {
                         Some(origin) => finish_view_write_job(
-                            &port, job.addr, origin, plx_plex::plex::client_for, job.req),
+                            &port, job.addr, origin, ott_plex::plex::client_for, job.req),
                         None => port.refused(job.addr),
                     }
                 }
                 // The client is resolved when the job runs, as a live launch resolves it at the
                 // launch; a server with none answers the failure.
                 StoreJob::MetaSeason(job, port) => {
-                    finish_season_job(&port, job.addr, plx_plex::plex::client_for(job.req.sid), job.req);
+                    finish_season_job(&port, job.addr, ott_plex::plex::client_for(job.req.sid), job.req);
                 }
                 StoreJob::MetaEpisodes(job, port) => {
-                    finish_episodes_job(&port, job.addr, plx_plex::plex::client_for(job.req.sid), job.req);
+                    finish_episodes_job(&port, job.addr, ott_plex::plex::client_for(job.req.sid), job.req);
                 }
                 StoreJob::MetaRelated(job, port) => {
-                    finish_related_job(&port, job.addr, plx_plex::plex::client_for(job.req.sid), job.req);
+                    finish_related_job(&port, job.addr, ott_plex::plex::client_for(job.req.sid), job.req);
                 }
             }
         }
@@ -1147,17 +1147,17 @@ impl StoreRunner {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::stores::browse::DirectorySnapshot;
-    use plx_data::stores::collection::{CollectionCmd, CollectionStore};
-    use plx_data::stores::hubs::{HubsCmd, HubsStore};
-    use plx_data::stores::metadata::{MetadataCmd, MetadataStore};
-    use plx_data::stores::person::{PersonCmd, PersonStore};
-    use plx_data::stores::search::{SearchCmd, SearchStore};
-    use plx_data::stores::subsearch::SubSearchStore;
-    use plx_data::stores::tape;
-    use plx_data::stores::viewreconcile::ViewReconcileStore;
-    use plx_data::subsearch::{SearchStatus, SubSearchCmd};
-    use plx_plex::plex::ServerId;
+    use ott_data::stores::browse::DirectorySnapshot;
+    use ott_data::stores::collection::{CollectionCmd, CollectionStore};
+    use ott_data::stores::hubs::{HubsCmd, HubsStore};
+    use ott_data::stores::metadata::{MetadataCmd, MetadataStore};
+    use ott_data::stores::person::{PersonCmd, PersonStore};
+    use ott_data::stores::search::{SearchCmd, SearchStore};
+    use ott_data::stores::subsearch::SubSearchStore;
+    use ott_data::stores::tape;
+    use ott_data::stores::viewreconcile::ViewReconcileStore;
+    use ott_data::subsearch::{SearchStatus, SubSearchCmd};
+    use ott_plex::plex::ServerId;
 
     use crate::app::bridge::test_support::Pms;
     use crate::app::bridge::Bridge;
@@ -1203,25 +1203,25 @@ mod tests {
     /// request whose bytes drifted from the record would pass every other assertion here.
     #[test]
     fn a_job_the_tape_does_not_admit_is_refused_once_and_the_request_settles() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _tape = TapeReset;
         let (mut store, job, admission) = replaying(false);
         let sid = ServerId::UNSET;
 
         StoreRunner::live().start(job);
         // Had a worker been started it would have answered by the time this returns.
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None),
             "the request the runner admitted is byte-for-byte the recorded one");
         assert!(store.view().detail_loading(), "the refusal is queued, and lands on the pump");
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1);
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1);
 
         pump_the_live_landing(&mut store);
         assert!(!store.view().detail_loading(), "the refusal settled the spinner");
         assert_eq!(store.view().detail_request_status(sid, "42"), Some(false));
         assert!(store.view().current().is_none(), "a refusal installs nothing");
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 0,
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 0,
             "one refusal handed the one reservation back");
     }
 
@@ -1229,14 +1229,14 @@ mod tests {
     /// the runner answers nothing. The request stays owed, to be settled by the replayed landing.
     #[test]
     fn a_job_the_tape_admits_launches_nothing_under_replay_and_stays_owed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _tape = TapeReset;
         let (mut store, job, admission) = replaying(true);
         let sid = ServerId::UNSET;
 
         StoreRunner::live().start(job);
         // Had a worker been started it would have answered by the time this returns.
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None),
             "the request the runner admitted is byte-for-byte the recorded one");
@@ -1244,7 +1244,7 @@ mod tests {
         assert!(store.view().detail_loading(), "no worker and no refusal answered, so the request is still out");
         assert_eq!(store.view().detail_request_status(sid, "42"), Some(true));
         assert!(store.view().current().is_none());
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1,
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1,
             "an admitted replay launch holds its reservation until the recorded landing");
     }
 
@@ -1253,7 +1253,7 @@ mod tests {
     /// back on the next pump, and only the newest job is left to run.
     #[test]
     fn a_held_job_is_answered_as_superseded_when_the_next_request_starts() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let sid = ServerId::UNSET;
         let mut store = MetadataStore::default();
         let mut runner = StoreRunner::held();
@@ -1261,16 +1261,16 @@ mod tests {
 
         runner.start(old);
         runner.start(new);
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 2);
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 2);
         store.pump_detail();
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1,
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 1,
             "the superseded job's answer handed its slot back");
         assert!(store.view().detail_loading(), "the newest request is still out");
 
         assert_eq!(runner.run_held(), 1, "only the newest job was still parked");
         store.pump_detail();
         assert!(!store.view().detail_loading());
-        assert_eq!(plx_data::metadata::detail_inflight_for_test(store.adapter_ref()), 0);
+        assert_eq!(ott_data::metadata::detail_inflight_for_test(store.adapter_ref()), 0);
     }
 
     // ---- the Collection lane: each outcome of a collection job reaches its port once ----
@@ -1280,9 +1280,9 @@ mod tests {
     struct CollectionRig;
     impl Drop for CollectionRig {
         fn drop(&mut self) {
-            plx_base::task::drain_workers_for_test();
+            ott_base::task::drain_workers_for_test();
             tape::reset_for_test();
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
 
@@ -1290,15 +1290,15 @@ mod tests {
     /// collection store whose first request, the header of `50001`, is out: the job its pump
     /// emitted, keyed to the client the registry held when it did.
     fn collection_request() -> (ServerId, CollectionStore, StoreJob) {
-        use plx_data::collection::{CollectionTarget, PAGE_SIZE};
-        use plx_plex::plex::collections::CollectionRef;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        use ott_data::collection::{CollectionTarget, PAGE_SIZE};
+        use ott_plex::plex::collections::CollectionRef;
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let keys = registry_keys();
         let mut store = CollectionStore::default();
         let id = CollectionRef { sid, rk: "50001".into(), sec: 1, tag: 7, name: "Set".into() };
         assert!(store.run(CollectionCmd::Open { target: CollectionTarget { id, want: PAGE_SIZE } }, &keys));
-        store.pump(plx_machine::landgate::fixture_gate(), &keys);
+        store.pump(ott_machine::landgate::fixture_gate(), &keys);
         let mut jobs = store.take_jobs();
         assert_eq!(jobs.len(), 1, "one open page, one request");
         (sid, store, jobs.remove(0))
@@ -1313,7 +1313,7 @@ mod tests {
 
     /// The admission record of that request, `admitted` as given.
     fn collection_admission(sid: ServerId, admitted: bool) -> serde_json::Value {
-        let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+        let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
         serde_json::json!({"content_resource":true,"admitted":admitted,
             "request":{"store":"collection","slot":0,"gen":1,"sid":sid.raw(),"client":client,
                 "job":{"Header":{"rk":"50001"}}}})
@@ -1325,23 +1325,23 @@ mod tests {
     /// reads, and posts its ONE answer; taking it releases the claim.
     #[test]
     fn a_collection_job_whose_client_is_still_held_is_admitted_and_answered_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = collection_request();
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![collection_admission(sid, true)], None),
             "the request the runner admitted is the recorded shape, admitted");
         assert!(store.adapter_for_test().has_mail_for_test(), "the worker answered");
         tape::reset_for_test();
         let generation = store.generation_for_test();
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert_eq!(store.generation_for_test(), generation, "the same listing took the answer: it was not rebuilt");
         assert!(!collection_claim_held(&store), "the one answer released the claim");
-        assert_eq!(store.view().current().expect("open").status, plx_data::collection::CollectionStatus::Failed,
+        assert_eq!(store.view().current().expect("open").status, ott_data::collection::CollectionStatus::Failed,
             "the unreachable server's failure is what landed");
         assert!(!store.has_jobs(), "a failed read is retried after its hold-off, not at once");
     }
@@ -1352,7 +1352,7 @@ mod tests {
     /// "not admitted".
     #[test]
     fn a_collection_job_the_tape_does_not_admit_is_refused_once_and_its_claim_comes_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = collection_request();
         let admission = collection_admission(sid, false);
@@ -1360,14 +1360,14 @@ mod tests {
         tape::begin([admission.clone()].into(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None),
             "the request the runner admitted is byte-for-byte the recorded one");
         assert!(!collection_claim_held(&store), "the refusal handed the claim back");
         assert!(!store.adapter_for_test().has_mail_for_test(), "a refusal answers nothing");
         tape::reset_for_test();
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert_eq!(store.take_jobs().len(), 1, "the next pump asks again");
     }
 
@@ -1375,7 +1375,7 @@ mod tests {
     /// the runner answers nothing. The request stays owed, to be settled by the replayed landing.
     #[test]
     fn a_collection_job_the_tape_admits_launches_nothing_under_replay_and_stays_owed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job) = collection_request();
         let admission = collection_admission(sid, true);
@@ -1383,7 +1383,7 @@ mod tests {
         tape::begin([admission.clone()].into(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None));
         assert!(collection_claim_held(&store), "no worker and no refusal answered: the claim is held");
@@ -1395,14 +1395,14 @@ mod tests {
     /// as not admitted, and the refusal hands the claim back.
     #[test]
     fn a_collection_job_whose_client_the_registry_has_moved_on_from_is_not_started() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job) = collection_request();
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![collection_admission(sid, false)], None),
             "recorded as a launch that did not happen");
@@ -1414,7 +1414,7 @@ mod tests {
     /// parked before it: another store's parked job is not a request that detail request supersedes.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_collection_job_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = collection_request();
         let mut runner = StoreRunner::held();
@@ -1426,7 +1426,7 @@ mod tests {
 
         assert!(store.adapter_for_test().has_mail_for_test(), "the kept job ran and answered");
         let generation = store.generation_for_test();
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert_eq!(store.generation_for_test(), generation, "the same listing took the answer");
         assert!(!collection_claim_held(&store), "the answer released the claim");
     }
@@ -1435,14 +1435,14 @@ mod tests {
     /// refuses it, as the launch would have, so the claim is handed back and nothing answers.
     #[test]
     fn a_parked_collection_job_whose_client_is_gone_when_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, job) = collection_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
         assert!(collection_claim_held(&store), "parked, still out");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert_eq!(runner.run_held(), 1);
 
         assert!(!collection_claim_held(&store), "the refusal handed the claim back");
@@ -1462,14 +1462,14 @@ mod tests {
     /// plex.tv reads (a controlled run needs no session). Returns the server's id, the store, and
     /// the Media read and the plex.tv reads apart.
     fn person_requests(controlled: bool) -> (ServerId, PersonStore, StoreJob, Vec<StoreJob>) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         assert_eq!(sid.raw(), 0, "slot arithmetic below assumes the first server");
         if controlled { tape::init(None, false); }
         let mut store = PersonStore::default();
         assert!(store.run(PersonCmd::Open {
             sid, key: "19".into(), guid: PERSON_GUID.into(), name: "Actor".into(), thumb: String::new() }));
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys(), &person_input());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys(), &person_input());
         let (mut local, mut global) = (Vec::new(), Vec::new());
         for job in store.take_jobs() {
             let StoreJob::Person(ref j, _) = job else { panic!("not a person job") };
@@ -1481,7 +1481,7 @@ mod tests {
 
     /// The admission record of the Media read, `admitted` as given.
     fn media_admission(sid: ServerId, admitted: bool) -> serde_json::Value {
-        let client = plx_plex::plex::client_for(sid).expect("registered").instance_gen();
+        let client = ott_plex::plex::client_for(sid).expect("registered").instance_gen();
         serde_json::json!({"content_resource":true,"admitted":admitted,
             "request":{"store":"person","slot":MEDIA,"gen":1,"arg":["19"],"guid":PERSON_GUID,
                 "local":"19","client":client,"sid":sid.raw()}})
@@ -1496,19 +1496,19 @@ mod tests {
     /// reads, and posts its ONE answer; taking it releases the claim.
     #[test]
     fn a_person_job_whose_client_is_still_held_is_admitted_and_answered_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job, _) = person_requests(false);
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![media_admission(sid, true)], None),
             "the request the runner admitted is the recorded shape, admitted");
         assert!(store.adapter_for_test().has_mail_for_test(MEDIA), "the worker answered");
         tape::reset_for_test();
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys(), &person_input());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys(), &person_input());
         assert!(!store.adapter_for_test().busy_for_test(MEDIA), "taking the one answer released the claim");
     }
 
@@ -1516,14 +1516,14 @@ mod tests {
     /// job is admitted and answered (the failure value) with no server registered at all.
     #[test]
     fn a_plex_tv_job_is_admitted_whatever_the_registry_holds_and_answered_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, _, mut global) = person_requests(true);
         let profile = global.remove(0);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         StoreRunner::live().start(profile);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         let (requests, failure) = tape::finish();
         assert_eq!(failure, None);
@@ -1536,7 +1536,7 @@ mod tests {
     /// verdict has to read clean too.
     #[test]
     fn a_person_job_the_tape_does_not_admit_is_refused_once_and_its_claim_comes_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job, _) = person_requests(false);
         let admission = media_admission(sid, false);
@@ -1544,7 +1544,7 @@ mod tests {
         tape::begin([admission.clone()].into(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None),
             "the request the runner admitted is byte-for-byte the recorded one");
@@ -1556,7 +1556,7 @@ mod tests {
     /// the runner answers nothing. The request stays owed, to be settled by the replayed landing.
     #[test]
     fn a_person_job_the_tape_admits_launches_nothing_under_replay_and_stays_owed() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job, _) = person_requests(false);
         let admission = media_admission(sid, true);
@@ -1564,7 +1564,7 @@ mod tests {
         tape::begin([admission.clone()].into(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![admission], None));
         assert!(store.adapter_for_test().busy_for_test(MEDIA), "no worker and no refusal answered: the claim is held");
@@ -1576,14 +1576,14 @@ mod tests {
     /// as not admitted, and the refusal hands the claim back.
     #[test]
     fn a_person_job_whose_client_the_registry_has_moved_on_from_is_not_started() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job, _) = person_requests(false);
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![media_admission(sid, false)], None),
             "recorded as a launch that did not happen");
@@ -1596,7 +1596,7 @@ mod tests {
     /// each is answered exactly once when the held jobs run.
     #[test]
     fn a_newer_detail_request_leaves_parked_person_jobs_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, job, global) = person_requests(true);
         let mut runner = StoreRunner::held();
@@ -1618,7 +1618,7 @@ mod tests {
     /// parked beside it names no client and runs.
     #[test]
     fn a_parked_person_job_whose_client_is_gone_when_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, job, mut global) = person_requests(true);
         let mut runner = StoreRunner::held();
@@ -1627,7 +1627,7 @@ mod tests {
         runner.start(global.remove(0));
         let adapter = store.adapter_for_test();
         assert!(adapter.busy_for_test(MEDIA) && adapter.busy_for_test(PROFILE), "parked, still out");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert_eq!(runner.run_held(), 2);
 
         assert!(!adapter.busy_for_test(MEDIA), "the refusal handed the claim back");
@@ -1641,11 +1641,11 @@ mod tests {
     /// search store whose first request is out: the job its pump emitted, keyed to the client the
     /// registry held when it did.
     fn search_request() -> (ServerId, SubSearchStore, StoreJob) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut store = SubSearchStore::default();
         assert!(store.run(SubSearchCmd::Open { sid, rk: "506548".into(), lang: "nl".into() }));
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         let mut jobs = store.take_jobs();
         assert_eq!(jobs.len(), 1, "one open search, one request");
         (sid, store, jobs.remove(0))
@@ -1658,18 +1658,18 @@ mod tests {
     /// so nothing is recorded: it launches live, under replay too.
     #[test]
     fn a_search_job_whose_client_is_still_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = search_request();
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         assert!(store.adapter_for_test().has_mail_for_test(), "the worker answered");
         tape::reset_for_test();
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert!(!search_claim_held(&store), "the one answer released the claim");
         assert_eq!(store.view().status(), SearchStatus::Failed, "the unreachable server's failure is what landed");
         assert!(!store.has_jobs(), "a failed read is the viewer's to retry, not the pump's");
@@ -1679,14 +1679,14 @@ mod tests {
     /// and the search is a live read the harness's mock server answers.
     #[test]
     fn a_search_job_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, job) = search_request();
         tape::init(None, true);
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         assert!(store.adapter_for_test().has_mail_for_test(), "a worker started and answered");
@@ -1697,18 +1697,18 @@ mod tests {
     /// claim back.
     #[test]
     fn a_search_job_whose_client_the_registry_has_moved_on_from_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = search_request();
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!search_claim_held(&store), "the refusal handed the claim back");
         assert!(!store.adapter_for_test().has_mail_for_test(), "nothing was read, so nothing answered");
         // The pump that sees the refusal backs off, so the request is not emitted again at once.
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert!(!store.has_jobs(), "backed off: no request at once");
     }
 
@@ -1716,7 +1716,7 @@ mod tests {
     /// fetches parked before it: another store's parked job is not a request it supersedes.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_search_job_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = search_request();
         let mut runner = StoreRunner::held();
@@ -1728,7 +1728,7 @@ mod tests {
         assert_eq!(runner.run_held(), 2, "the search job was kept, and the detail job parked after it");
 
         assert!(store.adapter_for_test().has_mail_for_test(), "the kept job ran and answered");
-        store.pump(plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump(ott_machine::landgate::fixture_gate(), &registry_keys());
         assert!(!search_claim_held(&store), "the answer released the claim");
     }
 
@@ -1736,14 +1736,14 @@ mod tests {
     /// refuses it, as the launch would have, so the claim is handed back and nothing answers.
     #[test]
     fn a_parked_search_job_whose_client_is_gone_when_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, store, job) = search_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
         assert!(search_claim_held(&store), "parked, still out");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert_eq!(runner.run_held(), 1);
 
         assert!(!search_claim_held(&store), "the refusal handed the claim back");
@@ -1755,10 +1755,10 @@ mod tests {
     /// is the next pump's to take.
     #[test]
     fn the_bridge_pump_starts_the_search_it_emitted_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut bridge = Bridge::for_test(|| 0);
 
         assert!(bridge.subsearch_run(SubSearchCmd::Open { sid, rk: "506548".into(), lang: "nl".into() }));
@@ -1767,7 +1767,7 @@ mod tests {
         bridge.assert_no_store_jobs_left_for_test();
         assert_eq!(bridge.run_held_store_jobs_for_test(), 1, "the held runner was handed the search");
 
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         assert!(bridge.subsearch_pump(), "the answer is the next pump's to take");
         bridge.assert_no_store_jobs_left_for_test();
     }
@@ -1778,8 +1778,8 @@ mod tests {
     /// search store whose first request is out: the job its pump emitted, keyed to the client the
     /// registry held when it did.
     fn search_store_request() -> (ServerId, SearchStore, StoreJob) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut store = SearchStore::default();
         search_store_pump(&mut store, 0.0); // the first pump observes the roster
         assert!(store.run(SearchCmd::SetQuery("wallace".into())));
@@ -1791,7 +1791,7 @@ mod tests {
 
     fn search_store_pump(store: &mut SearchStore, dt: f32) {
         let directory = DirectorySnapshot::default();
-        store.pump_with_directory_and_gate(dt, directory.view(), plx_machine::landgate::fixture_gate(), &registry_keys());
+        store.pump_with_directory_and_gate(dt, directory.view(), ott_machine::landgate::fixture_gate(), &registry_keys());
     }
 
     fn search_store_claim_held(store: &SearchStore, sid: ServerId) -> bool {
@@ -1807,13 +1807,13 @@ mod tests {
     /// so nothing is recorded: it launches live, under replay too.
     #[test]
     fn a_search_fetch_whose_client_is_still_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = search_store_request();
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         assert!(search_store_has_mail(&store, sid), "the worker answered");
@@ -1827,14 +1827,14 @@ mod tests {
     /// and the search is a live read the harness's mock server answers.
     #[test]
     fn a_search_fetch_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, store, job) = search_store_request();
         tape::init(None, true);
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         assert!(search_store_has_mail(&store, sid), "a worker started and answered");
@@ -1846,13 +1846,13 @@ mod tests {
     /// once, which is the respawn spin a refused inline spawn used to be.
     #[test]
     fn a_search_fetch_whose_client_the_registry_has_moved_on_from_is_refused_and_backs_off() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = search_store_request();
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!search_store_claim_held(&store, sid), "the refusal handed the claim back");
         assert!(!search_store_has_mail(&store, sid), "nothing was read, so nothing answered");
@@ -1868,7 +1868,7 @@ mod tests {
     /// fetches parked before it: another store's parked job is not a request it supersedes.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_search_fetch_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = search_store_request();
         let mut runner = StoreRunner::held();
@@ -1888,14 +1888,14 @@ mod tests {
     /// refuses it, as the launch would have, so the claim is handed back and nothing answers.
     #[test]
     fn a_parked_search_fetch_whose_client_is_gone_when_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = search_store_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
         assert!(search_store_claim_held(&store, sid), "parked, still out");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert_eq!(runner.run_held(), 1);
 
         assert!(!search_store_claim_held(&store, sid), "the refusal handed the claim back");
@@ -1909,10 +1909,10 @@ mod tests {
     /// the next pump's to take.
     #[test]
     fn the_bridge_pump_starts_the_search_fetch_it_emitted_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut bridge = Bridge::for_test(|| 0);
 
         bridge.search_pump(0.0); // the first pump observes the roster
@@ -1922,7 +1922,7 @@ mod tests {
         bridge.assert_no_store_jobs_left_for_test();
         assert_eq!(bridge.run_held_store_jobs_for_test(), 1, "the held runner was handed the fetch");
 
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         assert!(bridge.search_pump(0.016), "the answer is the next pump's to take");
         bridge.assert_no_store_jobs_left_for_test();
     }
@@ -1933,7 +1933,7 @@ mod tests {
     /// the job that edit emitted.
     fn save_request() -> (SearchStore, StoreJob) {
         let mut store = SearchStore::default();
-        let generation = plx_data::search::recents::snapshot().generation();
+        let generation = ott_data::search::recents::snapshot().generation();
         assert!(store.run(SearchCmd::RememberRecent { profile_generation: generation, term: "alpha".into() }));
         let mut jobs = store.take_jobs();
         assert_eq!(jobs.len(), 1, "one edit, one write");
@@ -1941,23 +1941,23 @@ mod tests {
     }
 
     fn saved(profile: &str) -> Vec<String> {
-        plx_plex::plex::session::peek().recents_for(profile).to_vec()
+        ott_plex::plex::session::peek().recents_for(profile).to_vec()
     }
 
     /// The worker starts, drains the queue into the session file and answers; the kind is not on the
     /// tape, so nothing is recorded.
     #[test]
     fn a_save_job_is_started_writes_the_history_and_is_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        let session = plx_plex::plex::session::TempSession::new("runner-recents-live");
+        let session = ott_plex::plex::session::TempSession::new("runner-recents-live");
         session.watching("runner-recents-live");
         let (_store, job) = save_request();
         assert!(saved("runner-recents-live").is_empty(), "nothing is written until the job runs");
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         assert_eq!(saved("runner-recents-live"), ["alpha"], "the worker wrote the queued history");
@@ -1968,9 +1968,9 @@ mod tests {
     /// the test runs the held jobs.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_save_job_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        let session = plx_plex::plex::session::TempSession::new("runner-recents-held");
+        let session = ott_plex::plex::session::TempSession::new("runner-recents-held");
         session.watching("runner-recents-held");
         let (_store, job) = save_request();
         let mut runner = StoreRunner::held();
@@ -1988,12 +1988,12 @@ mod tests {
     /// runner in the one call, so the frame check is green and the held job writes when it is run.
     #[test]
     fn the_bridge_starts_the_recents_write_an_edit_emitted_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        let session = plx_plex::plex::session::TempSession::new("runner-recents-bridge");
+        let session = ott_plex::plex::session::TempSession::new("runner-recents-bridge");
         session.watching("runner-recents-bridge");
         let mut bridge = Bridge::for_test(|| 0);
-        let generation = plx_data::search::recents::snapshot().generation();
+        let generation = ott_data::search::recents::snapshot().generation();
 
         assert!(bridge.search_run(SearchCmd::RememberRecent { profile_generation: generation, term: "alpha".into() }));
         bridge.assert_no_store_jobs_left_for_test();
@@ -2008,8 +2008,8 @@ mod tests {
     /// reconcile store whose first batch, item `1`, is out: the job its pump sent, keyed to the
     /// client the registry held when it did.
     fn reconcile_request() -> (ServerId, ViewReconcileStore, StoreJob) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut store = ViewReconcileStore::default();
         store.enqueue([(sid, "1".to_string())]);
         reconcile_pump(&mut store, false);
@@ -2021,7 +2021,7 @@ mod tests {
     /// One pump of the store with the registry's answer as of now; `held` is true while a write is
     /// queued or out (nothing is sent then, but landings are taken).
     fn reconcile_pump(store: &mut ViewReconcileStore, held: bool) {
-        store.pump_with_gate(plx_machine::landgate::fixture_gate(), !held, &registry_keys(), &mut |_| {});
+        store.pump_with_gate(ott_machine::landgate::fixture_gate(), !held, &registry_keys(), &mut |_| {});
     }
 
     /// Recording, the registry still holding the client the step decided on: the worker starts,
@@ -2029,13 +2029,13 @@ mod tests {
     /// that ran and failed is not retried). The kind is not on the tape: nothing is recorded.
     #[test]
     fn a_reconcile_job_whose_client_is_still_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = reconcile_request();
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
@@ -2049,14 +2049,14 @@ mod tests {
     /// Replay launches the same worker the recording did: there is no admission record to consult.
     #[test]
     fn a_reconcile_job_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = reconcile_request();
         tape::init(None, true);
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         tape::reset_for_test();
@@ -2070,13 +2070,13 @@ mod tests {
     /// answer, so the next pump settles it and puts the batch back in the queue.
     #[test]
     fn a_reconcile_job_whose_client_the_registry_has_moved_on_from_is_refused_and_requeued() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = reconcile_request();
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(store.flights_for_test(), 1, "the refusal is the next pump's to take");
         reconcile_pump(&mut store, true);
@@ -2089,7 +2089,7 @@ mod tests {
     /// fetches parked before it: another store's parked job is not a request it supersedes.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_reconcile_job_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = reconcile_request();
         let mut runner = StoreRunner::held();
@@ -2108,14 +2108,14 @@ mod tests {
     /// refuses it, as the launch would have, so the flight is answered and its item is owed again.
     #[test]
     fn a_parked_reconcile_job_whose_client_is_gone_when_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut store, job) = reconcile_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
         assert_eq!(store.flights_for_test(), 1, "parked, still out");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         assert_eq!(runner.run_held(), 1);
 
         reconcile_pump(&mut store, true);
@@ -2128,10 +2128,10 @@ mod tests {
     /// answer is the next pump's to take.
     #[test]
     fn the_bridge_pump_starts_the_read_it_sent_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
         let mut bridge = Bridge::for_test(|| 0);
 
         bridge.owe_read_back(vec![(sid, "1".to_string())]);
@@ -2204,39 +2204,39 @@ mod tests {
 
     /// A server registered at `sink` and a ViewState owner whose first write, `Watched` on item
     /// `1`, is out: the job its step sent, keyed to the client the registry held when it did.
-    fn view_write_request(sink: &Sink) -> (ServerId, plx_data::stores::Stores, StoreJob) {
-        use plx_data::stores::viewstate::ViewStateCmd;
-        use plx_data::viewstate::{Scope, Write};
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", sink.port, "t", "cid");
-        plx_plex::plex::client_for(sid).expect("registered").set_link(plx_plex::plex::probe::Location::Local);
-        let mut stores = plx_data::stores::Stores::default();
+    fn view_write_request(sink: &Sink) -> (ServerId, ott_data::stores::Stores, StoreJob) {
+        use ott_data::stores::viewstate::ViewStateCmd;
+        use ott_data::viewstate::{Scope, Write};
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", sink.port, "t", "cid");
+        ott_plex::plex::client_for(sid).expect("registered").set_link(ott_plex::plex::probe::Location::Local);
+        let mut stores = ott_data::stores::Stores::default();
         let directory = DirectorySnapshot::default();
         assert!(stores.viewstate_run(
             ViewStateCmd::Request { sid, rk: "1".into(), write: Write::Watched, scope: Scope::Leaf, guid: String::new() },
             directory.view(), &registry_keys(), VIEW_PROFILE).changed);
-        let mut jobs = stores.take_jobs_of(plx_data::stores::StoreId::ViewState);
+        let mut jobs = stores.take_jobs_of(ott_data::stores::StoreId::ViewState);
         assert_eq!(jobs.len(), 1, "one press, one write");
         (sid, stores, jobs.remove(0))
     }
 
     /// One pump of the ViewState owner with the registry's answer as of now.
-    fn view_pump(stores: &mut plx_data::stores::Stores, profile: u32) {
+    fn view_pump(stores: &mut ott_data::stores::Stores, profile: u32) {
         let directory = DirectorySnapshot::default();
         let _ = stores.viewstate_pump(directory.view(), &registry_keys(), profile);
     }
 
     /// The write is not out any more and nothing is queued behind it.
-    fn view_idle(stores: &plx_data::stores::Stores) -> bool {
+    fn view_idle(stores: &ott_data::stores::Stores) -> bool {
         !stores.viewstate.borrow().is_busy_for_test()
     }
 
     /// The step judged the refused write again from its own inputs and dropped it: no job goes
     /// out under the credential the registry holds now, nothing is queued or in flight, and the
     /// press is retired from the ledger.
-    fn assert_dropped_not_sent_again(stores: &mut plx_data::stores::Stores) {
+    fn assert_dropped_not_sent_again(stores: &mut ott_data::stores::Stores) {
         assert!(
-            stores.take_jobs_of(plx_data::stores::StoreId::ViewState).is_empty(),
+            stores.take_jobs_of(ott_data::stores::StoreId::ViewState).is_empty(),
             "a key that moved is never sent again under the new one"
         );
         assert!(view_idle(stores), "nothing is queued or in flight");
@@ -2248,14 +2248,14 @@ mod tests {
     /// tape: nothing is recorded.
     #[test]
     fn a_view_write_whose_client_is_still_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let sink = Sink::new();
         let (_, mut stores, job) = view_write_request(&sink);
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
@@ -2264,7 +2264,7 @@ mod tests {
         view_pump(&mut stores, VIEW_PROFILE);
         assert!(view_idle(&stores), "the one answer settled the write");
         assert!(stores.view_ledger.since(0).is_empty(), "the sink took none, so the press is retired");
-        assert!(stores.take_jobs_of(plx_data::stores::StoreId::ViewState).is_empty(), "and no write is sent again");
+        assert!(stores.take_jobs_of(ott_data::stores::StoreId::ViewState).is_empty(), "and no write is sent again");
     }
 
     /// The registry moved on between the step and the launch (a retoken here): the runner does not
@@ -2273,14 +2273,14 @@ mod tests {
     /// under the credential the registry holds now (it cannot tell a switch from a refresh).
     #[test]
     fn a_view_write_whose_origin_key_moved_is_not_started() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let sink = Sink::new();
         let (sid, mut stores, job) = view_write_request(&sink);
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(sink.settled_hits(), 0, "nothing was sent through the credential the step never asked with");
         assert!(!view_idle(&stores), "the refusal is the next pump's to take");
@@ -2293,7 +2293,7 @@ mod tests {
     /// write that was parked still runs and answers.
     #[test]
     fn a_parked_view_write_is_kept_by_retire_parked_details() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let sink = Sink::new();
         let (_, mut stores, job) = view_write_request(&sink);
@@ -2312,7 +2312,7 @@ mod tests {
     /// A parked write runs later and answers through the production completion path, once.
     #[test]
     fn a_held_view_write_runs_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let sink = Sink::new();
         let (_, mut stores, job) = view_write_request(&sink);
@@ -2329,21 +2329,21 @@ mod tests {
         assert!(view_idle(&stores), "the one answer settled the write");
         view_pump(&mut stores, VIEW_PROFILE);
         assert!(view_idle(&stores), "a second pump finds nothing more");
-        assert!(stores.take_jobs_of(plx_data::stores::StoreId::ViewState).is_empty(), "and sends no write again");
+        assert!(stores.take_jobs_of(ott_data::stores::StoreId::ViewState).is_empty(), "and sends no write again");
     }
 
     /// A parked write runs later, and the registry may have moved on by then: the held runner
     /// refuses it as the launch would have, so nothing is sent and the next pump drops the write.
     #[test]
     fn a_parked_view_write_whose_origin_key_moved_before_it_runs_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let sink = Sink::new();
         let (sid, mut stores, job) = view_write_request(&sink);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_plex::plex::client_for(sid).expect("registered").set_token("rotated");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("rotated");
         assert_eq!(runner.run_held(), 1);
 
         assert_eq!(sink.settled_hits(), 0, "the parked write was not sent through the moved credential");
@@ -2360,7 +2360,7 @@ mod tests {
     }
 
     fn run_the_detail_pump(bridge: &mut Bridge) {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         bridge.metadata_pump_detail();
     }
 
@@ -2369,7 +2369,7 @@ mod tests {
     /// the pump has run.
     #[test]
     fn a_sender_that_drains_its_own_job_leaves_nothing_for_the_backstop() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut bridge = Bridge::for_test(|| 0);
 
         assert!(bridge.metadata_run(MetadataCmd::RequestDetail { sid: ServerId::UNSET, rk: "42".into() }));
@@ -2386,7 +2386,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "sits on an outbox")]
     fn a_job_left_on_an_outbox_fails_the_frame_check() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut bridge = Bridge::for_test(|| 0);
         run_on_the_bare_store(&mut bridge);
         bridge.assert_no_store_jobs_left_for_test();
@@ -2398,7 +2398,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "backstop had to start")]
     fn a_job_the_pump_had_to_start_late_fails_the_frame_check_though_the_outbox_is_empty() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut bridge = Bridge::for_test(|| 0);
         run_on_the_bare_store(&mut bridge);
         run_the_detail_pump(&mut bridge);
@@ -2408,10 +2408,10 @@ mod tests {
 
     // ---- the catalog lane: a plex.tv read, no tape record and no client to resolve ----
 
-    use plx_data::catalog::CatalogIo;
-    use plx_data::stores::catalog::CatalogStore;
-    use plx_data::watchlist::WatchlistAuth;
-    use plx_plex::plex::watchlist::{CatalogItem, WatchItem, WatchlistError};
+    use ott_data::catalog::CatalogIo;
+    use ott_data::stores::catalog::CatalogStore;
+    use ott_data::watchlist::WatchlistAuth;
+    use ott_plex::plex::watchlist::{CatalogItem, WatchItem, WatchlistError};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
 
@@ -2445,7 +2445,7 @@ mod tests {
 
     fn catalog_request(io: &Arc<Scripted>) -> (CatalogStore, StoreJob) {
         let mut store = CatalogStore::with_io(io.clone());
-        store.open(HEX, &plx_data::watchlist::WatchlistInput::for_test(1));
+        store.open(HEX, &ott_data::watchlist::WatchlistInput::for_test(1));
         let mut jobs = store.take_jobs();
         assert_eq!(jobs.len(), 1, "an open emits one job");
         (store, jobs.remove(0))
@@ -2455,21 +2455,21 @@ mod tests {
     /// so nothing is recorded, and the answer is the next pump's to take, once.
     #[test]
     fn a_catalog_job_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let io = Scripted::new();
         let (mut store, job) = catalog_request(&io);
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
         assert_eq!(io.reads.load(Ordering::SeqCst), 1, "one read");
-        assert!(store.pump(&plx_data::watchlist::WatchlistInput::profile_for_test(1)), "the answer landed");
-        assert!(matches!(store.load, plx_data::catalog::Load::Loaded(_)));
-        assert!(!store.pump(&plx_data::watchlist::WatchlistInput::profile_for_test(1)), "...once");
+        assert!(store.pump(&ott_data::watchlist::WatchlistInput::profile_for_test(1)), "the answer landed");
+        assert!(matches!(store.load, ott_data::catalog::Load::Loaded(_)));
+        assert!(!store.pump(&ott_data::watchlist::WatchlistInput::profile_for_test(1)), "...once");
         assert!(!store.has_jobs());
     }
 
@@ -2477,16 +2477,16 @@ mod tests {
     /// path: one answer, and nothing left parked.
     #[test]
     fn a_held_catalog_job_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let io = Scripted::new();
         let (mut store, job) = catalog_request(&io);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        assert!(!store.pump(&plx_data::watchlist::WatchlistInput::profile_for_test(1)), "parked: nothing has run");
+        assert!(!store.pump(&ott_data::watchlist::WatchlistInput::profile_for_test(1)), "parked: nothing has run");
         assert_eq!(io.reads.load(Ordering::SeqCst), 0);
         assert_eq!(runner.run_held(), 1);
-        assert!(store.pump(&plx_data::watchlist::WatchlistInput::profile_for_test(1)));
+        assert!(store.pump(&ott_data::watchlist::WatchlistInput::profile_for_test(1)));
         assert_eq!(runner.run_held(), 0, "nothing left parked");
         assert_eq!(io.reads.load(Ordering::SeqCst), 1);
     }
@@ -2495,7 +2495,7 @@ mod tests {
     /// not a request it supersedes. `run_held_of` takes one store's jobs and leaves the rest.
     #[test]
     fn a_newer_detail_request_leaves_a_parked_catalog_job_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let io = Scripted::new();
         let (mut store, job) = catalog_request(&io);
         let mut runner = StoreRunner::held();
@@ -2503,8 +2503,8 @@ mod tests {
 
         runner.start(job);
         runner.start(request(&mut metadata, ServerId::UNSET, "d1"));
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Catalog), 1, "the catalog read was kept");
-        assert!(store.pump(&plx_data::watchlist::WatchlistInput::profile_for_test(1)));
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Catalog), 1, "the catalog read was kept");
+        assert!(store.pump(&ott_data::watchlist::WatchlistInput::profile_for_test(1)));
         assert_eq!(runner.run_held(), 1, "the detail job parked after it is still there for its own test");
     }
 
@@ -2512,7 +2512,7 @@ mod tests {
     /// re-open under a new profile included, so the frame check finds nothing on an outbox.
     #[test]
     fn the_bridge_catalog_entry_points_start_the_read_they_emitted_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let io = Scripted::new();
         let mut bridge = Bridge::for_test(|| 0);
         *bridge.catalog_for_test() = CatalogStore::with_io(io.clone());
@@ -2528,7 +2528,7 @@ mod tests {
         bridge.assert_no_store_jobs_left_for_test();
         assert_eq!(bridge.run_held_store_jobs_for_test(), 1, "the pump's re-open was started in the pump's own call");
         assert!(bridge.catalog_pump());
-        assert!(matches!(bridge.catalog_for_test().load, plx_data::catalog::Load::Loaded(_)));
+        assert!(matches!(bridge.catalog_for_test().load, ott_data::catalog::Load::Loaded(_)));
         bridge.assert_no_store_jobs_left_for_test();
     }
 
@@ -2537,11 +2537,11 @@ mod tests {
     /// A server registered at a port nothing listens on and a Hubs store whose refetch is out: the
     /// job its step emitted, keyed to the client the registry held when it did.
     fn hubs_request() -> (ServerId, HubsStore, StoreJob) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let mut hubs = HubsStore::default();
         assert!(hubs.run(HubsCmd::Reset).changed);
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
-        assert!(plx_plex::plex::set_current(sid));
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        assert!(ott_plex::plex::set_current(sid));
         let directory = DirectorySnapshot::default();
         assert!(hubs.run_with_directory(HubsCmd::RefetchHubs, directory.view(), &registry_keys()).changed);
         let mut jobs = hubs.take_jobs();
@@ -2565,8 +2565,8 @@ mod tests {
 
     /// A controlled Home run's ledger: recording (`replay: false`), or replaying `admissions`.
     fn home_io(replay: bool, admissions: Vec<serde_json::Value>) -> HomeIo {
-        let mt = unsafe { plx_base::task::MainThread::assume() };
-        let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+        let mt = unsafe { ott_base::task::MainThread::assume() };
+        let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
         HomeIo { replay, preferences: Default::default(), requests: Vec::new(),
             admissions: admissions.into(), failure: None, profile: publisher.snapshot() }
     }
@@ -2574,15 +2574,15 @@ mod tests {
     /// The registry holds a different client for `sid` than the one the job's step decided on, as
     /// after a sign-out and a sign-in to the same slot.
     fn replace_the_client() {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t2", "cid2");
-        assert!(plx_plex::plex::set_current(sid));
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t2", "cid2");
+        assert!(ott_plex::plex::set_current(sid));
     }
 
     /// The client `sid` names signs in again under a new token: its key moves on, and the table the
     /// Browse store holds is still the one it was (a re-registration would resync the roster).
     fn move_the_key(sid: ServerId) {
-        plx_plex::plex::client_for(sid).expect("registered").set_token("new");
+        ott_plex::plex::client_for(sid).expect("registered").set_token("new");
     }
 
     /// Recording, the registry still holding the client the step decided on: the claim is raised on
@@ -2590,14 +2590,14 @@ mod tests {
     /// the claim.
     #[test]
     fn a_hubs_job_whose_client_is_still_held_runs_on_a_worker_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         assert!(!hubs.owed(), "nothing is out until the runner launches it");
 
         StoreRunner::live().start(job);
         assert!(hubs.owed(), "the claim was raised by the launch, before any answer");
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(hubs.take_results().len(), 1, "the worker answered once");
         assert!(!hubs.owed(), "taking the one answer lowered the claim");
@@ -2609,14 +2609,14 @@ mod tests {
     /// and the one answer is the refusal.
     #[test]
     fn a_hubs_job_whose_client_is_gone_is_refused_once_and_raises_no_claim() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let id = hubs_id(&job);
         replace_the_client();
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(hubs.refused_for_test(), [id], "one refusal, filed under the request");
         assert!(!hubs.owed(), "a launch that never happened holds no claim");
@@ -2627,13 +2627,13 @@ mod tests {
     /// is the refusal.
     #[test]
     fn a_hubs_job_the_system_refuses_to_start_gives_its_claim_back_and_is_refused_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let id = hubs_id(&job);
 
         with_refused_hubs_launches_for_test(|| StoreRunner::live().start(job));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(hubs.refused_for_test(), [id]);
         assert!(!hubs.owed(), "the refused launch gave its claim back");
@@ -2644,7 +2644,7 @@ mod tests {
     /// through the production completion: one answer, nothing left parked.
     #[test]
     fn a_held_hubs_job_holds_its_claim_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let mut runner = StoreRunner::held_all();
@@ -2653,7 +2653,7 @@ mod tests {
         assert!(hubs.owed(), "a parked job is a worker that has not answered");
         assert!(hubs.take_results().is_empty());
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Hubs), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Hubs), 1);
         assert_eq!(hubs.take_results().len(), 1);
         assert!(!hubs.owed());
         assert_eq!(runner.run_held(), 0, "nothing left parked");
@@ -2664,7 +2664,7 @@ mod tests {
     /// refused, as the launch would have refused it.
     #[test]
     fn a_held_hubs_job_whose_client_is_gone_by_then_gives_its_claim_back_and_is_refused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let id = hubs_id(&job);
@@ -2684,14 +2684,14 @@ mod tests {
     /// gets a real one, and nothing is parked for it.
     #[test]
     fn the_held_runner_starts_a_hubs_job_on_a_worker_as_production_does() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
         assert_eq!(runner.run_held(), 0, "nothing was parked");
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(hubs.take_results().len(), 1, "the worker answered");
         assert!(!hubs.owed());
@@ -2699,8 +2699,8 @@ mod tests {
 
     // ---- the section hubs' lane: a read the Browse store's step claimed, started or refused here ----
 
-    use plx_data::stores::browse::{BrowseCmd, BrowseStore, LibraryWork, SectionAddress};
-    use plx_plex::plex::ClientKey;
+    use ott_data::stores::browse::{BrowseCmd, BrowseStore, LibraryWork, SectionAddress};
+    use ott_plex::plex::ClientKey;
 
     /// The command that asks the current section for its hubs.
     fn browse_hubs_cmd(browse: &mut BrowseStore) -> BrowseCmd {
@@ -2713,10 +2713,10 @@ mod tests {
     /// hubs read is out: the job its step emitted, keyed to the client the registry held when it did,
     /// with the section hubs' one claim up from that step.
     fn browse_hubs_request() -> (ServerId, BrowseStore, StoreJob) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
-        let other = plx_plex::plex::register_for_test("runner-shared", "127.0.0.1", 10, "t", "cid");
-        assert!(plx_plex::plex::set_current(sid));
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        let other = ott_plex::plex::register_for_test("runner-shared", "127.0.0.1", 10, "t", "cid");
+        assert!(ott_plex::plex::set_current(sid));
         let mut browse = BrowseStore::default();
         browse.seed_registered_table_for_test([sid, other]);
         browse.run(BrowseCmd::SetCur(0), &registry_keys());
@@ -2758,17 +2758,17 @@ mod tests {
     /// the store's pump takes it, which lowers the claim the step raised. The launch raises nothing.
     #[test]
     fn a_browse_hubs_job_whose_client_is_still_held_runs_on_a_worker_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_hubs_request();
         assert!(!browse.hubs_answer_waiting_for_test(), "nothing has answered before the launch");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(browse.hubs_answer_waiting_for_test(), "the worker answered");
         assert!(browse.hubs_read_out_for_test(), "the claim holds until the pump takes the answer");
-        let _outcome = browse.pump_with_gate(plx_machine::landgate::fixture_gate(), &registry_keys(), &plx_plex::plex::session::peek());
+        let _outcome = browse.pump_with_gate(ott_machine::landgate::fixture_gate(), &registry_keys(), &ott_plex::plex::session::peek());
         assert!(!browse.hubs_answer_waiting_for_test(), "the pump took the one answer");
         assert!(!browse.hubs_read_out_for_test(), "…which lowered the claim");
         // The same pump asks for the grid's first page (the Library section it landed shelves for),
@@ -2782,14 +2782,14 @@ mod tests {
     /// the refusal, which lowers the claim. The next step asks again with the new key.
     #[test]
     fn a_browse_hubs_job_whose_client_is_gone_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_hubs_request();
         let first = browse_hubs_key(&job);
         replace_the_client();
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.hubs_answer_waiting_for_test(), "no worker started, so no landing");
         let again = the_next_step_asks_again(&mut browse);
@@ -2799,13 +2799,13 @@ mod tests {
     /// The system refuses the thread: the same single refusal, the same settle.
     #[test]
     fn a_browse_hubs_job_the_system_refuses_to_start_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_hubs_request();
         let first = browse_hubs_key(&job);
 
         with_refused_hubs_launches_for_test(|| StoreRunner::live().start(job));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.hubs_answer_waiting_for_test());
         let again = the_next_step_asks_again(&mut browse);
@@ -2816,7 +2816,7 @@ mod tests {
     /// the test thread through the production completion: one answer, nothing left parked.
     #[test]
     fn a_held_browse_hubs_job_holds_its_claim_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_hubs_request();
         let mut runner = StoreRunner::held_all();
@@ -2825,9 +2825,9 @@ mod tests {
         assert!(browse.hubs_read_out_for_test(), "a parked job is a read that has not answered");
         assert!(!browse.hubs_answer_waiting_for_test());
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.hubs_answer_waiting_for_test());
-        let _outcome = browse.pump_with_gate(plx_machine::landgate::fixture_gate(), &registry_keys(), &plx_plex::plex::session::peek());
+        let _outcome = browse.pump_with_gate(ott_machine::landgate::fixture_gate(), &registry_keys(), &ott_plex::plex::session::peek());
         assert!(!browse.hubs_read_out_for_test());
         assert_eq!(runner.run_held(), 0, "nothing left parked");
     }
@@ -2836,7 +2836,7 @@ mod tests {
     /// would have refused it; the next step asks again.
     #[test]
     fn a_held_browse_hubs_job_whose_client_is_gone_by_then_is_refused_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_hubs_request();
         let first = browse_hubs_key(&job);
@@ -2859,17 +2859,17 @@ mod tests {
     /// addressed.
     #[test]
     fn the_held_runner_parks_a_browse_hubs_job() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, browse, job) = browse_hubs_request();
         let id = browse_hubs_id(&job);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert!(!browse.hubs_answer_waiting_for_test(), "no worker answered: the job is parked");
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1, "parked under {id}");
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1, "parked under {id}");
         assert!(browse.hubs_answer_waiting_for_test());
     }
 
@@ -2877,7 +2877,7 @@ mod tests {
     /// it and records nothing, and a ledger that has no record of it is not a failed run.
     #[test]
     fn a_browse_hubs_job_is_started_directly_and_leaves_the_home_ledger_untouched() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, browse, job) = browse_hubs_request();
         assert_eq!(job.admission(), Admission::Direct);
@@ -2897,10 +2897,10 @@ mod tests {
     /// A server registered at a port nothing listens on and a Browse store whose current section is
     /// a Library section of it: its first step asks for the grid's first page.
     fn registered_browse() -> (ServerId, BrowseStore) {
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
-        let other = plx_plex::plex::register_for_test("runner-shared", "127.0.0.1", 10, "t", "cid");
-        assert!(plx_plex::plex::set_current(sid));
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", 9, "t", "cid");
+        let other = ott_plex::plex::register_for_test("runner-shared", "127.0.0.1", 10, "t", "cid");
+        assert!(ott_plex::plex::set_current(sid));
         let mut browse = BrowseStore::default();
         browse.seed_registered_table_for_test([sid, other]);
         browse.run(BrowseCmd::SetCur(0), &registry_keys());
@@ -2926,7 +2926,7 @@ mod tests {
 
     /// The store's step that asks for the grid's page (the pump).
     fn page_step(browse: &mut BrowseStore) {
-        let _ = browse.pump_with_gate(plx_machine::landgate::fixture_gate(), &registry_keys(), &plx_plex::plex::session::peek());
+        let _ = browse.pump_with_gate(ott_machine::landgate::fixture_gate(), &registry_keys(), &ott_plex::plex::session::peek());
     }
 
     /// The command that asks the current section for its genre list.
@@ -2989,13 +2989,13 @@ mod tests {
     /// the store's pump takes it, which lowers the claim the step raised. The launch raises nothing.
     #[test]
     fn a_browse_page_job_whose_client_is_still_held_runs_on_a_worker_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_page_request();
         assert!(!browse.page_answer_waiting_for_test(), "nothing has answered before the launch");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(browse.page_answer_waiting_for_test(), "the worker answered");
         assert!(browse.page_read_out_for_test(), "the claim holds until the pump takes the answer");
@@ -3009,14 +3009,14 @@ mod tests {
     /// the refusal, which lowers the claim. The next step asks again with the new key.
     #[test]
     fn a_browse_page_job_whose_client_is_gone_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut browse, job) = browse_page_request();
         let first = listing_key(&job);
         move_the_key(sid);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.page_answer_waiting_for_test(), "no worker started, so no landing");
         let again = the_next_page_step_asks_again(&mut browse);
@@ -3026,13 +3026,13 @@ mod tests {
     /// The system refuses the thread: the same single refusal, the same settle.
     #[test]
     fn a_browse_page_job_the_system_refuses_to_start_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_page_request();
         let first = listing_key(&job);
 
         with_refused_hubs_launches_for_test(|| StoreRunner::live().start(job));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.page_answer_waiting_for_test());
         let again = the_next_page_step_asks_again(&mut browse);
@@ -3043,7 +3043,7 @@ mod tests {
     /// the test thread through the production completion: one answer, nothing left parked.
     #[test]
     fn a_held_browse_page_job_holds_its_claim_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_page_request();
         let mut runner = StoreRunner::held_all();
@@ -3052,7 +3052,7 @@ mod tests {
         assert!(browse.page_read_out_for_test(), "a parked job is a read that has not answered");
         assert!(!browse.page_answer_waiting_for_test());
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.page_answer_waiting_for_test());
         page_step(&mut browse);
         assert!(!browse.page_read_out_for_test());
@@ -3063,7 +3063,7 @@ mod tests {
     /// would have refused it; the next step asks again.
     #[test]
     fn a_held_browse_page_job_whose_client_is_gone_by_then_is_refused_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut browse, job) = browse_page_request();
         let first = listing_key(&job);
@@ -3085,22 +3085,22 @@ mod tests {
     /// for the rig that grades which reads an entry started.
     #[test]
     fn the_held_runner_starts_a_browse_page_job_on_a_worker_unless_told_to_park_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, browse, job) = browse_page_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert!(browse.page_answer_waiting_for_test(), "a worker answered: nothing is parked");
         assert_eq!(runner.run_held(), 0);
 
         let (_sid, browse, job) = browse_page_request();
         runner.park_page_reads();
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert!(!browse.page_answer_waiting_for_test(), "no worker answered: the job is parked");
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.page_answer_waiting_for_test());
     }
 
@@ -3108,13 +3108,13 @@ mod tests {
     /// refused, a parked job and a parked job whose client is gone by the time it runs.
     #[test]
     fn a_browse_directory_job_whose_client_is_still_held_runs_on_a_worker_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_directory_request();
         assert!(!browse.directory_answer_waiting_for_test(), "nothing has answered before the launch");
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(browse.directory_answer_waiting_for_test(), "the worker answered");
         assert!(browse.directory_read_out_for_test(), "the claim holds until the pump takes the answer");
@@ -3125,14 +3125,14 @@ mod tests {
 
     #[test]
     fn a_browse_directory_job_whose_client_is_gone_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut browse, job) = browse_directory_request();
         let first = listing_key(&job);
         move_the_key(sid);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.directory_answer_waiting_for_test(), "no worker started, so no landing");
         let again = the_next_directory_step_asks_again(&mut browse);
@@ -3141,13 +3141,13 @@ mod tests {
 
     #[test]
     fn a_browse_directory_job_the_system_refuses_to_start_is_refused_once_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_directory_request();
         let first = listing_key(&job);
 
         with_refused_hubs_launches_for_test(|| StoreRunner::live().start(job));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.directory_answer_waiting_for_test());
         let again = the_next_directory_step_asks_again(&mut browse);
@@ -3156,7 +3156,7 @@ mod tests {
 
     #[test]
     fn a_held_browse_directory_job_holds_its_claim_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, mut browse, job) = browse_directory_request();
         let mut runner = StoreRunner::held_all();
@@ -3165,7 +3165,7 @@ mod tests {
         assert!(browse.directory_read_out_for_test(), "a parked job is a read that has not answered");
         assert!(!browse.directory_answer_waiting_for_test());
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.directory_answer_waiting_for_test());
         page_step(&mut browse);
         assert!(!browse.directory_read_out_for_test());
@@ -3174,7 +3174,7 @@ mod tests {
 
     #[test]
     fn a_held_browse_directory_job_whose_client_is_gone_by_then_is_refused_and_the_next_step_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, mut browse, job) = browse_directory_request();
         let first = listing_key(&job);
@@ -3195,16 +3195,16 @@ mod tests {
     /// `run_held_store_jobs_of_for_test`).
     #[test]
     fn the_held_runner_parks_a_browse_directory_job() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, browse, job) = browse_directory_request();
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert!(!browse.directory_answer_waiting_for_test(), "no worker answered: the job is parked");
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.directory_answer_waiting_for_test());
     }
 
@@ -3212,7 +3212,7 @@ mod tests {
     /// them and record nothing, and a ledger that has no record of them is not a failed run.
     #[test]
     fn the_listing_jobs_are_started_directly_and_leave_the_home_ledger_untouched() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         // Each request builds its own registry, so one is built per turn: both up front would leave
         // the first job's client gone by the time the runner resolves it.
@@ -3251,11 +3251,11 @@ mod tests {
     /// section list: the job the step left, keyed to the client the registry held when it did, with
     /// the discovery claim up from that step.
     fn discovery_request_at(port: i32) -> (ServerId, BrowseStore, StoreJob) {
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
-        assert!(plx_plex::plex::set_current(sid));
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
+        assert!(ott_plex::plex::set_current(sid));
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
         let mut browse = BrowseStore::default();
         discovery_step(&mut browse);
         let job = the_one_job(&mut browse, is_discovery, "discovery");
@@ -3265,7 +3265,7 @@ mod tests {
 
     /// The store's discovery pass, with the registry's keys as of now.
     fn discovery_step(browse: &mut BrowseStore) {
-        let _ = browse.discover_pump_with_gate(plx_machine::landgate::fixture_gate(), &registry_keys(), &plx_plex::plex::session::peek());
+        let _ = browse.discover_pump_with_gate(ott_machine::landgate::fixture_gate(), &registry_keys(), &ott_plex::plex::session::peek());
     }
 
     /// The `"sources"` worker is not counted by `drain_workers_for_test` (it dials whatever a roster
@@ -3312,7 +3312,7 @@ mod tests {
     }
 
     /// The key a discovery job decided on.
-    fn discovery_key(job: &StoreJob) -> plx_plex::plex::ClientKey {
+    fn discovery_key(job: &StoreJob) -> ott_plex::plex::ClientKey {
         let StoreJob::BrowseDiscovery(inner, _) = job else { panic!("not a discovery job: {job:?}") };
         inner.req.server().1
     }
@@ -3321,7 +3321,7 @@ mod tests {
     /// "gone" means to the registry): the claim is down, and the step's roster sync re-arms the
     /// source, so it is asked again at once, with the new key, not after the backoff.
     #[track_caller]
-    fn assert_refused_and_asked_again_with_the_new_key(browse: &mut BrowseStore, first: plx_plex::plex::ClientKey) {
+    fn assert_refused_and_asked_again_with_the_new_key(browse: &mut BrowseStore, first: ott_plex::plex::ClientKey) {
         assert!(!browse.discovery_owed(), "the refusal gave the claim back in the call that refused");
         discovery_step(browse);
         let again = the_one_job(browse, is_discovery, "discovery");
@@ -3333,7 +3333,7 @@ mod tests {
     /// the claim. The step raised the claim; the launch raises nothing.
     #[test]
     fn a_browse_discovery_job_whose_client_is_held_runs_on_a_worker_and_answers_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (_sid, mut browse, job) = discovery_request_at(pms.port);
@@ -3353,7 +3353,7 @@ mod tests {
     /// pinned by the refused-thread test below).
     #[test]
     fn a_browse_discovery_job_whose_client_is_gone_is_refused_once_and_asked_again_with_the_new_key() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (sid, mut browse, job) = discovery_request_at(pms.port);
@@ -3361,7 +3361,7 @@ mod tests {
         move_the_key(sid);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.discovery_answer_waiting_for_test(), "no worker started, so no landing");
         assert_refused_and_asked_again_with_the_new_key(&mut browse, first);
@@ -3370,13 +3370,13 @@ mod tests {
     /// The system refuses the thread: the same single refusal, the same settle.
     #[test]
     fn a_browse_discovery_job_the_system_refuses_to_start_is_refused_once_and_backs_off_before_it_asks_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (_sid, mut browse, job) = discovery_request_at(pms.port);
 
         with_refused_hubs_launches_for_test(|| StoreRunner::live().start(job));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert!(!browse.discovery_answer_waiting_for_test());
         assert_settled_into_the_backoff(&mut browse);
@@ -3387,7 +3387,7 @@ mod tests {
     /// section lands.
     #[test]
     fn a_held_browse_discovery_job_holds_its_claim_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (_sid, mut browse, job) = discovery_request_at(pms.port);
@@ -3397,7 +3397,7 @@ mod tests {
         assert!(browse.discovery_owed(), "a parked job is a read that has not answered");
         assert!(!browse.discovery_answer_waiting_for_test());
 
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.discovery_answer_waiting_for_test());
         assert_the_section_landed(&mut browse);
         assert_eq!(runner.run_held(), 0, "nothing left parked");
@@ -3407,7 +3407,7 @@ mod tests {
     /// have refused it; the next step, which sees the re-pointed client, asks again at once.
     #[test]
     fn a_held_browse_discovery_job_whose_client_is_gone_by_then_is_refused_and_asked_again() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (sid, mut browse, job) = discovery_request_at(pms.port);
@@ -3428,7 +3428,7 @@ mod tests {
     /// the test thread wherever a rig runs every parked job); `held_all` parks it.
     #[test]
     fn the_held_runner_starts_a_browse_discovery_job_on_a_worker_and_held_all_parks_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (_sid, browse, job) = discovery_request_at(pms.port);
@@ -3443,7 +3443,7 @@ mod tests {
         runner.start(job);
         std::thread::sleep(std::time::Duration::from_millis(20));
         assert!(!browse.discovery_answer_waiting_for_test(), "no worker answered: the job is parked");
-        assert_eq!(runner.run_held_of(plx_data::stores::StoreId::Browse), 1);
+        assert_eq!(runner.run_held_of(ott_data::stores::StoreId::Browse), 1);
         assert!(browse.discovery_answer_waiting_for_test());
     }
 
@@ -3451,7 +3451,7 @@ mod tests {
     /// added, and a worker answers.
     #[test]
     fn a_browse_discovery_job_is_recorded_with_its_own_descriptor_and_started() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         let (_sid, mut browse, job) = discovery_request_at(pms.port);
@@ -3473,7 +3473,7 @@ mod tests {
     /// recorded refusal is answered here, once, and the next step settles it.
     #[test]
     fn a_replayed_browse_discovery_job_launches_nothing_and_a_recorded_refusal_is_answered_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = discovery_server();
         for admitted in [true, false] {
@@ -3502,14 +3502,14 @@ mod tests {
     /// own descriptor, and a worker answers.
     #[test]
     fn a_home_job_recorded_as_launched_starts_a_worker_and_is_recorded_admitted() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let record = hubs_record(&job, true);
         let mut io = home_io(false, Vec::new());
 
         StoreRunner::live().start_admitted(job, Some(&mut io));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(io.requests, [record]);
         assert!(io.failure.is_none());
@@ -3521,7 +3521,7 @@ mod tests {
     /// holds, the claim is back, and the one answer is the refusal.
     #[test]
     fn a_home_job_the_system_refuses_is_recorded_not_admitted_and_refused_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let (id, record) = (hubs_id(&job), hubs_record(&job, false));
@@ -3537,7 +3537,7 @@ mod tests {
     /// A controlled run recording a job whose client is already gone: the same refusal, recorded.
     #[test]
     fn a_home_job_whose_client_is_gone_is_recorded_not_admitted_and_refused_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let (id, record) = (hubs_id(&job), hubs_record(&job, false));
@@ -3555,7 +3555,7 @@ mod tests {
     /// the runner answers nothing and raises no claim: the recording's own landing settles it.
     #[test]
     fn a_home_job_the_ledger_admits_launches_nothing_under_replay_and_answers_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let record = hubs_record(&job, true);
@@ -3563,7 +3563,7 @@ mod tests {
 
         StoreRunner::live().start_admitted(job, Some(&mut io));
         // Had a worker been started it would have answered by the time this returns.
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(io.requests, [record], "the replay re-records what it was told");
         assert!(io.admissions.is_empty() && io.failure.is_none(), "the one recorded line was consumed clean");
@@ -3576,14 +3576,14 @@ mod tests {
     /// runner settles the job with exactly one refusal.
     #[test]
     fn a_home_job_the_ledger_refuses_is_refused_once_under_replay_and_starts_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let (id, record) = (hubs_id(&job), hubs_record(&job, false));
         let mut io = home_io(true, vec![record.clone()]);
 
         StoreRunner::live().start_admitted(job, Some(&mut io));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(io.requests, [record]);
         assert!(io.failure.is_none());
@@ -3596,7 +3596,7 @@ mod tests {
     /// runner does not launch, and the job is still answered exactly once.
     #[test]
     fn a_home_job_the_ledger_does_not_recognise_fails_the_run_and_is_refused_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
         let id = hubs_id(&job);
@@ -3605,7 +3605,7 @@ mod tests {
         let mut io = home_io(true, vec![other]);
 
         StoreRunner::live().start_admitted(job, Some(&mut io));
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(io.failure, Some("mismatched synchronous admission"));
         assert_eq!(hubs.refused_for_test(), [id]);
@@ -3617,12 +3617,12 @@ mod tests {
     /// nothing is recorded.
     #[test]
     fn a_home_job_with_no_ledger_starts_directly() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_sid, hubs, job) = hubs_request();
 
         StoreRunner::live().start_admitted(job, None);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(hubs.take_results().len(), 1);
         assert!(hubs.refused_for_test().is_empty());
@@ -3632,7 +3632,7 @@ mod tests {
     /// over: the ledger records Home jobs only.
     #[test]
     fn a_job_of_another_admission_family_leaves_the_home_ledger_untouched() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut store = MetadataStore::default();
         let job = request(&mut store, ServerId::UNSET, "d1");
         assert_eq!(job.admission(), Admission::Tape);
@@ -3659,10 +3659,10 @@ mod tests {
     /// read that reaches it lands, and a worker handed no client answers the same failure a dead
     /// port does, so only a landing tells the two apart.
     fn show_store_at(port: i32) -> (ServerId, MetadataStore) {
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
         let mut store = MetadataStore::default();
         show_on(&mut store, sid);
         (sid, store)
@@ -3684,20 +3684,20 @@ mod tests {
 
     /// The keys of the episodes the list holds from `EPISODE_PAGE` on: the page the window asked for.
     fn second_page(store: &MetadataStore) -> Vec<String> {
-        use plx_data::metadata::EPISODE_PAGE;
+        use ott_data::metadata::EPISODE_PAGE;
         store.view().current().map(|d| {
             d.episodes.iter_loaded().filter(|(i, _)| *i >= EPISODE_PAGE).map(|(_, e)| e.rk.clone()).collect()
         }).unwrap_or_default()
     }
 
     fn show_on(store: &mut MetadataStore, sid: ServerId) {
-        use plx_data::metadata::{Detail, Episode, EpisodeList, Season, EPISODE_PAGE};
+        use ott_data::metadata::{Detail, Episode, EpisodeList, Season, EPISODE_PAGE};
         let season = |index: i64| Season {
             rk: format!("sk{index}"), index, title: format!("Season {index}"), leaf_count: 0, viewed_leaf_count: 0,
         };
         let mut episodes = EpisodeList::with_total(200);
         episodes.set_page(0, (0..EPISODE_PAGE).map(|i| Episode { rk: format!("e{i}"), ..Default::default() }).collect());
-        plx_data::metadata::set_current_for_test(store.state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(store.state_mut(), Some(Detail {
             sid, rk: "show".into(), is_show: true, seasons: vec![season(1), season(2)], cur_season: 0,
             episodes, ..Default::default()
         }));
@@ -3718,7 +3718,7 @@ mod tests {
 
     /// A page past the loaded one: the window the Detail screen asks for as the list scrolls.
     fn pages_want(store: &mut MetadataStore) -> bool {
-        use plx_data::metadata::EPISODE_PAGE;
+        use ott_data::metadata::EPISODE_PAGE;
         store.run(MetadataCmd::WantEpisodes { lo: EPISODE_PAGE, hi: EPISODE_PAGE + 10, focus: None, restore: None })
     }
 
@@ -3735,7 +3735,7 @@ mod tests {
     }
 
     fn season_pump(store: &mut MetadataStore) -> bool {
-        store.pump_season_with_gate(plx_machine::landgate::fixture_gate())
+        store.pump_season_with_gate(ott_machine::landgate::fixture_gate())
     }
 
     /// The season tab and the loading flag, as the Detail screen reads them.
@@ -3758,7 +3758,7 @@ mod tests {
     /// handed none puts the tab back. The kind is not on the tape, so nothing is recorded.
     #[test]
     fn a_season_job_whose_client_is_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = episodes_server();
         let (_, mut store, job) = season_request_at(pms.port);
@@ -3767,7 +3767,7 @@ mod tests {
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
@@ -3779,14 +3779,14 @@ mod tests {
     /// Replay launches the same worker the recording did: there is no admission record to consult.
     #[test]
     fn a_season_job_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = season_request();
         tape::init(None, true);
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         tape::reset_for_test();
@@ -3798,13 +3798,13 @@ mod tests {
     /// and answers the failure without a GET, as the inline fetch did when its read found no client.
     #[test]
     fn a_season_job_whose_server_has_no_client_answers_the_failure() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = season_request();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         season_pump(&mut store);
         assert_eq!(season_state(&store), (0, false), "answered once, as a failure");
@@ -3815,14 +3815,14 @@ mod tests {
     /// until the test runs it.
     #[test]
     fn the_held_runner_starts_a_season_job_on_a_worker_as_production_does() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = episodes_server();
         let (_, mut store, job) = season_request_at(pms.port);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(runner.run_held(), 0, "nothing was parked: the job started");
         assert!(season_pump(&mut store), "the worker read from the server and its answer landed");
@@ -3832,14 +3832,14 @@ mod tests {
     /// The parked job resolves its client when the test runs it, and reads through it.
     #[test]
     fn a_held_season_job_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = episodes_server();
         let (_, mut store, job) = season_request_at(pms.port);
         let mut runner = StoreRunner::held_all();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert_eq!(season_state(&store), (1, true), "parked: still out");
         assert_eq!(runner.run_held(), 1);
 
@@ -3855,7 +3855,7 @@ mod tests {
     /// taped.
     #[test]
     fn a_page_job_whose_client_is_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = episodes_server();
         let (_, mut store, job) = pages_request_at(pms.port);
@@ -3864,28 +3864,28 @@ mod tests {
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
-        store.pump(plx_machine::landgate::fixture_gate());
+        store.pump(ott_machine::landgate::fixture_gate());
         assert_eq!(second_page(&store), ["ep-first", "ep-second"], "the read reached the server and its page is seated");
     }
 
     #[test]
     fn a_page_job_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = pages_request();
         tape::init(None, true);
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         tape::reset_for_test();
-        store.pump(plx_machine::landgate::fixture_gate());
+        store.pump(ott_machine::landgate::fixture_gate());
         assert!(!pages_held(&mut store), "a worker started and answered");
     }
 
@@ -3893,15 +3893,15 @@ mod tests {
     /// owed.
     #[test]
     fn a_page_job_whose_server_has_no_client_answers_the_failure() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = pages_request();
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
-        store.pump(plx_machine::landgate::fixture_gate());
+        store.pump(ott_machine::landgate::fixture_gate());
         assert!(!pages_held(&mut store), "answered: the page came back");
     }
 
@@ -3909,18 +3909,18 @@ mod tests {
     /// parked job resolves its client when it runs and reads through it.
     #[test]
     fn a_held_page_job_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = episodes_server();
         let (_, mut store, job) = pages_request_at(pms.port);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert!(pages_held(&mut store), "parked, still out");
         assert_eq!(runner.run_held(), 1);
 
-        store.pump(plx_machine::landgate::fixture_gate());
+        store.pump(ott_machine::landgate::fixture_gate());
         assert_eq!(second_page(&store), ["ep-first", "ep-second"], "the run read from the server and its page is seated");
         assert_eq!(runner.run_held(), 0);
     }
@@ -3929,7 +3929,7 @@ mod tests {
     /// switch and a parked page job are another read's, and still run.
     #[test]
     fn a_newer_detail_request_leaves_parked_season_and_page_jobs_to_run() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut seasons, season_job) = season_request();
         let (_, mut pages, pages_job) = pages_request();
@@ -3943,7 +3943,7 @@ mod tests {
 
         season_pump(&mut seasons);
         assert_eq!(season_state(&seasons), (0, false), "the season job ran and answered");
-        pages.pump(plx_machine::landgate::fixture_gate());
+        pages.pump(ott_machine::landgate::fixture_gate());
         assert!(!pages_held(&mut pages), "and the page job did");
     }
 
@@ -3952,7 +3952,7 @@ mod tests {
     /// starts.
     #[test]
     fn the_bridge_season_pump_starts_a_metadata_job_it_finds_in_the_same_call() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, _) = show_store();
         let mut bridge = Bridge::for_test(|| 0);
@@ -3968,8 +3968,8 @@ mod tests {
     /// The dispatcher's entry: `metadata_run` starts the job its command emitted in that call.
     #[test]
     fn the_bridge_metadata_run_starts_the_season_switch_and_the_page_window_it_emitted() {
-        use plx_data::metadata::EPISODE_PAGE;
-        let _serial = plx_base::testlock::serial();
+        use ott_data::metadata::EPISODE_PAGE;
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, _) = show_store();
         let mut bridge = Bridge::for_test(|| 0);
@@ -4014,21 +4014,21 @@ mod tests {
     /// A movie page whose Related row is a 3-card head and the tail window `0..24` of the hub behind
     /// it, on a server registered at `port`.
     fn related_store_at(port: i32) -> (ServerId, MetadataStore) {
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
-        plx_plex::plex::client_for(sid).unwrap().set_link(plx_plex::plex::probe::Location::Local);
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("runner", "127.0.0.1", port, "t", "cid");
+        ott_plex::plex::client_for(sid).unwrap().set_link(ott_plex::plex::probe::Location::Local);
         let mut store = MetadataStore::default();
         related_on(&mut store, sid);
         (sid, store)
     }
 
     fn related_on(store: &mut MetadataStore, sid: ServerId) {
-        use plx_data::metadata::{Detail, RelatedTail, TailHub};
-        let card = |rk: String| plx_data::pms::PmsMovie { sid, rk, sec: 1, ..Default::default() };
+        use ott_data::metadata::{Detail, RelatedTail, TailHub};
+        let card = |rk: String| ott_data::pms::PmsMovie { sid, rk, sec: 1, ..Default::default() };
         let mut related: Vec<_> = (0..RELATED_PREVIEW).map(|i| card(format!("h{i}"))).collect();
         related.extend((0..24).map(|n| card(format!("t{n}"))));
-        plx_data::metadata::set_current_for_test(store.state_mut(), Some(Detail {
+        ott_data::metadata::set_current_for_test(store.state_mut(), Some(Detail {
             sid, rk: "movie".into(), kind: "movie".into(), related,
             related_tail: RelatedTail {
                 hubs: vec![TailHub {
@@ -4063,13 +4063,13 @@ mod tests {
 
     /// `(a read is out, the reader withdrew it)`.
     fn related_claim(store: &MetadataStore) -> (bool, bool) {
-        plx_data::metadata::related_claim_for_test(store.adapter_ref())
+        ott_data::metadata::related_claim_for_test(store.adapter_ref())
     }
 
     /// How many answers wait in the mailbox for the pump: a read that answered the failure left one,
     /// a launch the runner refused left none.
     fn related_landed(store: &MetadataStore) -> usize {
-        plx_data::metadata::related_landed_for_test(store.adapter_ref())
+        ott_data::metadata::related_landed_for_test(store.adapter_ref())
     }
 
     /// The registry holds the client: the worker starts, reads the next window from the server the
@@ -4078,7 +4078,7 @@ mod tests {
     /// window stays. The kind is not on the tape, so nothing is recorded.
     #[test]
     fn a_related_job_whose_client_is_held_is_started_answered_once_and_not_taped() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = Pms::serve_query(related_listing);
         let (_, mut store, job) = related_request_at(pms.port);
@@ -4087,7 +4087,7 @@ mod tests {
         tape::init(None, false);
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None), "the kind is untaped: the runner records no admission");
         tape::reset_for_test();
@@ -4101,7 +4101,7 @@ mod tests {
     /// refusal (which gives the claim back too, and lands nothing) and from a dropped client.
     #[test]
     fn a_related_job_launches_live_under_replay_as_the_inline_spawn_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = Pms::serve_query(related_listing);
         let (_, mut store, job) = related_request_at(pms.port);
@@ -4109,7 +4109,7 @@ mod tests {
         tape::begin(Default::default(), Default::default());
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(tape::finish(), (vec![], None));
         tape::reset_for_test();
@@ -4122,13 +4122,13 @@ mod tests {
     /// answers the failure without a GET, as the inline worker did when its read found no client.
     #[test]
     fn a_related_job_whose_server_has_no_client_answers_the_failure() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (_, mut store, job) = related_request_at(9);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         StoreRunner::live().start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
 
         assert_eq!(related_claim(&store), (false, false), "answered once, as a failure");
         assert_eq!(related_landed(&store), 1, "the failure landed: a refused launch answers nothing");
@@ -4141,14 +4141,14 @@ mod tests {
     /// when it runs and reads through it.
     #[test]
     fn a_held_related_job_is_parked_and_runs_once_when_the_test_runs_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = Pms::serve_query(related_listing);
         let (_, mut store, job) = related_request_at(pms.port);
         let mut runner = StoreRunner::held();
 
         runner.start(job);
-        plx_base::task::drain_workers_for_test();
+        ott_base::task::drain_workers_for_test();
         assert_eq!(related_claim(&store), (true, false), "parked: still out");
         assert!(!related_ask(&mut store), "and a second ask starts nothing beside it");
         assert!(!store.has_jobs());
@@ -4163,13 +4163,13 @@ mod tests {
     /// A parked job whose server has no client by the time it runs answers the failure.
     #[test]
     fn a_held_related_job_whose_client_is_gone_answers_the_failure() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = Pms::serve_query(related_listing);
         let (_, mut store, job) = related_request_at(pms.port);
         let mut runner = StoreRunner::held_all();
         runner.start(job);
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
 
         assert_eq!(runner.run_held(), 1);
 
@@ -4184,7 +4184,7 @@ mod tests {
     /// claim comes back with it, and the next edge asks again.
     #[test]
     fn a_cancel_while_the_related_job_is_parked_discards_the_answer_when_it_runs() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let pms = Pms::serve_query(related_listing);
         let (_, mut store, job) = related_request_at(pms.port);
@@ -4205,7 +4205,7 @@ mod tests {
     /// edge ask and for a seek alike. The held runner parks it.
     #[test]
     fn the_bridge_metadata_run_starts_the_related_window_it_emitted() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _rig = CollectionRig;
         let (sid, _) = related_store_at(9);
         let mut bridge = Bridge::for_test(|| 0);

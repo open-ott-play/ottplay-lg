@@ -2,7 +2,7 @@
 //! header, the six-column 250 x 375 grid of titles, the ground keyed to the focused title and the
 //! focus caption.
 //!
-//! The page is a `plx_ui::cards::Stack` of three sections, like the Collection page: the head (the
+//! The page is a `ott_ui::cards::Stack` of three sections, like the Collection page: the head (the
 //! title band and its one focus element, the Sort & Filter pill), the grid, and the full-screen
 //! read-outs. Unlike Collection it is not windowed: the app hands it the snapshot loaded so far, already
 //! ordered and filtered by the options ([`WatchlistIn::Rows`]). While later pages arrive the grid
@@ -16,27 +16,27 @@
 //! title (the application opens `ContentArg::Catalog` for it).
 use std::collections::HashMap;
 
-use plx_data::watchlist::model::{Kind as WatchKind, ServerMatch, TileState, WatchRow};
-use plx_machine::machine::{
+use ott_data::watchlist::model::{Kind as WatchKind, ServerMatch, TileState, WatchRow};
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, Enter, EntryId, FocusKey, FocusTarget, Fx, GroupId, Handled, InputEvent,
     InputKind, Key, LogicalState, Machine, Tick,
 };
-use plx_machine::present::Provenance;
-use plx_ui::cards::{
+use ott_machine::present::Provenance;
+use ott_ui::cards::{
     self as ui_cards, CardEvent, Grid, CardSource, GridSpec, Kind, SectionSpec, Stack, StackEvent, StackPage, Tile,
     TileLabel,
 };
-use plx_ui::consts::*;
-use plx_ui::screen::{
+use ott_ui::consts::*;
+use ott_ui::screen::{
     AxisMask, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupKind, GroupSpec, HitSource, Link,
     RenderStrategy, Screen, ScreenEvent, Seat,
 };
-use plx_ui::page_regions::{Arrival, BackStep, PageRegions};
-use plx_ui::theme;
-use plx_ui::tile::{Resume, TileFacts, TileKind};
-use plx_ui::widgets::{AmbientWash, Art, PageGround};
-use plx_plex::plex::{ListingFacts, ServerId};
-use plx_ui::{Painter, Rect};
+use ott_ui::page_regions::{Arrival, BackStep, PageRegions};
+use ott_ui::theme;
+use ott_ui::tile::{Resume, TileFacts, TileKind};
+use ott_ui::widgets::{AmbientWash, Art, PageGround};
+use ott_plex::plex::{ListingFacts, ServerId};
+use ott_ui::{Painter, Rect};
 
 use super::caption;
 use super::header::{self, Count};
@@ -138,15 +138,15 @@ pub enum WatchlistIn {
 // ── Geometry: `Watchlist.dc.html`, a 1920 x 1080 stage.
 
 /// The grid's first row of posters: 96 under the header row's top, as the Library's (244).
-pub const GRID_TOP: f32 = plx_ui::page_header::GRID_TOP;
+pub const GRID_TOP: f32 = ott_ui::page_header::GRID_TOP;
 /// Six columns of 250 posters from the row's text edge, 285 apart: the gap that puts the last
 /// column's right edge on the row's right text edge.
 const COLS: usize = 6;
 const GRID_GAP: f32 = (header::GRID_RIGHT - MARGIN_X - COLS as f32 * CARD_W) / (COLS as f32 - 1.0);
 
 /// The grid's cards: the shared home poster, at the Library's gap.
-fn grid_style() -> plx_ui::cards::RowStyle {
-    plx_ui::cards::RowStyle { gap: GRID_GAP, ..plx_ui::cards::RowStyle::HOME }
+fn grid_style() -> ott_ui::cards::RowStyle {
+    ott_ui::cards::RowStyle { gap: GRID_GAP, ..ott_ui::cards::RowStyle::HOME }
 }
 
 /// The grid's spec: top, columns. Its rows REST, as the Library's do: a focused row below the first
@@ -167,7 +167,7 @@ const FIRST_CARD_ELEM: u32 = 0x1000;
 /// `UNLOADED_ELEM + i` — its ABSOLUTE position, not its distance past the tail — so a page landing
 /// never hands one cell's key to another cell; when position `i`'s row lands, the key is retired and
 /// `StackPage::supersede` moves focus to the title keyed in the same cell.
-const UNLOADED_ELEM: u32 = plx_ui::geom::NAMESPACE_FLOOR / 2;
+const UNLOADED_ELEM: u32 = ott_ui::geom::NAMESPACE_FLOOR / 2;
 
 /// The key of the reserved cell at list position `i`. A list longer than the key range left below
 /// the namespace floor (some 134 million titles) is the loud failure of an impossible state, not a
@@ -176,7 +176,7 @@ fn reserved_elem(i: usize) -> u32 {
     u32::try_from(i)
         .ok()
         .and_then(|i| UNLOADED_ELEM.checked_add(i))
-        .filter(|&e| e < plx_ui::geom::NAMESPACE_FLOOR)
+        .filter(|&e| e < ott_ui::geom::NAMESPACE_FLOOR)
         .expect("watchlist reserved-cell key space exhausted")
 }
 
@@ -281,16 +281,16 @@ struct Page {
     /// The header row's pills (the focus capsule, the selection plate under the title) and its
     /// focus pop: the shared `PageHeader` motion, held by the page that wears the row and stepped
     /// by the screen's tick.
-    header_capsules: plx_ui::widgets::TabStrip,
-    header_pop: plx_ui::widgets::CtlPop<1>,
+    header_capsules: ott_ui::widgets::TabStrip,
+    header_pop: ott_ui::widgets::CtlPop<1>,
     /// The top chrome as drawn (and the header row with it): decided from the stack's scroll target and
-    /// run on the swap clock (`plx_ui::scroll_chrome`), stepped by the screen's tick. This page wears
+    /// run on the swap clock (`ott_ui::scroll_chrome`), stepped by the screen's tick. This page wears
     /// no capsule.
-    handoff: plx_ui::scroll_chrome::Handoff,
+    handoff: ott_ui::scroll_chrome::Handoff,
     /// The row itself, held by the one rule every header row is held by
-    /// (`plx_ui::page_header::SharedRow`): built when the options, the count or the locale change,
+    /// (`ott_ui::page_header::SharedRow`): built when the options, the count or the locale change,
     /// not per question. Derived from them; not canon.
-    header_rows: plx_ui::page_header::SharedRow<header::Row>,
+    header_rows: ott_ui::page_header::SharedRow<header::Row>,
 }
 
 impl Page {
@@ -355,7 +355,7 @@ impl Page {
         self.rebuild();
     }
 
-    /// **This page's column** (`plx_ui::page_regions`): the Sort & Filter header, then the grid once
+    /// **This page's column** (`ott_ui::page_regions`): the Sort & Filter header, then the grid once
     /// it has a cell. The page arrives in its content and BACK leaves for Home from the top of it; it
     /// does not walk the header. **While the first read has not landed the grid is
     /// [pending](PageRegions::pending)**: the page seats nothing (no tile to seat, and the pill is
@@ -373,11 +373,11 @@ impl Page {
 
     /// The header row for the options and count as they are now: the one held, unless one of them
     /// (or the locale) moved since it was built.
-    fn header_row(&self, measure: &dyn plx_machine::machine::Measure) -> std::rc::Rc<header::Row> {
+    fn header_row(&self, measure: &dyn ott_machine::machine::Measure) -> std::rc::Rc<header::Row> {
         use std::hash::{Hash, Hasher};
         let count = self.count();
         let mut h = std::collections::hash_map::DefaultHasher::new();
-        (std::ptr::from_ref(plx_platform::i18n::current()) as usize).hash(&mut h);
+        (std::ptr::from_ref(ott_platform::i18n::current()) as usize).hash(&mut h);
         self.options.hash(&mut h);
         header::Count::narrowed(count).hash(&mut h);
         self.header_rows.get(h.finish(), || header::Row::new(measure, &self.options.summary(), count))
@@ -445,7 +445,7 @@ impl Page {
 
     /// The list position a reserved cell's key names, or `None` for any other key.
     fn reserved_at(&self, e: u32) -> Option<usize> {
-        e.checked_sub(UNLOADED_ELEM).filter(|_| e < plx_ui::geom::NAMESPACE_FLOOR).map(|n| n as usize)
+        e.checked_sub(UNLOADED_ELEM).filter(|_| e < ott_ui::geom::NAMESPACE_FLOOR).map(|n| n as usize)
     }
 
     /// The cells the list has that no row has landed for yet (plan §1.3): the service's total less
@@ -462,7 +462,7 @@ impl Page {
 }
 
 /// A matched copy's colours as the painter takes them (the wire's bytes, back to 0..1).
-fn unquantize(b: plx_data::watchlist::model::Blur) -> [[f32; 3]; 4] {
+fn unquantize(b: ott_data::watchlist::model::Blur) -> [[f32; 3]; 4] {
     b.map(|corner| corner.map(|v| f32::from(v) / 255.0))
 }
 
@@ -523,7 +523,7 @@ impl<H: ContentLike> CardSource<H> for Titles<'_> {
     fn progress(&self, i: usize) -> Option<f32> {
         self.page.cells.get(i)?.resume
     }
-    fn overlay(&self, p: Painter, i: usize, tile: &Tile, _measure: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, p: Painter, i: usize, tile: &Tile, _measure: &dyn ott_machine::machine::Measure) {
         if let Some(t) = self.page.tiles.get(i) {
             tiles::paint(p, t.state, tile);
         }
@@ -597,7 +597,7 @@ impl<H: ContentLike> CardSource<H> for GhostTitles<'_> {
     fn progress(&self, i: usize) -> Option<f32> {
         self.tiles.get(i).copied().flatten().and_then(|(_, c)| c.resume)
     }
-    fn overlay(&self, p: Painter, i: usize, tile: &Tile, _measure: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, p: Painter, i: usize, tile: &Tile, _measure: &dyn ott_machine::machine::Measure) {
         if let Some((t, _)) = self.tiles.get(i).copied().flatten() {
             tiles::paint(p, t.state, tile);
         }
@@ -622,7 +622,7 @@ impl<H: ContentLike> StackPage<H> for Page {
             Sec::Items,
             Kind::Grid { spec: grid_spec().animate_landings(true) },
             GRID_GROUP,
-        ).seated(plx_ui::page_regions::CONTENT_HEAD_SEAT));
+        ).seated(ott_ui::page_regions::CONTENT_HEAD_SEAT));
         // The unreachable read-out's Try again is the one focusable thing in the status section.
         let retry = (self.list == ListState::Failed)
             .then(|| unreachable_overlay().action_frame_measured(cx.measure))
@@ -684,7 +684,7 @@ impl<H: ContentLike> StackPage<H> for Page {
     }
 
     /// The grid's focused band follows the Under posters setting, as the Library's does.
-    fn caption_policy(&self, k: Sec) -> Option<plx_ui::caption_policy::CaptionPolicy> {
+    fn caption_policy(&self, k: Sec) -> Option<ott_ui::caption_policy::CaptionPolicy> {
         (k == Sec::Items).then(caption::policy)
     }
 
@@ -736,7 +736,7 @@ impl<H: ContentLike> StackPage<H> for Page {
             Sec::Status => match self.readout() {
                 Some(readout) if readout.retries() => {
                     let on = f.focus.current.is_some_and(|key| key.entry == self.entry && key.elem == RETRY_ELEM);
-                    unreachable_overlay().focused(on).draw_measured(&plx_ui::Env::inert(), p, f.measure);
+                    unreachable_overlay().focused(on).draw_measured(&ott_ui::Env::inert(), p, f.measure);
                 }
                 Some(readout) => draw_readout(readout, p, Rect::FULL),
                 None => {}
@@ -841,10 +841,10 @@ impl WatchlistScreen {
             #[cfg(test)]
             art_log: Default::default(),
             rev: 0,
-            header_capsules: plx_ui::widgets::TabStrip::new(),
-            header_pop: plx_ui::widgets::CtlPop::new(),
-            handoff: plx_ui::scroll_chrome::Handoff::new(),
-            header_rows: plx_ui::page_header::SharedRow::new(),
+            header_capsules: ott_ui::widgets::TabStrip::new(),
+            header_pop: ott_ui::widgets::CtlPop::new(),
+            handoff: ott_ui::scroll_chrome::Handoff::new(),
+            header_rows: ott_ui::page_header::SharedRow::new(),
         };
         page.rebuild();
         Self {
@@ -929,7 +929,7 @@ impl WatchlistScreen {
     /// it out while the menu is up. A control the top chrome has left (`chrome` 0) draws nothing, as
     /// the row would not.
     fn redraw_opener<H: ContentLike>(&self, f: &mut DrawFrame<'_, '_, H>) {
-        let Some(placed) = Focusable::<H>::place(self, &PILL_ELEM, f.cx, plx_ui::screen::At::Drawn) else { return };
+        let Some(placed) = Focusable::<H>::place(self, &PILL_ELEM, f.cx, ott_ui::screen::At::Drawn) else { return };
         let row = self.page.header_row(f.measure);
         let dy = placed.rect.y - row.plate().y;
         let p = f.painter.alpha(f.page_alpha).alpha(self.page.handoff.head_alpha(dy));
@@ -938,7 +938,7 @@ impl WatchlistScreen {
 
     /// The Sort & Filter control as the focused pill draws it, in the page's document space: the
     /// rect the menu's morph grows out of.
-    pub fn pill_rect(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    pub fn pill_rect(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         self.page.header_row(measure).pill()
     }
 
@@ -1143,11 +1143,11 @@ impl WatchlistScreen {
     /// application routes (`app::content::watchlist_requests`).
     fn route<H: ContentLike>(&mut self, out: WatchlistOut, fx: &mut Effects<'_, H>) {
         match out {
-            WatchlistOut::OpenDetail(m) => fx.push(plx_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(
+            WatchlistOut::OpenDetail(m) => fx.push(ott_machine::machine::Fx::App(AppFx::Content(ContentReq::Push(
                 ContentArg::Detail { sid: m.server_id, rk: m.rating_key.to_string() },
             )))),
             other => {
-                fx.push(plx_machine::machine::Fx::App(AppFx::Watchlist(other)));
+                fx.push(ott_machine::machine::Fx::App(AppFx::Watchlist(other)));
                 fx.invalidate(Provenance::Input);
             }
         }
@@ -1190,7 +1190,7 @@ impl WatchlistScreen {
         fx.push(Fx::Deliver(fx.from(), Delivery::Screen(ScreenEvent::Enter(Enter::Fresh { focus }))));
     }
 
-    /// **This page's column** (`plx_ui::page_regions`): see [`Page::regions`].
+    /// **This page's column** (`ott_ui::page_regions`): see [`Page::regions`].
     fn with_regions<R>(&self, then: impl FnOnce(&PageRegions<'_>) -> R) -> R {
         then(&self.page.regions())
     }
@@ -1213,7 +1213,7 @@ impl WatchlistScreen {
             }
             BackStep::Content => self.seat_own(FocusTarget::ContainerGroup(GRID_GROUP), fx),
             BackStep::Header => self.seat_own(FocusTarget::ContainerGroup(HEADER_GROUP), fx),
-            BackStep::Nav => self.seat_own(FocusTarget::ContainerGroup(plx_ui::containers::tabs::STRIP), fx),
+            BackStep::Nav => self.seat_own(FocusTarget::ContainerGroup(ott_ui::containers::tabs::STRIP), fx),
             BackStep::Leave => self.route(WatchlistOut::Back, fx),
         }
         Handled::Yes
@@ -1225,7 +1225,7 @@ impl WatchlistScreen {
         match elem {
             RETRY_ELEM => self.route(WatchlistOut::Retry, fx),
             PILL_ELEM => self.route(WatchlistOut::OpenOptions, fx),
-            elem if elem >= plx_ui::dispatch::STRIP_BASE => match Self::strip_press(elem) {
+            elem if elem >= ott_ui::dispatch::STRIP_BASE => match Self::strip_press(elem) {
                 Some(Some(out)) => self.route(out, fx),
                 Some(None) => {}
                 None => return Handled::No,
@@ -1238,7 +1238,7 @@ impl WatchlistScreen {
     /// A press on the shared strip (the container composes it above the page): the other tabs and
     /// the chip are requests; the Watchlist mark is the page the user is already on.
     fn strip_press(elem: u32) -> Option<Option<WatchlistOut>> {
-        use plx_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
+        use ott_ui::widgets::{TAB_KEY_CHIP, TAB_KEY_HOME, TAB_KEY_MOVIES, TAB_KEY_SEARCH, TAB_KEY_SHOWS, TAB_KEY_WATCHLIST};
         match elem {
             TAB_KEY_HOME => Some(Some(WatchlistOut::Tab(HomeTab::Home))),
             TAB_KEY_MOVIES => Some(Some(WatchlistOut::Tab(HomeTab::Movies))),
@@ -1264,14 +1264,14 @@ impl WatchlistScreen {
 
     /// The page's own top edge once the chrome has tucked away: the eased 72 px fade of the ground, as
     /// the Library draws it. No capsule: the header names no library, so there is nothing to restate
-    /// (`plx_ui::scroll_chrome::capsule_shown(0)` is false; the Library asks it of its own header).
+    /// (`ott_ui::scroll_chrome::capsule_shown(0)` is false; the Library asks it of its own header).
     fn draw_chrome<H: ContentLike>(&self, f: &mut DrawFrame<'_, '_, H>) {
         let tuck = self.tuck();
         if tuck <= 0.0 {
             return;
         }
         let ground = self.ground.sample(Rect::FULL, SCR_W * 0.5, 0.0);
-        plx_ui::scroll_capsule::draw_top_fade(f.painter.alpha(f.page_alpha), SCR_W, ground, tuck, None);
+        ott_ui::scroll_capsule::draw_top_fade(f.painter.alpha(f.page_alpha), SCR_W, ground, tuck, None);
     }
 
     /// Test support: register the stops the grid draws (`Grid::record_stops`).
@@ -1289,7 +1289,7 @@ impl WatchlistScreen {
     /// Poster `i`'s settled cell as the grid stands now, the caption band folded in: where an app-tier
     /// test reads how much room the focused row opened under its posters.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn probe_cell(&self, i: usize) -> Option<plx_ui::Rect> {
+    pub fn probe_cell(&self, i: usize) -> Option<ott_ui::Rect> {
         self.stack.grid(Sec::Items).map(|grid| grid.cell_probe(i))
     }
 
@@ -1426,7 +1426,7 @@ impl WatchlistScreen {
     }
 }
 
-plx_ui::focusable_via_view!(WatchlistScreen, H: [ContentLike], view);
+ott_ui::focusable_via_view!(WatchlistScreen, H: [ContentLike], view);
 
 impl LogicalState for WatchlistScreen {
     fn write(&self, c: &mut Canon) {
@@ -1566,7 +1566,7 @@ impl<H: ContentLike> Screen<H> for WatchlistScreen {
     }
     /// Where the focused tile sits, for the hold menu's anchor. A title is not carried by it: the
     /// hold request names the guid, so the menu never re-reads the list.
-    fn focused_card_rect(&self, cx: &Cx<'_, H>, focus: Option<FocusKey<u32>>, at: plx_ui::screen::At) -> Option<Rect> {
+    fn focused_card_rect(&self, cx: &Cx<'_, H>, focus: Option<FocusKey<u32>>, at: ott_ui::screen::At) -> Option<Rect> {
         let key = focus.filter(|k| k.entry == self.page.entry && k.elem >= FIRST_CARD_ELEM)?;
         Focusable::<H>::place(self, &key.elem, cx, at).map(|placed| placed.rect)
     }
@@ -1593,13 +1593,13 @@ impl<H: ContentLike> Screen<H> for WatchlistScreen {
     fn crumb(&self, _cx: &Cx<'_, H>) -> Option<std::borrow::Cow<'_, str>> {
         None
     }
-    fn prepare(&mut self, _budget: &mut plx_ui::frame::Budget, _cx: &Cx<'_, H>) {}
+    fn prepare(&mut self, _budget: &mut ott_ui::frame::Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         // The app's ground first, as every owned page lays it: `PageGround::draw` skips a ground
         // resolved to the flat app surface (the read-outs) because this clear already painted it.
         {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         let p = f.painter.alpha(f.page_alpha);
         self.ground.draw(p, Rect::FULL);
@@ -1621,7 +1621,7 @@ impl<H: ContentLike> Screen<H> for WatchlistScreen {
     fn links(&self, out: &mut Vec<Link>) {
         self.with_regions(|regions| regions.links(out));
     }
-    fn holds_arrival(&self, dir: plx_ui::screen::Dir) -> bool {
+    fn holds_arrival(&self, dir: ott_ui::screen::Dir) -> bool {
         self.with_regions(|regions| regions.holds(dir))
     }
     fn as_any(&self) -> Option<&dyn std::any::Any> {

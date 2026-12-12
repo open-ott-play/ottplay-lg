@@ -11,7 +11,7 @@ fn live_fixture() -> Fixture {
         kind: ProviderKind::M3u, source: "https://live-recovery.invalid/list.m3u".into(),
         source_alias: String::new(), enabled: true,
     };
-    runtime.catalog = plx_data::ott::parse_m3u(concat!(
+    runtime.catalog = ott_data::ott::parse_m3u(concat!(
         "#EXTM3U\n",
         "#EXTINF:-1 tvg-id=\"selected\" group-title=\"A\",Selected\n",
         "https://live-recovery.invalid/selected.m3u8\n",
@@ -64,7 +64,7 @@ fn frame(f: &mut Fixture, elapsed_ms: u64) {
     let runtime = f.app.ott.as_ref().unwrap();
     assert_eq!(runtime.resolver_launches_for_test, 0, "held scheduler cannot launch IO");
     assert!(runtime.playing.is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 fn fail(f: &mut Fixture, request: ResolveRequest, reason: &'static str) {
@@ -96,7 +96,7 @@ fn due_retry(f: &mut Fixture, id: &str, failures: usize) -> ResolveRequest {
 
 #[test]
 fn exact_remote_selected_playlist_timeout_retries_the_owned_channel_after_a_cooldown() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = live_fixture();
     let request = queue_exact(&mut f);
@@ -108,7 +108,7 @@ fn exact_remote_selected_playlist_timeout_retries_the_owned_channel_after_a_cool
 
 #[test]
 fn exact_live_startup_recovery_keeps_pacing_after_four_transient_failures() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = live_fixture();
     let mut request = queue_exact(&mut f);
@@ -121,7 +121,7 @@ fn exact_live_startup_recovery_keeps_pacing_after_four_transient_failures() {
 
 #[test]
 fn only_closed_timeout_and_server_startup_errors_keep_exact_live_recovery() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for reason in [
         "Initial HLS playlist request timed out", "HLS playlist request timed out",
@@ -157,7 +157,7 @@ fn only_closed_timeout_and_server_startup_errors_keep_exact_live_recovery() {
 
 #[test]
 fn cancelled_changed_paused_and_standby_live_startups_cannot_create_recovery() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for case in ["cancel", "profile", "paused", "standby"] {
         let mut f = live_fixture();
@@ -185,7 +185,7 @@ fn cancelled_changed_paused_and_standby_live_startups_cannot_create_recovery() {
 
 #[test]
 fn stale_live_startup_job_cannot_replace_or_retry_the_current_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = live_fixture();
     let request = queue_exact(&mut f);
@@ -203,7 +203,7 @@ fn stale_live_startup_job_cannot_replace_or_retry_the_current_request() {
 
 #[test]
 fn exact_live_startup_retry_keeps_its_source_queue_while_another_category_is_browsed() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = live_fixture();
     let request = queue_exact(&mut f);
@@ -236,14 +236,14 @@ fn failed_live_retry_on_player() -> (Fixture, String) {
         "a pre-admission failure has no installed-native failure receipt");
     // Retain a native terminal signal from the previous picture. The display
     // overlay may cover it while working, but must not erase diagnostic facts.
-    plx_media::player::SHARED.demux_failed.store(true, Ordering::Release);
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Error);
+    ott_media::player::SHARED.demux_failed.store(true, Ordering::Release);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Error);
     (f, title)
 }
 
 #[test]
 fn exact_preflight_retry_cooldown_keeps_player_loading_and_selected_footer_without_clearing_error() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (f, title) = failed_live_retry_on_player();
     assert!(player_startup_pending(&f.app));
@@ -254,14 +254,14 @@ fn exact_preflight_retry_cooldown_keeps_player_loading_and_selected_footer_witho
     assert_eq!(live.channel_title, title);
     assert_eq!(live.ordinal, Some(1), "retain the underlying channel number during cooldown");
     assert!(f.app.bridge.metadata_view().now_playing().is_none(), "display is not installed metadata");
-    assert!(plx_media::player::SHARED.demux_failed.load(Ordering::Acquire));
-    assert_eq!(plx_media::player::state(&f.app.player.session), plx_media::player::PlaybackState::Error);
+    assert!(ott_media::player::SHARED.demux_failed.load(Ordering::Acquire));
+    assert_eq!(ott_media::player::state(&f.app.player.session), ott_media::player::PlaybackState::Error);
     assert_eq!(f.app.ott.as_ref().unwrap().resolver_launches_for_test, 0);
 }
 
 #[test]
 fn preflight_retry_cooldown_display_is_revoked_by_cancel_source_change_pause_and_standby() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for case in ["cancel", "profile", "paused", "standby"] {
         let (mut f, _) = failed_live_retry_on_player();
@@ -277,8 +277,8 @@ fn preflight_retry_cooldown_display_is_revoked_by_cancel_source_change_pause_and
         assert!(!player_startup_pending(&f.app), "{case}");
         assert!(player_startup::display_stamp(&f.app).is_none(), "{case}");
         assert!(player_startup::display(&f.app).is_none(), "{case}");
-        assert!(plx_media::player::SHARED.demux_failed.load(Ordering::Acquire));
-        assert_eq!(plx_media::player::state(&f.app.player.session), plx_media::player::PlaybackState::Error);
+        assert!(ott_media::player::SHARED.demux_failed.load(Ordering::Acquire));
+        assert_eq!(ott_media::player::state(&f.app.player.session), ott_media::player::PlaybackState::Error);
         assert_eq!(f.app.ott.as_ref().unwrap().resolver_launches_for_test, 0);
     }
 }

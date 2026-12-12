@@ -74,7 +74,7 @@ pub(crate) fn browse_active(runtime: &mut Runtime, app: &App) -> bool {
     let network_only = runtime.managed.active.as_ref().is_some_and(|active|
         !active.source.retired.load(Ordering::Acquire) && !active.cancel.load(Ordering::Acquire)
             && app.bridge.snapshot_session_init().managed_operation() == Some(active.operation)
-            && active.source.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::NetworkChanged);
+            && active.source.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::NetworkChanged);
     if network_only { runtime.managed.refresh_requested = true; }
     network_only
 }
@@ -91,7 +91,7 @@ pub(crate) fn resume_ui(runtime: &mut Runtime, app: &mut App, operation: u64) ->
     if runtime.managed.pending.is_some() { return Err("Plex selection is still pending"); }
     let active = runtime.managed.active.as_ref().filter(|a| a.operation == operation)
         .ok_or("Plex source is no longer available")?;
-    if active.source.verified.proof.freshness() == plx_plex::plex::grant::ImportFreshness::NetworkChanged {
+    if active.source.verified.proof.freshness() == ott_plex::plex::grant::ImportFreshness::NetworkChanged {
         runtime.managed.refresh_requested = true;
         return Err("Plex source needs refresh; select it again when ready");
     }

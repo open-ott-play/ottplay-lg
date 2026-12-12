@@ -8,7 +8,7 @@ fn document() -> Vec<u8> {
     br#"{"version":1,"servers":[{"id":"one._ottplay-ctrl._tcp.test.","domain":"test","address":"https://control.invalid/team"}]}"#.to_vec()
 }
 fn profile(body: &[u8]) -> CatalogProfile {
-    let digest = plx_base::sha256::sha256(body).iter()
+    let digest = ott_base::sha256::sha256(body).iter()
         .map(|byte| format!("{byte:02x}")).collect::<String>();
     CatalogProfile::from_config(Some("https://catalog.invalid/discovery.json"), Some(&digest))
         .unwrap().unwrap()

@@ -8,8 +8,8 @@ use super::notify_map::Shown;
 use super::{ContentArg, Stores};
 use crate::pms::PmsMovie;
 use crate::search::{Item, Kind, Shelf};
-use plx_plex::plex::notify::{PlaySession, PlayState};
-use plx_plex::plex::ServerId;
+use ott_plex::plex::notify::{PlaySession, PlayState};
+use ott_plex::plex::ServerId;
 
 const SID: ServerId = ServerId::UNSET;
 
@@ -68,7 +68,7 @@ fn notifications_ship_on() {
 
 #[test]
 fn holds_covers_the_visible_and_the_covered_pages() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let stores = holding(&["s1"]);
     assert!(stores.holds(SID, "s1", &[], Shown::ALL), "a list page's window");
     assert!(!stores.holds(SID, "other", &[], Shown::ALL));
@@ -78,7 +78,7 @@ fn holds_covers_the_visible_and_the_covered_pages() {
 
 #[test]
 fn unheld_item_no_reread() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let spent = map(&mut stores, &one("1", "zzz", PlayState::Playing), &[]);
     assert!(pending(&stores).is_empty());
@@ -90,7 +90,7 @@ fn unheld_item_no_reread() {
 
 #[test]
 fn steady_playing_no_reread() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     map(&mut stores, &one("1", "s1", PlayState::Playing), &[]);
     assert_eq!(pending(&stores), ["s1"], "a new session on a held item");
@@ -103,7 +103,7 @@ fn steady_playing_no_reread() {
 
 #[test]
 fn state_change_enqueues_once_then_dirty() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     map(&mut stores, &one("1", "s1", PlayState::Playing), &[]);
     map(&mut stores, &one("1", "s1", PlayState::Paused), &[]);
@@ -113,7 +113,7 @@ fn state_change_enqueues_once_then_dirty() {
 
 #[test]
 fn stopped_held_enqueues_and_quiet_refetch() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let spent = map(&mut stores, &one("1", "s1", PlayState::Stopped), &[]);
     assert_eq!(pending(&stores), ["s1"]);
@@ -123,7 +123,7 @@ fn stopped_held_enqueues_and_quiet_refetch() {
 
 #[test]
 fn stopped_unheld_coalesced_source_refetch_and_invalidate() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let out = plays(vec![session("1", "a", PlayState::Stopped), session("2", "b", PlayState::Stopped)]);
     let spent = map(&mut stores, &out, &[]);
@@ -134,10 +134,10 @@ fn stopped_unheld_coalesced_source_refetch_and_invalidate() {
 
 #[test]
 fn created_or_removed_items_owe_the_servers_grids_one_re_list() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&[]);
     use crate::stores::notify::NotifyLibrary;
-    use plx_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
+    use ott_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
     let entry = |id: &str, state| LibraryEntry { item_id: id.into(), kind: LibraryKind::Movie, state, section: None };
     let out = NotifyOut {
         library: vec![
@@ -155,7 +155,7 @@ fn created_or_removed_items_owe_the_servers_grids_one_re_list() {
 
 #[test]
 fn owed_work_waits_for_network_release() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     stores.hold_network(true);
     let spent = map(&mut stores, &one("1", "s1", PlayState::Stopped), &[]);
@@ -174,7 +174,7 @@ fn owed_work_waits_for_network_release() {
 
 #[test]
 fn owed_work_waits_for_the_landing_gate() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     stores.landgate.arm_recording();
     let spent = map(&mut stores, &one("1", "s1", PlayState::Stopped), &[]);
@@ -185,7 +185,7 @@ fn owed_work_waits_for_the_landing_gate() {
 
 #[test]
 fn notification_never_enqueue_stop_or_candidates_or_offset() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     for state in [PlayState::Playing, PlayState::Paused, PlayState::Stopped] {
         map(&mut stores, &one("1", "s1", state), &[detail("s1")]);
@@ -199,7 +199,7 @@ fn notification_never_enqueue_stop_or_candidates_or_offset() {
 
 #[test]
 fn epoch_move_clears_last_state() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     map(&mut stores, &one("1", "s1", PlayState::Playing), &[]);
     stores.reconcile.reset();
@@ -213,7 +213,7 @@ fn epoch_move_clears_last_state() {
 
 #[test]
 fn last_state_is_bounded() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     for i in 0..(super::notify_map::MAX_SESSIONS * 3) {
         map(&mut stores, &one(&format!("k{i}"), "zzz", PlayState::Playing), &[]);
@@ -223,7 +223,7 @@ fn last_state_is_bounded() {
 
 #[test]
 fn detail_item_stop_routes_via_detail_reconcile() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let pages = [detail("d1")];
     map(&mut stores, &plays(vec![session("1", "d1", PlayState::Stopped), session("2", "s1", PlayState::Stopped)]), &pages);
@@ -236,7 +236,7 @@ fn detail_item_stop_routes_via_detail_reconcile() {
 
 #[test]
 fn notify_never_mutates_detail_directly() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&[]);
     let gen = stores.metadata.gen();
     map(&mut stores, &one("1", "d1", PlayState::Stopped), &[detail("d1")]);
@@ -246,7 +246,7 @@ fn notify_never_mutates_detail_directly() {
 
 #[test]
 fn buffering_is_playing_and_other_is_ignored() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     map(&mut stores, &one("1", "s1", PlayState::Playing), &[]);
     assert_eq!(pending(&stores), ["s1"], "the first report is news");
@@ -268,7 +268,7 @@ fn buffering_is_playing_and_other_is_ignored() {
 
 #[test]
 fn a_new_session_reporting_other_first_is_not_tracked() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     map(&mut stores, &one("1", "s1", PlayState::Other), &[]);
     assert!(pending(&stores).is_empty(), "an unknown state names nothing to read");
@@ -283,7 +283,7 @@ fn n_live_sessions(stores: &mut Stores, from: usize, to: usize) {
 
 #[test]
 fn an_updated_session_moves_to_the_back_and_survives_the_bound() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let max = super::notify_map::MAX_SESSIONS;
     map(&mut stores, &one("k0", "s1", PlayState::Playing), &[]);
@@ -297,7 +297,7 @@ fn an_updated_session_moves_to_the_back_and_survives_the_bound() {
 
 #[test]
 fn a_stopped_session_is_evicted_before_a_live_one() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let max = super::notify_map::MAX_SESSIONS;
     map(&mut stores, &one("live", "s1", PlayState::Playing), &[]);
@@ -323,7 +323,7 @@ fn sessionless(client: &str, rk: &str, state: PlayState) -> PlaySession {
 
 #[test]
 fn two_sessionless_clients_on_one_item_do_not_collide() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&["s1"]);
     let round = || plays(vec![sessionless("a", "s1", PlayState::Paused), sessionless("b", "s1", PlayState::Playing)]);
     map(&mut stores, &round(), &[]);
@@ -336,7 +336,7 @@ fn two_sessionless_clients_on_one_item_do_not_collide() {
 }
 
 fn session_lines() -> usize {
-    std::fs::read_to_string(plx_base::eventlog::events_log())
+    std::fs::read_to_string(ott_base::eventlog::events_log())
         .unwrap_or_default()
         .lines()
         .filter(|l| l.contains("notify: sessions"))
@@ -345,8 +345,8 @@ fn session_lines() -> usize {
 
 #[test]
 fn a_steady_playing_stream_logs_its_first_frame_only() {
-    let _g = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _g = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut stores = holding(&["s1"]);
         for _ in 0..50 {
             map(&mut stores, &one("1", "s1", PlayState::Playing), &[]);
@@ -359,7 +359,7 @@ fn a_steady_playing_stream_logs_its_first_frame_only() {
 
 #[test]
 fn a_popped_list_page_holds_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let stores = holding(&["s1"]);
     let search_only = Shown { search: true, ..Default::default() };
     assert!(stores.holds(SID, "s1", &[], search_only), "Search is on the stack");
@@ -389,7 +389,7 @@ fn holding_on_both(rk: &str) -> Stores {
 
 #[test]
 fn a_feed_for_one_server_never_reads_or_invalidates_another() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding_on_both("s1");
     let spent = map(&mut stores, &on(OTHER, "1", "s1", PlayState::Stopped), &[]);
     assert_eq!(stores.reconcile.pending_for_test(), [(OTHER, "s1".to_string())], "the key is read on the notifying server only");
@@ -402,7 +402,7 @@ fn a_feed_for_one_server_never_reads_or_invalidates_another() {
 
 #[test]
 fn a_resync_forgets_only_that_servers_sessions() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding_on_both("s1");
     map(&mut stores, &on(SID, "1", "s1", PlayState::Playing), &[]);
     map(&mut stores, &on(OTHER, "1", "s1", PlayState::Playing), &[]);
@@ -421,7 +421,7 @@ fn a_resync_forgets_only_that_servers_sessions() {
 /// owed a re-read keeps its debt (`take_landed`) until the application takes it.
 #[test]
 fn deferred_preserved_when_detail_busy() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&[]);
     let pages = [detail("d1")];
     stores.hold_network(true); // the player is on top: nothing may be read
@@ -443,7 +443,7 @@ fn deferred_preserved_when_detail_busy() {
 
 #[test]
 fn a_loaded_details_related_tiles_are_read_quiet_and_only_while_it_is_the_page() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = holding(&[]);
     crate::metadata::set_current_for_test(stores.metadata.state_mut(), Some(crate::metadata::Detail {
         sid: SID, rk: "d1".into(),
@@ -482,7 +482,7 @@ fn on_watchlist(sid: ServerId, key: &str, rk: &str, state: PlayState) -> NotifyO
 /// when someone else's session on it changes, as any held card does.
 #[test]
 fn a_watchlist_held_key_owes_a_quiet_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, sid) = watchlist_holding("11");
     assert!(stores.holds(sid, "11", &[], Shown::ALL), "the page holds its matched copy");
     map(&mut stores, &on_watchlist(sid, "1", "11", PlayState::Stopped), &[]);
@@ -492,7 +492,7 @@ fn a_watchlist_held_key_owes_a_quiet_read() {
 /// With the Watchlist page off the stack its store's last rows hold nothing and owe nothing.
 #[test]
 fn a_popped_watchlist_holds_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, sid) = watchlist_holding("11");
     let not_watchlist = Shown { watchlist: false, ..Shown::ALL };
     assert!(stores.holds(sid, "11", &[], Shown::ALL), "held while the page is on the stack");
@@ -504,7 +504,7 @@ fn a_popped_watchlist_holds_nothing() {
 /// The Watchlist read-back waits for the network like any other: `!reread_allowed` keeps it queued.
 #[test]
 fn a_watchlist_read_waits_for_the_network() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, sid) = watchlist_holding("11");
     stores.hold_network(true);
     map(&mut stores, &on_watchlist(sid, "1", "11", PlayState::Stopped), &[]);
@@ -521,7 +521,7 @@ use super::notify::NotifyLibrary;
 use super::notify_map::LIBRARY_SPACING_FRAMES;
 use super::watchlist::tests::{scripted_for_test, Script};
 use crate::watchlist::model::TileState;
-use plx_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
+use ott_plex::plex::notify::{LibraryEntry, LibraryKind, LibraryState};
 
 fn change(kind: LibraryKind, state: LibraryState, rk: &str) -> LibraryEntry {
     LibraryEntry { item_id: rk.into(), kind, state, section: Some("1".into()) }
@@ -563,7 +563,7 @@ fn quiet_frames(stores: &mut Stores, n: u64) {
 
 #[test]
 fn a_deleted_item_a_tile_is_matched_to_re_asks_that_guid_and_the_tile_flips() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     assert_eq!(tile(&stores, 1), Some(TileState::Available));
     script.drop_hold(sid, 1);
@@ -576,7 +576,7 @@ fn a_deleted_item_a_tile_is_matched_to_re_asks_that_guid_and_the_tile_flips() {
 
 #[test]
 fn a_deleted_item_no_tile_is_matched_to_owes_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     map(&mut stores, &library(sid, vec![deleted("999"), deleted("not a key")]), &[]);
     assert!(script.asked().is_empty());
@@ -588,7 +588,7 @@ fn a_deleted_item_no_tile_is_matched_to_owes_nothing() {
 
 #[test]
 fn a_created_item_re_asks_only_the_titles_the_server_is_not_seen_to_hold() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     script.hold(sid, 2, "12");
     map(&mut stores, &library(sid, vec![created("12")]), &[]);
@@ -604,7 +604,7 @@ fn a_created_item_re_asks_only_the_titles_the_server_is_not_seen_to_hold() {
 
 #[test]
 fn an_add_of_a_kind_the_list_has_no_rows_of_asks_nothing() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     map(&mut stores, &library(sid, vec![change(LibraryKind::Show, LibraryState::Created, "5")]), &[]);
     assert!(script.asked().is_empty(), "the three rows are movies");
@@ -613,7 +613,7 @@ fn an_add_of_a_kind_the_list_has_no_rows_of_asks_nothing() {
 
 #[test]
 fn a_burst_of_changes_is_one_re_match_per_server_and_kind() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     script.drop_hold(sid, 1);
     let burst = NotifyOut {
@@ -633,7 +633,7 @@ fn a_burst_of_changes_is_one_re_match_per_server_and_kind() {
 
 #[test]
 fn a_second_change_inside_the_spacing_waits_for_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     map(&mut stores, &library(sid, vec![created("20")]), &[]);
     assert_eq!(script.asked().len(), 1);
@@ -649,7 +649,7 @@ fn a_second_change_inside_the_spacing_waits_for_it() {
 
 #[test]
 fn a_re_match_waits_for_the_network_like_every_owed_read() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     stores.hold_network(true);
     map(&mut stores, &library(sid, vec![created("20")]), &[]);
@@ -663,7 +663,7 @@ fn a_re_match_waits_for_the_network_like_every_owed_read() {
 
 #[test]
 fn a_change_noted_before_the_first_load_is_not_asked_again_after_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut stores = Stores::default();
     let sid = ServerId::from_raw(0);
     // A create and a delete arrive while the page has never been read and no read is out.
@@ -679,7 +679,7 @@ fn a_change_noted_before_the_first_load_is_not_asked_again_after_it() {
 
 #[test]
 fn a_change_that_arrives_while_the_first_read_is_out_is_kept_and_asked_after_it() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let sid = ServerId::from_raw(0);
     let mut stores = Stores::default();
     stores.watchlist = super::watchlist::tests::reading_for_test(sid, 3);
@@ -696,7 +696,7 @@ fn a_change_that_arrives_while_the_first_read_is_out_is_kept_and_asked_after_it(
 
 #[test]
 fn a_feed_that_came_back_after_a_gap_sweeps_the_titles_of_that_server() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, script, sid) = watchlist_of_three();
     script.hold(sid, 3, "13");
     let gap = NotifyOut { resynced: vec![(sid, 1)], ..Default::default() };
@@ -709,7 +709,7 @@ fn a_feed_that_came_back_after_a_gap_sweeps_the_titles_of_that_server() {
 
 #[test]
 fn a_library_change_moves_the_servers_lists_and_reads_no_item() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let (mut stores, _script, sid) = watchlist_of_three();
     let spent = map(&mut stores, &library(sid, vec![created("20"), deleted("11")]), &[]);
     assert_eq!(spent.refetched, [sid], "one quiet Home refetch");
@@ -722,10 +722,10 @@ fn a_library_change_moves_the_servers_lists_and_reads_no_item() {
 /// last one: its refreshes are part of what the pass spent, not dropped.
 #[test]
 fn a_refusal_the_quiet_refetch_step_settles_is_carried_out_of_the_pass() {
-    let _g = plx_base::testlock::serial();
-    let _session = plx_plex::plex::session::TempSession::new("notify-refusal");
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test("notify-refusal", "127.0.0.1", 9, "synthetic", "cid");
+    let _g = ott_base::testlock::serial();
+    let _session = ott_plex::plex::session::TempSession::new("notify-refusal");
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test("notify-refusal", "127.0.0.1", 9, "synthetic", "cid");
     let mut stores = Stores::default();
     let keys = crate::pms::registry_keys_for_test();
     let dir = DirectorySnapshot::default();
@@ -735,11 +735,11 @@ fn a_refusal_the_quiet_refetch_step_settles_is_carried_out_of_the_pass() {
     let spent = map(&mut stores, &library(sid, vec![created("20")]), &[]);
     assert_eq!(spent.refetched, [sid]);
     assert_eq!(spent.endpoints.iter().map(|r| r.sid).collect::<Vec<_>>(), [sid]);
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 fn owes_lines() -> usize {
-    std::fs::read_to_string(plx_base::eventlog::events_log())
+    std::fs::read_to_string(ott_base::eventlog::events_log())
         .unwrap_or_default()
         .lines()
         .filter(|l| l.contains("notify: owes"))
@@ -751,8 +751,8 @@ fn owes_lines() -> usize {
 /// and the waiting is not logged frame after frame.
 #[test]
 fn a_servers_listings_are_told_at_most_once_per_spacing() {
-    let _g = plx_base::testlock::serial();
-    plx_base::eventlog::with_private_log(|| {
+    let _g = ott_base::testlock::serial();
+    ott_base::eventlog::with_private_log(|| {
         let mut stores = holding(&[]);
         let change = library(SID, vec![created("20")]);
         let mut calls = 0u64;
@@ -790,10 +790,10 @@ fn a_servers_listings_are_told_at_most_once_per_spacing() {
 /// only marked stale (the page re-queries it when covered), with none it re-queries at once.
 #[test]
 fn a_library_change_tells_the_browse_store_whether_a_library_page_is_up() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     for (library_up, requeried) in [(true, false), (false, true)] {
         let mut stores = holding(&[]);
-        let sid = plx_plex::plex::current_server();
+        let sid = ott_plex::plex::current_server();
         {
             let mut browse = stores.browse.borrow_mut();
             browse.seed_sources_for_test(1, true);

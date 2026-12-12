@@ -2,14 +2,14 @@
 use super::super::favorites_items as items;
 use super::super::playing_favorite;
 use super::*;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 fn setup() -> App {
@@ -42,7 +42,7 @@ fn row(n: usize) -> Favorite {
 fn store(runtime: &mut Runtime, rows: Vec<Favorite>) {
     runtime.saved.favorites = serde_json::from_value(json!({"version":1,"entries":rows})).unwrap();
     runtime.saved.favorite_items=Some(serde_json::from_value(json!({"version":1,"rows":runtime.saved.favorites.entries().iter().enumerate().map(|(i,f)|
-        json!({"identity":plx_data::ott::favorites_wire::hash(f.identity().as_bytes()),"id":format!("00000000-0000-4000-8000-{:012x}",i+1)})).collect::<Vec<_>>()})).unwrap());
+        json!({"identity":ott_data::ott::favorites_wire::hash(f.identity().as_bytes()),"id":format!("00000000-0000-4000-8000-{:012x}",i+1)})).collect::<Vec<_>>()})).unwrap());
 }
 fn invoke(app: &mut App, serial: u64, action: &str, params: Value) -> (Invocation, Option<Value>) {
     let mut runtime = app.ott.take().unwrap();
@@ -101,7 +101,7 @@ fn configure_channel(runtime: &mut Runtime) -> (ProviderProfile, CatalogEntry) {
 }
 #[test]
 fn capability_is_exact_and_empty_list_does_not_write_or_allocate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -119,7 +119,7 @@ fn capability_is_exact_and_empty_list_does_not_write_or_allocate() {
 }
 #[test]
 fn pagination_is_complete_stable_and_fenced_against_edits() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     store(app.ott.as_mut().unwrap(), (1..=205).map(row).collect());
@@ -144,7 +144,7 @@ fn pagination_is_complete_stable_and_fenced_against_edits() {
 }
 #[test]
 fn invalid_envelopes_and_legacy_ids_fail_without_changing_saved() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     app.ott.as_mut().unwrap().saved.favorites =
@@ -174,7 +174,7 @@ fn invalid_envelopes_and_legacy_ids_fail_without_changing_saved() {
 }
 #[test]
 fn exact_favorite_play_uses_existing_resolver_and_failure_never_skips() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     configure_channel(app.ott.as_mut().unwrap());
@@ -205,7 +205,7 @@ fn exact_favorite_play_uses_existing_resolver_and_failure_never_skips() {
 }
 #[test]
 fn pending_cas_and_cancellation_have_typed_errors_before_native_admission() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for (changed, expected) in [(true, "context_changed"), (false, "cancelled")] {
         let mut app = setup();
@@ -230,12 +230,12 @@ fn pending_cas_and_cancellation_have_typed_errors_before_native_admission() {
         let r = app.ott.as_ref().unwrap();
         let reply = r.remote.response_for_id_for_test(&inv.id).unwrap();
         assert_eq!(reply["data"]["error"], expected);
-        assert!(!plx_media::route::has_url(&app.player.session));
+        assert!(!ott_media::route::has_url(&app.player.session));
     }
 }
 #[test]
 fn current_is_not_selected_row_and_standby_is_explicit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let (_, entry) = configure_channel(app.ott.as_mut().unwrap());
@@ -257,7 +257,7 @@ fn current_is_not_selected_row_and_standby_is_explicit() {
 }
 #[test]
 fn uncertain_id_migration_keeps_favorites_visible_and_blocks_writes_and_items() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let mut saved = Saved::default();
@@ -282,7 +282,7 @@ fn uncertain_id_migration_keeps_favorites_visible_and_blocks_writes_and_items() 
 }
 #[test]
 fn list_preserves_all_portable_kinds_and_reduces_pages_by_bytes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let mut rows = vec![row(1)];
@@ -356,12 +356,12 @@ fn list_preserves_all_portable_kinds_and_reduces_pages_by_bytes() {
 }
 #[test]
 fn current_uses_admitted_native_source_and_does_not_toggle_favorites() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_dir, mut app, _root) = local_integration::setup();
     app.running = true;
     local_integration::install(&mut app, None, "admitted");
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
     let r = app.ott.as_mut().unwrap();
     r.saving = false;
     r.loaded = true;
@@ -370,7 +370,7 @@ fn current_uses_admitted_native_source_and_does_not_toggle_favorites() {
     let playing = r.playing.as_ref().unwrap();
     assert!(!r.catalog_complete);
     assert!(r.effective_profile() != Some(&playing.profile));
-    let complete_source = plx_data::ott::Catalog {
+    let complete_source = ott_data::ott::Catalog {
         hierarchy: None,
         entries: vec![playing.entry.clone()],
     };
@@ -408,7 +408,7 @@ fn current_uses_admitted_native_source_and_does_not_toggle_favorites() {
 }
 #[test]
 fn cross_profile_request_keeps_original_fence_until_unrelated_context_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     let (target, _) = configure_channel(app.ott.as_mut().unwrap());
@@ -436,7 +436,7 @@ fn cross_profile_request_keeps_original_fence_until_unrelated_context_changes() 
 }
 #[test]
 fn elapsed_pending_request_rejects_before_the_native_route() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     configure_channel(app.ott.as_mut().unwrap());
@@ -461,7 +461,7 @@ fn elapsed_pending_request_rejects_before_the_native_route() {
         .response_for_id_for_test(&inv.id)
         .unwrap();
     assert_eq!(response["data"]["error"], "expired");
-    assert!(!plx_media::route::has_url(&app.player.session));
+    assert!(!ott_media::route::has_url(&app.player.session));
 }
 
 
@@ -472,23 +472,23 @@ fn elapsed_pending_request_rejects_before_the_native_route() {
 #[derive(Default)]
 struct CaptureResources { starts: usize }
 impl playback::PlaybackResources for CaptureResources {
-    fn request_movie(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &plx_data::pms::PmsMovie,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn request_episode(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_data::stores::metadata::MetadataStore, _: &str,
-        _: Option<plx_plex::plex::MediaId>) -> bool { panic!("external source only") }
-    fn describe_movie(&mut self, _: &mut plx_data::stores::metadata::MetadataStore,
-        _: plx_plex::plex::ServerId, _: &str) { panic!("external source only") }
-    fn prepare_start(&mut self, _: &mut plx_media::route::PlaybackSession,
-        _: &mut plx_media::player::adapter::PlayerAdapter, _: i64) -> bool {
+    fn request_movie(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &ott_data::pms::PmsMovie,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn request_episode(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_data::stores::metadata::MetadataStore, _: &str,
+        _: Option<ott_plex::plex::MediaId>) -> bool { panic!("external source only") }
+    fn describe_movie(&mut self, _: &mut ott_data::stores::metadata::MetadataStore,
+        _: ott_plex::plex::ServerId, _: &str) { panic!("external source only") }
+    fn prepare_start(&mut self, _: &mut ott_media::route::PlaybackSession,
+        _: &mut ott_media::player::adapter::PlayerAdapter, _: i64) -> bool {
         self.starts += 1;
         true
     }
 }
 
 fn capture_job_tick(app: &mut App, resources: &mut CaptureResources) {
-    let clock = plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+    let clock = ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
         .expect("host fixture clock");
     super::super::tick_with_start(app, clock, |runtime, app, profile, entry, source| {
         runtime.start_resolved_with_kiosk_using(app, profile, entry, source,
@@ -524,13 +524,13 @@ fn capture_ready_source(entry: &CatalogEntry) -> ReadySource {
     let mut info = unsupported_info();
     info.video_codec = "h264".into(); info.audio_codec = "aac".into();
     info.audio_channels = 2; info.audio_sample_rate = 48_000; info.audio_bit_depth = 16;
-    ReadySource::External(plx_media::ff::ExternalSource::Http(
-        plx_data::ott::http_url(url).unwrap()), info, None)
+    ReadySource::External(ott_media::ff::ExternalSource::Http(
+        ott_data::ott::http_url(url).unwrap()), info, None)
 }
 
 #[test]
 fn successful_imported_job_retains_its_favorite_without_borrowing_browse_catalogue() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset;
+    let _serial = ott_base::testlock::serial(); let _reset = Reset;
     let (mut app, request, entry, imported) = imported_capture_job();
     let source = capture_ready_source(&entry);
     let expected_profile = request.profile.clone();
@@ -556,7 +556,7 @@ fn successful_imported_job_retains_its_favorite_without_borrowing_browse_catalog
 
 #[test]
 fn rejected_imported_jobs_never_create_capture_proof_or_start_decoder_resources() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for change in ["failure", "generation", "source", "prepared-favorite"] {
         let _reset = Reset;
         let (mut app, request, entry, _) = imported_capture_job();
@@ -589,7 +589,7 @@ fn rejected_imported_jobs_never_create_capture_proof_or_start_decoder_resources(
 
 #[test]
 fn list_accepts_equivalent_integral_json_page_sizes_without_writes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     store(app.ott.as_mut().unwrap(), (1..=101).map(row).collect());
@@ -613,7 +613,7 @@ fn list_accepts_equivalent_integral_json_page_sizes_without_writes() {
 
 #[test]
 fn list_rejects_fractional_out_of_range_and_non_number_page_sizes_without_writes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = setup();
     store(app.ott.as_mut().unwrap(), vec![row(1)]);

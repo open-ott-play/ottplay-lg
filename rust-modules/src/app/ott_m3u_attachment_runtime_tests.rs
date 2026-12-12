@@ -2,7 +2,7 @@
 //! constructing a native player. Each operation below is the production helper.
 //! Portal-only regressions below model a Saved round trip, not successful disk IO.
 use super::*;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 use serde_json::json;
 
 const LINK: &str = "portal::[key:fixture-secret]https://portal.fixture.invalid/api/";

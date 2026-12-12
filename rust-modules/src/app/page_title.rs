@@ -2,7 +2,7 @@
 //! where BACK goes reads (the Collection screen's "‹ Home").
 //!
 //! The container says which KIND of page sits beneath the one being built
-//! ([`plx_machine::machine::Host::views_over`] folds the entry beneath it into
+//! ([`ott_machine::machine::Host::views_over`] folds the entry beneath it into
 //! [`AppViews::beneath`]); this turns that kind into the words the page wears: Home, the library's
 //! own name, Collections, Recommended, Watchlist, Search, an item's title for a Detail. A page the
 //! table does not name answers `None`, and the screen draws no caption rather than a wrong one. The
@@ -10,9 +10,9 @@
 //! spelling), borrowed from the catalog or from the views, so a frame allocates nothing for it.
 
 use std::borrow::Cow;
-use plx_machine::machine::ScreenId;
-use plx_platform::i18n::msg;
-use plx_screens::registry::page_id;
+use ott_machine::machine::ScreenId;
+use ott_platform::i18n::msg;
+use ott_screens::registry::page_id;
 use super::bridge::AppViews;
 
 /// The title of the `page` kind of page, read from `views` (the library's name and an item's title

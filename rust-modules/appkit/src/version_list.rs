@@ -5,13 +5,13 @@
 //!
 //! Pure over its inputs ([`MediaVersion`]s and the caller's row identity and action), so the
 //! labels and the fit are host-testable without a menu or a page.
-use plx_data::pms::MediaVersion;
-use plx_ui::form::{FormId, FormSection, RowKind};
-use plx_ui::table::Row;
+use ott_data::pms::MediaVersion;
+use ott_ui::form::{FormId, FormSection, RowKind};
+use ott_ui::table::Row;
 
 /// The list's heading: "Play Version".
 pub fn title() -> &'static str {
-    plx_platform::i18n::msg::browse_menu_play_version_title()
+    ott_platform::i18n::msg::browse_menu_play_version_title()
 }
 
 /// **The list as one section**, in the server's order: row `n` is `versions[n]`, identified by
@@ -41,10 +41,10 @@ pub fn labels(versions: &[MediaVersion]) -> Vec<(String, String)> {
         if v.hdr { format!("{codec} HDR") } else { codec }
     };
     let audio = |v: &MediaVersion| {
-        let codec = plx_data::metadata::friendly_codec(&v.acodec);
+        let codec = ott_data::metadata::friendly_codec(&v.acodec);
         let channels = match v.channels {
-            1 => plx_platform::i18n::msg::widgets_tracks_mono().to_string(),
-            2 => plx_platform::i18n::msg::widgets_tracks_stereo().to_string(),
+            1 => ott_platform::i18n::msg::widgets_tracks_mono().to_string(),
+            2 => ott_platform::i18n::msg::widgets_tracks_stereo().to_string(),
             6 => "5.1".to_string(),
             8 => "7.1".to_string(),
             _ => String::new(),
@@ -52,7 +52,7 @@ pub fn labels(versions: &[MediaVersion]) -> Vec<(String, String)> {
         join_present(&[&codec, &channels], " ")
     };
     let container = |v: &MediaVersion| v.container.to_ascii_uppercase();
-    let size = |v: &MediaVersion| if v.size > 0 { plx_ui::fmt::bytes(v.size, (1, 0, 0)) } else { String::new() };
+    let size = |v: &MediaVersion| if v.size > 0 { ott_ui::fmt::bytes(v.size, (1, 0, 0)) } else { String::new() };
     let facts: [&dyn Fn(&MediaVersion) -> String; 4] = [&video, &audio, &container, &size];
     let differs: Vec<bool> = facts
         .iter()
@@ -61,8 +61,8 @@ pub fn labels(versions: &[MediaVersion]) -> Vec<(String, String)> {
     versions
         .iter()
         .map(|v| {
-            let rate = if v.kbps > 0 { plx_ui::fmt::bitrate(v.kbps) } else { String::new() };
-            let res = plx_ui::fmt::resolution(&v.resolution, v.width, v.height).unwrap_or_default();
+            let rate = if v.kbps > 0 { ott_ui::fmt::bitrate(v.kbps) } else { String::new() };
+            let res = ott_ui::fmt::resolution(&v.resolution, v.width, v.height).unwrap_or_default();
             let label = join_present(&[&rate, &res], " \u{b7} ");
             let shown: Vec<String> = facts
                 .iter()
@@ -87,11 +87,11 @@ pub fn sample() -> Vec<MediaVersion> {
     let common = MediaVersion { acodec: "eac3".into(), channels: 6, container: "mkv".into(), ..Default::default() };
     vec![
         MediaVersion {
-            id: plx_plex::plex::MediaId(3082), kbps: 25_200, resolution: "4k".into(), vcodec: "hevc".into(),
+            id: ott_plex::plex::MediaId(3082), kbps: 25_200, resolution: "4k".into(), vcodec: "hevc".into(),
             size: 30 << 30, hdr: true, ..common.clone()
         },
         MediaVersion {
-            id: plx_plex::plex::MediaId(3086), kbps: 10_900, resolution: "1080".into(), vcodec: "h264".into(),
+            id: ott_plex::plex::MediaId(3086), kbps: 10_900, resolution: "1080".into(), vcodec: "h264".into(),
             size: 8 << 30, ..common
         },
     ]
@@ -100,7 +100,7 @@ pub fn sample() -> Vec<MediaVersion> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::form::{Form, FormTable, RowKey};
+    use ott_ui::form::{Form, FormTable, RowKey};
     use std::convert::Infallible;
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,12 +115,12 @@ mod tests {
     /// (here the video codec and HDR, and the size), never a fact they share (audio, container).
     #[test]
     fn a_version_row_says_what_differs() {
-        let _g = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _g = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let rows = labels(&sample());
         assert_eq!(rows[0].0, "25.2 Mbps \u{b7} 4K");
         assert_eq!(rows[1].0, "10.9 Mbps \u{b7} 1080p");
-        assert_eq!(rows[0].1, format!("HEVC HDR \u{b7} {}", plx_ui::fmt::bytes(30 << 30, (1, 0, 0))));
-        assert_eq!(rows[1].1, format!("H.264 \u{b7} {}", plx_ui::fmt::bytes(8 << 30, (1, 0, 0))));
+        assert_eq!(rows[0].1, format!("HEVC HDR \u{b7} {}", ott_ui::fmt::bytes(30 << 30, (1, 0, 0))));
+        assert_eq!(rows[1].1, format!("H.264 \u{b7} {}", ott_ui::fmt::bytes(8 << 30, (1, 0, 0))));
         let same = vec![sample()[0].clone(), sample()[0].clone()];
         assert!(labels(&same).iter().all(|(_, detail)| detail.is_empty()), "nothing differs, nothing to say");
     }
@@ -128,19 +128,19 @@ mod tests {
     /// The list fits a menu panel in every shipped language, measured with the device's advances.
     #[test]
     fn the_list_fits_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let measure = plx_base::fontcov::advances::ShippedMeasure;
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let measure = ott_base::fontcov::advances::ShippedMeasure;
         let mut out = Vec::new();
         for language in SHIPPED {
             let _guard = language_on_this_thread_for_test(language);
-            let mut form: FormTable<Pos, plx_plex::plex::MediaId, Infallible> = FormTable::new(plx_ui::table_screen::BAND_BASE);
+            let mut form: FormTable<Pos, ott_plex::plex::MediaId, Infallible> = FormTable::new(ott_ui::table_screen::BAND_BASE);
             form.set(Form::new().section(section(&sample(), Pos, |v| v.id)), None);
             form.table.compact = false;
             let tag = format!("{} versions", language.tag());
             out.extend(form.table.menu_cap_failure(&measure, &tag));
-            out.extend(form.table.app_fit_failures(plx_ui::table::MENU_MAX_W, &tag));
+            out.extend(form.table.app_fit_failures(ott_ui::table::MENU_MAX_W, &tag));
             out.extend(form.table.app_fit_failures_hugged(&tag));
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }

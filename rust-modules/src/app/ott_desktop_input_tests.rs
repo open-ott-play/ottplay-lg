@@ -1,14 +1,14 @@
 //! Physical SDL bytes through the real application ingress; no media/network worker runs.
 use super::*;
-use plx_ui::consts::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_UP};
+use ott_ui::consts::{SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_UP};
 use std::sync::atomic::Ordering::Relaxed;
 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 fn entry(id: &str) -> CatalogEntry {
@@ -40,10 +40,10 @@ fn fixture() -> App {
         enabled: true,
     };
     let first = entry("first");
-    plx_media::route::reset_player_control_for_test(&app.player.session);
-    plx_media::route::request_external_source(
+    ott_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::request_external_source(
         &mut app.player.session,
-        &plx_media::ff::inspect::MediaInfo {
+        &ott_media::ff::inspect::MediaInfo {
             tracks: Default::default(),
             resolved_source: None,
             hls_playback: None,
@@ -58,13 +58,13 @@ fn fixture() -> App {
             audio_bit_depth: 16,
             dovi: Default::default(),
         },
-        plx_media::ff::ExternalSource::Http("https://example.invalid/first.mp4".into()),
+        ott_media::ff::ExternalSource::Http("https://example.invalid/first.mp4".into()),
         "First",
         "Videos",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    plx_media::route::reset_player_control_for_test(&app.player.session);
+    ott_media::route::reset_player_control_for_test(&app.player.session);
     let runtime = app.ott.as_mut().unwrap();
     runtime.loaded = true;
     runtime.resume_source_work();
@@ -79,11 +79,11 @@ fn fixture() -> App {
         archive: None,
         transient_owner: None,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&app.player.session),
+        identity: ott_media::route::playback_identity(&app.player.session),
         profile,
         entry: first,
         selection_id: "first".into(),
-        source: plx_media::route::external_source(&app.player.session),
+        source: ott_media::route::external_source(&app.player.session),
         advance_on_failure: false,
         requires_server_lease: false,
     });
@@ -92,19 +92,19 @@ fn fixture() -> App {
     mount_player(&mut app);
     app.adapters
         .player
-        .install(plx_media::player::engine::engine_after_reload_for_test());
-    plx_media::player::TX.commit_paused(false);
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Playing);
-    plx_media::player::SHARED
+        .install(ott_media::player::engine::engine_after_reload_for_test());
+    ott_media::player::TX.commit_paused(false);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Playing);
+    ott_media::player::SHARED
         .duration_ns
         .store(60_000_000_000, Relaxed);
-    plx_media::player::SHARED
+    ott_media::player::SHARED
         .playpos_ns
         .store(20_000_000_000, Relaxed);
-    plx_media::player::volume::set_volume(
+    ott_media::player::volume::set_volume(
         &mut app.adapters.player,
         &mut app.player.volume,
-        plx_media::player::volume::DesiredVolume::new(50, false).unwrap(),
+        ott_media::player::volume::DesiredVolume::new(50, false).unwrap(),
     );
     bridge::player_mut(&mut app.pages).unwrap().hud.hide(false);
     app.inputs.clear();
@@ -113,7 +113,7 @@ fn fixture() -> App {
 // Re-enter the real bound-key prelude: extend alone cannot undo hide().
 fn reveal_hud(app: &mut App) {
     let now = clock::now();
-    let paused = plx_media::player::transport::paused();
+    let paused = ott_media::player::transport::paused();
     let hud = &mut bridge::player_mut(&mut app.pages).unwrap().hud;
     hud.note_fresh_press(&app.player.session, now, paused);
     hud.extend(now, 60_000);
@@ -133,7 +133,7 @@ fn physical(sym: u32, modifiers: u16, down: bool, repeat: bool) -> [u8; 128] {
 fn ingest(app: &mut App, bytes: [u8; 128]) {
     app.ev = bytes;
     let mut frame = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: clock::now(),
         dt: 0.016,
         underlay_moving: false,
@@ -155,18 +155,18 @@ fn tap(app: &mut App, sym: u32, modifiers: u16) {
 
 #[test]
 fn mac_physical_video_arrows_change_volume_and_modified_arrows_seek() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     tap(&mut app, SDLK_RIGHT, 0);
     assert_eq!(app.player.volume.desired().level(), 55);
-    assert_eq!(plx_media::player::seek_pending(), -1);
+    assert_eq!(ott_media::player::seek_pending(), -1);
     tap(&mut app, SDLK_LEFT, 0);
     assert_eq!(app.player.volume.desired().level(), 50);
     for modifier in [0x0040, 0x0100] {
         tap(&mut app, SDLK_RIGHT, modifier);
     }
-    assert_eq!(plx_media::player::seek_pending(), 40_000_000_000);
+    assert_eq!(ott_media::player::seek_pending(), 40_000_000_000);
     assert_eq!(app.player.volume.desired().level(), 50);
     assert!(
         app.inputs.is_empty(),
@@ -176,7 +176,7 @@ fn mac_physical_video_arrows_change_volume_and_modified_arrows_seek() {
 
 #[test]
 fn mac_physical_video_step_uses_playing_item_not_browse_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for (sym, expected) in [(SDLK_UP, "second"), (SDLK_DOWN, "third")] {
         let mut app = fixture();
@@ -199,12 +199,12 @@ fn mac_physical_video_step_uses_playing_item_not_browse_selection() {
 
 #[test]
 fn mac_physical_video_key_release_stays_owned_after_hud_and_source_change() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     ingest(&mut app, physical(SDLK_RIGHT, 0, true, false));
     assert_eq!(app.player.volume.desired().level(), 55);
-    plx_media::route::forget_external_source(&mut app.player.session);
+    ott_media::route::forget_external_source(&mut app.player.session);
     reveal_hud(&mut app);
     ingest(&mut app, physical(SDLK_RIGHT, 0, true, true));
     ingest(&mut app, physical(SDLK_RIGHT, 0, false, false));
@@ -218,7 +218,7 @@ fn mac_physical_video_key_release_stays_owned_after_hud_and_source_change() {
 
 #[test]
 fn mac_physical_video_keeps_hud_and_injected_remote_navigation() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     reveal_hud(&mut app);
@@ -240,7 +240,7 @@ fn mac_physical_video_keeps_hud_and_injected_remote_navigation() {
 
 #[test]
 fn mac_physical_video_wrong_source_and_pin_fail_without_legacy_fallback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for parental in [false, true] {
         let mut app = fixture();
@@ -256,13 +256,13 @@ fn mac_physical_video_wrong_source_and_pin_fail_without_legacy_fallback() {
         let runtime = app.ott.as_ref().unwrap();
         assert!(runtime.play_target.is_none() && runtime.resolver_next.is_none());
         assert!(app.inputs.is_empty());
-        assert_eq!(plx_media::player::seek_pending(), -1);
+        assert_eq!(ott_media::player::seek_pending(), -1);
     }
 }
 
 #[test]
 fn mac_physical_video_strict_kiosk_still_blocks_arrows() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     let runtime = app.ott.as_mut().unwrap();
@@ -275,20 +275,20 @@ fn mac_physical_video_strict_kiosk_still_blocks_arrows() {
     tap(&mut app, SDLK_RIGHT, 0x0100);
     tap(&mut app, SDLK_DOWN, 0);
     assert_eq!(app.player.volume.desired().level(), 50);
-    assert_eq!(plx_media::player::seek_pending(), -1);
+    assert_eq!(ott_media::player::seek_pending(), -1);
     assert!(app.ott.as_ref().unwrap().play_target.is_none());
     assert!(app.inputs.is_empty());
 }
 
 #[test]
 fn mac_physical_video_recording_refuses_unreplayable_action() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     let initial = crate::app::bootstrap::Initial::synthetic_home(17, 32517, None).unwrap();
     app.rec = crate::app::recorder::Recplay::recording_with_sink(
         &initial,
-        Box::new(plx_ui::rec::MemSink::default()),
+        Box::new(ott_ui::rec::MemSink::default()),
     )
     .unwrap();
     assert!(app.rec.failure().is_none());
@@ -306,7 +306,7 @@ fn mac_physical_video_recording_refuses_unreplayable_action() {
 
 #[test]
 fn mac_physical_video_release_retires_before_early_input_guards() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for boundary in ["kiosk", "standby", "wake"] {
         let mut app = fixture();
@@ -348,7 +348,7 @@ fn mac_physical_video_release_retires_before_early_input_guards() {
 
 #[test]
 fn mac_physical_video_new_hud_press_retires_lost_physical_release() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     ingest(&mut app, physical(SDLK_RIGHT, 0, true, false));
@@ -364,7 +364,7 @@ fn mac_physical_video_new_hud_press_retires_lost_physical_release() {
 
 #[test]
 fn mac_physical_video_f_dispatches_current_favorite_once_per_press() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     // The semantic owner must reject an absent admitted item; it must not fall
@@ -387,7 +387,7 @@ fn mac_physical_video_f_dispatches_current_favorite_once_per_press() {
 
 #[test]
 fn mac_physical_video_modified_f_keeps_its_existing_mapping() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for modifier in [0x0001, 0x0040, 0x0100, 0x0400] {
         let mut app = fixture();
@@ -405,7 +405,7 @@ fn mac_physical_video_modified_f_keeps_its_existing_mapping() {
 
 #[test]
 fn mac_physical_video_m_toggles_once_and_preserves_the_level() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
     let before = bridge::player(&app.pages).unwrap().hud.until;
@@ -424,13 +424,13 @@ fn mac_physical_video_m_toggles_once_and_preserves_the_level() {
 
 #[test]
 fn mac_physical_video_command_arrows_seek_in_both_directions() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for modifier in [0x0400, 0x0800] {
         for (sym, target) in [(SDLK_LEFT, 10_000_000_000), (SDLK_RIGHT, 30_000_000_000)] {
             let mut app = fixture();
             tap(&mut app, sym, modifier);
-            assert_eq!(plx_media::player::seek_pending(), target);
+            assert_eq!(ott_media::player::seek_pending(), target);
             assert_eq!(app.player.volume.desired().level(), 50);
             assert!(app.inputs.is_empty(), "Command seek cannot also enter legacy scrub");
         }
@@ -439,7 +439,7 @@ fn mac_physical_video_command_arrows_seek_in_both_directions() {
 
 #[test]
 fn mac_physical_video_command_combinations_and_modified_m_keep_their_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for (sym, modifier) in [
         (SDLK_LEFT, 0x0401), (SDLK_RIGHT, 0x0440), (SDLK_RIGHT, 0x0500),
@@ -448,7 +448,7 @@ fn mac_physical_video_command_combinations_and_modified_m_keep_their_owner() {
     ] {
         let mut app = fixture();
         tap(&mut app, sym, modifier);
-        assert_eq!(plx_media::player::seek_pending(), -1);
+        assert_eq!(ott_media::player::seek_pending(), -1);
         assert!(!app.player.volume.desired().muted());
         assert_eq!(app.inputs.len(), 2, "unclaimed combination stays on the page input path");
     }
@@ -456,34 +456,34 @@ fn mac_physical_video_command_combinations_and_modified_m_keep_their_owner() {
 
 #[test]
 fn mac_physical_video_m_and_command_arrows_do_not_take_visible_hud_input() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for (sym, modifier) in [(b'm' as u32, 0), (SDLK_RIGHT, 0x0400)] {
         let mut app = fixture();
         reveal_hud(&mut app);
         tap(&mut app, sym, modifier);
         assert!(!app.player.volume.desired().muted());
-        assert_eq!(plx_media::player::seek_pending(), -1);
+        assert_eq!(ott_media::player::seek_pending(), -1);
         assert_eq!(app.inputs.len(), 2);
     }
 }
 
 #[test]
 fn mac_physical_video_new_shortcuts_preserve_kiosk_and_release_fences() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     for (sym, modifier) in [(b'm' as u32, 0), (SDLK_RIGHT, 0x0400)] {
         let mut app = fixture();
         app.ott.as_mut().unwrap().saved.settings.insert("nativeKiosk".into(), json!(null));
         tap(&mut app, sym, modifier);
         assert!(!app.player.volume.desired().muted());
-        assert_eq!(plx_media::player::seek_pending(), -1);
+        assert_eq!(ott_media::player::seek_pending(), -1);
         assert!(app.inputs.is_empty());
     }
     let mut app = fixture();
     ingest(&mut app, physical(b'm' as u32, 0, true, false));
     assert!(app.player.volume.desired().muted());
-    plx_media::route::forget_external_source(&mut app.player.session);
+    ott_media::route::forget_external_source(&mut app.player.session);
     reveal_hud(&mut app);
     ingest(&mut app, physical(b'm' as u32, 0, true, true));
     ingest(&mut app, physical(b'm' as u32, 0, false, false));
@@ -495,43 +495,43 @@ fn mac_physical_video_new_shortcuts_preserve_kiosk_and_release_fences() {
 
 #[test]
 fn mac_physical_video_command_seek_refuses_an_unknown_timeline() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = fixture();
-    plx_media::player::SHARED.duration_ns.store(0, Relaxed);
+    ott_media::player::SHARED.duration_ns.store(0, Relaxed);
     tap(&mut app, SDLK_RIGHT, 0x0400);
-    assert_eq!(plx_media::player::seek_pending(), -1);
+    assert_eq!(ott_media::player::seek_pending(), -1);
     assert_eq!(app.ott.as_ref().unwrap().status, "Seeking requires a finite video timeline");
     assert!(app.inputs.is_empty(), "unsupported seek does not fall back to volume or scrub");
 }
 
 #[test]
 fn mac_physical_volume_uses_accepted_step_preserves_unmute_and_clamps_output() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for step in [3, 7, 10] {
         // Each case leaves a seek queued; retire it before the next independent App.
         let _reset = Reset;
         let mut app = fixture();
-        assert_eq!(plx_media::player::seek_pending(), -1, "fresh volumeStep={step} fixture");
+        assert_eq!(ott_media::player::seek_pending(), -1, "fresh volumeStep={step} fixture");
         let runtime = app.ott.as_mut().unwrap();
         runtime.saved = runtime.volume_step_candidate(&step.to_string(), 1).unwrap();
-        plx_media::player::volume::set_volume(&mut app.adapters.player, &mut app.player.volume,
-            plx_media::player::volume::DesiredVolume::new(50, true).unwrap());
+        ott_media::player::volume::set_volume(&mut app.adapters.player, &mut app.player.volume,
+            ott_media::player::volume::DesiredVolume::new(50, true).unwrap());
         tap(&mut app, SDLK_RIGHT, 0);
         assert_eq!(app.player.volume.desired().level(), 50 + step);
         assert!(!app.player.volume.desired().muted(), "an explicit level key still unmutes");
         tap(&mut app, SDLK_LEFT, 0);
         assert_eq!(app.player.volume.desired().level(), 50);
-        assert_eq!(plx_media::player::seek_pending(), -1);
+        assert_eq!(ott_media::player::seek_pending(), -1);
         for (level, key, expected) in [(99, SDLK_RIGHT, 100), (1, SDLK_LEFT, 0)] {
-            plx_media::player::volume::set_volume(&mut app.adapters.player, &mut app.player.volume,
-                plx_media::player::volume::DesiredVolume::new(level, false).unwrap());
+            ott_media::player::volume::set_volume(&mut app.adapters.player, &mut app.player.volume,
+                ott_media::player::volume::DesiredVolume::new(level, false).unwrap());
             tap(&mut app, key, 0);
             assert_eq!(app.player.volume.desired().level(), expected);
         }
         // Modifier seek remains ten seconds, independent of volumeStep.
         tap(&mut app, SDLK_RIGHT, 0x0040);
-        assert_eq!(plx_media::player::seek_pending(), 30_000_000_000);
+        assert_eq!(ott_media::player::seek_pending(), 30_000_000_000);
         assert_eq!(app.player.volume.desired().level(), 0);
         assert!(app.inputs.is_empty());
     }
@@ -556,7 +556,7 @@ fn random_key_fixture() -> App {
 
 #[test]
 fn mac_physical_video_r_plays_a_canonical_choice_once_and_owns_release() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = random_key_fixture();
     let before = app.ott.as_ref().unwrap().navigation_epoch;
@@ -580,7 +580,7 @@ fn mac_physical_video_r_plays_a_canonical_choice_once_and_owns_release() {
 
 #[test]
 fn mac_physical_video_r_retains_modified_hud_and_injected_key_owners() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for modifier in [0x0001, 0x0040, 0x0100, 0x0400] {
         let mut app = random_key_fixture();
@@ -601,7 +601,7 @@ fn mac_physical_video_r_retains_modified_hud_and_injected_key_owners() {
 
 #[test]
 fn mac_physical_video_r_keeps_rejected_actions_out_of_legacy_fallback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for gate in ["saving", "kiosk", "empty"] {
         let mut app = random_key_fixture();

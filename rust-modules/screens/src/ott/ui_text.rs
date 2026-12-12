@@ -1,6 +1,6 @@
 //! Shared display-only resolution of raw OTT application labels and diagnostics.
 //! User values and source identities are never rewritten by these functions.
-use plx_platform::i18n::{self, msg, LocaleContext};
+use ott_platform::i18n::{self, msg, LocaleContext};
 
 pub fn text(source: &str) -> &str { text_in(source, i18n::current()) }
 

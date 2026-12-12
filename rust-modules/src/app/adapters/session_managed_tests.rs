@@ -1,11 +1,11 @@
 //! Authored resource regressions. They use real registry/proof primitives, no network or disk writer.
 use super::*;
-use plx_session::auth::owner::{self, AdmissionState, CommitDelta, Identity, ManagedCommit, Pending,
+use ott_session::auth::owner::{self, AdmissionState, CommitDelta, Identity, ManagedCommit, Pending,
     PendingCommit, SessionInit, SessionMachine, SessionOp, SessionWorkKey, StreamPhase};
 
 #[test]
 fn active_resource_outlives_receipt_deadlines_but_not_proof_or_lease() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     prepare(&mut adapter, activation.clone(), source.clone(), proof, 60_000, 120_000, cancel).unwrap();
     assert!(admit(&mut adapter, &activation).admission == CommitAdmission::RegistryOnly);
@@ -54,9 +54,9 @@ fn fixture() -> (SessionAdapter, ManagedActivation, SourceRef, ImportProof, Arc<
 }
 // The injected sample is observation only: production still stores the exact
 // deadline constructed by its caller, and every assertion uses the real adapter.
-fn clock_sample() -> (plx_base::task::MainThread, plx_base::task::time::ClockSample) {
-    let main = unsafe { plx_base::task::MainThread::assume() };
-    let sample = plx_base::task::time::ClockSample::capture_main(&main).unwrap();
+fn clock_sample() -> (ott_base::task::MainThread, ott_base::task::time::ClockSample) {
+    let main = unsafe { ott_base::task::MainThread::assume() };
+    let sample = ott_base::task::time::ClockSample::capture_main(&main).unwrap();
     (main, sample)
 }
 fn prepare(adapter: &mut SessionAdapter, activation: ManagedActivation, source: SourceRef,
@@ -101,7 +101,7 @@ fn publish(adapter: &mut SessionAdapter, activation: &ManagedActivation) {
 
 #[test]
 fn preparation_retains_real_proof_without_registry_or_disk_mutation() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     let before = serde_json::to_value(&adapter.fixture_resources().disk).unwrap();
     prepare(&mut adapter, activation.clone(), source.clone(), proof.clone(), 60000, 120000, cancel.clone()).unwrap();
@@ -113,7 +113,7 @@ fn preparation_retains_real_proof_without_registry_or_disk_mutation() {
 
 #[test]
 fn owned_registry_admission_needs_actual_profile_publication_and_settles_once() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     let before = serde_json::to_value(&adapter.fixture_resources().disk).unwrap();
     prepare(&mut adapter, activation.clone(), source.clone(), proof, 60000, 120000, cancel).unwrap();
@@ -135,7 +135,7 @@ fn owned_registry_admission_needs_actual_profile_publication_and_settles_once() 
 
 #[test]
 fn a_borrowed_compatible_slot_keeps_its_external_ownership_on_cancellation() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     let external = plex::register_imported(&proof, &source.token, "install", plex::ConnectionFacts::default(), None).unwrap();
     prepare(&mut adapter, activation.clone(), source.clone(), proof, 60000, 120000, cancel).unwrap();
@@ -148,7 +148,7 @@ fn a_borrowed_compatible_slot_keeps_its_external_ownership_on_cancellation() {
 
 #[test]
 fn changed_authorization_cancellation_deadline_and_disk_refuse_before_effects() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for case in ["cancel", "deadline", "context", "disk", "disk_pms", "command"] {
         let (mut adapter, mut activation, source, proof, cancel) = fixture();
         prepare(&mut adapter, activation.clone(), source.clone(), proof, 60000, 120000, cancel.clone()).unwrap();
@@ -176,7 +176,7 @@ fn changed_authorization_cancellation_deadline_and_disk_refuse_before_effects() 
 
 #[test]
 fn conflicting_existing_origin_or_token_is_not_replaced() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     let external = plex::register_imported(&proof, "other-token", "install", plex::ConnectionFacts::default(), None).unwrap();
     prepare(&mut adapter, activation.clone(), source.clone(), proof, 60000, 120000, cancel).unwrap();
@@ -190,7 +190,7 @@ fn conflicting_existing_origin_or_token_is_not_replaced() {
 
 #[test]
 fn active_network_refresh_reuses_owned_lease_and_cannot_revive_retired_owner() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     prepare(&mut adapter, activation.clone(), source.clone(), proof, 60000, 120000, cancel).unwrap();
     assert!(admit(&mut adapter, &activation).admission == CommitAdmission::RegistryOnly);
@@ -207,7 +207,7 @@ fn active_network_refresh_reuses_owned_lease_and_cannot_revive_retired_owner() {
 
 #[test]
 fn context_expiry_after_effects_does_not_extend_or_replace_original_deadline() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for original_expired in [false, true] {
         let (mut adapter, activation, source, proof, cancel) = fixture();
         prepare(&mut adapter, activation.clone(), source, proof, 60000, 120000, cancel).unwrap();
@@ -228,7 +228,7 @@ fn context_expiry_after_effects_does_not_extend_or_replace_original_deadline() {
 
 #[test]
 fn current_server_retargeted_before_publication_cannot_complete_managed_activation() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for after_publication in [false, true] {
     let (mut adapter, activation, source, proof, cancel) = fixture();
     prepare(&mut adapter, activation.clone(), source, proof, 60000, 120000, cancel).unwrap();
@@ -249,7 +249,7 @@ fn current_server_retargeted_before_publication_cannot_complete_managed_activati
 }
 #[test]
 fn preallocation_refusal_matches_only_still_prepared_operation_and_epoch() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     let (mut adapter, activation, source, proof, cancel) = fixture();
     prepare(&mut adapter, activation, source, proof, 60000, 120000, cancel).unwrap();
     adapter.managed_admission_refused(8, 3);
@@ -266,7 +266,7 @@ fn preallocation_refusal_matches_only_still_prepared_operation_and_epoch() {
 
 #[test]
 fn queued_original_command_and_context_deadlines_refuse_delayed_prepare() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for (command_ms, context_ms) in [(1_000, 2_000), (2_000, 1_000)] {
         let (mut adapter, activation, source, proof, cancel) = fixture();
         let (main, original) = clock_sample();
@@ -284,7 +284,7 @@ fn queued_original_command_and_context_deadlines_refuse_delayed_prepare() {
 
 #[test]
 fn delayed_prepare_does_not_renew_pre_effect_deadline() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for (command_ms, context_ms) in [(1_000, 2_000), (2_000, 1_000)] {
         let (mut adapter, activation, source, proof, cancel) = fixture();
         let (main, original) = clock_sample();
@@ -301,7 +301,7 @@ fn delayed_prepare_does_not_renew_pre_effect_deadline() {
 
 #[test]
 fn original_deadline_gates_both_publication_and_completion_after_staging_delay() {
-    let _serial = plx_base::testlock::serial(); let _registry = RegistryGuard::new();
+    let _serial = ott_base::testlock::serial(); let _registry = RegistryGuard::new();
     for delayed_publication in [true, false] {
         let (mut adapter, activation, source, proof, cancel) = fixture();
         let (main, original) = clock_sample();

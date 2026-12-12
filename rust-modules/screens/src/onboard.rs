@@ -14,20 +14,20 @@
 use std::borrow::Cow;
 use std::ffi::CStr;
 
-use plx_data::stores::browse::{BrowseCmd, DirectoryView, SecFetch, SrcRow};
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_data::stores::browse::{BrowseCmd, DirectoryView, SecFetch, SrcRow};
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, Fx, GroupId, Handled, InputEvent, InputKind, Key, LogicalState, Machine, NavOp,
 };
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::route_screen::RouteGround;
-use plx_ui::screen::{DrawFrame, Enter, FocusSource, FocusTarget, HitSource, Part, RenderStrategy, Screen, ScreenEvent};
-use plx_ui::form::{FormTable, RowKey};
-use plx_appkit::source_list::{self, Level, SrcTarget, Tail};
-use plx_ui::table_screen::{BandPart, Header, TableScreen};
-use plx_ui::widgets::{CtlPop, Spinner, StatusKind, StatusOverlay};
-use plx_ui::{theme, Env, Painter, View};
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::route_screen::RouteGround;
+use ott_ui::screen::{DrawFrame, Enter, FocusSource, FocusTarget, HitSource, Part, RenderStrategy, Screen, ScreenEvent};
+use ott_ui::form::{FormTable, RowKey};
+use ott_appkit::source_list::{self, Level, SrcTarget, Tail};
+use ott_ui::table_screen::{BandPart, Header, TableScreen};
+use ott_ui::widgets::{CtlPop, Spinner, StatusKind, StatusOverlay};
+use ott_ui::{theme, Env, Painter, View};
 
 use super::family::{form_focus, palette, BAND_GROUP, TABLE_GROUP};
 use super::registry::{band_index, word, AppFx, DirectoryLike, LoopReq};
@@ -42,9 +42,9 @@ enum ActionKind {
 impl ActionKind {
     fn label(self) -> &'static CStr {
         match self {
-            ActionKind::Retry => plx_platform::i18n::msg::settings_retry_c(),
-            ActionKind::Done => plx_platform::i18n::msg::settings_done_c(),
-            ActionKind::Start => plx_platform::i18n::msg::settings_onboard_start_c(),
+            ActionKind::Retry => ott_platform::i18n::msg::settings_retry_c(),
+            ActionKind::Done => ott_platform::i18n::msg::settings_done_c(),
+            ActionKind::Start => ott_platform::i18n::msg::settings_onboard_start_c(),
         }
     }
 }
@@ -56,7 +56,7 @@ pub struct OnboardScreen {
     /// ([`source_list::form`]) — a press resolves by the row's [`SrcTarget`] identity, never by a
     /// position.
     form: FormTable<SrcTarget, SrcTarget, std::convert::Infallible>,
-    locale_rows: (Vec<plx_data::browse::SrcGroup>, Vec<SrcRow>),
+    locale_rows: (Vec<ott_data::browse::SrcGroup>, Vec<SrcRow>),
     table_gen: u32,
     table_epoch: u32,
     entry_pins: Vec<(usize, bool)>,
@@ -83,7 +83,7 @@ pub struct OnboardScreen {
     /// The underlying clock for [`phase_ms`](Self::phase_ms) (`motion::Phase`, phase 12 D4):
     /// reports `Motion` from inside its own `advance` rather than the raw `+= dt` this used to be,
     /// with `fx.note(Motion)` a separate line further down `step`.
-    phase_clock: plx_machine::motion::Phase,
+    phase_clock: ott_machine::motion::Phase,
     pop: CtlPop<1>,
     ground: RouteGround,
     state: OnboardState,
@@ -188,7 +188,7 @@ impl OnboardScreen {
             draft: base,
             touched: Vec::new(),
             phase_ms: 0.0,
-            phase_clock: plx_machine::motion::Phase::default(),
+            phase_clock: ott_machine::motion::Phase::default(),
             pop: CtlPop::new(),
             ground,
             state: OnboardState {
@@ -383,7 +383,7 @@ impl OnboardScreen {
     /// The one action pill, pressed: retry discovery (nothing found yet) or write the draft down
     /// for real. **Both leave through `fx` as an `AppFx::Store`**; calling an owner directly from
     /// here would let an owned screen reach around the one exit the restructure gives it
-    /// (`plx_machine::machine::Machine`'s doc: purity is enforced by `Effects` being the only exit).
+    /// (`ott_machine::machine::Machine`'s doc: purity is enforced by `Effects` being the only exit).
     /// `Bridge::app_fx` (`app/bridge.rs`) turns
     /// `AppFx::Store(id, cmd)` into `Fx::Deliver(MachineId::Store(id.ord()), …)` in the SAME
     /// drain the push happens in, so from outside this screen the command still lands before the
@@ -391,7 +391,7 @@ impl OnboardScreen {
     fn commit<H: DirectoryLike>(&mut self, directory: DirectoryView<'_>, fx: &mut Effects<'_, H>) {
         if directory.section_count() == 0 {
             fx.push(Fx::App(AppFx::Store(StoreId::Browse, StoreCmd::Browse(BrowseCmd::RetryDiscovery))));
-            plx_base::eventlog::log("onboard: no discovered libraries yet — retry queued");
+            ott_base::eventlog::log("onboard: no discovered libraries yet — retry queued");
             return;
         }
         // The count logged below is read off `self.draft`, not back from the Browse owner —
@@ -409,7 +409,7 @@ impl OnboardScreen {
             StoreId::Browse,
             StoreCmd::Browse(BrowseCmd::ApplyPins(self.answered())),
         )));
-        plx_base::eventlog::log(&format!("onboard: Home selection recorded — {on} of {total} libraries on"));
+        ott_base::eventlog::log(&format!("onboard: Home selection recorded — {on} of {total} libraries on"));
         self.leave(fx);
     }
 
@@ -441,8 +441,8 @@ impl OnboardScreen {
 
 fn body_copy_for(who: &[String]) -> String {
     match join_names(who) {
-        None => plx_platform::i18n::msg::settings_onboard_copy().to_string(),
-        Some(names) => plx_platform::i18n::msg::settings_onboard_shared(who.len() as i64, &names),
+        None => ott_platform::i18n::msg::settings_onboard_copy().to_string(),
+        Some(names) => ott_platform::i18n::msg::settings_onboard_shared(who.len() as i64, &names),
     }
 }
 
@@ -450,7 +450,7 @@ fn join_names(who: &[String]) -> Option<String> {
     match who {
         [] => None,
         [a] => Some(a.clone()),
-        [rest @ .., last] => Some(plx_platform::i18n::msg::settings_onboard_names(last, &rest.join(", "))),
+        [rest @ .., last] => Some(ott_platform::i18n::msg::settings_onboard_names(last, &rest.join(", "))),
     }
 }
 
@@ -479,45 +479,45 @@ impl<'a> OnboardView<'a> {
     }
 }
 
-impl<H: DirectoryLike> plx_ui::screen::Focusable<H> for OnboardView<'_> {
-    fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<plx_ui::screen::GroupSpec>) {
-        plx_ui::screen::Focusable::<H>::groups(&self.screen(), cx, out)
+impl<H: DirectoryLike> ott_ui::screen::Focusable<H> for OnboardView<'_> {
+    fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<ott_ui::screen::GroupSpec>) {
+        ott_ui::screen::Focusable::<H>::groups(&self.screen(), cx, out)
     }
     fn group_of(&self, key: &u32, cx: &Cx<'_, H>) -> Option<GroupId> {
-        plx_ui::screen::Focusable::<H>::group_of(&self.screen(), key, cx)
+        ott_ui::screen::Focusable::<H>::group_of(&self.screen(), key, cx)
     }
-    fn neighbour(&self, key: plx_machine::machine::FocusKey<u32>, dir: plx_ui::screen::Dir, cx: &Cx<'_, H>) -> plx_ui::screen::Step<u32> {
-        plx_ui::screen::Focusable::<H>::neighbour(&self.screen(), key, dir, cx)
+    fn neighbour(&self, key: ott_machine::machine::FocusKey<u32>, dir: ott_ui::screen::Dir, cx: &Cx<'_, H>) -> ott_ui::screen::Step<u32> {
+        ott_ui::screen::Focusable::<H>::neighbour(&self.screen(), key, dir, cx)
     }
-    fn place(&self, key: &u32, cx: &Cx<'_, H>, at: plx_ui::screen::At) -> Option<plx_ui::screen::Placed> {
-        plx_ui::screen::Focusable::<H>::place(&self.screen(), key, cx, at)
+    fn place(&self, key: &u32, cx: &Cx<'_, H>, at: ott_ui::screen::At) -> Option<ott_ui::screen::Placed> {
+        ott_ui::screen::Focusable::<H>::place(&self.screen(), key, cx, at)
     }
-    fn reconcile(&self, want: plx_machine::machine::FocusKey<u32>, cx: &Cx<'_, H>) -> plx_machine::machine::FocusKey<u32> {
-        plx_ui::screen::Focusable::<H>::reconcile(&self.screen(), want, cx)
+    fn reconcile(&self, want: ott_machine::machine::FocusKey<u32>, cx: &Cx<'_, H>) -> ott_machine::machine::FocusKey<u32> {
+        ott_ui::screen::Focusable::<H>::reconcile(&self.screen(), want, cx)
     }
-    fn seat(&self, g: GroupId, from: plx_ui::screen::Placed, cx: &Cx<'_, H>) -> plx_machine::machine::FocusKey<u32> {
-        plx_ui::screen::Focusable::<H>::seat(&self.screen(), g, from, cx)
+    fn seat(&self, g: GroupId, from: ott_ui::screen::Placed, cx: &Cx<'_, H>) -> ott_machine::machine::FocusKey<u32> {
+        ott_ui::screen::Focusable::<H>::seat(&self.screen(), g, from, cx)
     }
 }
 
-impl<H: DirectoryLike> plx_ui::screen::Focusable<H> for OnboardScreen {
-    fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<plx_ui::screen::GroupSpec>) {
-        plx_ui::screen::Focusable::<H>::groups(&self.view(H::directory(cx)), cx, out)
+impl<H: DirectoryLike> ott_ui::screen::Focusable<H> for OnboardScreen {
+    fn groups(&self, cx: &Cx<'_, H>, out: &mut Vec<ott_ui::screen::GroupSpec>) {
+        ott_ui::screen::Focusable::<H>::groups(&self.view(H::directory(cx)), cx, out)
     }
     fn group_of(&self, key: &u32, cx: &Cx<'_, H>) -> Option<GroupId> {
-        plx_ui::screen::Focusable::<H>::group_of(&self.view(H::directory(cx)), key, cx)
+        ott_ui::screen::Focusable::<H>::group_of(&self.view(H::directory(cx)), key, cx)
     }
-    fn neighbour(&self, key: plx_machine::machine::FocusKey<u32>, dir: plx_ui::screen::Dir, cx: &Cx<'_, H>) -> plx_ui::screen::Step<u32> {
-        plx_ui::screen::Focusable::<H>::neighbour(&self.view(H::directory(cx)), key, dir, cx)
+    fn neighbour(&self, key: ott_machine::machine::FocusKey<u32>, dir: ott_ui::screen::Dir, cx: &Cx<'_, H>) -> ott_ui::screen::Step<u32> {
+        ott_ui::screen::Focusable::<H>::neighbour(&self.view(H::directory(cx)), key, dir, cx)
     }
-    fn place(&self, key: &u32, cx: &Cx<'_, H>, at: plx_ui::screen::At) -> Option<plx_ui::screen::Placed> {
-        plx_ui::screen::Focusable::<H>::place(&self.view(H::directory(cx)), key, cx, at)
+    fn place(&self, key: &u32, cx: &Cx<'_, H>, at: ott_ui::screen::At) -> Option<ott_ui::screen::Placed> {
+        ott_ui::screen::Focusable::<H>::place(&self.view(H::directory(cx)), key, cx, at)
     }
-    fn reconcile(&self, want: plx_machine::machine::FocusKey<u32>, cx: &Cx<'_, H>) -> plx_machine::machine::FocusKey<u32> {
-        plx_ui::screen::Focusable::<H>::reconcile(&self.view(H::directory(cx)), want, cx)
+    fn reconcile(&self, want: ott_machine::machine::FocusKey<u32>, cx: &Cx<'_, H>) -> ott_machine::machine::FocusKey<u32> {
+        ott_ui::screen::Focusable::<H>::reconcile(&self.view(H::directory(cx)), want, cx)
     }
-    fn seat(&self, g: GroupId, from: plx_ui::screen::Placed, cx: &Cx<'_, H>) -> plx_machine::machine::FocusKey<u32> {
-        plx_ui::screen::Focusable::<H>::seat(&self.view(H::directory(cx)), g, from, cx)
+    fn seat(&self, g: GroupId, from: ott_ui::screen::Placed, cx: &Cx<'_, H>) -> ott_machine::machine::FocusKey<u32> {
+        ott_ui::screen::Focusable::<H>::seat(&self.view(H::directory(cx)), g, from, cx)
     }
 }
 
@@ -531,20 +531,20 @@ impl<H: DirectoryLike> Machine<H> for OnboardScreen {
                 let directory = H::directory(cx);
                 if self.table_gen != directory.source_list_gen() {
                     self.rebuild(true, directory);
-                    fx.invalidate(plx_machine::present::Provenance::Landing(fx.from()));
+                    fx.invalidate(ott_machine::present::Provenance::Landing(fx.from()));
                 }
                 // First run with no decision in it answers itself: the question is recorded as put
                 // (an empty `ApplyPins`) and Home opens, rather than a one-row screen whose only
                 // row cannot be turned off.
                 if !self.settings && !self.self_answered && nothing_to_choose(directory) {
                     self.self_answered = true;
-                    plx_base::eventlog::log("onboard: one library on one server — nothing to choose, entering Home");
+                    ott_base::eventlog::log("onboard: one library on one server — nothing to choose, entering Home");
                     self.commit(directory, fx);
                     return Handled::Yes;
                 }
                 let band = cx.focus.current.and_then(|k| band_index(k.elem));
                 self.pop.step(band, dt);
-                plx_ui::table_screen::update_fixed_table(&mut self.form.table, dt, RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_fixed_table(&mut self.form.table, dt, RouteLayout::screen().sectioned_table(), cx);
                 if self.form.table.n_rows() == 0 {
                     self.phase_ms = self.phase_clock.advance(*t, &mut fx.present()); // the spinner
                 }
@@ -567,7 +567,7 @@ impl<H: DirectoryLike> Machine<H> for OnboardScreen {
                     if let Some(target) = target {
                         self.toggle_row(target, H::directory(cx));
                     }
-                    fx.invalidate(plx_machine::present::Provenance::Input);
+                    fx.invalidate(ott_machine::present::Provenance::Input);
                 }
                 Handled::Yes
             }
@@ -581,7 +581,7 @@ impl<H: DirectoryLike> Machine<H> for OnboardScreen {
                         Some(k) if k == self.action_kind(H::directory(cx)) => {
                             self.commit(H::directory(cx), fx)
                         }
-                        Some(_) => plx_base::eventlog::log(
+                        Some(_) => ott_base::eventlog::log(
                             "onboard: the action changed under an armed press — refusing to commit it",
                         ),
                         // `PressCommit` reached us with no recorded arm at all — should not
@@ -736,7 +736,7 @@ impl<H: DirectoryLike> Screen<H> for OnboardScreen {
         &self.state
     }
     fn crumb(&self, _cx: &Cx<'_, H>) -> Option<Cow<'_, str>> {
-        Some(Cow::Borrowed(if self.settings { plx_platform::i18n::msg::settings_title() } else { plx_platform::i18n::msg::settings_profiles_title() }))
+        Some(Cow::Borrowed(if self.settings { ott_platform::i18n::msg::settings_title() } else { ott_platform::i18n::msg::settings_profiles_title() }))
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, H>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
@@ -750,8 +750,8 @@ impl<H: DirectoryLike> Screen<H> for OnboardScreen {
         let body = self.body_copy(directory);
         Header::new(
             layout,
-            Some(if self.settings { plx_platform::i18n::msg::settings_title() } else { plx_platform::i18n::msg::settings_profiles_title() }),
-            if self.settings { plx_platform::i18n::msg::settings_libraries_title() } else { plx_platform::i18n::msg::settings_onboard_title() },
+            Some(if self.settings { ott_platform::i18n::msg::settings_title() } else { ott_platform::i18n::msg::settings_profiles_title() }),
+            if self.settings { ott_platform::i18n::msg::settings_libraries_title() } else { ott_platform::i18n::msg::settings_onboard_title() },
             &body,
         )
         .paint(p, f.measure);
@@ -772,11 +772,11 @@ impl<H: DirectoryLike> Screen<H> for OnboardScreen {
         if self.form.table.n_rows() == 0 {
             let env = Env::inert();
             if directory.discovery() == SecFetch::Failed {
-                StatusOverlay::new(lf, plx_platform::i18n::msg::settings_onboard_failed_c(), StatusKind::Failed)
-                    .reason(plx_platform::i18n::msg::settings_onboard_failed_reason_c())
+                StatusOverlay::new(lf, ott_platform::i18n::msg::settings_onboard_failed_c(), StatusKind::Failed)
+                    .reason(ott_platform::i18n::msg::settings_onboard_failed_reason_c())
                     .draw(&env, p);
             } else {
-                plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::PageSpinner, "onboard");
+                ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::PageSpinner, "onboard");
                 Spinner::new(lf.x + lf.w * 0.5, lf.y + StatusOverlay::CTRL_H, 22.0)
                     .phase(self.phase_ms as u32)
                     .tint(theme::TEXT_TERTIARY)
@@ -784,7 +784,7 @@ impl<H: DirectoryLike> Screen<H> for OnboardScreen {
             }
             return;
         }
-        let mut table = plx_ui::table_screen::TablePart {
+        let mut table = ott_ui::table_screen::TablePart {
             table: &self.form.table,
             frame: lf,
             group: TABLE_GROUP,
@@ -815,8 +815,8 @@ mod tests {
     /// silent change that only a device run would catch, and only by measuring the wrong screen.
     #[test]
     fn the_home_sources_editor_names_one_word_in_both_mountings() {
-        use plx_ui::screen::Screen;
-        let directory = plx_data::stores::browse::DirectoryView::empty_for_test();
+        use ott_ui::screen::Screen;
+        let directory = ott_data::stores::browse::DirectoryView::empty_for_test();
         let first = OnboardScreen::first_run(EntryId(0), directory);
         let inside = OnboardScreen::settings(EntryId(0), directory);
         assert_eq!(Screen::<InnerHost>::name(&first), super::word::ONBOARD);
@@ -830,20 +830,20 @@ mod tests {
     /// must paint exactly what an artwork-less route paints.
     #[test]
     fn first_run_ground_ignores_a_persisted_hero_envelope() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("onboard-default-ambient");
-        let mut saved = (*plx_plex::plex::session::peek()).clone();
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("onboard-default-ambient");
+        let mut saved = (*ott_plex::plex::session::peek()).clone();
         saved.prefs.last_hero_blur = Some([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 1.0]]);
-        plx_plex::plex::session::save(&saved);
-        let directory = plx_data::stores::browse::DirectoryView::empty_for_test();
+        ott_plex::plex::session::save(&saved);
+        let directory = ott_data::stores::browse::DirectoryView::empty_for_test();
         let s = OnboardScreen::first_run(EntryId(0), directory);
-        assert_eq!(s.ground.palette(), plx_ui::route_screen::RouteGround::authored().palette());
+        assert_eq!(s.ground.palette(), ott_ui::route_screen::RouteGround::authored().palette());
     }
 
     use super::*;
-    use plx_ui::form::FormId;
-    use plx_machine::machine::{FocusKey, FocusRead, InputOwner, InstanceId, MachineId, PressId, PressRead, Source, Stamped};
-    use plx_machine::present::Present;
+    use ott_ui::form::FormId;
+    use ott_machine::machine::{FocusKey, FocusRead, InputOwner, InstanceId, MachineId, PressId, PressRead, Source, Stamped};
+    use ott_machine::present::Present;
 
     use super::super::family::InnerHost;
     use super::super::registry::band_elem;
@@ -851,24 +851,24 @@ mod tests {
     /// This screen's session guard. Browse state belongs to each test's [`BrowseFixture`] and
     /// therefore needs no process-global teardown.
     struct TempSession {
-        _inner: plx_plex::plex::session::TempSession,
+        _inner: ott_plex::plex::session::TempSession,
     }
     impl TempSession {
         fn new(tag: &str) -> TempSession {
-            let inner = plx_plex::plex::session::TempSession::new(tag);
+            let inner = ott_plex::plex::session::TempSession::new(tag);
             inner.watching("u-test");
             TempSession { _inner: inner }
         }
     }
     struct BrowseFixture {
-        stores: plx_data::stores::Stores,
-        directory: plx_data::stores::browse::DirectorySnapshot,
+        stores: ott_data::stores::Stores,
+        directory: ott_data::stores::browse::DirectorySnapshot,
     }
 
     impl BrowseFixture {
         fn new() -> Self {
             Self {
-                stores: plx_data::stores::Stores::default(),
+                stores: ott_data::stores::Stores::default(),
                 directory: Default::default(),
             }
         }
@@ -910,13 +910,13 @@ mod tests {
     /// both call — a screen generic over `H: AppLike` cannot be tested against a fixture that
     /// carries a different `Fx`/`Msg` pair, `FixtureHost` included.
     fn test_cx<'a>(
-        m: &'a plx_ui::fixture::FixtureMeasure,
+        m: &'a ott_ui::fixture::FixtureMeasure,
         focus: Option<u32>,
         directory: DirectoryView<'a>,
     ) -> Cx<'a, InnerHost> {
         Cx {
             views: directory.into(),
-            tick: plx_machine::machine::Tick::default(),
+            tick: ott_machine::machine::Tick::default(),
             measure: m,
             press: PressRead::default(),
             focus: FocusRead {
@@ -937,7 +937,7 @@ mod tests {
         focus: Option<u32>,
         directory: DirectoryView<'_>,
     ) -> (Handled, Vec<Stamped<InnerHost>>) {
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let cx = test_cx(&m, focus, directory);
         let mut present = Present::new();
         let mut buf: Vec<Stamped<InnerHost>> = Vec::new();
@@ -950,12 +950,12 @@ mod tests {
 
     #[test]
     fn endpoint_outcomes_leave_onboard_in_the_same_tick_as_discovery() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("endpoint-onboard");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
         let mut browse = BrowseFixture::new();
-        let sid = plx_plex::plex::register_for_test("endpoint-onboard", "127.0.0.1", 9, "synthetic", "cid");
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let sid = ott_plex::plex::register_for_test("endpoint-onboard", "127.0.0.1", 9, "synthetic", "cid");
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let mut s = OnboardScreen::first_run(EntryId(0), browse.capture());
         browse.stores.browse.borrow_mut().queue_discovery_for_test(
             client, client.token_gen(), false);
@@ -965,19 +965,19 @@ mod tests {
         let source_list_gen = directory.source_list_gen();
         let (_, effects) = step_ev(
             &mut s,
-            &ScreenEvent::Tick(plx_machine::machine::Tick { ms: 16, dt_us: 16_000 }),
+            &ScreenEvent::Tick(ott_machine::machine::Tick { ms: 16, dt_us: 16_000 }),
             None,
             directory,
         );
         assert!(effects.iter().any(|effect| matches!(effect.fx,
             Fx::App(AppFx::StoreWork(StoreWork::BrowseDiscovery)))));
         assert_eq!(s.table_gen, source_list_gen, "rebuild was not deferred");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     fn key_ok_down() -> ScreenEvent<InnerHost> {
         ScreenEvent::Input(InputEvent {
-            at: plx_machine::machine::Tick::default(),
+            at: ott_machine::machine::Tick::default(),
             source: Source::Script,
             kind: InputKind::Key { key: Key::Ok, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
         })
@@ -985,7 +985,7 @@ mod tests {
 
     fn key_back_down() -> ScreenEvent<InnerHost> {
         ScreenEvent::Input(InputEvent {
-            at: plx_machine::machine::Tick::default(),
+            at: ott_machine::machine::Tick::default(),
             source: Source::Script,
             kind: InputKind::Key { key: Key::Back, sym: 0, wcode: 0, edge: Edge::Down, at_edge: false },
         })
@@ -1046,7 +1046,7 @@ mod tests {
     /// though nothing has been touched.
     #[test]
     fn the_band_expresses_forward_back_and_commit_as_distinct_states() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut browse = BrowseFixture::new();
         assert!(
             OnboardScreen::first_run(EntryId(0), browse.capture()).has_band(),
@@ -1082,7 +1082,7 @@ mod tests {
     /// `app/bridge.rs`'s own tests to carry, not this file's.
     #[test]
     fn toggling_never_touches_the_live_pin_or_the_recorded_answer_until_commit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("draft");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1098,8 +1098,8 @@ mod tests {
             "…but the LIVE pin has not moved: nothing is written until commit"
         );
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and nothing has been recorded either — BACK has nothing to undo"
         );
@@ -1130,8 +1130,8 @@ mod tests {
              once the queued command is actually drained, not this screen's"
         );
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…nor has anything been recorded — recording is also a consequence of the command \
              actually running"
@@ -1143,7 +1143,7 @@ mod tests {
     /// is the same draft either way.
     #[test]
     fn settings_mode_dirty_and_persistence_track_the_draft_not_the_live_table() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("settings-draft");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1186,7 +1186,7 @@ mod tests {
     /// (`touched`).
     #[test]
     fn an_untouched_rows_live_drift_is_absorbed_into_entry_not_read_as_an_edit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("entry-drift");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1223,7 +1223,7 @@ mod tests {
     /// so Done still disappears when an edit is undone.
     #[test]
     fn a_row_toggled_back_after_its_default_drifted_is_still_an_answer() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("drift-under-a-dirty-row");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1264,7 +1264,7 @@ mod tests {
     /// `rebuild` fails the assertions below.
     #[test]
     fn a_table_reset_mid_edit_discards_the_stale_draft_instead_of_misapplying_it() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("epoch-reset");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1302,7 +1302,7 @@ mod tests {
     /// this screen opened.
     #[test]
     fn a_freshly_landed_row_can_independently_make_settings_dirty() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("late-row");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true]);
@@ -1328,7 +1328,7 @@ mod tests {
     /// passing there — but the task this phase carries names it explicitly, so it gets one here.
     #[test]
     fn the_last_pinned_library_cannot_be_turned_off() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, false]);
         let mut s = OnboardScreen::first_run(EntryId(0), browse.capture());
@@ -1352,7 +1352,7 @@ mod tests {
     /// restore and the live pin and the recorded answer must both be exactly where they started.
     #[test]
     fn back_through_the_real_step_path_touches_neither_the_live_pin_nor_the_record() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("real-back");
 
         let mut browse = BrowseFixture::new();
@@ -1366,8 +1366,8 @@ mod tests {
             .any(|st| matches!(st.fx, Fx::App(AppFx::Loop(LoopReq::OnboardBack)))));
         assert!(browse.pinned(0), "first-run BACK left the live pin exactly as it was");
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and recorded nothing"
         );
@@ -1380,8 +1380,8 @@ mod tests {
         assert!(effs.is_empty(), "…and this screen asks for nothing on the way out");
         assert!(browse.pinned(0), "Settings-mode BACK left the live pin exactly as it was");
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and recorded nothing — there was nothing to restore"
         );
@@ -1395,7 +1395,7 @@ mod tests {
     /// verb — and an unchanged verb must still commit normally.
     #[test]
     fn an_action_that_changes_verb_under_an_armed_press_refuses_to_commit() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         // **The scratch session is load-bearing here, not boilerplate.** This test asserts that a
         // refused commit RECORDED NOTHING, and `pins_for` reads whatever `auth.json` the session
         // layer resolves — which off a developer's own machine is that household's real one. It
@@ -1432,8 +1432,8 @@ mod tests {
             "the deferred commit must refuse rather than answer the first-run question"
         );
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and must record nothing — nothing here is an answer the user gave"
         );
@@ -1484,7 +1484,7 @@ mod tests {
                 ScreenEvent::Enter(Enter::Fresh { focus: FocusTarget::FirstInGroup(TABLE_GROUP) }),
             ),
         ] {
-            let _g = plx_base::testlock::serial();
+            let _g = ott_base::testlock::serial();
             let mut browse = BrowseFixture::new();
             let mut s = OnboardScreen::first_run(EntryId(0), browse.capture());
             let (handled, effs) = step_ev(&mut s, &default_seat, None, browse.capture());
@@ -1558,19 +1558,19 @@ mod tests {
     /// this drives it through the real `Machine::step` `Tick` path.
     #[test]
     fn the_empty_roster_spinner_reports_motion_on_every_tick() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("no-library-yet-spinner");
         let mut browse = BrowseFixture::new();
         let mut s = OnboardScreen::first_run(EntryId(0), browse.capture());
         assert_eq!(s.form.table.n_rows(), 0, "a reset browse store starts with no rows");
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let cxv = test_cx(&m, None, browse.capture());
         let mut present = Present::new();
         let _ = present.take(0);
         let mut buf: Vec<Stamped<InnerHost>> = Vec::new();
         for ms in [16, 32, 48] {
             let mut fx = Effects::new(&mut buf, MachineId::Instance(InstanceId(0)), &mut present);
-            let ev = ScreenEvent::Tick(plx_machine::machine::Tick { ms, dt_us: 16_667 });
+            let ev = ScreenEvent::Tick(ott_machine::machine::Tick { ms, dt_us: 16_667 });
             Machine::<InnerHost>::step(&mut s, &ev, &cxv, &mut fx);
             assert!(
                 present.take(ms),
@@ -1588,13 +1588,13 @@ mod tests {
     #[test]
     fn a_first_run_with_a_single_library_on_a_single_server_answers_itself_and_leaves() {
         fn tick(s: &mut OnboardScreen, directory: DirectoryView<'_>) -> Vec<Stamped<InnerHost>> {
-            let t = ScreenEvent::Tick(plx_machine::machine::Tick { ms: 16, dt_us: 16_000 });
+            let t = ScreenEvent::Tick(ott_machine::machine::Tick { ms: 16, dt_us: 16_000 });
             step_ev(s, &t, None, directory).1
         }
         fn leaves(effs: &[Stamped<InnerHost>]) -> bool {
             effs.iter().any(|st| matches!(st.fx, Fx::App(AppFx::Loop(LoopReq::OnboardDone))))
         }
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("nothing-to-choose");
 
         let mut browse = BrowseFixture::new();
@@ -1629,7 +1629,7 @@ mod tests {
 
     #[test]
     fn commit_and_back_both_refuse_to_answer_before_a_real_library_lands() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("no-library-yet");
         let mut browse = BrowseFixture::new(); // no discovered libraries at all, in either flavour
 
@@ -1657,8 +1657,8 @@ mod tests {
             "BACK navigates without recording an empty answer"
         );
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and BACK recorded nothing"
         );
@@ -1666,7 +1666,7 @@ mod tests {
         // The Settings-hosted twin asks the same question of `commit` alone: its BACK/Cancel is
         // already proven to touch neither the live pin nor the record
         // (`back_through_the_real_step_path_touches_neither_the_live_pin_nor_the_record`), which is
-        // a claim about LEAVING; this is the claim about the one plx_platform::i18n::msg::settings_onboard_start_c() a pristine, empty editor
+        // a claim about LEAVING; this is the claim about the one ott_platform::i18n::msg::settings_onboard_start_c() a pristine, empty editor
         // still offers — Done must refuse to treat "nothing was ever discovered" as "the answer is
         // to keep nothing pinned".
         let mut s = OnboardScreen::settings(EntryId(0), browse.capture());
@@ -1706,7 +1706,7 @@ mod tests {
     /// which a restore loop would misfire.
     #[test]
     fn a_toggled_rows_independent_drift_is_never_restored_or_recorded_by_cancel() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("toggle-and-drift-race");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1729,8 +1729,8 @@ mod tests {
              restore the pre-toggle baseline (true)"
         );
         assert!(
-            plx_plex::plex::session::peek()
-                .pins_for(&plx_plex::plex::session::current_profile_key())
+            ott_plex::plex::session::peek()
+                .pins_for(&ott_plex::plex::session::current_profile_key())
                 .is_none(),
             "…and must record nothing — nothing here is an answer the user gave"
         );
@@ -1749,7 +1749,7 @@ mod tests {
     /// now sends it.
     #[test]
     fn a_commit_carries_a_toggled_row_the_live_pin_has_caught_up_with() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let _t = TempSession::new("commit-after-drift");
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
@@ -1793,9 +1793,9 @@ mod tests {
     /// is worth recording exactly why that road was abandoned rather than silently dropped: a real
     /// dispatcher delivers a real `ScreenEvent::Tick` every frame, and `OnboardScreen`'s own Tick
     /// arm schedules the owned discovery pass, whose `sync_roster` half retires any
-    /// source not present in `plx_plex::plex::server_ids()`'s LIVE roster (`browse::mod.rs`'s own
+    /// source not present in `ott_plex::plex::server_ids()`'s LIVE roster (`browse::mod.rs`'s own
     /// words: "Roster removal is an identity boundary, not a failed fetch"). `seed_pins_for_test`
-    /// stamps its fabricated source with `plx_plex::plex::current_server()` — a real-looking id
+    /// stamps its fabricated source with `ott_plex::plex::current_server()` — a real-looking id
     /// nothing has actually registered — so the very first real Tick wiped the seeded roster back
     /// to zero rows, which read as "there is nowhere left to focus" and not as a focus-engine
     /// question at all. Registering a fake-but-live server to satisfy `sync_roster` shifted the
@@ -1807,19 +1807,19 @@ mod tests {
     /// a live Tick pump in the loop to fight with a fixture never built to survive one.
     #[test]
     fn down_off_the_last_row_reaches_the_bottom_action() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut browse = BrowseFixture::new();
         browse.seed_pins(&[true, true]);
         let s = OnboardScreen::first_run(EntryId(0), browse.capture());
-        let m = plx_ui::fixture::FixtureMeasure;
+        let m = ott_ui::fixture::FixtureMeasure;
         let cx = test_cx(&m, None, browse.capture());
-        let mut groups: Vec<plx_ui::screen::GroupSpec> = Vec::new();
-        plx_ui::screen::Focusable::<InnerHost>::groups(&s, &cx, &mut groups);
+        let mut groups: Vec<ott_ui::screen::GroupSpec> = Vec::new();
+        ott_ui::screen::Focusable::<InnerHost>::groups(&s, &cx, &mut groups);
         let table = groups.iter().find(|g| g.id == TABLE_GROUP).expect("the table has a group");
         assert_eq!(table.len, 2, "two seeded rows");
         assert_eq!(
             table.edge[1],
-            plx_ui::screen::EdgeRule::Geometric,
+            ott_ui::screen::EdgeRule::Geometric,
             "the table's DOWN edge is a geometric search, not a wall or a fixed link"
         );
 
@@ -1828,17 +1828,17 @@ mod tests {
         let last_row = FocusKey { entry: EntryId(0), elem: SrcTarget::Library(1).key().0 };
         assert!(
             matches!(
-                plx_ui::screen::Focusable::<InnerHost>::neighbour(&s, last_row, plx_ui::screen::Dir::Down, &cx),
-                plx_ui::screen::Step::Edge
+                ott_ui::screen::Focusable::<InnerHost>::neighbour(&s, last_row, ott_ui::screen::Dir::Down, &cx),
+                ott_ui::screen::Step::Edge
             ),
             "the last row has no row below it inside the table's own group"
         );
 
         // The real edge-rule resolution: the shared `geometric` search, over this screen's own
         // real `groups()`, from the last row's own real placement.
-        let from = plx_ui::screen::Focusable::<InnerHost>::place(&s, &last_row.elem, &cx, plx_ui::screen::At::SpringTarget)
+        let from = ott_ui::screen::Focusable::<InnerHost>::place(&s, &last_row.elem, &cx, ott_ui::screen::At::SpringTarget)
             .expect("the last row places");
-        let dest = plx_ui::focus::geometric(&groups, TABLE_GROUP, from.rect, plx_ui::screen::Dir::Down);
+        let dest = ott_ui::focus::geometric(&groups, TABLE_GROUP, from.rect, ott_ui::screen::Dir::Down);
         assert_eq!(
             dest.map(|g| g.id),
             Some(BAND_GROUP),
@@ -1849,9 +1849,9 @@ mod tests {
         // `ui::route_screen`'s module doc states for the whole family): from the band, Up must
         // find the table again.
         let band_key = FocusKey { entry: EntryId(0), elem: band_elem(0) };
-        let band_from = plx_ui::screen::Focusable::<InnerHost>::place(&s, &band_key.elem, &cx, plx_ui::screen::At::SpringTarget)
+        let band_from = ott_ui::screen::Focusable::<InnerHost>::place(&s, &band_key.elem, &cx, ott_ui::screen::At::SpringTarget)
             .expect("the band places");
-        let back = plx_ui::focus::geometric(&groups, BAND_GROUP, band_from.rect, plx_ui::screen::Dir::Up);
+        let back = ott_ui::focus::geometric(&groups, BAND_GROUP, band_from.rect, ott_ui::screen::Dir::Up);
         assert_eq!(back.map(|g| g.id), Some(TABLE_GROUP), "UP off the band returns to the table");
     }
 
@@ -1885,7 +1885,7 @@ mod tests {
     /// about the band at all.
     #[test]
     fn a_press_abandoned_for_the_list_does_not_swallow_the_row_s_own_ok() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut browse = BrowseFixture::new();
         browse.seed_two_sources();
         let mut s = OnboardScreen::first_run(EntryId(0), browse.capture());
@@ -1923,8 +1923,8 @@ mod tests {
     /// width). Server and library names are marked `server_*` by that builder and exempt.
     #[test]
     fn every_favourites_row_fits_its_column_in_every_language() {
-        use plx_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
-        let _g = plx_base::testlock::serial();
+        use ott_platform::i18n::{language_on_this_thread_for_test, SHIPPED};
+        let _g = ott_base::testlock::serial();
         let frame_w = RouteLayout::screen().sectioned_table().w;
         let mut out = Vec::new();
         for language in SHIPPED {
@@ -1938,6 +1938,6 @@ mod tests {
                 out.extend(screen.form.table.app_fit_failures(frame_w, &format!("{} {mounting}", language.tag())));
             }
         }
-        plx_ui::table::assert_no_fit_failures(&out);
+        ott_ui::table::assert_no_fit_failures(&out);
     }
 }

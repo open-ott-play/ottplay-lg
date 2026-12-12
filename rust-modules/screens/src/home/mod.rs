@@ -14,46 +14,46 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::CString;
 use std::sync::Arc;
 
-use plx_data::pms::{HeroRef, HubIdentity, HubRef, HubsView, PmsMovie};
-use plx_data::stores::hubs::HubsCmd;
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_ui::cards::{self as ui_cards, RowStyle};
-use plx_ui::cards::{CardSource, SectionFrame, Shelf};
-use plx_ui::consts::*;
-use plx_ui::hstack::{Align, HStack, Item};
-use plx_ui::frame::Budget;
-use plx_ui::hero_logo::{self, HeroLogo, LogoRung};
-use plx_ui::hold_hint::{HintInput, HoldHint};
-use plx_ui::icons::Icon;
-use plx_ui::label::{Label, VAlign};
-use plx_ui::linked_heading::{self, LinkedHeading};
-use plx_ui::landing_hero::{
+use ott_data::pms::{HeroRef, HubIdentity, HubRef, HubsView, PmsMovie};
+use ott_data::stores::hubs::HubsCmd;
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_ui::cards::{self as ui_cards, RowStyle};
+use ott_ui::cards::{CardSource, SectionFrame, Shelf};
+use ott_ui::consts::*;
+use ott_ui::hstack::{Align, HStack, Item};
+use ott_ui::frame::Budget;
+use ott_ui::hero_logo::{self, HeroLogo, LogoRung};
+use ott_ui::hold_hint::{HintInput, HoldHint};
+use ott_ui::icons::Icon;
+use ott_ui::label::{Label, VAlign};
+use ott_ui::linked_heading::{self, LinkedHeading};
+use ott_ui::landing_hero::{
     base_scrim_ramp, hero_stack, COL_W as HERO_COL_W,
     TEXT_BOTTOM as HERO_TEXT_BOTTOM,
 };
-use plx_machine::machine::{
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputEvent,
     InputKind, InstanceId, Key, LogicalState, Machine, MachineId, Measure, Tick,
 };
-use plx_machine::present::{PresentEvent, Provenance};
-use plx_ui::screen::{
+use ott_machine::present::{PresentEvent, Provenance};
+use ott_ui::screen::{
     Activate, At, AxisMask, By, Dir, DrawFrame, EdgeRule, ElemKind, Enter, FocusTarget, Focusable,
     GroupKind, GroupSpec, Hover, Link, Placed, RenderStrategy, Screen, ScreenEvent, Seat, Step,
     Stop,
 };
-use plx_ui::text_view::TextView;
-use plx_ui::theme;
-use plx_ui::widgets::{
+use ott_ui::text_view::TextView;
+use ott_ui::theme;
+use ott_ui::widgets::{
     AmbientWash, Art, Button, CircleButton, ControlPalette, CtlPop, PageDots, PageGround,
     StatusKind, StatusOverlay,
 };
-use plx_ui::{hero_alpha, on_axis, Env, Painter, Rect, Spring, View};
+use ott_ui::{hero_alpha, on_axis, Env, Painter, Rect, Spring, View};
 
 use super::clock_readout::ClockWatch;
 
 /// A paging command for a hub, when the hub has a listing identity to page by.
 fn hub_page_cmd(hub: &HubRef<'_>,
-    make: impl FnOnce(plx_plex::plex::ServerId, String, String) -> HubsCmd) -> Option<HubsCmd> {
+    make: impl FnOnce(ott_plex::plex::ServerId, String, String) -> HubsCmd) -> Option<HubsCmd> {
     match hub.identity {
         Some(HubIdentity::Identifier { sid, id, key }) => Some(make(sid, id.into(), key.into())),
         // The merged deck is every server's lane, so the ask names no server of its own: the store
@@ -73,7 +73,7 @@ const HERO_GROUP: GroupId = GroupId(0);
 const FIRST_HUB_GROUP: u32 = 0x100;
 const HERO_PLAY_ELEM: u32 = 0;
 const HERO_INFO_ELEM: u32 = 1;
-/// The Watchlist bookmark disc (`plx_appkit::watchlist_disc`): present only for a hero with a
+/// The Watchlist bookmark disc (`ott_appkit::watchlist_disc`): present only for a hero with a
 /// Watchlist-takeable title ([`PmsMovie::watchlist_subject`]), second in the row, after Play.
 const HERO_WATCHLIST_ELEM: u32 = 2;
 const FIRST_ITEM_ELEM: u32 = 0x1000;
@@ -92,14 +92,14 @@ const PLAINTEXT_CANCEL_ELEM: u32 = 0x0F00;
 const PLAINTEXT_CONNECT_ELEM: u32 = 0x0F01;
 
 /// Parent/container semantic strip keys. Positions are deliberately not encoded here.
-pub const STRIP_HOME_ELEM: u32 = plx_ui::dispatch::STRIP_BASE;
-pub const STRIP_MOVIES_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 1;
-pub const STRIP_SHOWS_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 2;
-pub const STRIP_SEARCH_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 3;
-pub const STRIP_ACCOUNT_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 4;
-pub const STRIP_WATCHLIST_ELEM: u32 = plx_ui::dispatch::STRIP_BASE + 5;
+pub const STRIP_HOME_ELEM: u32 = ott_ui::dispatch::STRIP_BASE;
+pub const STRIP_MOVIES_ELEM: u32 = ott_ui::dispatch::STRIP_BASE + 1;
+pub const STRIP_SHOWS_ELEM: u32 = ott_ui::dispatch::STRIP_BASE + 2;
+pub const STRIP_SEARCH_ELEM: u32 = ott_ui::dispatch::STRIP_BASE + 3;
+pub const STRIP_ACCOUNT_ELEM: u32 = ott_ui::dispatch::STRIP_BASE + 4;
+pub const STRIP_WATCHLIST_ELEM: u32 = ott_ui::dispatch::STRIP_BASE + 5;
 
-const MAX_ITEMS: usize = plx_data::pms::MAX_SHELF_ITEMS;
+const MAX_ITEMS: usize = ott_data::pms::MAX_SHELF_ITEMS;
 /// **How much of a resting shelf's posters must stand above the bottom margin for the pointer to take
 /// focus onto them**, from the poster's top (0..1). The page rests the focused shelf at one fixed
 /// line (`rest_scroll`), so the shelf below it stands cut by the bottom margin by a few tens of px
@@ -130,10 +130,10 @@ const HERO_WASH_W: [f32; 4] = [0.55, 0.55, 0.40, 0.40];
 
 const HERO_ROW_Y: f32 = HERO_TEXT_BOTTOM + theme::space::MD;
 const HERO_CTRL_D: f32 = StatusOverlay::CTRL_H;
-const HERO_CTRL_GAP: f32 = plx_ui::widgets::CONTROL_GAP;
-const HERO_PAGER_D: f32 = HERO_CTRL_D * plx_ui::widgets::DISC_ICON_RATIO;
+const HERO_CTRL_GAP: f32 = ott_ui::widgets::CONTROL_GAP;
+const HERO_PAGER_D: f32 = HERO_CTRL_D * ott_ui::widgets::DISC_ICON_RATIO;
 const HERO_PAGER_BEARING: f32 =
-    HERO_PAGER_D * plx_ui::icons::ink_x(plx_ui::icons::Icon::Chevron).0;
+    HERO_PAGER_D * ott_ui::icons::ink_x(ott_ui::icons::Icon::Chevron).0;
 const HERO_PAGER_PAD: f32 = HERO_CTRL_GAP - HERO_PAGER_BEARING;
 
 const HERO_META_R: f32 = 0.60 * SCR_W;
@@ -166,7 +166,7 @@ struct HubProjection {
     /// Where the row's linked heading leads: the collection a promoted `custom.collection.*` hub
     /// lists, classified once per publication. Every other row is unlinked and keeps its plain
     /// heading.
-    link: Option<plx_plex::plex::collections::CollectionRef>,
+    link: Option<ott_plex::plex::collections::CollectionRef>,
     /// The row's title, which the link above was classified from.
     title: String,
     /// The cards the projection was made from (an `Arc` clone each, none for a descriptor): the row
@@ -246,7 +246,7 @@ struct Backdrop {
     outgoing_art: Spring,
     tex: (u32, f32, f32),
     outgoing_tex: (u32, f32, f32),
-    keyed: Option<(plx_plex::plex::ServerId, String)>,
+    keyed: Option<(ott_plex::plex::ServerId, String)>,
     /// The art `tex` was resolved from — `(server, path)` of the hero the page names now.
     bound_art: Option<(u16, String)>,
     /// The art that was showing when the billboard's hero was REPLACED rather than flipped to
@@ -331,11 +331,11 @@ impl Backdrop {
         &mut self,
         hero: Option<HeroRef<'_>>,
         outgoing: Option<HeroRef<'_>>,
-        selected: Option<&(plx_plex::plex::ServerId, String)>,
+        selected: Option<&(ott_plex::plex::ServerId, String)>,
         snap: f32,
     ) {
         let resolve = |h: Option<HeroRef<'_>>| {
-            h.map(|h| plx_ui::widgets::resolve_tex_wh_on(h.item.sid.raw(), &h.item.art, 1280, 720, 0))
+            h.map(|h| ott_ui::widgets::resolve_tex_wh_on(h.item.sid.raw(), &h.item.art, 1280, 720, 0))
                 .unwrap_or((0, 0.0, 0.0))
         };
         let changed = match (self.keyed.as_ref(), selected) {
@@ -357,7 +357,7 @@ impl Backdrop {
             self.tex = resolve(hero);
             self.outgoing_tex = match (outgoing, self.held.as_ref()) {
                 (Some(_), _) | (None, None) => resolve(outgoing),
-                (None, Some((sid, art))) => plx_ui::widgets::resolve_tex_wh_on(*sid, art, 1280, 720, 0),
+                (None, Some((sid, art))) => ott_ui::widgets::resolve_tex_wh_on(*sid, art, 1280, 720, 0),
             };
         } else {
             self.tex = (0, 0.0, 0.0);
@@ -369,7 +369,7 @@ impl Backdrop {
         }
 
         if changed {
-            plx_gfx::gfx::control_ground_invalidate();
+            ott_gfx::gfx::control_ground_invalidate();
             self.outgoing_art.jump(self.art.pos);
             // Over held art the new picture dissolves in, resident or not; over nothing it is up
             // at once when it can be.
@@ -387,14 +387,14 @@ impl Backdrop {
         hero: Option<HeroRef<'_>>,
         outgoing: Option<HeroRef<'_>>,
         grid_item: Option<&PmsMovie>,
-        selected: Option<&(plx_plex::plex::ServerId, String)>,
+        selected: Option<&(ott_plex::plex::ServerId, String)>,
         snap: f32,
         dt: f32,
         ms: u32,
     ) {
         self.bind(hero, outgoing, selected, snap);
         // decorative hero-art reveal dissolve (same reason as the wash below)
-        plx_machine::idle::decorative(|| {
+        ott_machine::idle::decorative(|| {
             if self.tex.0 != 0 {
                 self.art.step(1.0, AmbientWash::K, dt);
             }
@@ -414,7 +414,7 @@ impl Backdrop {
             self.grid_target = AmbientWash::keyed(item.blur, PageGround::CARD_W);
         }
         // decorative colour dissolve under the page — must not hold the page-freeze snapshot
-        plx_machine::idle::decorative(|| {
+        ott_machine::idle::decorative(|| {
             self.wash.step(
                 wash_corners(hero.map(|h| h.item), self.grid_target, snap),
                 AmbientWash::K,
@@ -425,7 +425,7 @@ impl Backdrop {
 
     fn draw(&self, p: Painter, env: &Env, slide: Option<(f32, f32)>) {
         if !self.pending_art.is_empty() && env.hero_a > 0.01 && env.sp < HERO_ART_CULL {
-            plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::HomeBackdrop, &self.pending_art);
+            ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::HomeBackdrop, &self.pending_art);
         }
         let incoming_a = reveal(self.tex.0, &self.art);
         let outgoing_a = reveal(self.outgoing_tex.0, &self.outgoing_art);
@@ -438,7 +438,7 @@ impl Backdrop {
         let held = slide.is_none() && self.outgoing_tex.0 != 0;
         let art_a = if held { incoming_a.max(outgoing_a) } else { incoming_a };
         let wash = !wash_hidden(env.sp, art_a, slide.map(|_| outgoing_a))
-            && !self.wash.is_flat(plx_ui::palette::color(plx_ui::palette::Role::Background, theme::SURFACE_APP), AmbientWash::FLAT_EPS);
+            && !self.wash.is_flat(ott_ui::palette::color(ott_ui::palette::Role::Background, theme::SURFACE_APP), AmbientWash::FLAT_EPS);
         let art_in_ground = wash && slide.is_none() && !held && env.sp < HERO_ART_CULL;
         let ramp = (env.hero_a > 0.01 && slide.is_none()).then(|| hero_ramp(env.hero_a));
         // Once the hero is culled NO art is drawn at all, a slide or held layer notwithstanding, and
@@ -470,9 +470,9 @@ impl Backdrop {
             && !held
             && self.tex.0 != 0
             && incoming_a > 0.01
-            && plx_ui::widgets::hero_ground_armed();
+            && ott_ui::widgets::hero_ground_armed();
         if folded {
-            plx_ui::widgets::hero_ground(
+            ott_ui::widgets::hero_ground(
                 p,
                 self.tex.0,
                 art_rect(self.tex, env.sp, 0.0),
@@ -498,19 +498,19 @@ impl Backdrop {
                 p.rect(
                     Rect::new(0.0, y0, SCR_W, knee - y0),
                     0.0,
-                    plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(0.0)),
-                    plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(mid)),
+                    ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(0.0)),
+                    ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(mid)),
                     0.0,
                 );
                 p.rect(
                     Rect::new(0.0, knee, SCR_W, SCR_H - knee),
                     0.0,
-                    plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(mid)),
-                    plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(foot)),
+                    ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(mid)),
+                    ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(foot)),
                     0.0,
                 );
             }
-            plx_ui::widgets::hero_scrim(p, env.hero_a, false);
+            ott_ui::widgets::hero_scrim(p, env.hero_a, false);
         }
     }
 }
@@ -520,20 +520,20 @@ impl Backdrop {
 #[derive(Clone, PartialEq, Debug)]
 struct CarouselAnchor {
     index: usize,
-    show: Option<(plx_plex::plex::ServerId, String)>,
+    show: Option<(ott_plex::plex::ServerId, String)>,
 }
 
 /// A card named by borrowed parts, so a lookup in the key table clones nothing.
 #[derive(Clone, Copy)]
 enum ItemRef<'a> {
-    Item { sid: plx_plex::plex::ServerId, rk: &'a str },
+    Item { sid: ott_plex::plex::ServerId, rk: &'a str },
     Slot { generation: u32, ordinal: u32 },
 }
 
 /// One hub's entries in the key table: positions in `HomeScreen::items`.
 #[derive(Default)]
 struct HubKeys {
-    by_rk: HashMap<Arc<str>, Vec<(plx_plex::plex::ServerId, usize)>>,
+    by_rk: HashMap<Arc<str>, Vec<(ott_plex::plex::ServerId, usize)>>,
     slots: HashMap<(u32, u32), usize>,
 }
 
@@ -605,8 +605,8 @@ pub struct HomeScreen {
     cost: SyncCost,
 
     /// Selected hero ITEM identity. It is data, not focus.
-    carousel: Option<(plx_plex::plex::ServerId, String)>,
-    outgoing: Option<(plx_plex::plex::ServerId, String)>,
+    carousel: Option<(ott_plex::plex::ServerId, String)>,
+    outgoing: Option<(ott_plex::plex::ServerId, String)>,
     hero_flip_cd: f32,
     hero_slide: Spring,
     hero_dir: f32,
@@ -738,7 +738,7 @@ impl HomeScreen {
                     // card (this page numbered its cards from the current catalog, and the
                     // remembered number belongs to a card that has since left). The remembered
                     // cursor recovers through `reconcile`; the key itself is not kept.
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "home: restored element {} is held by another card; its key is dropped", saved.elem));
                 }
             }
@@ -984,7 +984,7 @@ impl HomeScreen {
             // a hub lists one section's items.
             let link = match hub.identity {
                 Some(HubIdentity::Identifier { sid, id, key }) =>
-                    plx_plex::plex::collections::promoted_collection_link(
+                    ott_plex::plex::collections::promoted_collection_link(
                         sid, id, key, hub.title, hub.items.first().map_or(0, |item| item.sec)),
                 _ => None,
             };
@@ -1068,7 +1068,7 @@ impl HomeScreen {
         }
         self.rows = rows;
         self.restored_scroll.retain(|(group, _)| {
-            view.state != plx_data::pms::HubState::Ready
+            view.state != ott_data::pms::HubState::Ready
                 && !self.rows.iter().any(|row| row.group.0 == *group)
         });
         self.projected_generation = Some(view.generation);
@@ -1110,14 +1110,14 @@ impl HomeScreen {
             return;
         }
         let items = &items[..items.len().min(MAX_ITEMS)];
-        let held: HashSet<(plx_plex::plex::ServerId, &str)> =
+        let held: HashSet<(ott_plex::plex::ServerId, &str)> =
             items.iter().filter(|item| !item.rk.is_empty()).map(|item| (item.sid, item.rk.as_str())).collect();
         // Cards the previous projection showed that this window does not hold, in column order.
         let mut gone: Vec<(u32, &PmsMovie)> = old.elems.iter()
             .filter_map(|elem| Some((*elem, &**self.cw_cards.get(elem)?)))
             .filter(|(_, card)| show_of(card).is_some() && !held.contains(&(card.sid, card.rk.as_str())))
             .collect();
-        let mut inherited: Vec<(u32, plx_plex::plex::ServerId, String)> = Vec::new();
+        let mut inherited: Vec<(u32, ott_plex::plex::ServerId, String)> = Vec::new();
         for item in items {
             let Some(show) = show_of(item) else { continue };
             if item.rk.is_empty() || self.item_slot(hub, ItemRef::Item { sid: item.sid, rk: &item.rk }).is_some() {
@@ -1168,9 +1168,9 @@ impl HomeScreen {
             .and_then(|row| self.hub(view, row)) else { return };
         if hub.offset != memory.cw_offset { return }
         let items = &hub.items[..hub.items.len().min(MAX_ITEMS)];
-        let held: HashSet<(plx_plex::plex::ServerId, &str)> =
+        let held: HashSet<(ott_plex::plex::ServerId, &str)> =
             items.iter().filter(|item| !item.rk.is_empty()).map(|item| (item.sid, item.rk.as_str())).collect();
-        let mut gone: Vec<&(u32, plx_plex::plex::ServerId, String, String)> = memory.cw_shows.iter()
+        let mut gone: Vec<&(u32, ott_plex::plex::ServerId, String, String)> = memory.cw_shows.iter()
             .filter(|(_, sid, rk, _)| !held.contains(&(*sid, rk.as_str()))).collect();
         let keys = Arc::make_mut(&mut self.items);
         let mut changed = false;
@@ -1290,17 +1290,17 @@ impl HomeScreen {
         }
     }
 
-    fn identity_of(item: &PmsMovie) -> Option<(plx_plex::plex::ServerId, String)> {
+    fn identity_of(item: &PmsMovie) -> Option<(ott_plex::plex::ServerId, String)> {
         (!item.rk.is_empty()).then(|| (item.sid, item.rk.clone()))
     }
 
-    fn same_item(item: &PmsMovie, identity: &(plx_plex::plex::ServerId, String)) -> bool {
+    fn same_item(item: &PmsMovie, identity: &(ott_plex::plex::ServerId, String)) -> bool {
         item.sid == identity.0 && item.rk == identity.1
     }
 
     fn hero_by_identity<'a>(
         view: HubsView<'a>,
-        identity: &(plx_plex::plex::ServerId, String),
+        identity: &(ott_plex::plex::ServerId, String),
     ) -> Option<HeroRef<'a>> {
         (0..view.hero_count())
             .filter_map(|i| view.hero(i))
@@ -1327,7 +1327,7 @@ impl HomeScreen {
     /// "an unpleasant home hero reload"). With no hero before it, the rotation starts at the first.
     fn reconcile_carousel(&mut self, view: HubsView<'_>) {
         let n = view.hero_count();
-        let at = |id: &(plx_plex::plex::ServerId, String)| {
+        let at = |id: &(ott_plex::plex::ServerId, String)| {
             (0..n).find(|&i| view.hero(i).is_some_and(|h| Self::same_item(h.item, id)))
         };
         if let Some(index) = self.carousel.as_ref().and_then(at) {
@@ -1413,7 +1413,7 @@ impl HomeScreen {
         // One line per page TURN (a key press or the 8 s advance, never a frame): the demo film
         // reads the pages it showed from these (`tools/site_video.py`, `hero_pool.logged`, `hero_pool.turns`).
         if let Some(page) = view.hero(next) {
-            plx_base::eventlog::log(&format!("home: hero page slot {next} rk={}", page.item.rk));
+            ott_base::eventlog::log(&format!("home: hero page slot {next} rk={}", page.item.rk));
         }
         true
     }
@@ -1498,7 +1498,7 @@ impl HomeScreen {
     }
 
     /// Where a row's linked heading leads, if it has one.
-    fn linked(&self, row: usize) -> Option<&plx_plex::plex::collections::CollectionRef> {
+    fn linked(&self, row: usize) -> Option<&ott_plex::plex::collections::CollectionRef> {
         self.rows.get(row)?.link.as_ref()
     }
 
@@ -1645,7 +1645,7 @@ impl HomeScreen {
         // and would put itself into every documentation figure that rests on a card. A real hold
         // is input, not a clock, so it is not pinned.
         let settled = !snap_moving
-            && !plx_machine::motion::phase_clocks_held()
+            && !ott_machine::motion::phase_clocks_held()
             && self.snap.pos >= 0.5
             && self.visible_activation.is_none()
             && glide.abs() < HINT_REST_PX
@@ -1671,7 +1671,7 @@ impl HomeScreen {
             && cx
                 .focus
                 .current
-                .is_none_or(|key| key.elem >= plx_ui::dispatch::STRIP_BASE)
+                .is_none_or(|key| key.elem >= ott_ui::dispatch::STRIP_BASE)
         {
             self.reseat(FocusTarget::ContainerGroup(HERO_GROUP), cx, fx);
         }
@@ -1680,7 +1680,7 @@ impl HomeScreen {
             self.snap_target = 0.0;
             self.snap.jump(0.0);
         }
-        let current = plx_plex::plex::client_for(plx_plex::plex::current_server()).map(|c| c.machine_id());
+        let current = ott_plex::plex::client_for(ott_plex::plex::current_server()).map(|c| c.machine_id());
         // `|` not `||`: both watches must re-read.
         if self.plaintext.refresh(current, Near::First) | self.clock.refresh(current) {
             fx.invalidate(Provenance::Landing(fx.from()));
@@ -1695,7 +1695,7 @@ impl HomeScreen {
         }
         self.plaintext_alert.update(dt);
         self.status_ms = (self.status_ms + dt * 1000.0)
-            % (plx_ui::widgets::Spinner::PERIOD_MS as f32 * 1000.0);
+            % (ott_ui::widgets::Spinner::PERIOD_MS as f32 * 1000.0);
         self.hero_flip_cd = (self.hero_flip_cd - dt).max(0.0);
         if self.outgoing.is_some() {
             self.hero_slide.step(1.0, K_SLIDE, dt);
@@ -1722,7 +1722,7 @@ impl HomeScreen {
             // It reports NO `Motion`, deliberately. Nothing draws `hero_auto`: it is a TIMER, not
             // an animator (the `Timer` class of `docs/retui-invalidation-design.md`, not its
             // `Ramp`), and the dispatcher delivers `Tick` to the page every loop iteration whether or not the
-            // frame presents (`plx_machine::idle`, "What this module does NOT do"), so the countdown runs
+            // frame presents (`ott_machine::idle`, "What this module does NOT do"), so the countdown runs
             // on a closed gate while the page is uncovered and the flip it ends in is what wakes
             // it — `outgoing` is set, and `moving` below reports the slide. Noting `Motion` on
             // every countdown tick made a still billboard present at the full frame rate forever:
@@ -1756,7 +1756,7 @@ impl HomeScreen {
         };
         // decorative: an in-place scale of the focused control, no layout — must not hold the
         // page-freeze snapshot (`idle::decorative`)
-        plx_machine::idle::decorative(|| self.hero_pop.step(hero_focus, dt));
+        ott_machine::idle::decorative(|| self.hero_pop.step(hero_focus, dt));
         // The bookmark disc: the title it is for (read by the application's feed) and its flip.
         self.disc.shown = status_read(view)
             .is_none()
@@ -1769,7 +1769,7 @@ impl HomeScreen {
             tick: cx.tick,
             measure: cx.measure,
             press: cx.press,
-            focus: plx_machine::machine::FocusRead {
+            focus: ott_machine::machine::FocusRead {
                 current: visible_focus,
             ..Default::default() },
             owner: cx.owner,
@@ -1825,7 +1825,7 @@ impl HomeScreen {
     ///
     /// The neighbours' clearLogos stay speculative: a late logo is a small pop, not a blank panel.
     fn prefetch(&self, view: HubsView<'_>) {
-        use plx_ui::tex::Warm;
+        use ott_ui::tex::Warm;
         if !neighbours_armed(self.snap.pos) {
             return;
         }
@@ -1837,15 +1837,15 @@ impl HomeScreen {
         );
         let neighbours = || order[..count].iter().filter_map(|&i| view.hero(i as usize));
         for hero in neighbours() {
-            plx_ui::widgets::resolve_tex_wh_on(hero.item.sid.raw(), &hero.item.art, 1280, 720, 0);
+            ott_ui::widgets::resolve_tex_wh_on(hero.item.sid.raw(), &hero.item.art, 1280, 720, 0);
         }
         if !(prefetch_armed(self.snap.pos, self.outgoing.is_some())
-            && plx_ui::tex::source_idle())
+            && ott_ui::tex::source_idle())
         {
             return;
         }
         for hero in neighbours() {
-            if plx_ui::tex::logo_warm(hero.item.sid.raw(), hero_logo_rk(hero.item))
+            if ott_ui::tex::logo_warm(hero.item.sid.raw(), hero_logo_rk(hero.item))
                 == Warm::Claimed
             {
                 return;
@@ -1955,7 +1955,7 @@ impl HomeScreen {
                 self.hero_slide.jump(1.0);
                 if matches!(command, HomeCmd::PinHero(_)) {
                     self.hero_pinned = true;
-                    plx_base::eventlog::log(&format!("home: hero pinned at slot {index}"));
+                    ott_base::eventlog::log(&format!("home: hero pinned at slot {index}"));
                 }
                 fx.invalidate(Provenance::Input);
             }
@@ -1978,7 +1978,7 @@ impl HomeScreen {
             // asks the shared question rather than retrying what cannot succeed.
             if let Some(v) = self.plaintext.verdict() {
                 let machine = v.machine_id.clone();
-                let sid = plx_plex::plex::id_of_machine(&machine);
+                let sid = ott_plex::plex::id_of_machine(&machine);
                 self.plaintext_alert.open(&machine, sid, MachineId::Instance(self.instance), fx);
                 fx.invalidate(Provenance::Input);
             }
@@ -2000,7 +2000,7 @@ impl HomeScreen {
                 let Some(item) = self.selected_hero(view).map(|h| h.item) else {
                     return;
                 };
-                let resume_ns = plx_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
+                let resume_ns = ott_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
                 (
                     item,
                     HomeReq::Play {
@@ -2054,10 +2054,10 @@ impl HomeScreen {
                     .rows
                     .get(row)
                     .is_some_and(|h| h.identity == HomeHubIdentity::ContinueWatching)
-                    && plx_media::route::deck_press().press_plays()
+                    && ott_media::route::deck_press().press_plays()
                 {
                     let resume_ns =
-                        plx_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
+                        ott_data::metadata::resume_ns(item.resume_ms, item.dur_ns / 1_000_000);
                     (
                         item,
                         HomeReq::Play {
@@ -2084,8 +2084,8 @@ impl HomeScreen {
 
     fn draw_page<H: HomeLike>(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
         let view = H::hubs(f.cx);
         let visible_focus = self.visible_focus(f.focus.current);
@@ -2101,9 +2101,9 @@ impl HomeScreen {
             self.carousel.as_ref(),
             self.snap.pos,
         );
-        plx_ui::profile::phase("hm.backdrop", || self.backdrop.draw(p, &env, slide));
+        ott_ui::profile::phase("hm.backdrop", || self.backdrop.draw(p, &env, slide));
         if env.hero_a > 0.01 {
-            plx_ui::profile::phase("hm.hero", || {
+            ott_ui::profile::phase("hm.hero", || {
                 self.draw_hero(
                     view,
                     &env,
@@ -2115,13 +2115,13 @@ impl HomeScreen {
                 )
             });
         }
-        plx_ui::profile::phase("hm.grid", || {
+        ott_ui::profile::phase("hm.grid", || {
             let heading = self.focused_heading(visible_focus);
             self.draw_grid(f, view, &env, p, heading)
         });
-        plx_ui::profile::phase("hm.status", || self.draw_status(view, &env, p, focus));
-        plx_ui::testpat::underlay(p);
-        plx_ui::testpat::draw(p);
+        ott_ui::profile::phase("hm.status", || self.draw_status(view, &env, p, focus));
+        ott_ui::testpat::underlay(p);
+        ott_ui::testpat::draw(p);
         // A standing note, never a target: drawn over the page, records no stop and no hit rect.
         self.hold_hint.draw(p, f.measure);
         if !self.plaintext_alert.visible() {
@@ -2177,8 +2177,8 @@ impl HomeScreen {
         measure: &dyn Measure,
         press_scale: f32,
     ) {
-        let resumes = plx_data::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
-        let label = plx_appkit::hero_layout::play_label(resumes);
+        let resumes = ott_data::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
+        let label = ott_appkit::hero_layout::play_label(resumes);
         let HeroRects { play: pill, disc, info } = hero_rects(measure, hero, label);
         let mark_d = HERO_PAGER_D.round();
         let mark = Rect::new(
@@ -2196,7 +2196,7 @@ impl HomeScreen {
             return;
         }
         let may_read = live && dx.abs() < 0.5 && page_alpha >= 0.999;
-        let palette = plx_gfx::gfx::sample_control_ground(
+        let palette = ott_gfx::gfx::sample_control_ground(
             [pill.x + dx, pill.y, info.x + info.w - pill.x, pill.h],
             may_read,
         )
@@ -2214,7 +2214,7 @@ impl HomeScreen {
             .draw(env, p);
         if let Some((rect, hex)) = disc.zip(disc_hex(hero)) {
             // At either rest the plain face; only a flip in flight layers the fill.
-            let (icon, mid) = plx_appkit::watchlist_disc::paint(self.disc.progress(hex));
+            let (icon, mid) = ott_appkit::watchlist_disc::paint(self.disc.progress(hex));
             let mut button = CircleButton::new(c"".as_ptr())
                 .icon(icon)
                 .at(rect.x, rect.y)
@@ -2222,7 +2222,7 @@ impl HomeScreen {
                 .palette(palette)
                 .scale(pop(2));
             if let Some(frame) = mid {
-                button = button.icon_fill(plx_appkit::watchlist_disc::face_icon(plx_appkit::watchlist_disc::Face::Filled), frame.fill, frame.ribbon_dy);
+                button = button.icon_fill(ott_appkit::watchlist_disc::face_icon(ott_appkit::watchlist_disc::Face::Filled), frame.fill, frame.ribbon_dy);
             }
             button.draw(env, p);
         }
@@ -2233,7 +2233,7 @@ impl HomeScreen {
             .palette(palette)
             .scale(pop(1))
             .draw(env, p);
-        plx_ui::icons::draw(p, Icon::Chevron, mark, theme::TEXT_SECONDARY);
+        ott_ui::icons::draw(p, Icon::Chevron, mark, theme::TEXT_SECONDARY);
     }
 
     /// Whether shelf `row` overlaps the screen vertically. The shelf spans from its heading's
@@ -2267,7 +2267,7 @@ impl HomeScreen {
             // DRAWN (`scroll_chrome`'s clearance, at the place the lift leaves it) and is gone
             // before it reaches the chip, so no ink of it ever stands over the chip's rows. The
             // focused row's heading rests whole: its drawn place is clear of the ramp.
-            let alpha = env.sp * plx_ui::scroll_chrome::clearance_under_shown_chrome(heading_y(row_y, self.grid.lift(row)));
+            let alpha = env.sp * ott_ui::scroll_chrome::clearance_under_shown_chrome(heading_y(row_y, self.grid.lift(row)));
             if let Some(linked) = self.heading_widget(view, row).filter(|_| env.sp > 0.02) {
                 let m = linked.measure(f.measure);
                 let focus_t = f32::from(heading == Some(row) && env.sp > 0.5);
@@ -2309,7 +2309,7 @@ impl HomeScreen {
     fn section(&self, row: usize) -> SectionFrame {
         SectionFrame {
             y: self.grid.base_y(row) + CARD_DY,
-            clip: Rect::new(0.0, plx_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - plx_ui::widgets::TOP_BAR_BOTTOM),
+            clip: Rect::new(0.0, ott_ui::widgets::TOP_BAR_BOTTOM, SCR_W, SCR_H - ott_ui::widgets::TOP_BAR_BOTTOM),
             // what stands under this row's caption is the next shelf's heading, as it is drawn
             below_rise: self.grid.lift(row + 1),
         }
@@ -2394,7 +2394,7 @@ impl HomeScreen {
                     self.heading_widget(view, row_index),
                     self.heading_rect(view, row_index, f.measure, At::Drawn, focus),
                 ) {
-                    let visible = rect.y >= plx_ui::widgets::TOP_BAR_BOTTOM
+                    let visible = rect.y >= ott_ui::widgets::TOP_BAR_BOTTOM
                         && rect.y + rect.h <= SCR_H;
                     if visible {
                         heading.stop(f, rect, FocusKey { entry: self.entry, elem: heading_elem(row.group) });
@@ -2489,7 +2489,7 @@ impl HomeScreen {
         };
         let view = H::hubs(f.cx);
         let p = f.painter.alpha(f.page_alpha);
-        let cut = plx_ui::widgets::TOP_BAR_BOTTOM;
+        let cut = ott_ui::widgets::TOP_BAR_BOTTOM;
         let _clip = f.clip(p, Rect::new(0.0, cut, SCR_W, SCR_H - cut));
         if let Some(shelf) = self.grid.shelves.get(row) {
             shelf.redraw_focused(f, p, &self.cards(view, row), self.section(row), Some(key));
@@ -2745,7 +2745,7 @@ impl<H: HomeLike> Focusable<H> for HomeScreen {
                     At::Drawn => self.hero_pop.scale_with(index, cx.press.scale),
                     At::SpringTarget => {
                         if self.focused_loc(cx.focus.current) == Some(Located::Hero(index)) {
-                            plx_ui::widgets::CTRL_FOCUS_SCALE
+                            ott_ui::widgets::CTRL_FOCUS_SCALE
                         } else {
                             1.0
                         }
@@ -2753,7 +2753,7 @@ impl<H: HomeLike> Focusable<H> for HomeScreen {
                 };
                 Some(Placed {
                     rect: base.scaled(scale),
-                    rest_rect: base.scaled(plx_ui::widgets::CTRL_FOCUS_SCALE),
+                    rest_rect: base.scaled(ott_ui::widgets::CTRL_FOCUS_SCALE),
                     clip: Rect::FULL,
                     index: Some(index as u32),
                 })
@@ -2765,9 +2765,9 @@ impl<H: HomeLike> Focusable<H> for HomeScreen {
                     rest_rect: rect,
                     clip: Rect::new(
                         0.0,
-                        plx_ui::widgets::TOP_BAR_BOTTOM,
+                        ott_ui::widgets::TOP_BAR_BOTTOM,
                         SCR_W,
-                        SCR_H - plx_ui::widgets::TOP_BAR_BOTTOM,
+                        SCR_H - ott_ui::widgets::TOP_BAR_BOTTOM,
                     ),
                     index: None,
                 })
@@ -2902,7 +2902,7 @@ pub struct HomeProbe {
     pub animating: bool,
     /// The hero's bookmark disc: the title it was last fed a membership for, and the membership it
     /// wears (`Unknown` and `Off` draw the outline, `On` the filled face).
-    pub disc: Option<([u8; 12], plx_data::catalog::Membership)>,
+    pub disc: Option<([u8; 12], ott_data::catalog::Membership)>,
 }
 
 #[cfg(any(test, feature = "test-support"))]
@@ -2987,8 +2987,8 @@ impl HomeScreen {
     }
 
     /// The application's answer: `hex`'s membership on the Watchlist (`Unknown` while the list is
-    /// unread, which wears the Add face). See [`plx_appkit::watchlist_disc::Disc::set`] for when this flips and when it snaps.
-    pub fn set_watchlist(&mut self, hex: [u8; 12], membership: plx_data::catalog::Membership) {
+    /// unread, which wears the Add face). See [`ott_appkit::watchlist_disc::Disc::set`] for when this flips and when it snaps.
+    pub fn set_watchlist(&mut self, hex: [u8; 12], membership: ott_data::catalog::Membership) {
         self.disc.set(hex, membership);
     }
 
@@ -3005,8 +3005,8 @@ impl HomeScreen {
             return status_overlay(view, &self.plaintext, &self.clock)?.action_frame_measured(measure);
         }
         let hero = self.selected_hero(view)?.item;
-        let resumes = plx_data::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
-        let label = plx_appkit::hero_layout::play_label(resumes);
+        let resumes = ott_data::metadata::resume_ns(hero.resume_ms, hero.dur_ns / 1_000_000) > 0;
+        let label = ott_appkit::hero_layout::play_label(resumes);
         let rects = hero_rects(measure, hero, label);
         match index {
             0 => Some(rects.play),
@@ -3191,7 +3191,7 @@ impl<H: HomeLike> Machine<H> for HomeScreen {
                     }
                     self.layout_grid();
                 }
-                if to.elem >= plx_ui::dispatch::STRIP_BASE && matches!(by, By::Dir | By::Pointer)
+                if to.elem >= ott_ui::dispatch::STRIP_BASE && matches!(by, By::Dir | By::Pointer)
                 {
                     self.strip_chosen = true;
                 } else if to_loc.is_some() {
@@ -3286,17 +3286,17 @@ impl<H: HomeLike> Screen<H> for HomeScreen {
     }
 
     /// A grid card only: the hero and a heading are not a card, so an opener has no rect for them.
-    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<plx_ui::screen::FocusedCard<'a>> {
+    fn focused_card<'a>(&self, cx: &Cx<'a, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: Option<At>) -> Option<ott_ui::screen::FocusedCard<'a>> {
         let key = focus.filter(|k| k.entry == self.entry)?;
         self.focused_grid(Some(key))?;
         let item = self.focused_item(Some(key), cx)?;
         let placed = at.and_then(|at| Focusable::<H>::place(self, &key.elem, cx, at));
-        Some(plx_ui::screen::FocusedCard::new(item, placed))
+        Some(ott_ui::screen::FocusedCard::new(item, placed))
     }
-    fn focused_card_rect(&self, cx: &Cx<'_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>, at: At) -> Option<Rect> {
+    fn focused_card_rect(&self, cx: &Cx<'_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>, at: At) -> Option<Rect> {
         HomeScreen::focused_rect::<H>(self, focus, cx, at)
     }
-    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<plx_machine::machine::FocusKey<u32>>) {
+    fn redraw_focused(&self, f: &mut DrawFrame<'_, '_, H>, focus: Option<ott_machine::machine::FocusKey<u32>>) {
         HomeScreen::redraw_focused::<H>(self, f, focus)
     }
     fn glides(&self) -> bool { true }
@@ -3321,14 +3321,14 @@ impl<H: HomeLike> Screen<H> for HomeScreen {
     }
     fn links(&self, out: &mut Vec<Link>) {
         out.push(Link {
-            from: plx_ui::containers::tabs::STRIP,
+            from: ott_ui::containers::tabs::STRIP,
             dir: Dir::Down,
             to: HERO_GROUP,
         });
         out.push(Link {
             from: HERO_GROUP,
             dir: Dir::Up,
-            to: plx_ui::containers::tabs::STRIP,
+            to: ott_ui::containers::tabs::STRIP,
         });
         // A collection shelf's linked heading sits between the shelf above and its own cards:
         // UP from any card reaches it, DOWN returns to the remembered card, and it is the next
@@ -3449,19 +3449,19 @@ fn status_read(
         return None;
     }
     Some(match view.state {
-        plx_data::pms::HubState::Loading => {
+        ott_data::pms::HubState::Loading => {
             // placeholder-exempt: builds the value only; counted where drawn (StatusOverlay::draw_geometry, Working)
-            (plx_platform::i18n::msg::browse_home_loading_c(), StatusKind::Working, None)
+            (ott_platform::i18n::msg::browse_home_loading_c(), StatusKind::Working, None)
         }
-        plx_data::pms::HubState::Failed => (
-            plx_platform::i18n::msg::browse_home_failed_c(),
+        ott_data::pms::HubState::Failed => (
+            ott_platform::i18n::msg::browse_home_failed_c(),
             StatusKind::Failed,
-            Some(plx_platform::i18n::msg::browse_action_retry_c()),
+            Some(ott_platform::i18n::msg::browse_action_retry_c()),
         ),
-        plx_data::pms::HubState::Ready => (
-            plx_platform::i18n::msg::browse_home_empty_c(),
+        ott_data::pms::HubState::Ready => (
+            ott_platform::i18n::msg::browse_home_empty_c(),
             StatusKind::Empty,
-            Some(plx_platform::i18n::msg::browse_home_refresh_c()),
+            Some(ott_platform::i18n::msg::browse_home_refresh_c()),
         ),
     })
 }
@@ -3479,7 +3479,7 @@ fn status_overlay<'a>(view: HubsView<'_>, plaintext: &'a OfferWatch, clock: &Clo
     // Home's hub failure carries no typed cause of its own — it is the same untyped "can't reach
     // the server" verdict as the Library's own, so the two share the glyph rather than one
     // inventing a cause the other doesn't have.
-    let mut overlay = StatusOverlay::new(Rect::FULL, caption, kind).page(plx_ui::icons::Icon::ServerBadgeMinus);
+    let mut overlay = StatusOverlay::new(Rect::FULL, caption, kind).page(ott_ui::icons::Icon::ServerBadgeMinus);
     let mut action = action;
     if kind == StatusKind::Failed {
         if let (Some(verdict), Some(reason)) = (plaintext.verdict(), plaintext.reason()) {
@@ -3521,7 +3521,7 @@ fn disc_hex(item: &PmsMovie) -> Option<[u8; 12]> {
     item.watchlist_subject().and_then(|(_, hex, _)| hex)
 }
 
-/// The bookmark disc's Home half: which title the shared [`plx_appkit::watchlist_disc::Disc`] is
+/// The bookmark disc's Home half: which title the shared [`ott_appkit::watchlist_disc::Disc`] is
 /// for, and the title that was shown before it (the page sliding out keeps its face). The hero
 /// rotates through many titles on the one disc; everything about the flip itself is the `Disc`'s.
 /// Fed by the application.
@@ -3530,7 +3530,7 @@ struct HeroDisc {
     /// The title the application last fed a membership for.
     of: Option<[u8; 12]>,
     /// That title's membership and flip, stepped toward its face.
-    flip: plx_appkit::watchlist_disc::Disc,
+    flip: ott_appkit::watchlist_disc::Disc,
     /// The previous title and whether it wore the filled face, for the page sliding out.
     prev: Option<([u8; 12], bool)>,
     /// The title the hero shows now, cached each tick for the application's feed.
@@ -3543,10 +3543,10 @@ impl HeroDisc {
         use crate::registry::ItemMenuAction as Action;
         let (kind, hex, _) = item.watchlist_subject()?;
         let hex = hex?;
-        let on = self.of == Some(hex) && self.flip.membership() == plx_data::catalog::Membership::On;
+        let on = self.of == Some(hex) && self.flip.membership() == ott_data::catalog::Membership::On;
         self.flip.press();
         Some(if on {
-            Action::WatchlistRemove(plx_data::watchlist::guid_of(kind, &hex))
+            Action::WatchlistRemove(ott_data::watchlist::guid_of(kind, &hex))
         } else {
             Action::WatchlistAdd { hex }
         })
@@ -3554,13 +3554,13 @@ impl HeroDisc {
 
     /// The membership of `hex`. A different title (the hero rotated) rests the disc on its face and
     /// keeps the title that left as `prev`; the same title is the `Disc`'s own rule
-    /// ([`plx_appkit::watchlist_disc::Disc::set`]), so the flip plays only on a real membership
+    /// ([`ott_appkit::watchlist_disc::Disc::set`]), so the flip plays only on a real membership
     /// change of the shown title.
-    fn set(&mut self, hex: [u8; 12], m: plx_data::catalog::Membership) {
+    fn set(&mut self, hex: [u8; 12], m: ott_data::catalog::Membership) {
         if self.of == Some(hex) {
             self.flip.set(m);
         } else {
-            self.prev = self.of.map(|h| (h, plx_appkit::watchlist_disc::target(self.flip.membership()) >= 1.0));
+            self.prev = self.of.map(|h| (h, ott_appkit::watchlist_disc::target(self.flip.membership()) >= 1.0));
             self.flip.reset(m);
             self.of = Some(hex);
         }
@@ -3595,7 +3595,7 @@ fn hero_rects(measure: &dyn Measure, item: &PmsMovie, label: &std::ffi::CStr) ->
     // One row: Play, the watchlist disc when the title has one (absent: no room, no gap), Info.
     let has_disc = disc_hex(item).is_some();
     let items = [
-        Item::new(plx_appkit::hero_layout::pill_w(measure, label, theme::size::BODY, true, None)),
+        Item::new(ott_appkit::hero_layout::pill_w(measure, label, theme::size::BODY, true, None)),
         if has_disc { Item::new(HERO_CTRL_D) } else { Item::absent() },
         Item::new(HERO_CTRL_D),
     ];
@@ -3624,14 +3624,14 @@ fn heading_y(row_y: f32, lift: f32) -> f32 {
 /// The caption policy a shelf here follows: the stored Under posters setting, and for the Continue
 /// Watching deck (`deck`) its [`captions::deck_policy`](crate::registry::captions::deck_policy)
 /// (the progress line is always shown, so the deck's band keeps a line under Nothing).
-fn shelf_policy(deck: bool) -> plx_ui::caption_policy::CaptionPolicy {
+fn shelf_policy(deck: bool) -> ott_ui::caption_policy::CaptionPolicy {
     let policy = crate::registry::captions::policy();
     if deck { crate::registry::captions::deck_policy(&policy) } else { policy }
 }
 /// The focused shelf's caption band (0 / 80 / 112 px) under [`shelf_policy`]: the height the shelf
 /// reserves, opens and reveals by (`Shelf::set_caption_policy`).
 fn band_h_of(deck: bool) -> f32 {
-    plx_ui::caption_policy::band_h(&shelf_policy(deck))
+    ott_ui::caption_policy::band_h(&shelf_policy(deck))
 }
 /// How far the focused band carries the rows below it down: the band of the shelf holding focus
 /// (`deck` when it is the Continue Watching deck), per shelf and never per tile.
@@ -3703,20 +3703,20 @@ fn backdrop_art(p: Painter, tex: (u32, f32, f32), snap: f32, dx: f32, alpha: f32
 }
 /// The hero's atmospheric ramp as the ground carries it — the two `rect`s the layered path draws
 /// (`base_scrim_ramp`: nothing above `y0`, `mid` at the knee, `foot` at the panel's foot).
-fn hero_ramp(hero_a: f32) -> plx_ui::widgets::WashRamp {
+fn hero_ramp(hero_a: f32) -> ott_ui::widgets::WashRamp {
     let [y0, knee, mid, foot] = base_scrim_ramp(hero_a);
-    plx_ui::widgets::WashRamp {
-        ink: plx_ui::palette::color(plx_ui::palette::Role::Background, theme::scrim(1.0)),
+    ott_ui::widgets::WashRamp {
+        ink: ott_ui::palette::color(ott_ui::palette::Role::Background, theme::scrim(1.0)),
         stops: [(y0, 0.0), (knee, mid), (SCR_H, foot)],
     }
 }
 /// The un-sliding hero art as the layer [`AmbientWash::draw_ground`] carries — exactly what
 /// [`backdrop_art`] would have drawn at `dx = 0`, down to its skip (a texture of 0 draws no art).
-fn hero_art(tex: (u32, f32, f32), snap: f32, alpha: f32) -> plx_ui::widgets::WashArt {
-    plx_ui::widgets::WashArt {
+fn hero_art(tex: (u32, f32, f32), snap: f32, alpha: f32) -> ott_ui::widgets::WashArt {
+    ott_ui::widgets::WashArt {
         tex: if alpha <= 0.01 { 0 } else { tex.0 },
         rect: art_rect(tex, snap, 0.0),
-        uv: plx_gfx::gfx::UV_FULL,
+        uv: ott_gfx::gfx::UV_FULL,
         tint: theme::with_a(theme::TINT_WHITE, alpha * (1.0 - snap)),
     }
 }
@@ -3761,13 +3761,13 @@ fn prefetch_armed(snap: f32, sliding: bool) -> bool {
 fn display_source(real: &str) -> &str {
     static OVERRIDE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
     OVERRIDE
-        .get_or_init(|| plx_base::devtrig::read("shared"))
+        .get_or_init(|| ott_base::devtrig::read("shared"))
         .as_deref()
         .unwrap_or(real)
 }
 
 fn shared_by(source: &str) -> String {
-    plx_ui::fmt::shared_by(source).unwrap_or_default()
+    ott_ui::fmt::shared_by(source).unwrap_or_default()
 }
 fn meta_source_flow(
     base_w: f32,
@@ -3784,7 +3784,7 @@ fn meta_source_flow(
         META_FLOW_W - dx,
         theme::size::BODY,
         0,
-        plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SEPARATOR),
+        ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SEPARATOR),
     );
     dx += SOURCE_PAD;
     dx += run(
@@ -3793,13 +3793,13 @@ fn meta_source_flow(
         META_FLOW_W - dx,
         theme::size::BODY,
         0,
-        plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
+        ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_TERTIARY),
     );
     dx
 }
 fn draw_meta_source(p: Painter, source: &str, x: f32, y: f32, base_w: f32, measure: &dyn Measure) {
     meta_source_flow(base_w, source, |text, dx, budget, size, bold, ink| {
-        let elided = plx_gfx::text::elide_by(text, budget, false, |t| {
+        let elided = ott_gfx::text::elide_by(text, budget, false, |t| {
             measure.width_str(t, size, bold != 0)
         });
         let Ok(text) = CString::new(elided) else {
@@ -3839,7 +3839,7 @@ fn hero_content(hero: &PmsMovie, source: &str, p: Painter, dx: f32, measure: &dy
     };
     let title_h = hero_logo::band_h(LogoRung::Hero);
     let meta = if episode {
-        let mut text = plx_ui::fmt::episode_address(i64::from(hero.season_index), i64::from(hero.ep_index));
+        let mut text = ott_ui::fmt::episode_address(i64::from(hero.season_index), i64::from(hero.ep_index));
         if !text.is_empty() && !hero.title.is_empty() {
             text.push_str(" \u{b7} ");
         }
@@ -3848,18 +3848,18 @@ fn hero_content(hero: &PmsMovie, source: &str, p: Painter, dx: f32, measure: &dy
     } else {
         format!(
             "{} \u{b7} {} \u{b7} {}",
-            if hero.kind == 1 { plx_platform::i18n::msg::browse_kind_show() } else { plx_platform::i18n::msg::browse_kind_movie() },
+            if hero.kind == 1 { ott_platform::i18n::msg::browse_kind_show() } else { ott_platform::i18n::msg::browse_kind_movie() },
             hero.year,
             if hero.rating.is_empty() {
-                plx_platform::i18n::msg::browse_detail_unrated()
+                ott_platform::i18n::msg::browse_detail_unrated()
             } else {
                 &hero.rating
             }
         )
     };
-    let meta_view = TextView::new(&meta, theme::size::BODY, plx_ui::palette::color(plx_ui::palette::Role::Muted, theme::TEXT_SECONDARY)).max_lines(1);
+    let meta_view = TextView::new(&meta, theme::size::BODY, ott_ui::palette::color(ott_ui::palette::Role::Muted, theme::TEXT_SECONDARY)).max_lines(1);
     let meta_h = meta_view.measure_h(HERO_COL_W);
-    let synopsis = (!hero.summary.is_empty()).then(|| plx_ui::hero_synopsis(&hero.summary, ""));
+    let synopsis = (!hero.summary.is_empty()).then(|| ott_ui::hero_synopsis(&hero.summary, ""));
     let stack = hero_stack(title_h, meta_h, synopsis.as_ref().map(|v| v.measure_h(HERO_COL_W)));
     HeroLogo::new(hero.sid.raw(), hero_logo_rk(hero), title, LogoRung::Hero)
         .draw(p, Rect::new(MARGIN_X, stack.title.y, HERO_COL_W, title_h), measure);

@@ -16,7 +16,7 @@ use super::test_support::apply_plan;
 /// `"dolby digital plus + dolby atmos"` for a JOC track regardless of its ordinary 5.1 layout.
 #[test]
 fn from_stream_eac3_joc_is_immersive() {
-    let s = plx_data::metadata::Stream {
+    let s = ott_data::metadata::Stream {
         id: 7,
         codec: "eac3".into(),
         channels: 6,
@@ -37,7 +37,7 @@ fn from_stream_eac3_joc_is_immersive() {
 /// thing, and `has_atmos` is deliberately a substring test on that field alone.
 #[test]
 fn from_stream_ac3_not_immersive() {
-    let s = plx_data::metadata::Stream {
+    let s = ott_data::metadata::Stream {
         id: 9,
         codec: "ac3".into(),
         channels: 6,
@@ -137,8 +137,8 @@ fn candidate_audio_none_matches_legacy_payload() {
             acodec: "aac".into(),
             src_vcodec: "hevc".into(),
             src_acodec: "eac3".into(),
-            contract: plx_plex::plex::EncodeContract {
-                delivery: plx_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
+            contract: ott_plex::plex::EncodeContract {
+                delivery: ott_plex::plex::TranscodeDelivery::FixedHls { seconds_per_segment: 2 },
                 ceiling: Some(crate::abr::Rung::P1080High.ceiling()),
                 ..Default::default()
             },
@@ -191,6 +191,6 @@ fn retarget_audio_marks_conversion_without_destroying_the_direct_facts() {
     assert!(!c.audio_converted && c.feeds_part());
     assert!(c.audio.as_ref().unwrap().immersive);
     // No copy is legal over an unusable Dolby Vision base layer.
-    c.dovi = plx_data::metadata::Dovi { present: true, profile: 5, ..plx_data::metadata::Dovi::NONE };
+    c.dovi = ott_data::metadata::Dovi { present: true, profile: 5, ..ott_data::metadata::Dovi::NONE };
     assert!(!c.retarget_audio(&track(9, "truehd", false), false));
 }

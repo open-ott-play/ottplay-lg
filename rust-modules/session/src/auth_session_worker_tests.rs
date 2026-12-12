@@ -146,11 +146,11 @@ fn all_auth_worker_bodies_are_observation_only() {
         "install_roster(",
         "publish_settled_probe(",
         "publish_settled_probes(",
-        "plx_plex::plex::register_origin(",
-        "plx_plex::plex::revoke_",
-        "plx_plex::plex::finish_profile_switch(",
-        "plx_plex::plex::publish_probe_result(",
-        "plx_plex::plex::describe_server(",
+        "ott_plex::plex::register_origin(",
+        "ott_plex::plex::revoke_",
+        "ott_plex::plex::finish_profile_switch(",
+        "ott_plex::plex::publish_probe_result(",
+        "ott_plex::plex::describe_server(",
     ];
     for name in [
         "discover_and_store",
@@ -184,7 +184,7 @@ fn all_auth_worker_bodies_are_observation_only() {
 /// as a connection problem. Before this, all of these were one `None`.
 #[test]
 fn roster_grading_tells_a_refused_identity_from_no_answer() {
-    use plx_net::net::{RequestError, RequestFailure};
+    use ott_net::net::{RequestError, RequestFailure};
     let user = HomeUser { uuid: "synthetic-user".into(), title: "Synthetic".into(), ..Default::default() };
     assert_eq!(grade_roster(Ok(vec![user])).map(|users| users.len()), Some(1));
     assert_eq!(grade_roster(Ok(Vec::new())).map(|users| users.len()), Some(0));

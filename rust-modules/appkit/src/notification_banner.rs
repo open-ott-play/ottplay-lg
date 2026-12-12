@@ -3,12 +3,12 @@
 //! No input, focus, playback or persistence capability is accepted here.
 use std::sync::Arc;
 
-use plx_machine::machine::Measure;
-use plx_ui::icons::{self, Icon};
-use plx_ui::label::HAlign;
-use plx_ui::tex::{Decoded, Tex, Uploader};
-use plx_ui::text_view::TextView;
-use plx_ui::{Painter, Rect};
+use ott_machine::machine::Measure;
+use ott_ui::icons::{self, Icon};
+use ott_ui::label::HAlign;
+use ott_ui::tex::{Decoded, Tex, Uploader};
+use ott_ui::text_view::TextView;
+use ott_ui::{Painter, Rect};
 
 const WIDTH: f32 = 480.0;
 const PAD: f32 = 20.0;
@@ -121,8 +121,8 @@ fn image_size(image: &Decoded) -> (f32, f32) {
 
 fn card_rect(width: f32, height: f32, top: f32, offset: u8, state: Phase) -> Rect {
     Rect::new(
-        Rect::FULL.w - plx_ui::consts::MARGIN_X - width
-            + (width + plx_ui::consts::MARGIN_X) * state.slide,
+        Rect::FULL.w - ott_ui::consts::MARGIN_X - width
+            + (width + ott_ui::consts::MARGIN_X) * state.slide,
         top + offset.min(5) as f32,
         width,
         height,
@@ -140,10 +140,10 @@ pub struct Renderer { resident: Vec<Resident> }
 struct Gpu;
 impl Uploader for Gpu {
     fn upload(&mut self, d: &Decoded) -> Tex {
-        Tex { id: plx_gfx::gfx::upload_rgba(0, d.w as i32, d.h as i32, d.rgba.as_ptr()), w: d.w, h: d.h }
+        Tex { id: ott_gfx::gfx::upload_rgba(0, d.w as i32, d.h as i32, d.rgba.as_ptr()), w: d.w, h: d.h }
     }
     fn warm(&mut self, _t: Tex) {}
-    fn free(&mut self, t: Tex) { plx_gfx::gfx::delete_tex(t.id); }
+    fn free(&mut self, t: Tex) { ott_gfx::gfx::delete_tex(t.id); }
 }
 
 impl Renderer {
@@ -178,10 +178,10 @@ impl Renderer {
         reduced_motion: bool, painter: Painter, measure: &dyn Measure)
     {
         // Discovery/text preparation must not allocate or retire GPU resources.
-        if !painter.is_recording() && !plx_ui::frame::backdrop::discovering() {
+        if !painter.is_recording() && !ott_ui::frame::backdrop::discovering() {
             self.sync(banners, now_ms, &mut Gpu);
         }
-        let mut top = plx_ui::consts::MARGIN_Y;
+        let mut top = ott_ui::consts::MARGIN_Y;
         for b in banners.iter().filter(|b| active(b, now_ms)).take(3) {
             let state = phase(b, now_ms, reduced_motion).expect("active banner");
             let image = self.resident.iter().find(|r| r.id == b.id
@@ -273,7 +273,7 @@ fn draw_activity_ring(p: Painter, icon: Rect, color: [f32; 4], phase: f32, alpha
     let first = ((phase.rem_euclid(1.0) * SEGMENTS as f32).floor() as usize) % SEGMENTS;
     for i in 0..SEGMENTS {
         let angle = (i as f32 / SEGMENTS as f32) * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
-        let (sin, cos) = plx_machine::motion::sin_cos(angle);
+        let (sin, cos) = ott_machine::motion::sin_cos(angle);
         let x = center_x + cos * RADIUS - DOT * 0.5;
         let y = center_y + sin * RADIUS - DOT * 0.5;
         let trail = (i + SEGMENTS - first) % SEGMENTS;
@@ -363,9 +363,9 @@ mod tests {
     fn offset_is_stable_and_clamped_inside_safe_area() {
         let s = phase(&banner(), 1500, false).unwrap();
         for offset in [0, 1, 5, 6, 255] {
-            let r = card_rect(WIDTH, 140.0, plx_ui::consts::MARGIN_Y, offset, s);
-            assert_eq!(r.y, plx_ui::consts::MARGIN_Y + offset.min(5) as f32);
-            assert_eq!(r.x + r.w, Rect::FULL.w - plx_ui::consts::MARGIN_X);
+            let r = card_rect(WIDTH, 140.0, ott_ui::consts::MARGIN_Y, offset, s);
+            assert_eq!(r.y, ott_ui::consts::MARGIN_Y + offset.min(5) as f32);
+            assert_eq!(r.x + r.w, Rect::FULL.w - ott_ui::consts::MARGIN_X);
         }
     }
 
@@ -417,11 +417,11 @@ mod tests {
 
     #[test]
     fn recording_draw_keeps_message_readable_and_removes_folded_heading() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut renderer = Renderer::default();
         let b = banner();
-        let paint = plx_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
-            4000, 0.2, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let paint = ott_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
+            4000, 0.2, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         assert_eq!(paint.len(), 1);
         assert_eq!(paint[0].text, "Motion detected");
         assert_eq!(paint[0].ink[3], 1.0);
@@ -431,28 +431,28 @@ mod tests {
 
     #[test]
     fn camera_draws_one_complete_image_without_redundant_text() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut b = banner(); b.image = Some(image(640, 360));
         let mut renderer = Renderer::default(); let mut gpu = FakeGpu::default();
         renderer.sync(std::slice::from_ref(&b), 1500, &mut gpu);
         let mut runs = Vec::new();
-        let textures = plx_ui::draw_census::capture_tex(|| {
-            runs = plx_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
-                1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let textures = ott_ui::draw_census::capture_tex(|| {
+            runs = ott_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
+                1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         });
         assert!(runs.is_empty());
         assert_eq!(textures.len(), 1);
         assert_eq!((textures[0].1.w, textures[0].1.h), (480.0, 270.0));
         b.image = None;
-        let fallback = plx_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
-            1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let fallback = ott_ui::draw_census::capture_runs(|| renderer.draw(std::slice::from_ref(&b),
+            1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         assert!(fallback.iter().any(|r| r.text == "Motion detected"));
         renderer.release(&mut gpu);
     }
 
     #[test]
     fn three_camera_snapshot_stays_image_only_with_bounded_reuse_and_retirement() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut banners: Vec<_> = (0..4).map(|i| {
             let mut b = banner(); b.id = i.to_string(); b.image = Some(image(640, 360)); b
         }).collect();
@@ -460,15 +460,15 @@ mod tests {
         renderer.sync(&banners, 1500, &mut gpu);
         assert_eq!((gpu.uploads, gpu.live), (3, 3));
         let mut runs = Vec::new();
-        let textures = plx_ui::draw_census::capture_tex(|| {
-            runs = plx_ui::draw_census::capture_runs(|| renderer.draw(&banners,
-                1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let textures = ott_ui::draw_census::capture_tex(|| {
+            runs = ott_ui::draw_census::capture_runs(|| renderer.draw(&banners,
+                1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         });
         assert!(runs.is_empty(), "a valid earlier camera must never turn into text");
         assert_eq!(textures.len(), 3);
         for (_, rect, _) in &textures {
             assert_eq!((rect.w, rect.h), (480.0, 270.0));
-            assert!(rect.y + rect.h <= Rect::FULL.h - plx_ui::consts::MARGIN_Y);
+            assert!(rect.y + rect.h <= Rect::FULL.h - ott_ui::consts::MARGIN_Y);
         }
         banners.swap(0, 1);
         renderer.sync(&banners, 1600, &mut gpu);
@@ -483,10 +483,10 @@ mod tests {
 
     #[test]
     fn recording_image_snapshot_and_empty_clear_need_no_graphics_context() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut b = banner(); b.image = Some(image(640, 360));
         let mut renderer = Renderer::default();
-        renderer.draw(&[b], 1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure);
+        renderer.draw(&[b], 1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure);
         assert!(renderer.resident.is_empty());
         renderer.clear();
         drop(renderer);
@@ -494,14 +494,14 @@ mod tests {
 
     #[test]
     fn camera_perimeter_matches_the_complete_image_without_covering_it() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut b = banner(); b.image = Some(image(640, 360));
         let mut renderer = Renderer::default(); let mut gpu = FakeGpu::default();
         renderer.sync(std::slice::from_ref(&b), 1500, &mut gpu);
         let mut textures = Vec::new();
-        let inks = plx_ui::draw_census::capture_inks(|| {
-            textures = plx_ui::draw_census::capture_tex(|| renderer.draw(&[b],
-                1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let inks = ott_ui::draw_census::capture_inks(|| {
+            textures = ott_ui::draw_census::capture_tex(|| renderer.draw(&[b],
+                1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         });
         assert_eq!(textures.len(), 1);
         let rims: Vec<_> = inks.iter().filter(|(kind, _, _)| *kind == 8).collect();
@@ -513,11 +513,11 @@ mod tests {
 
     #[test]
     fn notification_card_has_a_full_rim_instead_of_a_left_edge_stripe() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut renderer = Renderer::default();
         let b = banner();
-        let inks = plx_ui::draw_census::capture_inks(|| renderer.draw(&[b],
-            1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let inks = ott_ui::draw_census::capture_inks(|| renderer.draw(&[b],
+            1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         let cards: Vec<_> = inks.iter().filter(|(_, rect, _)| rect.w == WIDTH).collect();
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].0, 8, "one uniform rounded perimeter around the complete card");
@@ -527,7 +527,7 @@ mod tests {
 
     #[test]
     fn stack_is_bounded_and_expired_cards_leave_no_painted_pixels() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         let mut renderer = Renderer::default();
         let banners: Vec<_> = (0..4).map(|i| {
             let mut b = banner(); b.id = i.to_string();
@@ -535,18 +535,18 @@ mod tests {
             b.message = "A long message whose lines must remain inside the card ".repeat(9);
             b
         }).collect();
-        let rects = plx_ui::draw_census::capture_inks(|| renderer.draw(&banners,
-            1500, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let rects = ott_ui::draw_census::capture_inks(|| renderer.draw(&banners,
+            1500, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         let cards: Vec<_> = rects.iter().filter(|(_, r, _)| r.w == WIDTH).collect();
         assert_eq!(cards.len(), 3);
         for (_, r, alpha) in &cards {
-            assert!(r.y >= plx_ui::consts::MARGIN_Y);
-            assert!(r.y + r.h <= Rect::FULL.h - plx_ui::consts::MARGIN_Y);
+            assert!(r.y >= ott_ui::consts::MARGIN_Y);
+            assert!(r.y + r.h <= Rect::FULL.h - ott_ui::consts::MARGIN_Y);
             assert!((*alpha - 0.624).abs() < 0.0001);
         }
         for pair in cards.windows(2) { assert!(pair[0].1.y + pair[0].1.h < pair[1].1.y); }
-        let gone = plx_ui::draw_census::capture_inks(|| renderer.draw(&banners,
-            6000, 0.7, false, Painter::recording(), &plx_machine::machine::BareMeasure));
+        let gone = ott_ui::draw_census::capture_inks(|| renderer.draw(&banners,
+            6000, 0.7, false, Painter::recording(), &ott_machine::machine::BareMeasure));
         assert!(gone.is_empty());
     }
 }

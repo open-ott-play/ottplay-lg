@@ -1,8 +1,8 @@
 //! Admission and completion of a track edit for its original live overlay.
 use super::*;
-use plx_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
-use plx_screens::registry::TrackCommitRequest;
-use plx_ui::containers::modal::Phase;
+use ott_appkit::track_menu::{TrackCommitFailure, TrackCommitOutcome};
+use ott_screens::registry::TrackCommitRequest;
+use ott_ui::containers::modal::Phase;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrackCommitAdmission { Ignore, Reject(TrackCommitFailure), Ready }
@@ -19,7 +19,7 @@ fn exact_track_overlay_in(d: &Dispatcher<AppHost>, request: &TrackCommitRequest,
         matches!(surface.phase, Phase::Opening | Phase::Open)
             && surface.entry.inst.as_ref().is_some_and(|body| {
                 body.id == instance && body.screen.as_any()
-                    .and_then(|a| a.downcast_ref::<plx_screens::player::overlay::PlayerOverlayScreen>())
+                    .and_then(|a| a.downcast_ref::<ott_screens::player::overlay::PlayerOverlayScreen>())
                     .is_some_and(|overlay| overlay.accepts_track_commit(request))
             })
     })
@@ -29,7 +29,7 @@ fn exact_track_overlay_in(d: &Dispatcher<AppHost>, request: &TrackCommitRequest,
 /// The caller subsequently checks its existing pending/terminal playback gate,
 /// also before classification; ordinary buffering is not itself a refusal.
 pub(crate) fn begin_track_commit(
-    d: &mut Dispatcher<AppHost>, ps: &plx_media::route::PlaybackSession, request: &TrackCommitRequest,
+    d: &mut Dispatcher<AppHost>, ps: &ott_media::route::PlaybackSession, request: &TrackCommitRequest,
 ) -> TrackCommitAdmission {
     if !exact_track_overlay_in(d, request, true) || d.nav.is_deliverable(&request.reply) {
         // A duplicate queued request must not cancel the first one's eventual reply.

@@ -2,7 +2,7 @@
 //! This borrows the existing registry-owned client; it owns no lease or worker.
 use super::*;
 use crate::plex::ClientKey;
-use plx_base::sha256::sha256;
+use ott_base::sha256::sha256;
 
 #[derive(Clone, Copy)]
 pub struct DirectSourceWitness {
@@ -66,7 +66,7 @@ mod tests {
     }
     #[test]
     fn paired_url_witness_rejects_the_pre_generation_token_swap_window() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (client, _reset) = registered();
         let (url, witness) = client.direct_play_source("/library/parts/77/file.mkv", "playback").unwrap();
         assert_eq!(url.to_url(), client.direct_play_url("/library/parts/77/file.mkv", "playback").to_url());
@@ -80,7 +80,7 @@ mod tests {
     }
     #[test]
     fn real_repoint_and_regrant_cannot_revive_the_original_source() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (client, _reset) = registered();
         let (_, witness) = client.direct_play_source("/library/parts/77/file.mkv", "playback").unwrap();
         let same_id = register("replacement-source.invalid");
@@ -96,7 +96,7 @@ mod tests {
     }
     #[test]
     fn anonymous_url_stays_available_without_claiming_retry_authority() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (client, _reset) = registered();
         client.set_token("");
         let url = client.direct_play_url("/library/parts/77/file.mkv", "playback").to_url();

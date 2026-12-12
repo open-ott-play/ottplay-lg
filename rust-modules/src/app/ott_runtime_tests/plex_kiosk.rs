@@ -31,7 +31,7 @@ fn pins(settings: &BTreeMap<String, Value>) -> PinEntries<'_> {
     };
     entries
 }
-fn move_to(app: &mut App, sid: plx_plex::plex::ServerId, index: usize) {
+fn move_to(app: &mut App, sid: ott_plex::plex::ServerId, index: usize) {
     let mut runtime = app.ott.take().unwrap();
     let entry = runtime.catalog.entries[index].clone();
     let MediaLocator::Plex { rating_key, .. } = &entry.media else {
@@ -50,7 +50,7 @@ fn move_to(app: &mut App, sid: plx_plex::plex::ServerId, index: usize) {
         .queue
         .observe(session.queue.owner(), token, queue::PlaybackPhase::Playing));
     let playing = runtime.playing.as_mut().unwrap();
-    playing.identity = plx_media::route::playback_identity(&app.player.session);
+    playing.identity = ott_media::route::playback_identity(&app.player.session);
     playing.selection_id = entry.id.clone();
     playing.entry = entry;
     runtime.selected = Some(playing.selection_id.clone());
@@ -59,7 +59,7 @@ fn move_to(app: &mut App, sid: plx_plex::plex::ServerId, index: usize) {
 
 #[test]
 fn snapshot_preserves_duplicate_positions_and_current_index_without_saved_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -91,7 +91,7 @@ fn snapshot_preserves_duplicate_positions_and_current_index_without_saved_change
 
 #[test]
 fn plex_snapshot_does_not_depend_on_unloaded_local_inventory_or_visible_category() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -110,7 +110,7 @@ fn plex_snapshot_does_not_depend_on_unloaded_local_inventory_or_visible_category
 
 #[test]
 fn borrowed_pins_match_the_full_order_and_only_canonical_occurrence_ids() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -158,7 +158,7 @@ fn borrowed_pins_match_the_full_order_and_only_canonical_occurrence_ids() {
 
 #[test]
 fn repeat_setter_revalidates_identity_and_preserves_cursor_then_wraps() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -189,7 +189,7 @@ fn repeat_setter_revalidates_identity_and_preserves_cursor_then_wraps() {
 
 #[test]
 fn snapshot_rejects_same_item_with_new_native_identity_and_changed_profile() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -218,7 +218,7 @@ fn snapshot_rejects_same_item_with_new_native_identity_and_changed_profile() {
 
 #[test]
 fn unavailable_or_ambiguous_saved_source_cannot_revalidate_pin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -241,7 +241,7 @@ fn unavailable_or_ambiguous_saved_source_cannot_revalidate_pin() {
         &pin
     ));
     app.ott.as_mut().unwrap().saved.profiles.profiles.pop();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     assert!(!transient::kiosk_queue_is_current(
         app.ott.as_ref().unwrap(),
         &app,
@@ -251,7 +251,7 @@ fn unavailable_or_ambiguous_saved_source_cannot_revalidate_pin() {
 
 #[test]
 fn incomplete_or_reordered_catalog_is_not_a_full_queue_snapshot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -265,7 +265,7 @@ fn incomplete_or_reordered_catalog_is_not_a_full_queue_snapshot() {
 
 #[test]
 fn truncated_library_receipt_is_refused_even_with_valid_visible_rows() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -294,7 +294,7 @@ fn truncated_library_receipt_is_refused_even_with_valid_visible_rows() {
 
 #[test]
 fn pending_new_occurrence_blocks_snapshot_without_authorizing_other_targets() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -323,7 +323,7 @@ fn pending_new_occurrence_blocks_snapshot_without_authorizing_other_targets() {
 
 #[test]
 fn actual_eof_keeps_membership_for_queued_next_after_decoder_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -356,7 +356,7 @@ fn actual_eof_keeps_membership_for_queued_next_after_decoder_stop() {
     );
     // The host fixture has no decoder object; explicitly expose the real EOF
     // engine phase as well, rather than depending on the fixture's stale state.
-    plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Idle);
+    ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Idle);
     assert!(transient::kiosk_queue_allows(
         runtime,
         &app,
@@ -368,7 +368,7 @@ fn actual_eof_keeps_membership_for_queued_next_after_decoder_stop() {
 
 #[test]
 fn borrowed_foreign_favorite_cannot_be_pinned_or_authorize_queue_membership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -395,7 +395,7 @@ fn borrowed_foreign_favorite_cannot_be_pinned_or_authorize_queue_membership() {
     playing.profile = profile;
     playing.entry = row;
     playing.selection_id = format!("favorite:{}", favorite.identity());
-    playing.identity = plx_media::route::playback_identity(&app.player.session);
+    playing.identity = ott_media::route::playback_identity(&app.player.session);
     runtime.checkpoint(&app, true);
     assert!(transient::kiosk_queue(&runtime, &app).unwrap().is_none());
     assert!(!transient::kiosk_queue_matches_current(
@@ -414,7 +414,7 @@ fn borrowed_foreign_favorite_cannot_be_pinned_or_authorize_queue_membership() {
 
 #[test]
 fn ordinary_provider_without_explicit_queue_has_no_queue_pin() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let app = kiosk_setup();
     assert!(transient::kiosk_queue(app.ott.as_ref().unwrap(), &app)
@@ -424,7 +424,7 @@ fn ordinary_provider_without_explicit_queue_has_no_queue_pin() {
 
 #[test]
 fn runtime_queue_ownership_uses_the_real_queue_without_synthetic_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -447,7 +447,7 @@ fn runtime_queue_ownership_uses_the_real_queue_without_synthetic_item() {
 }
 #[test]
 fn runtime_queue_ownership_rejects_a_foreign_native_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let sid = register_source(&mut app, "queue-machine");
@@ -478,10 +478,10 @@ impl RetryEndpoint {
         let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopped = stop.clone();
         let worker = std::thread::spawn(move || {
-            let off = plx_base::task::OffFrame::for_test();
-            let budget = plx_base::task::time::Budget::start(&off, std::time::Duration::from_secs(15));
+            let off = ott_base::task::OffFrame::for_test();
+            let budget = ott_base::task::time::Budget::start(&off, std::time::Duration::from_secs(15));
             while !stopped.load(Ordering::Acquire) && !budget.expired(&off) {
-                if let Ok((socket, _)) = plx_base::testnet::accept_within(
+                if let Ok((socket, _)) = ott_base::testnet::accept_within(
                     &listener, std::time::Duration::from_millis(50),
                 ) {
                     let _ = socket.shutdown(std::net::Shutdown::Both);
@@ -490,13 +490,13 @@ impl RetryEndpoint {
         });
         Self { port, stop, worker: Some(worker) }
     }
-    fn register(&self, app: &mut App) -> plx_plex::plex::ServerId {
+    fn register(&self, app: &mut App) -> ott_plex::plex::ServerId {
         self.register_named(app, "queue-machine")
     }
-    pub(super) fn register_named(&self, app: &mut App, machine: &str) -> plx_plex::plex::ServerId {
+    pub(super) fn register_named(&self, app: &mut App, machine: &str) -> ott_plex::plex::ServerId {
         register_source(app, machine);
-        let origin = plx_plex::plex::Origin::parse(&format!("https://127.0.0.1:{}", self.port)).unwrap();
-        let sid = plx_plex::plex::register_pinned_with_client_id(
+        let origin = ott_plex::plex::Origin::parse(&format!("https://127.0.0.1:{}", self.port)).unwrap();
+        let sid = ott_plex::plex::register_pinned_with_client_id(
             machine, &origin, "synthetic-token", None, "synthetic-client", Default::default(),
         );
         let source = app.ott.as_mut().unwrap().saved.settings
@@ -506,7 +506,7 @@ impl RetryEndpoint {
         source["port"] = json!(origin.port());
         // SourceRef names this field `origin` on the wire, not `origin_url`.
         source["origin"] = json!(origin.base());
-        let restored: plx_plex::plex::session::SourceRef =
+        let restored: ott_plex::plex::session::SourceRef =
             serde_json::from_value(source.clone()).unwrap();
         assert!(restored.origin().as_ref() == Some(&origin),
             "the saved source must match the captured loopback client");
@@ -522,7 +522,7 @@ impl Drop for RetryEndpoint {
 
 #[test]
 fn failed_pinned_plex_keeps_its_owner_until_the_shared_ten_second_retry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let mut app = kiosk_setup();
     let endpoint = RetryEndpoint::new();
@@ -533,20 +533,20 @@ fn failed_pinned_plex_keeps_its_owner_until_the_shared_ten_second_retry() {
     runtime.saved.settings.extend(settings(&pin));
     // Retain the real route descriptor the normal Plex admission stores. The
     // loopback endpoint refuses media; the retry may start only a resolver.
-    plx_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
-    plx_media::route::refuse_for_test(
+    ott_media::route::install_plex_request_for_test(&mut app.player.session, sid, "42");
+    ott_media::route::refuse_for_test(
         &mut app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
-    assert_eq!(plx_media::player::state(&app.player.session),
-        plx_media::player::PlaybackState::Error);
+    assert_eq!(ott_media::player::state(&app.player.session),
+        ott_media::player::PlaybackState::Error);
     assert!(transient::kiosk_queue(&runtime, &app).is_err(),
         "an errored source must not become a newly captured pin");
     assert!(runtime.current_kiosk_pin_owned(&app),
         "failure must not revoke the already pinned queue");
     // Preserve the installed pin even if the same frame also observes EOF.
     app.ott = Some(runtime);
-    plx_media::player::SHARED.ended.store(true, Ordering::Release);
+    ott_media::player::SHARED.ended.store(true, Ordering::Release);
     let queue_before_error = queue_value(&app);
     assert!(finish_catalog_playback(&mut app));
     assert_eq!(queue_value(&app), queue_before_error,
@@ -556,20 +556,20 @@ fn failed_pinned_plex_keeps_its_owner_until_the_shared_ten_second_retry() {
     assert!(runtime.playing.is_some(), "ordinary failure handling must retain the pin");
     assert_eq!(runtime.playing.as_ref().unwrap().identity.as_ref(), Some(&pin.current_identity));
     let now = runtime.now_ms();
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     runtime.kiosk_recovery_tick_at(&mut app, now);
     runtime.kiosk_recovery_tick_at(&mut app, now + 9_999);
     assert_eq!(runtime.kiosk_health(&app).unwrap().retries, 0);
-    assert!(plx_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::play_request_is_current(ticket));
     runtime.kiosk_recovery_tick_at(&mut app, now + 10_000);
     let retries = runtime.kiosk_health(&app).ok().map(|health| health.retries);
-    let retried = !plx_media::route::play_request_is_current(ticket);
+    let retried = !ott_media::route::play_request_is_current(ticket);
     let retained = runtime.playing.as_ref().and_then(|p| p.identity.as_ref())
         == Some(&pin.current_identity);
     // Cancel/drain before assertions so a failure never leaves a resolver using
     // the synthetic registry after the serial guard is released.
-    plx_media::route::cancel_play(&mut app.player.session);
-    let drained = plx_media::route::wait_resolve_workers_for_test(std::time::Duration::from_secs(10));
+    ott_media::route::cancel_play(&mut app.player.session);
+    let drained = ott_media::route::wait_resolve_workers_for_test(std::time::Duration::from_secs(10));
     assert!(drained, "the inert retry resolver must finish");
     assert_eq!(retries, Some(1), "the existing kiosk watchdog must admit exactly one retry");
     assert!(retried, "the real native restart must acquire a new request ticket");
@@ -579,7 +579,7 @@ fn failed_pinned_plex_keeps_its_owner_until_the_shared_ten_second_retry() {
 
 #[test]
 fn failed_plex_cannot_retry_after_source_replacement_or_explicit_stop() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     for stopped in [false, true] {
         let mut app = kiosk_setup();
@@ -588,9 +588,9 @@ fn failed_plex_cannot_retry_after_source_replacement_or_explicit_stop() {
         let pin = snapshot(&app);
         let mut runtime = app.ott.take().unwrap();
         runtime.saved.settings.extend(settings(&pin));
-        plx_media::route::refuse_for_test(
+        ott_media::route::refuse_for_test(
             &mut app.player.session,
-            plx_media::route::PlayVerdict::DirectPlayDisabled,
+            ott_media::route::PlayVerdict::DirectPlayDisabled,
         );
         if stopped {
             let Some(transient::TransientMedia::Plex(session)) = runtime.transient.accepted.as_mut() else {
@@ -602,15 +602,15 @@ fn failed_plex_cannot_retry_after_source_replacement_or_explicit_stop() {
                 .find(|p| p.kind == ProviderKind::Plex).unwrap().source = "replacement".into();
         }
         assert!(!runtime.current_kiosk_pin_owned(&app));
-        let ticket = plx_media::route::play_request_ticket();
+        let ticket = ott_media::route::play_request_ticket();
         let now = runtime.now_ms();
         runtime.kiosk_recovery_tick_at(&mut app, now);
         runtime.kiosk_recovery_tick_at(&mut app, now + 60_000);
         assert_eq!(runtime.kiosk_health(&app).unwrap().retries, 0);
-        assert!(plx_media::route::play_request_is_current(ticket));
+        assert!(ott_media::route::play_request_is_current(ticket));
         app.ott = Some(runtime);
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }

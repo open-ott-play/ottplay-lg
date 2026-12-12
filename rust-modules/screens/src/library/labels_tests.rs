@@ -1,21 +1,21 @@
 //! Meaningful legacy caption and landscape assertions, on the owned production helpers.
-use plx_data::pms::PmsMovie;
-use plx_media::route::DeckPress;
-use plx_ui::cards::{self as ui_cards, RowStyle};
-use plx_ui::consts::{self, CARD_H, CARD_W, MARGIN_X};
-use plx_ui::fixture::FixtureMeasure;
-use plx_machine::machine::{EntryId, InstanceId};
-use plx_ui::{Painter, Rect};
+use ott_data::pms::PmsMovie;
+use ott_media::route::DeckPress;
+use ott_ui::cards::{self as ui_cards, RowStyle};
+use ott_ui::consts::{self, CARD_H, CARD_W, MARGIN_X};
+use ott_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{EntryId, InstanceId};
+use ott_ui::{Painter, Rect};
 use std::os::raw::c_int;
-use plx_data::stores::browse::SecKind;
+use ott_data::stores::browse::SecKind;
 use super::recommended::shelf_label;
 use super::layout::{self, Layout, COLS, CONTENT_TOP, GRID_RIGHT,
     RAIL_TRACK_W};
 
 /// Title over the default year line: the shape the legacy grid caption had.
-const POLICY: plx_ui::caption_policy::CaptionPolicy = plx_ui::caption_policy::CaptionPolicy {
+const POLICY: ott_ui::caption_policy::CaptionPolicy = ott_ui::caption_policy::CaptionPolicy {
     title: true,
-    details: plx_ui::caption_policy::DetailsKind::YearLength,
+    details: ott_ui::caption_policy::DetailsKind::YearLength,
 };
 
 #[test]
@@ -86,17 +86,17 @@ fn a_focused_grid_caption_stays_inside_the_rail_reserved_band() {
 fn episode_grid_art_and_focus_labels_use_the_landscape_card_contract() {
     let item = PmsMovie { kind: 3, still: "/episode/still".into(),
         thumb: "/show/poster".into(), ..Default::default() };
-    let plx_ui::widgets::Art::Still(Some(art)) = super::parts::grid_art(&item) else {
+    let ott_ui::widgets::Art::Still(Some(art)) = super::parts::grid_art(&item) else {
         panic!("episodes must use their own still, not the show poster");
     };
-    assert_eq!(plx_ui::widgets::still_key(&art), "/episode/still");
+    assert_eq!(ott_ui::widgets::still_key(&art), "/episode/still");
     let layout = Layout::new(false, 40).with_episodes(true);
     let rect = Rect::new(layout.cell_x(layout.cols() - 1), layout.row_y(0, 0.0),
         layout.card_w(), layout.card_h());
     let (x, width) = ui_cards::label_band(Painter::root(), rect, &layout.style());
     assert!(x + width <= GRID_RIGHT + 0.01, "episode focus label must keep the rail clear");
     let season = PmsMovie { kind: 2, ..item };
-    assert!(matches!(super::parts::grid_art(&season), plx_ui::widgets::Art::Poster(Some(_))));
+    assert!(matches!(super::parts::grid_art(&season), ott_ui::widgets::Art::Poster(Some(_))));
 }
 
 #[test]
@@ -117,17 +117,17 @@ fn owned_library_overscan_probe_covers_every_legacy_edge() {
     // clears `self.libraries` outright below two candidates), so there is no more solo "chip" rect
     // to probe here — the document head's real geometry, for any drawn row, is the shared pill
     // strip. Two favourites is the smallest row that ever reaches the screen.
-    let pill_lays = plx_ui::widgets::strip_layout_measured(
+    let pill_lays = ott_ui::widgets::strip_layout_measured(
         ["Cinema".to_string(), "Cinema 2".to_string()].into_iter(),
-        MARGIN_X + plx_ui::widgets::STRIP_PAD,
-        plx_ui::theme::size::BODY,
-        plx_ui::widgets::STRIP_GAP_WIDE,
+        MARGIN_X + ott_ui::widgets::STRIP_PAD,
+        ott_ui::theme::size::BODY,
+        ott_ui::widgets::STRIP_GAP_WIDE,
         &measure,
     );
-    let pill_rect = plx_ui::widgets::strip_pill_rect(
+    let pill_rect = ott_ui::widgets::strip_pill_rect(
         &pill_lays[0],
         CONTENT_TOP,
-        plx_ui::widgets::StatusOverlay::CTRL_H,
+        ott_ui::widgets::StatusOverlay::CTRL_H,
     );
     let rects = [
         (
@@ -160,14 +160,14 @@ fn owned_library_overscan_probe_covers_every_legacy_edge() {
 /// The deck's focused title carries the amber ▶ only while OK on the deck plays.
 #[test]
 fn the_deck_title_carries_the_play_glyph_only_while_the_press_plays() {
-    let _guard = plx_base::testlock::serial();
-    let prior = plx_media::route::deck_press();
+    let _guard = ott_base::testlock::serial();
+    let prior = ott_media::route::deck_press();
     // The play mark leads the title line, so the Title switch is on for this test's thread.
     crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(Some(
-        plx_plex::plex::session::UnderPosters { title: true, details: plx_plex::plex::session::UnderPostersDetails::YearLength, show_sort_info: false })));
+        ott_plex::plex::session::UnderPosters { title: true, details: ott_plex::plex::session::UnderPostersDetails::YearLength, show_sort_info: false })));
     let glyph = |mode, is_continue| {
-        plx_media::route::restore_deck_press(mode);
-        let shelf = plx_data::browse::section_hubs::Shelf {
+        ott_media::route::restore_deck_press(mode);
+        let shelf = ott_data::browse::section_hubs::Shelf {
             id: "x".into(), key: String::new(), link: None, total: 0, title: "On Deck".into(), is_continue,
             landscape: false, items: vec![PmsMovie { kind: 0, title: "Stardust".into(), ..Default::default() }],
             ..Default::default()
@@ -178,7 +178,7 @@ fn the_deck_title_carries_the_play_glyph_only_while_the_press_plays() {
         glyph(DeckPress::Play, true), glyph(DeckPress::Details, true),
         glyph(DeckPress::Play, false), glyph(DeckPress::Details, false),
     );
-    plx_media::route::restore_deck_press(prior);
+    ott_media::route::restore_deck_press(prior);
     crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(None));
     assert_eq!(seen, (true, false, false, false));
 }
@@ -187,7 +187,7 @@ fn the_deck_title_carries_the_play_glyph_only_while_the_press_plays() {
 fn a_focused_poster_tile_always_fills_the_caption_rung_it_reserves() {
     // Port the original Library assertion against the owned screen's production helper.
     let caption = |item: PmsMovie, is_continue| {
-        let shelf = plx_data::browse::section_hubs::Shelf {
+        let shelf = ott_data::browse::section_hubs::Shelf {
             id: "x".into(), key: String::new(), link: None, total: 0, title: "Recently Added".into(), is_continue,
             landscape: false, items: vec![item],
             ..Default::default()
@@ -207,7 +207,7 @@ fn a_focused_poster_tile_always_fills_the_caption_rung_it_reserves() {
 
     #[test]
     fn home_and_library_leave_the_same_air_under_a_focused_label() {
-        use plx_ui::consts::{CARD_DY, ROW_PITCH, TITLE_DY, UNDER_LABEL_AIR};
+        use ott_ui::consts::{CARD_DY, ROW_PITCH, TITLE_DY, UNDER_LABEL_AIR};
         let home_air = ROW_PITCH - TITLE_DY - CARD_DY - CARD_H - ui_cards::UNDER_LABEL_H;
         let focused = Layout::new(false, 2).with_grid_focus(Some(0));
         let library_air = focused.row_y(1, 0.0) - focused.row_y(0, 0.0)
@@ -230,7 +230,7 @@ fn a_focused_poster_tile_always_fills_the_caption_rung_it_reserves() {
             show_title: show.into(),
             ..Default::default()
         };
-        let shelf = |items: Vec<PmsMovie>| plx_data::browse::section_hubs::Shelf {
+        let shelf = |items: Vec<PmsMovie>| ott_data::browse::section_hubs::Shelf {
             id: "tv.recentlyreleased".into(),
             key: String::new(),
             link: None,
@@ -312,7 +312,7 @@ fn a_focused_poster_tile_always_fills_the_caption_rung_it_reserves() {
         poster.landscape = false;
         assert_eq!(title(&shelf_label(&poster, 0)), "", "the default setting wears no title");
         crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(Some(
-            plx_plex::plex::session::UnderPosters { title: true, details: plx_plex::plex::session::UnderPostersDetails::YearLength, show_sort_info: false })));
+            ott_plex::plex::session::UnderPosters { title: true, details: ott_plex::plex::session::UnderPostersDetails::YearLength, show_sort_info: false })));
         let l = shelf_label(&poster, 0);
         crate::registry::captions::TEST_UNDER_POSTERS.with(|cell| cell.set(None));
         assert_eq!((title(&l).as_str(), caption(&l).as_str()), ("Violet", "S3 \u{b7} E4"));
@@ -332,7 +332,7 @@ fn a_focused_poster_tile_always_fills_the_caption_rung_it_reserves() {
 #[test]
 fn a_landscape_tile_prefers_the_episodes_own_still() {
     use crate::registry::tile_facts;
-    use plx_ui::widgets::still_key;
+    use ott_ui::widgets::still_key;
     let full = PmsMovie {
         still: "/still".into(),
         art: "/art".into(),
@@ -371,9 +371,9 @@ fn a_landscape_tile_prefers_the_episodes_own_still() {
 #[test]
 fn a_parsed_episode_draws_its_own_still_with_or_without_a_show_poster() {
     use crate::registry::tile_facts;
-    use plx_ui::widgets::still_key;
+    use ott_ui::widgets::still_key;
     let ep = |gp: &str| {
-        let it = plx_plex::plex::Metadata {
+        let it = ott_plex::plex::Metadata {
             kind: "episode".into(),
             rating_key: "9".into(),
             title: "The Meeting".into(),
@@ -383,7 +383,7 @@ fn a_parsed_episode_draws_its_own_still_with_or_without_a_show_poster() {
             grandparent_title: "The Office".into(),
             ..Default::default()
         };
-        plx_data::pms::parse_item(&it, plx_plex::plex::ServerId::from_raw(0))
+        ott_data::pms::parse_item(&it, ott_plex::plex::ServerId::from_raw(0))
     };
 
     // the show HAS a poster: the poster substitution stands, and the still is kept beside it

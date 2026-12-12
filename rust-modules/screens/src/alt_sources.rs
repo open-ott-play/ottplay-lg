@@ -46,7 +46,7 @@
 //! navigation, which is `LibraryMenu`'s shape and keeps one owner of "what a press means here".
 //!
 //! This paragraph said "watch state does not travel between servers" flat, and half of that stopped
-//! being true when [`plx_data::viewstate`] began fanning a Mark as Watched out over every source
+//! being true when [`ott_data::viewstate`] began fanning a Mark as Watched out over every source
 //! holding the guid. The two halves are not the same claim and the split is the whole point: the
 //! **watched flag follows the TITLE** (having seen a film is not a fact about a host), while the
 //! **offset stays with the copy**. Nothing here changed — this panel still navigates rather than
@@ -69,7 +69,7 @@
 //! offer a different film — which is why the STORE is ADDRESSED on the `(server, ratingKey)` PAIR:
 //! a resolve outliving the page that asked for it is the normal case, not the exotic one. The
 //! store, the cross-source resolve that fills it and the headless `/tmp/plxnative-shared` stand-in
-//! all live in `plx_data::metadata`, beside the detail fetch whose landing kicks them; this module
+//! all live in `ott_data::metadata`, beside the detail fetch whose landing kicks them; this module
 //! ORDERS, MARKS and DRAWS and owns nothing else.
 //!
 //! **Rows are a SNAPSHOT, refreshed against a stamp.** `TableView` is built once and drawn from,
@@ -83,22 +83,22 @@
 use std::borrow::Cow;
 use std::convert::Infallible;
 
-use plx_data::metadata::AltCopy;
-use plx_plex::plex::ServerId;
+use ott_data::metadata::AltCopy;
+use ott_plex::plex::ServerId;
 use crate::registry::{AppLike, AppMsg, ContentArg, PageMemory};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind,
     InstanceId, Key, LogicalState, Machine, MachineId, NavOp,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupKind,
     GroupSpec, Hover, HitSource, Placed, RenderStrategy, Screen, ScreenEvent, Scrim, Seat, Step,
     Stop,
 };
-use plx_ui::form::{Form, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::table::{Badge, Row, TableView};
-use plx_ui::{theme, Rect};
+use ott_ui::form::{Form, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::table::{Badge, Row, TableView};
+use ott_ui::{theme, Rect};
 
 /// The fields [`AltSourcesScreen::write`] canonicalises, for the recorder's shape pin (§5.4). The
 /// selected ROW is in it deliberately: this panel's UP/DOWN changes nothing else in the app, so
@@ -144,7 +144,7 @@ const PANEL_RAD: f32 = 20.0;
 /// spring drives it now (`DrawFrame::page_alpha` IS `Surface::motion.appear`), so the translate is
 /// applied here rather than by `Popover::painter`; at rest it contributes nothing, which is what
 /// makes a settled capture of this panel byte-identical across the conversion.
-const RISE: f32 = plx_ui::popover::Popover::RISE;
+const RISE: f32 = ott_ui::popover::Popover::RISE;
 
 // ---- the model (pure) ------------------------------------------------------------------------
 
@@ -197,7 +197,7 @@ pub struct AltRow {
 /// What the sub-line calls a source with no owner: the signed-in account's own server. A PERSON in
 /// every case, which is the design's rule for every browsing surface — the machine name never
 /// appears outside the Sources list.
-fn own_account() -> &'static str { plx_platform::i18n::msg::browse_account_own() }
+fn own_account() -> &'static str { ott_platform::i18n::msg::browse_account_own() }
 
 /// Build the panel's rows from `list`, given the copy the page is standing on (`here_sid` +
 /// `here_rk`). PURE — every ordering and marking decision in this module is here, and the host
@@ -217,7 +217,7 @@ pub fn rows(list: &[AltCopy], here_sid: ServerId, here_rk: &str) -> Vec<AltRow> 
     // not — and they are the ones that decide which row wears the tick and which press does nothing.
     let here = list
         .iter()
-        .position(|c| plx_plex::plex::same_item((c.sid, &c.rk), (here_sid, here_rk)));
+        .position(|c| ott_plex::plex::same_item((c.sid, &c.rk), (here_sid, here_rk)));
     let mut idx: Vec<usize> = (0..list.len()).collect();
     idx.sort_by(|&a, &b| {
         let (ca, cb) = (&list[a], &list[b]);
@@ -246,8 +246,8 @@ pub fn rows(list: &[AltCopy], here_sid: ServerId, here_rk: &str) -> Vec<AltRow> 
                 // a copy the server sent no duration for leaves the read-out slot EMPTY rather
                 // than claiming "0m" — the same rule the sub-line's dangling separator followed
                 // while the runtime was part of it
-                value: (c.dur_ms > 0).then(|| plx_ui::fmt::duration(c.dur_ms)),
-                badge: plx_ui::fmt::resolution(&c.res, c.width, c.height),
+                value: (c.dur_ms > 0).then(|| ott_ui::fmt::duration(c.dur_ms)),
+                badge: ott_ui::fmt::resolution(&c.res, c.width, c.height),
                 checked: here == Some(i),
                 sid: c.sid,
                 rk: c.rk.clone(),
@@ -284,7 +284,7 @@ pub enum Action {
 /// What one row's OK means, decided once when the row is declared, so the "the row you are on is
 /// not a destination" rule is host-testable and no press ever indexes a list.
 pub fn action_for(row: &AltRow, here_sid: ServerId, here_rk: &str) -> Action {
-    if plx_plex::plex::same_item((row.sid, &row.rk), (here_sid, here_rk)) || row.rk.is_empty() {
+    if ott_plex::plex::same_item((row.sid, &row.rk), (here_sid, here_rk)) || row.rk.is_empty() {
         return Action::None;
     }
     Action::Open {
@@ -346,12 +346,12 @@ pub struct AltSourcesScreen {
 }
 
 impl AltSourcesScreen {
-    pub fn new(entry: EntryId, arg: AltSourcesArg, meta: plx_data::metadata::MetadataView<'_>) -> Self {
+    pub fn new(entry: EntryId, arg: AltSourcesArg, meta: ott_data::metadata::MetadataView<'_>) -> Self {
         let mut screen = Self {
             entry,
             arg,
             rows: Vec::new(),
-            form: FormTable::new(plx_ui::table_screen::BAND_BASE),
+            form: FormTable::new(ott_ui::table_screen::BAND_BASE),
         };
         screen.rebuild(Sel::OnTheCopyYouAreOn, meta);
         screen
@@ -365,7 +365,7 @@ impl AltSourcesScreen {
     /// film left `current` on our own server, no copy matched the pair, and the panel drew **no
     /// tick at all** — owner-reported. The tick answers "which of these am I looking at", and only
     /// the page knows; since phase 10 it says so on the argument.
-    fn live_rows(&self, meta: plx_data::metadata::MetadataView<'_>) -> Vec<AltRow> {
+    fn live_rows(&self, meta: ott_data::metadata::MetadataView<'_>) -> Vec<AltRow> {
         rows(
             meta.alt_copies(self.arg.sid, &self.arg.rk),
             self.arg.sid,
@@ -374,7 +374,7 @@ impl AltSourcesScreen {
     }
 
     /// Materialise the store into the table, when and only when the drawn content would differ.
-    fn refresh(&mut self, meta: plx_data::metadata::MetadataView<'_>) -> bool {
+    fn refresh(&mut self, meta: ott_data::metadata::MetadataView<'_>) -> bool {
         let next = self.live_rows(meta);
         if next == self.rows {
             return false;
@@ -384,7 +384,7 @@ impl AltSourcesScreen {
         true
     }
 
-    fn rebuild(&mut self, sel_mode: Sel, meta: plx_data::metadata::MetadataView<'_>) {
+    fn rebuild(&mut self, sel_mode: Sel, meta: ott_data::metadata::MetadataView<'_>) {
         if matches!(sel_mode, Sel::OnTheCopyYouAreOn) {
             self.rows = self.live_rows(meta);
         }
@@ -405,9 +405,9 @@ impl AltSourcesScreen {
         }
     }
 
-    pub fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    pub fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let [x, y, w, h] = self.arg.anchor.map(f32::from_bits);
-        plx_ui::popover::under_or_above(Rect::new(x, y, w, h), self.form.table.measured_width(measure), self.form.table.measured_height())
+        ott_ui::popover::under_or_above(Rect::new(x, y, w, h), self.form.table.measured_width(measure), self.form.table.measured_height())
     }
 
     fn dismiss<H: AppLike>(&self, fx: &mut Effects<'_, H>) {
@@ -423,7 +423,7 @@ impl AltSourcesScreen {
     /// `AccountMenuScreen::activate` draws.
     fn commit<H: AppLike>(&mut self, elem: u32, fx: &mut Effects<'_, H>) {
         let action = match self.form.index_of_key(RowKey(elem)).and_then(|i| self.form.activate(i)) {
-            Some(plx_ui::form::Activation::Action(action)) => action,
+            Some(ott_ui::form::Activation::Action(action)) => action,
             _ => Action::None,
         };
         self.dismiss(fx);
@@ -450,8 +450,8 @@ impl<H: AppLike<Memory = PageMemory> + crate::registry::MetadataLike> Machine<H>
                 Handled::Yes
             }
             ScreenEvent::StoreChanged(ord, _) => {
-                if *ord == plx_data::stores::StoreId::Metadata.ord() && self.refresh(H::metadata(cx)) {
-                    fx.invalidate(plx_machine::present::Provenance::Landing(fx.from()));
+                if *ord == ott_data::stores::StoreId::Metadata.ord() && self.refresh(H::metadata(cx)) {
+                    fx.invalidate(ott_machine::present::Provenance::Landing(fx.from()));
                 }
                 Handled::Yes
             }
@@ -473,7 +473,7 @@ impl<H: AppLike<Memory = PageMemory> + crate::registry::MetadataLike> Machine<H>
                 if let Some(i) = self.form.index_of_key(RowKey(to.elem)) {
                     self.form.table.sel = i as i32;
                 }
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
                 Handled::Yes
             }
             // The engine's OK arm, for a `Bare` element, delivers `Activate` directly rather than
@@ -642,8 +642,8 @@ impl<H: AppLike<Memory = PageMemory> + crate::registry::MetadataLike> Screen<H> 
         // Named for `/tmp/plxnative-cpuprof` beside the page's own phases, so a slow frame while
         // this panel is up can be read as the PANEL or as the host under it.
         let field = f.underlay;
-        plx_ui::profile::phase("dt.alt", || {
-            plx_ui::widgets::panel_ground(p, r, PANEL_RAD, field, plx_ui::widgets::Ground::Sheet);
+        ott_ui::profile::phase("dt.alt", || {
+            ott_ui::widgets::panel_ground(p, r, PANEL_RAD, field, ott_ui::widgets::Ground::Sheet);
             self.form.table.draw(p, r, measure);
         });
         // The hit map's stops are registered against the SETTLED geometry (`self.frame()`, what

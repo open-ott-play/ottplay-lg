@@ -1,16 +1,16 @@
 //! Foreign table replacement must remount incoming content, not inherit the outgoing cursor.
 use super::*;
-use plx_ui::fixture::{FixtureArg, FixtureMeasure};
-use plx_ui::focus::{FocusEngine, Outcome};
-use plx_machine::machine::{Host, InputOwner, Tick};
+use ott_ui::fixture::{FixtureArg, FixtureMeasure};
+use ott_ui::focus::{FocusEngine, Outcome};
+use ott_machine::machine::{Host, InputOwner, Tick};
 
 struct TestHost;
 
 #[derive(Clone, Copy)]
 struct Views<'a> {
-    listing: plx_data::stores::browse::ListingView<'a>,
-    directory: plx_data::stores::browse::DirectoryView<'a>,
-    hubs: plx_data::stores::browse::HubsView<'a>,
+    listing: ott_data::stores::browse::ListingView<'a>,
+    directory: ott_data::stores::browse::DirectoryView<'a>,
+    hubs: ott_data::stores::browse::HubsView<'a>,
 }
 impl Host for TestHost {
     type Arg = FixtureArg;
@@ -22,13 +22,13 @@ impl Host for TestHost {
     type Memory = PageMemory;
 }
 impl LibraryLike for TestHost {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a> {
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a> {
         cx.views.listing
     }
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         cx.views.directory
     }
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a> {
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a> {
         cx.views.hubs
     }
 }
@@ -37,18 +37,18 @@ const INSTANCE: InstanceId = InstanceId(21);
 const OWNER: InputOwner = InputOwner::Entry(ENTRY);
 
 struct Publication {
-    listing: plx_data::stores::browse::ListingSnapshot,
-    directory: plx_data::stores::browse::DirectorySnapshot,
-    hubs: plx_data::stores::browse::HubsSnapshot,
+    listing: ott_data::stores::browse::ListingSnapshot,
+    directory: ott_data::stores::browse::DirectorySnapshot,
+    hubs: ott_data::stores::browse::HubsSnapshot,
 }
 impl Publication {
     fn replace(
-        stores: &plx_data::stores::Stores,
-        sids: [plx_plex::plex::ServerId; 2],
+        stores: &ott_data::stores::Stores,
+        sids: [ott_plex::plex::ServerId; 2],
         current: usize,
     ) -> Self {
         stores.browse.borrow_mut().seed_registered_table_for_test(sids);
-        let mut directory = plx_data::stores::browse::DirectorySnapshot::default();
+        let mut directory = ott_data::stores::browse::DirectorySnapshot::default();
         stores.capture_browse(&mut directory); // Resolve profile pins before choosing the intended section.
         stores.browse_run_for_test(BrowseCmd::ApplyPins(vec![(0, true), (2, true)]));
         stores.browse_run_for_test(BrowseCmd::SetCur(current));
@@ -97,7 +97,7 @@ impl Publication {
     ) -> Vec<AppFx> {
         let mut queue = std::collections::VecDeque::from([event]);
         let mut apps = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         while let Some(event) = queue.pop_front() {
             let mut out = Vec::new();
             page.step(
@@ -150,22 +150,22 @@ impl Publication {
 
 #[test]
 fn foreign_table_replacement_during_grid_query_mounts_incoming_engine_focus_and_viewport_once() {
-    let _guard = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("library-foreign-replacement");
+    let _guard = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("library-foreign-replacement");
     session.watching("u-library-foreign-replacement");
     struct Cleanup;
     impl Drop for Cleanup {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _cleanup = Cleanup;
-    plx_plex::plex::reset_servers_for_test();
-    let own = plx_plex::plex::register_for_test("foreign-own", "127.0.0.1", 9, "synthetic", "fixture");
+    ott_plex::plex::reset_servers_for_test();
+    let own = ott_plex::plex::register_for_test("foreign-own", "127.0.0.1", 9, "synthetic", "fixture");
     let shared =
-        plx_plex::plex::register_for_test("foreign-shared", "127.0.0.1", 10, "synthetic", "fixture");
+        ott_plex::plex::register_for_test("foreign-shared", "127.0.0.1", 10, "synthetic", "fixture");
     for incoming_index in [0, 2] {
-        let stores = plx_data::stores::Stores::default();
+        let stores = ott_data::stores::Stores::default();
         let outgoing = Publication::replace(&stores, [own, shared], 0);
         let old_id = outgoing.listing.view().id().unwrap();
         let mut engine = FocusEngine::new();
@@ -211,7 +211,7 @@ fn foreign_table_replacement_during_grid_query_mounts_incoming_engine_focus_and_
                     sid: old_id.sid,
                     section: old_id.section,
                 },
-                edit: plx_data::stores::browse::QueryEdit::Unwatched(true),
+                edit: ott_data::stores::browse::QueryEdit::Unwatched(true),
             }),
         );
         assert!(page.grid_fade.is_swapping());

@@ -27,16 +27,16 @@ impl WindowActivity {
 
     pub(crate) fn begin_present(&self, playing: bool) {
         if self.first_frame {
-            plx_telemetry::telemetry::window::record(plx_telemetry::telemetry::window::Observation::step(
-                plx_telemetry::telemetry::window::Stage::FirstFrame, Some(playing)));
+            ott_telemetry::telemetry::window::record(ott_telemetry::telemetry::window::Observation::step(
+                ott_telemetry::telemetry::window::Stage::FirstFrame, Some(playing)));
         }
     }
 
     pub(crate) fn presented(&mut self, playing: bool) {
         if self.first_frame {
             self.first_frame = false;
-            plx_telemetry::telemetry::window::record(plx_telemetry::telemetry::window::Observation::step(
-                plx_telemetry::telemetry::window::Stage::FirstSwapComplete, Some(playing)));
+            ott_telemetry::telemetry::window::record(ott_telemetry::telemetry::window::Observation::step(
+                ott_telemetry::telemetry::window::Stage::FirstSwapComplete, Some(playing)));
         }
     }
 }

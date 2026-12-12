@@ -151,7 +151,7 @@ impl GridBands {
             |row| GridBand { row, expansion: s.spring.pos }))
     }
 
-    pub fn write(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.option(self.focus, |c, row| { c.u32(row as u32); });
         c.seq(self.slots.iter().filter(|s| s.row.is_some()).count());
         for s in &self.slots {
@@ -372,7 +372,7 @@ impl GridPop {
     /// sequence, oldest release first, each a cell and a spring — so the canon is self-delimiting
     /// and a grid with none writes the empty sequence. A card's element is the source's, not the
     /// grid's, and is not written.
-    pub fn write(&self, c: &mut plx_machine::machine::Canon) {
+    pub fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.option(self.cell(), |c, i| { c.u32(i as u32); });
         c.f32(self.pop.spring.pos).f32(self.pop.spring.vel);
         c.seq(self.let_gos.len());
@@ -622,7 +622,7 @@ mod tests {
         bands.focus(Some(0), false);
         bands.focus(Some(1), true);
         let k = RowStyle::HOME.k_scroll;
-        let (_, moving) = plx_machine::idle::scoped_motion(|| bands.tick(k, 1.0 / 60.0));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| bands.tick(k, 1.0 / 60.0));
         assert!(moving, "caption motion keeps the presenter awake");
         let geometry = bands.geometry();
         let opened = geometry.iter().find(|b| b.row == 1).unwrap().expansion;
@@ -630,7 +630,7 @@ mod tests {
         assert!(opened > 0.0 && opened < 1.0 && closing > 0.0 && closing < 1.0);
         assert!((opened + closing - 1.0).abs() < 0.0001);
         for _ in 0..120 { bands.tick(k, 1.0 / 60.0); }
-        let (_, moving) = plx_machine::idle::scoped_motion(|| bands.tick(k, 1.0 / 60.0));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| bands.tick(k, 1.0 / 60.0));
         assert!(!moving, "a settled grid lets idle suppression sleep");
         assert_eq!(bands.slots.iter().filter(|s| s.row.is_some()).count(), 1);
         let settled = bands.geometry().iter().find(|b| b.row == 1).unwrap().expansion;
@@ -676,7 +676,7 @@ mod tests {
     /// fails here; the replay anchors (`make check-replay`) are what hold the bytes of a whole page.
     #[test]
     fn the_bands_canon_is_the_focus_then_a_counted_sequence_of_row_spring_and_card() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let written = |bands: &GridBands| { let mut c = Canon::new(); bands.write(&mut c); c.finish() };
         let expect = |focus: Option<usize>, slots: &[(usize, f32, f32, Option<usize>)]| {
             let mut c = Canon::new();
@@ -725,7 +725,7 @@ mod tests {
         for _ in 0..120 { pop.tick(Some(at(4)), &style, dt); }
         assert!((pop.scale(4, true, &style) - style.focus_scale).abs() < 0.001);
         assert_eq!(pop.scale(3, false, &style), 1.0);
-        let (_, moving) = plx_machine::idle::scoped_motion(|| pop.tick(Some(at(4)), &style, dt));
+        let (_, moving) = ott_machine::idle::scoped_motion(|| pop.tick(Some(at(4)), &style, dt));
         assert!(!moving, "a settled grid lets idle suppression sleep");
     }
 
@@ -840,7 +840,7 @@ mod tests {
     /// fails here; the replay anchors (`make check-replay`) are what hold the bytes of a whole page.
     #[test]
     fn the_canon_is_the_pop_then_a_counted_sequence_of_let_gos() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let style = STYLE;
         let dt = 1.0 / 60.0;
         let written = |pop: &GridPop| { let mut c = Canon::new(); pop.write(&mut c); c.finish() };
@@ -875,7 +875,7 @@ mod tests {
     /// continuation shaped like a let-go is NOT two let-gos.
     #[test]
     fn a_grid_pop_canon_does_not_run_into_the_state_after_it() {
-        use plx_machine::machine::Canon;
+        use ott_machine::machine::Canon;
         let style = STYLE;
         let dt = 1.0 / 60.0;
         // focus on 5, with 3 letting go

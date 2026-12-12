@@ -325,7 +325,7 @@ pub(super) fn language(value: &str) -> Option<std::borrow::Cow<'static, str>> {
         "russian" => "ru",
         value => value,
     };
-    plx_data::metadata::lang_key(value)
+    ott_data::metadata::lang_key(value)
 }
 
 #[cfg(test)]

@@ -47,8 +47,8 @@
 //! `skip_variant(Credits)`): the two labels have two widths. A fault is reported ONCE, by the first state that
 //! shows it ([`dedupe`], shared with `lint_safe` and `lint_text`).
 
-use plx_ui::consts::EDGE_TOL;
-use plx_ui::Rect;
+use ott_ui::consts::EDGE_TOL;
+use ott_ui::Rect;
 
 use super::compile::{CompiledState, DrawOp, SkipKind};
 #[cfg(test)]
@@ -579,7 +579,7 @@ pub(super) const UNIT_ONLY: &[(&str, &str)] = &[];
 
 #[cfg(test)]
 mod tests {
-    use plx_base::fontcov::advances::ShippedMeasure;
+    use ott_base::fontcov::advances::ShippedMeasure;
 
     use super::super::lint::testing::{apply, assert_case, Base};
     use super::super::lint::{lint, LintLang};
@@ -611,7 +611,7 @@ mod tests {
 
     // ---- the predicates, on synthetic rects (no package)
 
-    use plx_ui::Rect;
+    use ott_ui::Rect;
 
     use super::super::lint::named;
     use super::super::{codes, Finding};

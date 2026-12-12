@@ -4,7 +4,7 @@
 //! whole of what "remember everything the toolbar changed, per library" means — are read and
 //! tested without a section table, a worker or a session file.
 //!
-//! The record ([`plx_plex::plex::session::LibraryView`]) is rebuilt from the section's LIVE state
+//! The record ([`ott_plex::plex::session::LibraryView`]) is rebuilt from the section's LIVE state
 //! after every landed edit, with one complication that gives this module its reason to exist: the
 //! first page of a library after a restart is requested before its menu is known, so for a moment
 //! the live state does not know the sort or the genre the record holds (the sort index needs the
@@ -15,7 +15,7 @@
 //! list did not — and the library shows the default: that is an unresolved restore, not a choice.
 
 use super::LibraryType;
-use plx_plex::plex::session::LibraryView;
+use ott_plex::plex::session::LibraryView;
 
 /// What the viewer just changed. Decides which parts of the live state are authoritative when the
 /// saved view has not been resolved (the menu is not yet known, or a restore failed).

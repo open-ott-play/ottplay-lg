@@ -1,8 +1,8 @@
 //! The shared decision widget; only the owning Runtime may authorize root exit.
 use super::*;
-use plx_machine::machine::UiMode;
-use plx_ui::decision_prompt::{DecisionPrompt, PromptStep};
-use plx_ui::screen::{Enter, FocusTarget};
+use ott_machine::machine::UiMode;
+use ott_ui::decision_prompt::{DecisionPrompt, PromptStep};
+use ott_ui::screen::{Enter, FocusTarget};
 
 const GROUP: GroupId = GroupId(0x45584954);
 // Use the shared page-alert namespace, below the dispatcher-owned tab strip.
@@ -27,12 +27,12 @@ impl State {
         if !self.prompt.visible() { return; }
         // The Player catalogue is a panel that dismisses on a pointer miss.
         // Its modal scrim covers every list hit until the exit fade finishes.
-        frame.stop(plx_ui::Painter::root(), Stop { key: FocusKey { entry, elem: SCRIM },
+        frame.stop(ott_ui::Painter::root(), Stop { key: FocusKey { entry, elem: SCRIM },
             rect: SCRIM_PLACEMENT.rect, rest_rect: SCRIM_PLACEMENT.rest_rect, clip: SCRIM_PLACEMENT.clip,
             hover: Hover::Ignore, activate: Activate::Direct });
         self.prompt.draw(frame, entry);
     }
-    pub(super) fn place(&self, elem: u32, measure: &dyn plx_machine::machine::Measure) -> Option<Option<Placed>> {
+    pub(super) fn place(&self, elem: u32, measure: &dyn ott_machine::machine::Measure) -> Option<Option<Placed>> {
         // Pointer hits are validated against placement even when the stop takes no focus.
         if elem == SCRIM { return Some(self.prompt.visible().then_some(SCRIM_PLACEMENT)); }
         self.prompt.place(elem, measure)
@@ -65,7 +65,7 @@ impl OttScreen {
         let focus = self.exit.return_focus.take().map(FocusTarget::Elem)
             .unwrap_or(FocusTarget::ContainerGroup(GroupId(0)));
         self.exit_focus(focus, fx);
-        fx.invalidate(plx_machine::present::Provenance::Input);
+        fx.invalidate(ott_machine::present::Provenance::Input);
     }
     pub(super) fn exit_event<H: AppLike<Memory = PageMemory>>(&mut self, ev: &ScreenEvent<H>,
         cx: &Cx<'_, H>, fx: &mut Effects<'_, H>) -> Option<Handled>
@@ -84,7 +84,7 @@ impl OttScreen {
             if retired || self.classic_mode != (mode == UiMode::Classic) {
                 // The new page owns its own focus and must not inherit the old fade.
                 self.exit = State { last_token: self.exit.last_token, ..State::new() };
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
             }
         }
         match ev {
@@ -107,7 +107,7 @@ impl OttScreen {
                         self.exit.prompt.open(msg::ott_exit_question_c(), "");
                         self.exit.relabel(mode == UiMode::Classic);
                         self.exit_focus(FocusTarget::ContainerGroup(GROUP), fx);
-                        fx.invalidate(plx_machine::present::Provenance::Input);
+                        fx.invalidate(ott_machine::present::Provenance::Input);
                     } else {
                         if self.exit.prompt.is_open() {
                             self.exit.prompt.dismiss();

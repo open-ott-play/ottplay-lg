@@ -3,18 +3,18 @@
 //! No decoder worker, Load, protected storage, network or device is started.
 use super::*;
 use crate::app::player_viewport;
-use plx_machine::machine::{Delivery, ScreenEvent, UiMode};
-use plx_media::player::{self, ffi_host, viewport, PlaybackState, SHARED, TX};
-use plx_media::route;
-use plx_screens::registry::{PlayerViewportAction as Action, PlayerViewportRequest};
+use ott_machine::machine::{Delivery, ScreenEvent, UiMode};
+use ott_media::player::{self, ffi_host, viewport, PlaybackState, SHARED, TX};
+use ott_media::route;
+use ott_screens::registry::{PlayerViewportAction as Action, PlayerViewportRequest};
 
 pub(super) struct Reset {
     state: u8,
-    font: plx_machine::machine::FontScale,
+    font: ott_machine::machine::FontScale,
 }
 impl Reset {
     pub(super) fn new() -> Self {
-        Self { state: player::swap_state_for_test(PlaybackState::Idle), font: plx_ui::typography::current() }
+        Self { state: player::swap_state_for_test(PlaybackState::Idle), font: ott_ui::typography::current() }
     }
 }
 impl Drop for Reset {
@@ -24,7 +24,7 @@ impl Drop for Reset {
         route::reset_player_control_for_test(&route::PlaybackSession::IDLE);
         ffi_host::reset_place_probe_for_test(false);
         ffi_host::force_clocksink_for_test(false);
-        plx_gfx::text::set_ui_typography(self.font);
+        ott_gfx::text::set_ui_typography(self.font);
         player::restore_state_for_test(self.state);
     }
 }
@@ -72,7 +72,7 @@ pub(super) fn native(app: &mut App) -> viewport::Source {
     route::reset_player_control_for_test(&app.player.session);
     ffi_host::force_clocksink_for_test(true);
     ffi_host::reset_place_probe_for_test(false);
-    let info = plx_media::ff::inspect::MediaInfo {
+    let info = ott_media::ff::inspect::MediaInfo {
         tracks: Default::default(), resolved_source: None, hls_playback: None,
         video_codec: "h264".into(), audio_codec: "aac".into(),
         width: 1280, height: 720, fps: 24.0, duration_ns: 60_000_000_000,
@@ -81,7 +81,7 @@ pub(super) fn native(app: &mut App) -> viewport::Source {
     };
     route::request_external(&mut app.player.session, &info,
         "https://example.invalid/viewport-app.mp4", "Viewport", "Fixture",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     let transaction = route::pending_route_start().expect("real prepared route");
     let attempt = route::claim_route_start_attempt(transaction).expect("real native attempt");
     assert!(route::settle_route_start(&mut app.player.session, attempt, route::RouteStartResult::Started));
@@ -110,7 +110,7 @@ fn emitted(app: &mut App) -> PlayerViewportRequest {
 fn content(app: &mut App) {
     let tick = next_tick(app);
     let fr = run::Frame {
-        ctrl: plx_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
+        ctrl: ott_appkit::player_hud::slot(&app.player.session, app.bridge.metadata_view()),
         now: tick.ms, dt: 0.016, underlay_moving: false, player: false,
         present: false, deferred: false, rn: "ott",
     };
@@ -137,7 +137,7 @@ fn accepted(app: &mut App) -> PlayerViewportRequest {
 
 #[test]
 fn classic_settings_places_the_existing_player_and_preserves_pause_position_identity() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); let source = native(&mut app);
     SHARED.playpos_ns.store(17_000_000_000, Ordering::Relaxed);
     TX.commit_paused(true);
@@ -153,7 +153,7 @@ fn classic_settings_places_the_existing_player_and_preserves_pause_position_iden
 
 #[test]
 fn host_composition_requires_consumed_ack_and_disappears_on_editor_entry() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let request = emitted(&mut app);
     assert!(!player_viewport::composite(&mut app));
@@ -162,8 +162,8 @@ fn host_composition_requires_consumed_ack_and_disappears_on_editor_entry() {
     frame(&mut app);
     assert!(player_viewport::composite(&mut app));
     app.pages.emit(MachineId::Ott, Fx::Deliver(request.reply.to, Delivery::Screen(ScreenEvent::App(
-        plx_screens::registry::AppMsg::OttEditor(std::sync::Arc::new(plx_screens::ott::OttEditor { text_policy: plx_screens::ott::OttTextPolicy::Predictive,
-            session: 78, kind: plx_screens::ott::OttEditorKind::Setting, key: "fixture".into(),
+        ott_screens::registry::AppMsg::OttEditor(std::sync::Arc::new(ott_screens::ott::OttEditor { text_policy: ott_screens::ott::OttTextPolicy::Predictive,
+            session: 78, kind: ott_screens::ott::OttEditorKind::Setting, key: "fixture".into(),
             title: "Fixture".into(), value: String::new(), secret: false, limit: 64,
         }))))));
     frame(&mut app);
@@ -172,10 +172,10 @@ fn host_composition_requires_consumed_ack_and_disappears_on_editor_entry() {
 
 #[test]
 fn forged_viewport_emitter_cannot_retarget_the_real_pending_request() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let request = emitted(&mut app);
-    for wrong in [MachineId::Player, MachineId::Instance(plx_machine::machine::InstanceId(999_999))] {
+    for wrong in [MachineId::Player, MachineId::Instance(ott_machine::machine::InstanceId(999_999))] {
         deliver(&mut app, wrong, request.clone(), 1);
     }
     assert!(ffi_host::place_calls_for_test().is_empty());
@@ -185,7 +185,7 @@ fn forged_viewport_emitter_cannot_retarget_the_real_pending_request() {
 
 #[test]
 fn duplicate_same_batch_viewport_request_cannot_retry_a_refused_native_call() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let request = emitted(&mut app);
     ffi_host::reset_place_probe_for_test(true);
@@ -196,12 +196,12 @@ fn duplicate_same_batch_viewport_request_cannot_retry_a_refused_native_call() {
 
 #[test]
 fn editor_retires_queued_classic_placement_before_it_can_reach_native_sink() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let request = emitted(&mut app);
     app.pages.emit(MachineId::Ott, Fx::Deliver(request.reply.to, Delivery::Screen(ScreenEvent::App(
-        plx_screens::registry::AppMsg::OttEditor(std::sync::Arc::new(plx_screens::ott::OttEditor { text_policy: plx_screens::ott::OttTextPolicy::Predictive,
-            session: 77, kind: plx_screens::ott::OttEditorKind::Setting, key: "fixture".into(),
+        ott_screens::registry::AppMsg::OttEditor(std::sync::Arc::new(ott_screens::ott::OttEditor { text_policy: ott_screens::ott::OttTextPolicy::Predictive,
+            session: 77, kind: ott_screens::ott::OttEditorKind::Setting, key: "fixture".into(),
             title: "Fixture".into(), value: String::new(), secret: false, limit: 64,
         }))))));
     frame(&mut app);
@@ -211,7 +211,7 @@ fn editor_retires_queued_classic_placement_before_it_can_reach_native_sink() {
 
 #[test]
 fn an_unmounted_owner_restores_fullscreen_and_retains_a_refused_restore_obligation() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let request = accepted(&mut app);
     let MachineId::Instance(owner) = request.reply.to else { panic!("instance owner") };
@@ -230,7 +230,7 @@ fn an_unmounted_owner_restores_fullscreen_and_retains_a_refused_restore_obligati
 
 #[test]
 fn current_unready_native_owner_does_not_erase_fullscreen_restoration() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app); accepted(&mut app);
     app.window_activity.event(0x103);
     app.adapters.player.engine().unwrap().preview_abandon = true;
@@ -244,7 +244,7 @@ fn current_unready_native_owner_does_not_erase_fullscreen_restoration() {
 
 #[test]
 fn replaced_native_epoch_refuses_queued_source_and_publishes_fresh_capability() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let old = emitted(&mut app);
     let old_epoch = app.adapters.player.engine().unwrap().native_epoch;
@@ -263,7 +263,7 @@ fn replaced_native_epoch_refuses_queued_source_and_publishes_fresh_capability() 
 
 #[test]
 fn delayed_release_cannot_reset_the_same_instances_newer_placement_claim() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); native(&mut app);
     let first = accepted(&mut app);
     commit_mode(&mut app, UiMode::Modern);
@@ -286,7 +286,7 @@ fn delayed_release_cannot_reset_the_same_instances_newer_placement_claim() {
 
 #[test]
 fn preparing_a_replacement_does_not_drop_the_old_decoders_restore_obligation() {
-    let _serial = plx_base::testlock::serial(); let _reset = Reset::new();
+    let _serial = ott_base::testlock::serial(); let _reset = Reset::new();
     let mut app = classic(); let original = native(&mut app); accepted(&mut app);
     let preparing = route::begin_route_start().expect("old route is still recoverable");
     ffi_host::reset_place_probe_for_test(false);
@@ -301,25 +301,25 @@ fn modern_catalogue() -> App {
     let mut app=classic();
     commit_mode(&mut app,UiMode::Modern);
     let owner=crate::app::ott_runtime::current_ui_owner(&app).expect("mounted OTT page");
-    let view=plx_screens::ott::OttView {
+    let view=ott_screens::ott::OttView {
         page_id:"channels:fixture".into(),revision:1_000_000,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
-        rows:vec![plx_screens::ott::OttRow {
+        rows:vec![ott_screens::ott::OttRow {
             current_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
             description:"Complete description remains in the reader.".into(),
             poster:None,content_title:None,guide:None,guide_available:false,records_available:false,media:None,
-            action:plx_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
+            action:ott_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
         }],..Default::default()
     };
     app.pages.emit(MachineId::Ott,Fx::Deliver(MachineId::Instance(owner),Delivery::Screen(ScreenEvent::App(
-        plx_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
+        ott_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
     frame(&mut app);
     app
 }
 
 #[test]
 fn modern_catalogue_reuses_the_current_player_and_waits_for_exact_ack() {
-    let _serial=plx_base::testlock::serial();let _reset=Reset::new();
+    let _serial=ott_base::testlock::serial();let _reset=Reset::new();
     let mut app=modern_catalogue();let source=native(&mut app);
     SHARED.playpos_ns.store(17_000_000_000,Ordering::Relaxed);TX.commit_paused(true);
     let identity=route::playback_identity(&app.player.session);
@@ -342,7 +342,7 @@ fn modern_catalogue_reuses_the_current_player_and_waits_for_exact_ack() {
 
 #[test]
 fn modern_catalogue_discards_late_ack_after_source_replacement() {
-    let _serial=plx_base::testlock::serial();let _reset=Reset::new();
+    let _serial=ott_base::testlock::serial();let _reset=Reset::new();
     let mut app=modern_catalogue();native(&mut app);
     let old=emitted(&mut app);
     deliver(&mut app,old.reply.to,old.clone(),1); // ACK is queued, not consumed.
@@ -361,24 +361,24 @@ fn modern_catalogue_discards_late_ack_after_source_replacement() {
 
 #[test]
 fn modern_catalogue_releases_preview_when_large_type_no_longer_fits() {
-    let _serial=plx_base::testlock::serial();let _reset=Reset::new();
+    let _serial=ott_base::testlock::serial();let _reset=Reset::new();
     let mut app=modern_catalogue();native(&mut app);let request=accepted(&mut app);
     app.bridge.apply_ui_font_scale(200).expect("supported UI scale");
     assert_eq!(app.bridge.ui_font_scale_percent(), 200, "layout measurement receives the new scale");
-    assert_eq!(plx_ui::typography::current().percent(), 200, "paint receives the same scale");
+    assert_eq!(ott_ui::typography::current().percent(), 200, "paint receives the same scale");
     // A long title tests measured text, not an arbitrary font-scale threshold.
-    let view=plx_screens::ott::OttView {
+    let view=ott_screens::ott::OttView {
         page_id:"channels:fixture".into(),revision:1_000_001,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
-        rows:vec![plx_screens::ott::OttRow {
+        rows:vec![ott_screens::ott::OttRow {
             current_programme: None, id:"fixture".into(),title:"A long programme title with several translated words ".repeat(4),
             detail:"Local videos".into(),description:"Complete description".into(),
             poster:None,content_title:None,guide:None,guide_available:false,records_available:false,media:None,
-            action:plx_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
+            action:ott_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
         }],..Default::default()
     };
     app.pages.emit(MachineId::Ott,Fx::Deliver(request.reply.to,Delivery::Screen(ScreenEvent::App(
-        plx_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
+        ott_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
     frame(&mut app);assert!(!player_viewport::composite(&mut app));
     ffi_host::reset_place_probe_for_test(false);player_viewport::sync(&mut app);
     assert_eq!(ffi_host::place_calls_for_test(),vec![([1280,720,0,0,1920,1080],1)]);
@@ -386,10 +386,10 @@ fn modern_catalogue_releases_preview_when_large_type_no_longer_fits() {
 
 #[test]
 fn modern_guide_growth_retires_the_acknowledged_claim_and_ignores_its_late_ack() {
-    fn screen(app: &App, owner: plx_machine::machine::InstanceId) -> &plx_screens::ott::OttScreen {
+    fn screen(app: &App, owner: ott_machine::machine::InstanceId) -> &ott_screens::ott::OttScreen {
         app.pages.nav.instance(owner).unwrap().screen.as_any().unwrap().downcast_ref().unwrap()
     }
-    let _serial=plx_base::testlock::serial();let _reset=Reset::new();
+    let _serial=ott_base::testlock::serial();let _reset=Reset::new();
     let mut app=modern_catalogue();
     // Keep the same large font before and after admission: only new guide text
     // changes the measured layout, not a font, title, source or page transition.
@@ -405,28 +405,28 @@ fn modern_guide_growth_retires_the_acknowledged_claim_and_ignores_its_late_ack()
     assert!(screen(&app,owner).has_submitted_viewport(&source,first.reply.req,target));
     assert!(player_viewport::composite(&mut app),"the original ACK is really consumed");
 
-    let view=plx_screens::ott::OttView {
+    let view=ott_screens::ott::OttView {
         page_id:"channels:fixture".into(),revision:1_000_001,
         status:"Loaded 1 / 1".into(),selected_row:Some("fixture".into()),
-        rows:vec![plx_screens::ott::OttRow {
+        rows:vec![ott_screens::ott::OttRow {
             current_programme: None, id:"fixture".into(),title:"Current file".into(),detail:"Local videos".into(),
             description:"Complete description remains in the reader.".into(),
             poster:None,content_title:None,guide_available:false,records_available:false,media:None,
-            guide:Some(plx_screens::ott::OttNowNext { now_s:1_700_000_010,
-                current:Some(plx_screens::ott::OttGuideProgramme {
+            guide:Some(ott_screens::ott::OttNowNext { now_s:1_700_000_010,
+                current:Some(ott_screens::ott::OttGuideProgramme {
                     title:"A long current programme title with several translated words ".repeat(4),
                     description:"Current programme synopsis".into(),start_s:1_700_000_000,end_s:1_700_003_600,
                 }),
-                next:Some(plx_screens::ott::OttGuideProgramme {
+                next:Some(ott_screens::ott::OttGuideProgramme {
                     title:"A long next programme title with several translated words ".repeat(4),
                     description:"Next programme synopsis".into(),start_s:1_700_003_600,end_s:1_700_007_200,
                 }),
             }),
-            action:plx_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
+            action:ott_screens::ott::OttAction::Play("fixture".into()),enabled:true,favorite:false,
         }],..Default::default()
     };
     app.pages.emit(MachineId::Ott,Fx::Deliver(first.reply.to,Delivery::Screen(ScreenEvent::App(
-        plx_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
+        ott_screens::registry::AppMsg::OttSnapshot(std::sync::Arc::new(view))))));
     frame(&mut app);
     assert!(screen(&app,owner).viewport_target().is_none(),"guide text needs the video area");
     assert!(!screen(&app,owner).has_submitted_viewport(&source,first.reply.req,target));
@@ -440,8 +440,8 @@ fn modern_guide_growth_retires_the_acknowledged_claim_and_ignores_its_late_ack()
     assert!(screen(&app,owner).accepts_viewport_request(&release));
 
     app.pages.emit(MachineId::Player,Fx::Deliver(first.reply.to,Delivery::Screen(ScreenEvent::Async(
-        first.reply.req,plx_screens::registry::AppMsg::PlayerViewportReply {
-            outcome:plx_screens::registry::PlayerViewportOutcome::Submitted,
+        first.reply.req,ott_screens::registry::AppMsg::PlayerViewportReply {
+            outcome:ott_screens::registry::PlayerViewportOutcome::Submitted,
         }))));
     frame(&mut app);
     assert!(screen(&app,owner).accepts_viewport_request(&release),"late ACK cannot consume the newer release");
@@ -462,12 +462,12 @@ fn modern_guide_growth_retires_the_acknowledged_claim_and_ignores_its_late_ack()
 
 #[test]
 fn root_exit_prompt_keeps_viewport_source_and_ack_live_through_cancel_fade() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset::new();
     let mut app = classic();
     let owner = crate::app::ott_runtime::current_ui_owner(&app).expect("mounted OTT page");
     let to = MachineId::Instance(owner);
-    let mut view = plx_screens::ott::OttView {
+    let mut view = ott_screens::ott::OttView {
         page_id: "channels:viewport".into(), revision: 1_000_000, ..Default::default()
     };
     app.pages.emit(MachineId::Ott, Fx::Deliver(to, Delivery::Screen(ScreenEvent::App(
@@ -494,9 +494,9 @@ fn root_exit_prompt_keeps_viewport_source_and_ack_live_through_cancel_fade() {
     assert_ne!(next.source, source);
     let tick = next_tick(&mut app);
     bridge::frame(&mut app.pages, &mut app.bridge, tick,
-        vec![plx_ui::fixture::key(plx_machine::machine::Key::Back, tick)]);
+        vec![ott_ui::fixture::key(ott_machine::machine::Key::Back, tick)]);
     assert!(app.bridge.take_ott_reqs().iter().any(|request| matches!(request,
-        plx_screens::ott::OttOut::Action { reply, action: OttAction::ExitAnswer { token: 71, accept: false } }
+        ott_screens::ott::OttOut::Action { reply, action: OttAction::ExitAnswer { token: 71, accept: false } }
             if *reply == owner)), "Back must cancel the current question before the next ACK");
     deliver(&mut app, next.reply.to, next, 1);
     frame(&mut app);

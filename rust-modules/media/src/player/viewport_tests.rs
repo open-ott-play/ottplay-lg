@@ -151,7 +151,7 @@ mod host {
                 "https://example.invalid/viewport.mp4",
                 "Viewport",
                 "Fixture",
-                plx_platform::devcaps::assumed_shared(),
+                ott_platform::devcaps::assumed_shared(),
             )
             .unwrap();
             let transaction = route::pending_route_start().expect("real prepared route");
@@ -187,7 +187,7 @@ mod host {
 
     #[test]
     fn resize_and_fullscreen_keep_native_owner_position_pause_and_play_count() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         SHARED.playpos_ns.store(17_000_000_000, Relaxed);
@@ -213,7 +213,7 @@ mod host {
 
     #[test]
     fn source_raster_correction_keeps_inline_destination() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         assert_eq!(
@@ -239,7 +239,7 @@ mod host {
 
     #[test]
     fn stale_native_generation_cannot_reset_new_owner() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let old = rig.source();
         assert!(SHARED.retire_native_session(old.native_epoch));
@@ -261,7 +261,7 @@ mod host {
 
     #[test]
     fn host_receives_outer_aperture_for_single_fit_and_matte() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         SHARED.publish_video_raster(1920, 800);
@@ -288,7 +288,7 @@ mod host {
 
     #[test]
     fn pending_replacement_keeps_old_window_restore_but_blocks_new_inline() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         assert_eq!(
@@ -317,7 +317,7 @@ mod host {
 
     #[test]
     fn current_but_not_ready_owner_keeps_restore_obligation() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         rig.pa.engine().unwrap().stage = Stage::Loading;
@@ -336,7 +336,7 @@ mod host {
 
     #[test]
     fn wrong_logical_source_and_retired_epoch_are_rejected() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         assert_eq!(
@@ -353,7 +353,7 @@ mod host {
 
     #[test]
     fn invalid_geometry_preserves_last_accepted_target() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         assert_eq!(
@@ -387,7 +387,7 @@ mod host {
 
     #[test]
     fn content_needs_a_picture_and_changes_neither_playback_nor_owner() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let source = rig.source();
         {
@@ -441,7 +441,7 @@ mod host {
 
     #[test]
     fn content_rejects_stale_unready_and_replaced_sources_without_dispatch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let _picture = crate::player::viewport::picture_for_test();
         let source = rig.source();
@@ -489,7 +489,7 @@ mod host {
 
     #[test]
     fn refused_content_preserves_intent_and_actual_presentation() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let _picture = crate::player::viewport::picture_for_test();
         let source = rig.source();
@@ -531,7 +531,7 @@ mod host {
 
     #[test]
     fn inline_uses_fit_and_restores_retained_fullscreen_content() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let _picture = crate::player::viewport::picture_for_test();
         let source = rig.source();
@@ -580,7 +580,7 @@ mod host {
 
     #[test]
     fn identical_pixels_still_commit_fill_for_later_aspect_changes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let _picture = crate::player::viewport::picture_for_test();
         let source = rig.source();
@@ -629,7 +629,7 @@ mod host {
 
     #[test]
     fn failed_aspect_refresh_reports_actual_accepted_window_mapping() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let _picture = crate::player::viewport::picture_for_test();
         let source = rig.source();
@@ -680,7 +680,7 @@ mod host {
 
     #[test]
     fn new_engine_and_window_restore_default_content() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _picture = crate::player::viewport::picture_for_test();
         let old = {
             let mut rig = Rig::new();

@@ -1,10 +1,10 @@
 //! Localization at the native UI boundary. Runtime diagnostics, saved values,
 //! source identities and provider metadata retain their original bytes.
-use plx_platform::i18n::{self, msg, LocaleContext};
-use plx_screens::ott::{OttAction, OttView};
+use ott_platform::i18n::{self, msg, LocaleContext};
+use ott_screens::ott::{OttAction, OttView};
 
-pub(super) use plx_screens::ott::ui_text::text;
-use plx_screens::ott::ui_text::{text_in, setting_text_in};
+pub(super) use ott_screens::ott::ui_text::text;
+use ott_screens::ott::ui_text::{text_in, setting_text_in};
 
 pub(super) fn view(view: OttView) -> OttView { view_in(view, i18n::current()) }
 
@@ -216,12 +216,12 @@ fn settings_view_text(view: &mut OttView, cx: &LocaleContext) {
                         has_draft = true;
                         if let Some(title) = settings_choice_text(field, &row.title, cx) { row.title = title; }
                         if row.detail == "Selected" { row.detail = msg::ott_interface_selected_in(cx).into(); }
-                    } else if let Some(item) = command.strip_prefix("menu:").and_then(plx_appkit::menu_visibility::Item::find) {
+                    } else if let Some(item) = command.strip_prefix("menu:").and_then(ott_appkit::menu_visibility::Item::find) {
                         has_draft = true;
                         if row.title == item.title() {
                             row.title = match item {
-                                plx_appkit::menu_visibility::Item::Audio => msg::ott_menu_audio_in(cx),
-                                plx_appkit::menu_visibility::Item::Subtitles => msg::ott_menu_subtitles_in(cx),
+                                ott_appkit::menu_visibility::Item::Audio => msg::ott_menu_audio_in(cx),
+                                ott_appkit::menu_visibility::Item::Subtitles => msg::ott_menu_subtitles_in(cx),
                                 _ => text_in(&row.title, cx),
                             }.into();
                         }
@@ -355,7 +355,7 @@ fn view_in(mut view: OttView, cx: &LocaleContext) -> OttView {
 #[cfg(test)]
 mod settings_group_tests {
     use super::*;
-    use plx_screens::ott::OttRow;
+    use ott_screens::ott::OttRow;
 
     fn row(key: &str, title: &str, detail: &str) -> OttRow {
         OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
@@ -751,7 +751,7 @@ mod settings_group_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_screens::ott::{OttCatalogProgress, OttRow, OttSearch};
+    use ott_screens::ott::{OttCatalogProgress, OttRow, OttSearch};
 
     fn row(id: &str, title: &str, action: OttAction) -> OttRow {
         OttRow { current_programme: None, content_title: None, guide: None, media: None, id: id.into(), title: title.into(), detail: "Not set".into(),
@@ -1153,7 +1153,7 @@ mod tests {
         for item in &mut view.rows {
             item.detail = "Audio tracks from my source".into();
             item.description = "Subtitles and appearance".into();
-            item.poster = Some(plx_data::metadata::MediaArt::Http {
+            item.poster = Some(ott_data::metadata::MediaArt::Http {
                 url: "https://example.invalid/art.jpg".into(),
             });
         }
@@ -1164,7 +1164,7 @@ mod tests {
             assert_eq!(item.title, expected);
             assert_eq!(item.detail, "Audio tracks from my source");
             assert_eq!(item.description, "Subtitles and appearance");
-            assert_eq!(item.poster, Some(plx_data::metadata::MediaArt::Http {
+            assert_eq!(item.poster, Some(ott_data::metadata::MediaArt::Http {
                 url: "https://example.invalid/art.jpg".into(),
             }));
         }
@@ -1176,8 +1176,8 @@ mod tests {
 #[cfg(test)]
 mod menu_tests {
     use super::*;
-    use plx_screens::ott::OttRow;
-    use plx_appkit::menu_visibility::{Change, Item};
+    use ott_screens::ott::OttRow;
+    use ott_appkit::menu_visibility::{Change, Item};
     #[test]
     fn menu_text_is_localized_but_identically_named_provider_media_is_not() {
         for language in i18n::SHIPPED {
@@ -1202,7 +1202,7 @@ mod menu_tests {
 #[cfg(test)]
 mod remote_discovery_tests {
     use super::*;
-    use plx_screens::ott::OttRow;
+    use ott_screens::ott::OttRow;
 
     #[test]
     fn discovery_copy_is_localized_without_translating_server_identity() {
@@ -1234,7 +1234,7 @@ mod remote_discovery_tests {
 #[cfg(test)]
 mod sleep_timer_tests {
     use super::*;
-    use plx_screens::ott::OttRow;
+    use ott_screens::ott::OttRow;
 
     fn row(id: &str, title: &str, detail: &str, action: OttAction) -> OttRow {
         OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false, media: None,

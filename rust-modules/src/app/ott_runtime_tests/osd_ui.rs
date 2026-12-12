@@ -1,6 +1,6 @@
 //! Choice-page admission and durable settlement. Workers cannot write in this fixture.
 use super::*;
-use plx_machine::machine::UiMode;
+use ott_machine::machine::UiMode;
 
 fn mounted(mode: UiMode) -> App {
     let mut app = app_fixture();
@@ -40,7 +40,7 @@ fn ui(app: &mut App, action: OttAction) {
     settle_pages(app);
 }
 
-fn choice(app: &App, id: &str, value: &str) -> plx_screens::ott::OttRow {
+fn choice(app: &App, id: &str, value: &str) -> ott_screens::ott::OttRow {
     let prefix = format!("osd.select:{id}:{value}:");
     app.ott.as_ref().unwrap().view().rows.into_iter().find(|row|
         matches!(&row.action, OttAction::EditSetting(key) if key.starts_with(&prefix))
@@ -49,7 +49,7 @@ fn choice(app: &App, id: &str, value: &str) -> plx_screens::ott::OttRow {
 
 #[test]
 fn osd_choice_pages_keep_defaults_and_restore_settings_focus_in_both_modes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted(mode);
         for (id, page, selected, count) in [
@@ -79,7 +79,7 @@ fn osd_choice_pages_keep_defaults_and_restore_settings_focus_in_both_modes() {
             // The actual restored form focus opens the owning group on OK.
             let tick = next_tick(&mut app);
             bridge::frame(&mut app.pages, &mut app.bridge, tick,
-                bridge::script_key(plx_machine::machine::Key::Ok, tick));
+                bridge::script_key(ott_machine::machine::Key::Ok, tick));
             runtime_tick(&mut app);
             settle_pages(&mut app);
             let runtime = app.ott.as_ref().unwrap();
@@ -94,7 +94,7 @@ fn osd_choice_pages_keep_defaults_and_restore_settings_focus_in_both_modes() {
 
 #[test]
 fn osd_retired_and_mismatched_choices_never_start_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Modern);
     ui(&mut app, OttAction::EditSetting("osdOpacity".into()));
     let old = choice(&app, "osdOpacity", "3");
@@ -131,7 +131,7 @@ fn osd_retired_and_mismatched_choices_never_start_a_write() {
 
 #[test]
 fn osd_failed_save_keeps_old_value_and_choice_page() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id, page, old, new) in [("osdOpacity", "osd-opacity", "7", "3"),
         ("permanentTime", "permanent-clock", "0", "2")]
     {
@@ -159,7 +159,7 @@ fn osd_failed_save_keeps_old_value_and_choice_page() {
 
 #[test]
 fn osd_accepted_settings_restore_without_navigation_or_source_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Classic);
     act(&mut app, OttAction::EditSetting("permanentTime".into())).unwrap();
     let runtime = app.ott.as_mut().unwrap();
@@ -192,7 +192,7 @@ fn osd_accepted_settings_restore_without_navigation_or_source_changes() {
 
 #[test]
 fn osd_unready_or_busy_settings_never_offer_enabled_choices() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Modern);
     app.ott.as_mut().unwrap().loaded = false;
     assert!(act(&mut app, OttAction::EditSetting("osdOpacity".into())).is_err());
@@ -211,7 +211,7 @@ fn osd_unready_or_busy_settings_never_offer_enabled_choices() {
 
 #[test]
 fn classic_choice_pages_use_the_shared_picker_and_restore_focus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted(mode);
         for (id, page, selected, count, group) in [
@@ -245,7 +245,7 @@ fn classic_choice_pages_use_the_shared_picker_and_restore_focus() {
 
 #[test]
 fn classic_stale_choices_cannot_change_a_new_page_or_begin_a_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Classic);
     for (id, alternate) in [("pageSize", "10"), ("listPosition", "1"),
         ("arrowFun", "2"), ("seek13Duration", "30")]
@@ -269,7 +269,7 @@ fn classic_stale_choices_cannot_change_a_new_page_or_begin_a_write() {
 
 #[test]
 fn classic_legacy_paging_has_one_choice_and_opening_never_rewrites_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Classic);
     let mut runtime = app.ott.take().unwrap();
     runtime.saved.settings.insert("arrowFun".into(), json!(3));
@@ -295,7 +295,7 @@ fn classic_legacy_paging_has_one_choice_and_opening_never_rewrites_it() {
 
 #[test]
 fn classic_failed_saves_preserve_consumers_and_keep_the_picker_usable() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for (id, old, new) in [("pageSize", "25", "10"), ("listPosition", "0", "1"),
         ("arrowFun", "0", "2"), ("seek13Duration", "15", "30")]
     {
@@ -323,7 +323,7 @@ fn classic_failed_saves_preserve_consumers_and_keep_the_picker_usable() {
 
 #[test]
 fn progress_picker_uses_scoped_choices_and_rejects_a_reopened_page_token() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted(mode);
         let before = serde_json::to_value(&app.ott.as_ref().unwrap().saved).unwrap();
@@ -347,7 +347,7 @@ fn progress_picker_uses_scoped_choices_and_rejects_a_reopened_page_token() {
 
 #[test]
 fn progress_group_draft_provider_navigation_aba_retires_the_original_save() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(UiMode::Classic);
     let group_action = |app: &App, suffix: &str| app.ott.as_ref().unwrap().view().rows
         .iter().find_map(|row| match &row.action {
@@ -384,7 +384,7 @@ fn progress_group_draft_provider_navigation_aba_retires_the_original_save() {
 
 #[test]
 fn all_typed_osd_picker_back_actions_preserve_source_pending_play_and_admitted_write() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut app = mounted(mode);
         for (id, page) in [

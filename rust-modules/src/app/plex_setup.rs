@@ -2,7 +2,7 @@
 //!
 //! The runner supplies the current, credential-eligible server snapshot. This
 //! module never reads the Plex registry, starts authentication, or saves state.
-use plx_data::ott::{ProviderKind, ProviderProfile, ProviderProfiles};
+use ott_data::ott::{ProviderKind, ProviderProfile, ProviderProfiles};
 use std::collections::BTreeSet;
 
 pub(super) struct PlexSetupServer {

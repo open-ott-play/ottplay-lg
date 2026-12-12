@@ -20,11 +20,11 @@
 //! OK on a tile already opens the collection: `app::input::activate_card` routes a collection row
 //! to `ContentArg::Collection` through `collection_content_arg`, whatever page the row is on.
 use super::Listing;
-use plx_data::browse::LibraryType;
-use plx_data::stores::browse::SecKind;
-use plx_platform::i18n::msg;
-use plx_ui::breadcrumb::Crumb;
-use plx_ui::page_header::{HeaderItem, PageHeaderSpec};
+use ott_data::browse::LibraryType;
+use ott_data::stores::browse::SecKind;
+use ott_platform::i18n::msg;
+use ott_ui::breadcrumb::Crumb;
+use ott_ui::page_header::{HeaderItem, PageHeaderSpec};
 
 /// A server that declares at least this many sorts for the listing gets the Sort control. PMS
 /// declares only `titleSort` for `type=18` (and no descending key), so the control is absent today
@@ -65,7 +65,7 @@ pub fn root_label(library: &str, kind: SecKind) -> String {
     }.to_owned()
 }
 
-/// The header row of the page, as the declaration `plx_ui::page_header::PageHeader` lays out and
+/// The header row of the page, as the declaration `ott_ui::page_header::PageHeader` lays out and
 /// paints: the crumb (the library's name as the link, the centred chevron, "Collections" on the
 /// selected plate) and the Sort control at the right edge when the server declares two or more
 /// sorts ([`sort_visible`]). `library` is the root word's source ([`root_label`]); `sort_value`

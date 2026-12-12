@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::SynopsisSpan;
+use ott_data::ott::SynopsisSpan;
 
 fn row(full: &str, start: usize) -> OttRow {
     OttRow {
@@ -26,13 +26,13 @@ fn row(full: &str, start: usize) -> OttRow {
 }
 
 fn painted(row: &OttRow, classic_mode: bool) -> Vec<String> {
-    let measure = &plx_ui::fixture::FixtureMeasure;
-    plx_ui::draw_census::capture_runs(|| {
-        let p = plx_ui::Painter::recording();
+    let measure = &ott_ui::fixture::FixtureMeasure;
+    ott_ui::draw_census::capture_runs(|| {
+        let p = ott_ui::Painter::recording();
         if classic_mode {
             classic::paint_left(
                 p,
-                plx_ui::classic::Layout::new(Rect::FULL, measure, false),
+                ott_ui::classic::Layout::new(Rect::FULL, measure, false),
                 row,
                 "",
                 false,
@@ -63,7 +63,7 @@ fn painted(row: &OttRow, classic_mode: bool) -> Vec<String> {
 
 #[test]
 fn both_metadata_previews_begin_with_source_synopsis_and_full_reader_retains_facts_and_tail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let prefix = "GENERATED_YEAR\nGENERATED_DURATION\n";
     let synopsis = format!(
         "SYNOPSIS_START. {}FULL_DESCRIPTION_TAIL",
@@ -102,7 +102,7 @@ fn both_metadata_previews_begin_with_source_synopsis_and_full_reader_retains_fac
 
 #[test]
 fn facts_only_keep_full_description_available_and_unannotated_prose_is_never_trimmed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let full = "2026\n90 min";
     let facts = row(full, full.len());
     assert_eq!(metadata::preview_description(&facts, None), "");
@@ -119,7 +119,7 @@ fn facts_only_keep_full_description_available_and_unannotated_prose_is_never_tri
     );
     assert!(painted(&facts, false)
         .iter()
-        .any(|run| run.contains(plx_platform::i18n::msg::ott_description_hint())));
+        .any(|run| run.contains(ott_platform::i18n::msg::ott_description_hint())));
     let mut unannotated = row("Displayed title\n2026\n90 min\nThis is provider prose.", 0);
     unannotated.media.as_mut().unwrap().synopsis = None;
     assert_eq!(

@@ -18,19 +18,19 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::sync::mpsc::{self, Receiver};
-use plx_plex::plex::session::{UiResolution, InstantDpadSeeking};
-use plx_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest, PreferenceSnapshot, PreferenceUpdate};
-use plx_media::route::{Choice, DeckPress, DirectPlayMode, NextEpisodeMode, Quality, SkipInterval, SubtitlePosition, SubtitleSize, HdrOverlayBrightness};
-use plx_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
+use ott_plex::plex::session::{UiResolution, InstantDpadSeeking};
+use ott_plex::plex::account::{AudioPreferences, PreferenceError, PreferenceRequest, PreferenceSnapshot, PreferenceUpdate};
+use ott_media::route::{Choice, DeckPress, DirectPlayMode, NextEpisodeMode, Quality, SkipInterval, SubtitlePosition, SubtitleSize, HdrOverlayBrightness};
+use ott_ui::form::{Form, FormId, FormSection, FormTable, RowKey, RowKind};
+use ott_ui::frame::Budget;
+use ott_machine::machine::{Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId,
     Handled, InputEvent, InputKind, InstanceId, Key, LogicalState, Machine, MachineId};
-use plx_ui::screen::{DrawFrame, Enter, FocusSource, FocusTarget, HitSource, RenderStrategy,
+use ott_ui::screen::{DrawFrame, Enter, FocusSource, FocusTarget, HitSource, RenderStrategy,
     Screen, ScreenEvent};
-use plx_ui::table::Row;
-use plx_ui::table_screen::{Header, TableScreen};
-use plx_ui::route_screen::RouteLayout;
-use plx_ui::{theme, Rect};
+use ott_ui::table::Row;
+use ott_ui::table_screen::{Header, TableScreen};
+use ott_ui::route_screen::RouteLayout;
+use ott_ui::{theme, Rect};
 use super::family::{form_activate, form_focus, form_right_target, InnerHost, PickerKind, SettingsPage};
 use super::registry::{word, AccountPreferenceReply, AppFx, PreferenceCmd, BAND};
 
@@ -43,31 +43,31 @@ pub const SHAPE: &str = "PreferencesV4{kind:u8,selection:u32,busy:bool,status:st
 pub enum Kind { Playback, AudioSubtitles }
 impl PickerKind {
     fn title(self) -> &'static str { match self {
-        Self::Quality => plx_platform::i18n::msg::settings_playback_quality(), Self::DirectPlay => plx_platform::i18n::msg::settings_playback_direct_play(),
-        Self::SubtitleSize => plx_platform::i18n::msg::settings_playback_subtitle_size(), Self::SubtitlePosition => plx_platform::i18n::msg::settings_playback_subtitle_position(),
-        Self::HdrOverlay => plx_platform::i18n::msg::settings_playback_hdr_overlay(),
-        Self::NextEpisode => plx_platform::i18n::msg::settings_playback_next_episode(),
-        Self::DeckPress => plx_platform::i18n::msg::settings_playback_deck_press(),
-        Self::SkipInterval => plx_platform::i18n::msg::settings_playback_skip_interval(),
-        Self::InstantDpadSeeking => plx_platform::i18n::msg::settings_playback_instant_dpad_seeking(),
-        Self::UiResolution => plx_platform::i18n::msg::settings_resolution_title(),
-        Self::AudioLanguage => plx_platform::i18n::msg::settings_audio_language(), Self::SubtitleMode => plx_platform::i18n::msg::settings_audio_subtitles(),
-        Self::SubtitleLanguage => plx_platform::i18n::msg::settings_audio_subtitle_language(), Self::ForcedSubtitles => plx_platform::i18n::msg::settings_audio_forced_subtitles(),
+        Self::Quality => ott_platform::i18n::msg::settings_playback_quality(), Self::DirectPlay => ott_platform::i18n::msg::settings_playback_direct_play(),
+        Self::SubtitleSize => ott_platform::i18n::msg::settings_playback_subtitle_size(), Self::SubtitlePosition => ott_platform::i18n::msg::settings_playback_subtitle_position(),
+        Self::HdrOverlay => ott_platform::i18n::msg::settings_playback_hdr_overlay(),
+        Self::NextEpisode => ott_platform::i18n::msg::settings_playback_next_episode(),
+        Self::DeckPress => ott_platform::i18n::msg::settings_playback_deck_press(),
+        Self::SkipInterval => ott_platform::i18n::msg::settings_playback_skip_interval(),
+        Self::InstantDpadSeeking => ott_platform::i18n::msg::settings_playback_instant_dpad_seeking(),
+        Self::UiResolution => ott_platform::i18n::msg::settings_resolution_title(),
+        Self::AudioLanguage => ott_platform::i18n::msg::settings_audio_language(), Self::SubtitleMode => ott_platform::i18n::msg::settings_audio_subtitles(),
+        Self::SubtitleLanguage => ott_platform::i18n::msg::settings_audio_subtitle_language(), Self::ForcedSubtitles => ott_platform::i18n::msg::settings_audio_forced_subtitles(),
     }}
     /// What this field's picker says about it under its title. The four account fields share the
     /// account note (it is about where those values are saved); each local one has its own.
     fn copy(self) -> &'static str { match self {
-        Self::Quality => plx_platform::i18n::msg::settings_playback_quality_copy(),
-        Self::DirectPlay => plx_platform::i18n::msg::settings_playback_direct_play_copy(),
-        Self::SubtitleSize => plx_platform::i18n::msg::settings_playback_subtitle_size_copy(),
-        Self::SubtitlePosition => plx_platform::i18n::msg::settings_playback_subtitle_position_copy(),
-        Self::HdrOverlay => plx_platform::i18n::msg::settings_playback_hdr_overlay_copy(),
-        Self::NextEpisode => plx_platform::i18n::msg::settings_playback_next_episode_copy(),
-        Self::DeckPress => plx_platform::i18n::msg::settings_playback_deck_press_copy(),
-        Self::SkipInterval => plx_platform::i18n::msg::settings_playback_skip_interval_copy(),
-        Self::InstantDpadSeeking => plx_platform::i18n::msg::settings_playback_instant_dpad_seeking_copy(),
-        Self::UiResolution => plx_platform::i18n::msg::settings_resolution_detail(),
-        Self::AudioLanguage | Self::SubtitleMode | Self::SubtitleLanguage | Self::ForcedSubtitles => plx_platform::i18n::msg::settings_audio_account_note(),
+        Self::Quality => ott_platform::i18n::msg::settings_playback_quality_copy(),
+        Self::DirectPlay => ott_platform::i18n::msg::settings_playback_direct_play_copy(),
+        Self::SubtitleSize => ott_platform::i18n::msg::settings_playback_subtitle_size_copy(),
+        Self::SubtitlePosition => ott_platform::i18n::msg::settings_playback_subtitle_position_copy(),
+        Self::HdrOverlay => ott_platform::i18n::msg::settings_playback_hdr_overlay_copy(),
+        Self::NextEpisode => ott_platform::i18n::msg::settings_playback_next_episode_copy(),
+        Self::DeckPress => ott_platform::i18n::msg::settings_playback_deck_press_copy(),
+        Self::SkipInterval => ott_platform::i18n::msg::settings_playback_skip_interval_copy(),
+        Self::InstantDpadSeeking => ott_platform::i18n::msg::settings_playback_instant_dpad_seeking_copy(),
+        Self::UiResolution => ott_platform::i18n::msg::settings_resolution_detail(),
+        Self::AudioLanguage | Self::SubtitleMode | Self::SubtitleLanguage | Self::ForcedSubtitles => ott_platform::i18n::msg::settings_audio_account_note(),
     }}
     /// The field-list page this field belongs to; `None` for a field the Settings root lists itself.
     fn kind(self) -> Option<Kind> {
@@ -79,13 +79,13 @@ impl PickerKind {
     }
     /// The crumb over this field's picker: the title of the page it was opened from.
     fn parent_title(self) -> &'static str {
-        self.kind().map_or(plx_platform::i18n::msg::settings_title(), Kind::title)
+        self.kind().map_or(ott_platform::i18n::msg::settings_title(), Kind::title)
     }
 }
 impl Kind {
     fn title(self) -> &'static str {
         match self {
-            Kind::Playback => plx_platform::i18n::msg::settings_playback_title(), Kind::AudioSubtitles => plx_platform::i18n::msg::settings_audio_title(),
+            Kind::Playback => ott_platform::i18n::msg::settings_playback_title(), Kind::AudioSubtitles => ott_platform::i18n::msg::settings_audio_title(),
         }
     }
     fn word(self) -> &'static str {
@@ -105,12 +105,12 @@ impl Status {
     fn text(self) -> String { match self {
         // placeholder-exempt: formats stored copy only; both preference views count busy captions at draw via Header::working_suffix
         Self::Clear => String::new(),
-        Self::AccountLoading => plx_platform::i18n::msg::settings_audio_loading().into(),
-        Self::AccountSaving => plx_platform::i18n::msg::settings_audio_saving().into(),
-        Self::LocalSaving => plx_platform::i18n::msg::settings_playback_saving().into(),
-        Self::AccountError(error) => plx_platform::i18n::msg::settings_audio_error_retry(error.message()),
-        Self::SignInAgain => plx_platform::i18n::msg::settings_audio_sign_in_again().into(),
-        Self::SaveFailed => plx_platform::i18n::msg::settings_playback_save_failed().into(),
+        Self::AccountLoading => ott_platform::i18n::msg::settings_audio_loading().into(),
+        Self::AccountSaving => ott_platform::i18n::msg::settings_audio_saving().into(),
+        Self::LocalSaving => ott_platform::i18n::msg::settings_playback_saving().into(),
+        Self::AccountError(error) => ott_platform::i18n::msg::settings_audio_error_retry(error.message()),
+        Self::SignInAgain => ott_platform::i18n::msg::settings_audio_sign_in_again().into(),
+        Self::SaveFailed => ott_platform::i18n::msg::settings_playback_save_failed().into(),
     } }
 }
 
@@ -140,9 +140,9 @@ impl Whose {
     /// names a sibling. A seat implies a signed-in account, so the chip's signed-out arm (the Sign
     /// in label) cannot be this page's. Returns the publication generation it read, to notice a change.
     fn now() -> (u32, Self) {
-        let profile = plx_plex::plex::session::current_snapshot();
-        if profile.seat() == plx_plex::plex::session::Seat::Unseated { return (profile.generation, Self::Nobody); }
-        let account = plx_plex::plex::session::peek().account(profile.user.as_ref());
+        let profile = ott_plex::plex::session::current_snapshot();
+        if profile.seat() == ott_plex::plex::session::Seat::Unseated { return (profile.generation, Self::Nobody); }
+        let account = ott_plex::plex::session::peek().account(profile.user.as_ref());
         (profile.generation, account.name.map_or(Self::Account, Self::Profile))
     }
     /// The Playback list's Profile rows cannot be changed.
@@ -160,24 +160,24 @@ fn copy_text<'a>(subject: Subject, status: &'a str, direct_play: DirectPlayMode,
     let forced = direct_play == DirectPlayMode::Forced && subject.overridden_by_force();
     if !status.is_empty() {
         return if forced {
-            Cow::Owned(format!("{}\n\n{}", status, plx_platform::i18n::msg::settings_playback_force_note()))
+            Cow::Owned(format!("{}\n\n{}", status, ott_platform::i18n::msg::settings_playback_force_note()))
         } else { Cow::Borrowed(status) };
     }
     if subject == Subject::Page(Kind::Playback) {
         // The page's own line wins over the bare Force note: Settings has no other place that names
         // the profile, and with nobody seated the Force advice cannot be acted on from read-only rows.
         let name = match whose {
-            Whose::Nobody => return Cow::Borrowed(plx_platform::i18n::msg::settings_playback_unseated()),
-            Whose::Account => plx_platform::i18n::msg::settings_account_title(),
+            Whose::Nobody => return Cow::Borrowed(ott_platform::i18n::msg::settings_playback_unseated()),
+            Whose::Account => ott_platform::i18n::msg::settings_account_title(),
             Whose::Profile(name) => name,
         };
-        return if forced { Cow::Owned(format!("{} {}", plx_platform::i18n::msg::settings_playback_copy_profile_forced(name),
-                plx_platform::i18n::msg::settings_playback_force_note())) }
-            else { Cow::Owned(plx_platform::i18n::msg::settings_playback_copy_profile(name)) };
+        return if forced { Cow::Owned(format!("{} {}", ott_platform::i18n::msg::settings_playback_copy_profile_forced(name),
+                ott_platform::i18n::msg::settings_playback_force_note())) }
+            else { Cow::Owned(ott_platform::i18n::msg::settings_playback_copy_profile(name)) };
     }
-    if forced { return Cow::Borrowed(plx_platform::i18n::msg::settings_playback_force_note()); }
+    if forced { return Cow::Borrowed(ott_platform::i18n::msg::settings_playback_force_note()); }
     Cow::Borrowed(match subject {
-        Subject::Page(_) => plx_platform::i18n::msg::settings_audio_account_note(),
+        Subject::Page(_) => ott_platform::i18n::msg::settings_audio_account_note(),
         Subject::Picker(field) => field.copy(),
     })
 }
@@ -412,16 +412,16 @@ impl PreferencesPage {
     pub fn new(entry: EntryId, kind: Kind) -> Self {
         let mut s = Self { entry, form: FormTable::new(BAND),
             state: State { kind, selected: 0, io: Io { busy: false, status: String::new() },
-                quality: plx_media::route::quality(), direct_play: plx_media::route::direct_play_mode(), values: Vec::new() },
+                quality: ott_media::route::quality(), direct_play: ott_media::route::direct_play_mode(), values: Vec::new() },
             copy: String::new(), txn: Txn::new(false),
-            look: (plx_media::route::subtitle_size(), plx_media::route::subtitle_position(), plx_media::route::hdr_overlay_brightness()),
-            next_episode: plx_media::route::next_episode_mode(), deck_press: plx_media::route::deck_press(),
-            skip_interval: plx_media::route::skip_interval(), instant_dpad_seeking: plx_media::route::instant_dpad_seeking(), whose: Whose::now(), field_values: Vec::new(), quality_available: true };
+            look: (ott_media::route::subtitle_size(), ott_media::route::subtitle_position(), ott_media::route::hdr_overlay_brightness()),
+            next_episode: ott_media::route::next_episode_mode(), deck_press: ott_media::route::deck_press(),
+            skip_interval: ott_media::route::skip_interval(), instant_dpad_seeking: ott_media::route::instant_dpad_seeking(), whose: Whose::now(), field_values: Vec::new(), quality_available: true };
         s.rebuild(None);
         s
     }
     fn view(&self) -> TableScreen<'_> {
-        let mut header = Header::new(RouteLayout::screen(), Some(plx_platform::i18n::msg::settings_title()),
+        let mut header = Header::new(RouteLayout::screen(), Some(ott_platform::i18n::msg::settings_title()),
             self.state.kind.title(), &self.copy);
         header.working_suffix = self.state.io.busy.then_some((self.copy.as_str(), "preferences-status"));
         TableScreen::new(header, &self.form.table, GroupId(0), self.entry).keyed(&self.form)
@@ -440,13 +440,13 @@ impl PreferencesPage {
     }
     /// Rebuild the field list from the confirmed values, keeping the row the cursor is on by identity.
     fn rebuild(&mut self, keep: Option<RowId>) {
-        self.state.quality = plx_media::route::quality();
-        self.state.direct_play = plx_media::route::direct_play_mode();
-        self.look = (plx_media::route::subtitle_size(), plx_media::route::subtitle_position(), plx_media::route::hdr_overlay_brightness());
-        self.next_episode = plx_media::route::next_episode_mode();
-        self.deck_press = plx_media::route::deck_press();
-        self.skip_interval = plx_media::route::skip_interval();
-        self.instant_dpad_seeking = plx_media::route::instant_dpad_seeking();
+        self.state.quality = ott_media::route::quality();
+        self.state.direct_play = ott_media::route::direct_play_mode();
+        self.look = (ott_media::route::subtitle_size(), ott_media::route::subtitle_position(), ott_media::route::hdr_overlay_brightness());
+        self.next_episode = ott_media::route::next_episode_mode();
+        self.deck_press = ott_media::route::deck_press();
+        self.skip_interval = ott_media::route::skip_interval();
+        self.instant_dpad_seeking = ott_media::route::instant_dpad_seeking();
         self.whose = Whose::now();
         let status = self.txn.status_text(&self.state.io);
         self.copy = copy_text(Subject::Page(self.state.kind), &status, self.state.direct_play, &self.whose.1).into_owned();
@@ -475,7 +475,7 @@ impl PreferencesPage {
                 if let Some(update) = self.txn.retry.clone() { self.txn.start_account(&mut self.state.io, Some(update), fx); }
                 else { self.txn.load(&mut self.state.io, fx); }
                 self.rebuild_keeping();
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
             }
             Some(Action::Open) | None => {}
         }
@@ -496,17 +496,17 @@ fn resolve_value(field: PickerKind, quality: Quality, direct_play: DirectPlayMod
     match field {
         PickerKind::Quality => Value::Quality(quality),
         PickerKind::DirectPlay => Value::DirectPlay(direct_play),
-        PickerKind::SubtitleSize => Value::SubtitleSize(plx_media::route::subtitle_size()),
-        PickerKind::SubtitlePosition => Value::SubtitlePosition(plx_media::route::subtitle_position()),
-        PickerKind::HdrOverlay => Value::HdrOverlay(plx_media::route::hdr_overlay_brightness()),
-        PickerKind::NextEpisode => Value::NextEpisode(plx_media::route::next_episode_mode()),
-        PickerKind::DeckPress => Value::DeckPress(plx_media::route::deck_press()),
-        PickerKind::SkipInterval => Value::SkipInterval(plx_media::route::skip_interval()),
-        PickerKind::InstantDpadSeeking => Value::InstantDpadSeeking(plx_media::route::instant_dpad_seeking()),
-        PickerKind::UiResolution => Value::UiResolution(plx_plex::plex::session::peek().ui_resolution()),
+        PickerKind::SubtitleSize => Value::SubtitleSize(ott_media::route::subtitle_size()),
+        PickerKind::SubtitlePosition => Value::SubtitlePosition(ott_media::route::subtitle_position()),
+        PickerKind::HdrOverlay => Value::HdrOverlay(ott_media::route::hdr_overlay_brightness()),
+        PickerKind::NextEpisode => Value::NextEpisode(ott_media::route::next_episode_mode()),
+        PickerKind::DeckPress => Value::DeckPress(ott_media::route::deck_press()),
+        PickerKind::SkipInterval => Value::SkipInterval(ott_media::route::skip_interval()),
+        PickerKind::InstantDpadSeeking => Value::InstantDpadSeeking(ott_media::route::instant_dpad_seeking()),
+        PickerKind::UiResolution => Value::UiResolution(ott_plex::plex::session::peek().ui_resolution()),
         // A deprecated code (`pb`) resolves to its replacement so the picker checks that entry.
-        PickerKind::AudioLanguage => Value::Language(prefs.and_then(|p| p.stated_language.as_deref()).map(plx_plex::plex::languages::canonical).unwrap_or_default().to_string()),
-        PickerKind::SubtitleLanguage => Value::Language(prefs.and_then(|p| p.subtitle_language.as_deref()).map(plx_plex::plex::languages::canonical).unwrap_or_default().to_string()),
+        PickerKind::AudioLanguage => Value::Language(prefs.and_then(|p| p.stated_language.as_deref()).map(ott_plex::plex::languages::canonical).unwrap_or_default().to_string()),
+        PickerKind::SubtitleLanguage => Value::Language(prefs.and_then(|p| p.subtitle_language.as_deref()).map(ott_plex::plex::languages::canonical).unwrap_or_default().to_string()),
         PickerKind::SubtitleMode => Value::Mode(prefs.map_or(0, |p| p.subtitle_mode)),
         PickerKind::ForcedSubtitles => Value::Forced(prefs.map_or(0, |p| p.subtitle_forced)),
     }
@@ -525,21 +525,21 @@ fn value_label(field: PickerKind, value: &Value) -> String {
         Value::InstantDpadSeeking(value) => instant_dpad_seeking_label(*value).into(),
         Value::UiResolution(value) => resolution_label(*value),
         Value::Language(value) if value.is_empty() => if field == PickerKind::AudioLanguage {
-            plx_platform::i18n::msg::settings_audio_original().into()
-        } else { plx_platform::i18n::msg::settings_audio_no_preference().into() },
-        Value::Language(value) => plx_plex::plex::languages::label(value).to_string(),
+            ott_platform::i18n::msg::settings_audio_original().into()
+        } else { ott_platform::i18n::msg::settings_audio_no_preference().into() },
+        Value::Language(value) => ott_plex::plex::languages::label(value).to_string(),
         Value::Mode(value) => match value {
-            0 => plx_platform::i18n::msg::settings_audio_manual(),
-            1 => plx_platform::i18n::msg::settings_audio_foreign(),
-            2 => plx_platform::i18n::msg::settings_audio_always(),
-            _ => plx_platform::i18n::msg::settings_audio_not_set(),
+            0 => ott_platform::i18n::msg::settings_audio_manual(),
+            1 => ott_platform::i18n::msg::settings_audio_foreign(),
+            2 => ott_platform::i18n::msg::settings_audio_always(),
+            _ => ott_platform::i18n::msg::settings_audio_not_set(),
         }.into(),
         Value::Forced(value) => match value {
-            0 => plx_platform::i18n::msg::settings_audio_prefer_regular(),
-            1 => plx_platform::i18n::msg::settings_audio_prefer_forced(),
-            2 => plx_platform::i18n::msg::settings_audio_only_forced(),
-            3 => plx_platform::i18n::msg::settings_audio_only_regular(),
-            _ => plx_platform::i18n::msg::settings_audio_not_set(),
+            0 => ott_platform::i18n::msg::settings_audio_prefer_regular(),
+            1 => ott_platform::i18n::msg::settings_audio_prefer_forced(),
+            2 => ott_platform::i18n::msg::settings_audio_only_forced(),
+            3 => ott_platform::i18n::msg::settings_audio_only_regular(),
+            _ => ott_platform::i18n::msg::settings_audio_not_set(),
         }.into(),
     }
 }
@@ -547,7 +547,7 @@ fn value_label(field: PickerKind, value: &Value) -> String {
 /// Only ordinary rebuilds sample the available route; locale refresh reuses these values.
 fn field_options(field: PickerKind, quality: Quality, direct_play: DirectPlayMode, prefs: Option<&AudioPreferences>) -> Vec<(String, Value)> {
     let values: Vec<Value> = match field {
-        PickerKind::Quality => plx_media::route::available_quality_ladder().iter().copied().map(Value::Quality).collect(),
+        PickerKind::Quality => ott_media::route::available_quality_ladder().iter().copied().map(Value::Quality).collect(),
         PickerKind::DirectPlay => [DirectPlayMode::Auto, DirectPlayMode::Forced, DirectPlayMode::Disabled].into_iter().map(Value::DirectPlay).collect(),
         PickerKind::SubtitleSize => SubtitleSize::LADDER.into_iter().map(Value::SubtitleSize).collect(),
         PickerKind::SubtitlePosition => SubtitlePosition::LADDER.into_iter().map(Value::SubtitlePosition).collect(),
@@ -561,7 +561,7 @@ fn field_options(field: PickerKind, quality: Quality, direct_play: DirectPlayMod
         PickerKind::ForcedSubtitles => (0..=3).map(Value::Forced).collect(),
         PickerKind::AudioLanguage | PickerKind::SubtitleLanguage => {
             let mut options = vec![(value_label(field, &Value::Language(String::new())), Value::Language(String::new()))];
-            options.extend(plx_plex::plex::languages::picker()
+            options.extend(ott_plex::plex::languages::picker()
                 .map(|language| (language.name.to_string(), Value::Language(language.code.to_string()))));
             let current = resolve_value(field, quality, direct_play, prefs);
             if !options.iter().any(|(_, value)| *value == current) {
@@ -574,10 +574,10 @@ fn field_options(field: PickerKind, quality: Quality, direct_play: DirectPlayMod
 }
 fn value_readout(field: PickerKind, value: &Value, quality_available: bool) -> String {
     match value {
-        Value::Quality(_) if !quality_available => plx_platform::i18n::msg::settings_audio_not_set().into(),
+        Value::Quality(_) if !quality_available => ott_platform::i18n::msg::settings_audio_not_set().into(),
         Value::DirectPlay(value) => direct_play_readout(*value).into(),
         Value::Forced(value) => forced_readout(*value).into(),
-        Value::Mode(1) => plx_platform::i18n::msg::settings_audio_foreign_short().into(),
+        Value::Mode(1) => ott_platform::i18n::msg::settings_audio_foreign_short().into(),
         _ => value_label(field, value),
     }
 }
@@ -612,65 +612,65 @@ fn field_form_with(inputs: &FieldListInputs<'_>, readout: impl Fn(PickerKind) ->
         let value = readout(field);
         let mut row = Row::new(field.title()).value(&value).chevron(true).dim(inputs.busy);
         if field == PickerKind::Quality && inputs.direct_play == DirectPlayMode::Forced {
-            row = row.detail(plx_platform::i18n::msg::settings_playback_overridden());
+            row = row.detail(ott_platform::i18n::msg::settings_playback_overridden());
         }
         if field == PickerKind::AudioLanguage && inputs.prefs.is_some_and(|p| p.auto_select_audio == Some(false)) {
-            row = row.detail(plx_platform::i18n::msg::settings_audio_selection_off());
+            row = row.detail(ott_platform::i18n::msg::settings_audio_selection_off());
         }
         section = section.item(RowId::Field(field), RowKind::Nav(SettingsPage::Picker(field)), Action::Open, row)
             .disabled(inputs.read_only);
     }
     section = section.item_if(inputs.kind == Kind::AudioSubtitles && !inputs.busy && inputs.show_retry,
         RowId::Retry, RowKind::Button, Action::Retry,
-        Row::new(plx_platform::i18n::msg::settings_audio_retry()).detail(plx_platform::i18n::msg::settings_audio_retry_detail()));
+        Row::new(ott_platform::i18n::msg::settings_audio_retry()).detail(ott_platform::i18n::msg::settings_audio_retry_detail()));
     Form::new().section(section)
 }
 fn mode_label(mode: DirectPlayMode) -> &'static str {
-    match mode { DirectPlayMode::Auto => plx_platform::i18n::msg::settings_playback_auto(), DirectPlayMode::Forced => plx_platform::i18n::msg::settings_playback_forced(), DirectPlayMode::Disabled => plx_platform::i18n::msg::settings_playback_disabled() }
+    match mode { DirectPlayMode::Auto => ott_platform::i18n::msg::settings_playback_auto(), DirectPlayMode::Forced => ott_platform::i18n::msg::settings_playback_forced(), DirectPlayMode::Disabled => ott_platform::i18n::msg::settings_playback_disabled() }
 }
-use plx_appkit::track_menu::{subtitle_position_label, subtitle_size_label};
+use ott_appkit::track_menu::{subtitle_position_label, subtitle_size_label};
 fn hdr_overlay_label(brightness: HdrOverlayBrightness) -> &'static str {
     match brightness {
-        HdrOverlayBrightness::Full => plx_platform::i18n::msg::settings_playback_hdr_overlay_full(),
-        HdrOverlayBrightness::ThreeQuarters => plx_platform::i18n::msg::settings_playback_hdr_overlay_three_quarters(),
-        HdrOverlayBrightness::Half => plx_platform::i18n::msg::settings_playback_hdr_overlay_half(),
+        HdrOverlayBrightness::Full => ott_platform::i18n::msg::settings_playback_hdr_overlay_full(),
+        HdrOverlayBrightness::ThreeQuarters => ott_platform::i18n::msg::settings_playback_hdr_overlay_three_quarters(),
+        HdrOverlayBrightness::Half => ott_platform::i18n::msg::settings_playback_hdr_overlay_half(),
     }
 }
 fn next_episode_label(mode: NextEpisodeMode) -> &'static str {
     match mode {
-        NextEpisodeMode::Countdown => plx_platform::i18n::msg::settings_playback_next_episode_countdown(),
-        NextEpisodeMode::AfterCredits => plx_platform::i18n::msg::settings_playback_next_episode_after_credits(),
-        NextEpisodeMode::Off => plx_platform::i18n::msg::settings_playback_next_episode_off(),
+        NextEpisodeMode::Countdown => ott_platform::i18n::msg::settings_playback_next_episode_countdown(),
+        NextEpisodeMode::AfterCredits => ott_platform::i18n::msg::settings_playback_next_episode_after_credits(),
+        NextEpisodeMode::Off => ott_platform::i18n::msg::settings_playback_next_episode_off(),
     }
 }
 fn deck_press_label(mode: DeckPress) -> &'static str {
     match mode {
-        DeckPress::Details => plx_platform::i18n::msg::settings_playback_deck_press_details(),
-        DeckPress::Play => plx_platform::i18n::msg::settings_playback_deck_press_play(),
+        DeckPress::Details => ott_platform::i18n::msg::settings_playback_deck_press_details(),
+        DeckPress::Play => ott_platform::i18n::msg::settings_playback_deck_press_play(),
     }
 }
 fn instant_dpad_seeking_label(mode: InstantDpadSeeking) -> &'static str {
     match mode {
-        InstantDpadSeeking::Off => plx_platform::i18n::msg::settings_playback_instant_dpad_seeking_off(),
-        InstantDpadSeeking::On => plx_platform::i18n::msg::settings_playback_instant_dpad_seeking_on(),
+        InstantDpadSeeking::Off => ott_platform::i18n::msg::settings_playback_instant_dpad_seeking_off(),
+        InstantDpadSeeking::On => ott_platform::i18n::msg::settings_playback_instant_dpad_seeking_on(),
     }
 }
 /// What the Interface resolution reads, on the Settings root and in its picker. The sizes are
 /// numbers, not words, so only Automatic (the native 1920x1080 canvas on every set) is translated.
 pub(crate) fn resolution_label(mode: UiResolution) -> String {
     match mode.size() {
-        None => plx_platform::i18n::msg::settings_resolution_auto().to_string(),
+        None => ott_platform::i18n::msg::settings_resolution_auto().to_string(),
         Some((w, h)) => format!("{w}x{h}"),
     }
 }
 fn skip_interval_label(interval: SkipInterval) -> String {
-    plx_platform::i18n::msg::settings_playback_skip_interval_seconds(interval.seconds())
+    ott_platform::i18n::msg::settings_playback_skip_interval_seconds(interval.seconds())
 }
 /// The Direct Play row's trailing read-out. `mode_label`'s Forced string is long enough to squeeze
 /// the row's label, so Forced alone takes the short form; the picker lists the full strings.
 fn direct_play_readout(mode: DirectPlayMode) -> &'static str {
     match mode {
-        DirectPlayMode::Forced => plx_platform::i18n::msg::settings_playback_forced_short(),
+        DirectPlayMode::Forced => ott_platform::i18n::msg::settings_playback_forced_short(),
         _ => mode_label(mode),
     }
 }
@@ -678,11 +678,11 @@ fn direct_play_readout(mode: DirectPlayMode) -> &'static str {
 /// of the picker's sentence. An unknown value reads as "Not set".
 fn forced_readout(value: i64) -> &'static str {
     match value {
-        0 => plx_platform::i18n::msg::settings_audio_prefer_regular_short(),
-        1 => plx_platform::i18n::msg::settings_audio_prefer_forced_short(),
-        2 => plx_platform::i18n::msg::settings_audio_only_forced_short(),
-        3 => plx_platform::i18n::msg::settings_audio_only_regular_short(),
-        _ => plx_platform::i18n::msg::settings_audio_not_set(),
+        0 => ott_platform::i18n::msg::settings_audio_prefer_regular_short(),
+        1 => ott_platform::i18n::msg::settings_audio_prefer_forced_short(),
+        2 => ott_platform::i18n::msg::settings_audio_only_forced_short(),
+        3 => ott_platform::i18n::msg::settings_audio_only_regular_short(),
+        _ => ott_platform::i18n::msg::settings_audio_not_set(),
     }
 }
 impl Machine<InnerHost> for PreferencesPage {
@@ -693,7 +693,7 @@ impl Machine<InnerHost> for PreferencesPage {
                 // A return from a picker: its save may have confirmed a new snapshot.
                 let adopted = self.txn.adopt_shared();
                 if self.start_initial_load(fx) || adopted {
-                    self.rebuild_keeping(); fx.invalidate(plx_machine::present::Provenance::Input);
+                    self.rebuild_keeping(); fx.invalidate(ott_machine::present::Provenance::Input);
                 }
                 Handled::No
             }
@@ -704,14 +704,14 @@ impl Machine<InnerHost> for PreferencesPage {
                 let adopted = self.txn.adopt_shared();
                 let had_rows = self.form.table.n_rows() > 0;
                 let landed = self.txn.poll(&mut self.state.io, fx) != Landed::Nothing;
-                if landed || stale || started || adopted || self.state.quality != plx_media::route::quality()
-                    || self.state.direct_play != plx_media::route::direct_play_mode()
-                    || self.look != (plx_media::route::subtitle_size(), plx_media::route::subtitle_position(), plx_media::route::hdr_overlay_brightness())
-                    || self.next_episode != plx_media::route::next_episode_mode()
-                    || self.deck_press != plx_media::route::deck_press()
-                    || self.skip_interval != plx_media::route::skip_interval()
-                    || self.instant_dpad_seeking != plx_media::route::instant_dpad_seeking()
-                    || self.whose.0 != plx_plex::plex::session::current_gen() {
+                if landed || stale || started || adopted || self.state.quality != ott_media::route::quality()
+                    || self.state.direct_play != ott_media::route::direct_play_mode()
+                    || self.look != (ott_media::route::subtitle_size(), ott_media::route::subtitle_position(), ott_media::route::hdr_overlay_brightness())
+                    || self.next_episode != ott_media::route::next_episode_mode()
+                    || self.deck_press != ott_media::route::deck_press()
+                    || self.skip_interval != ott_media::route::skip_interval()
+                    || self.instant_dpad_seeking != ott_media::route::instant_dpad_seeking()
+                    || self.whose.0 != ott_plex::plex::session::current_gen() {
                     self.rebuild_keeping();
                     // An empty loading table had no engine seat. Give its first landing (or
                     // Retry row) one so OK works immediately, without moving an existing
@@ -719,9 +719,9 @@ impl Machine<InnerHost> for PreferencesPage {
                     if !had_rows && self.form.table.n_rows() > 0 && cx.focus.current.is_none() {
                         self.focus(fx);
                     }
-                    fx.invalidate(plx_machine::present::Provenance::Landing(MachineId::Session));
+                    fx.invalidate(ott_machine::present::Provenance::Landing(MachineId::Session));
                 }
-                plx_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
+                ott_ui::table_screen::update_route_table(&mut self.form.table, t.dt(), RouteLayout::screen().sectioned_table(), cx);
                 Handled::Yes
             }
             ScreenEvent::FocusMoved { to, .. } => {
@@ -741,7 +741,7 @@ impl Machine<InnerHost> for PreferencesPage {
     }
 }
 
-plx_ui::focusable_via_view!(PreferencesPage, InnerHost, view);
+ott_ui::focusable_via_view!(PreferencesPage, InnerHost, view);
 
 impl Screen<InnerHost> for PreferencesPage {
     fn locale_changed(&mut self, _epoch: u64) {
@@ -751,7 +751,7 @@ impl Screen<InnerHost> for PreferencesPage {
             direct_play: self.state.direct_play, prefs: self.txn.prefs(), busy: self.state.io.busy,
             show_retry: !self.state.io.status.is_empty(), read_only: self.whose.1.read_only(self.state.kind) };
         let form = field_form_with(&inputs, |field| self.field_values.iter()
-            .find(|(key, _)| *key == field).map_or_else(|| plx_platform::i18n::msg::settings_audio_not_set().into(),
+            .find(|(key, _)| *key == field).map_or_else(|| ott_platform::i18n::msg::settings_audio_not_set().into(),
                 |(_, value)| value_readout(field, value, self.quality_available)));
         self.form.refresh(form);
     }
@@ -760,11 +760,11 @@ impl Screen<InnerHost> for PreferencesPage {
         &self.state
     }
     fn crumb(&self, _cx: &Cx<'_, InnerHost>) -> Option<Cow<'_, str>> {
-        Some(Cow::Borrowed(plx_platform::i18n::msg::settings_title()))
+        Some(Cow::Borrowed(ott_platform::i18n::msg::settings_title()))
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, InnerHost>) {}
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, InnerHost>) {
-        plx_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
+        ott_ui::screen::Part::<InnerHost>::draw(&mut self.view(), f, Rect::FULL);
     }
     fn render(&self) -> RenderStrategy {
         RenderStrategy::Page
@@ -804,8 +804,8 @@ mod live_locale_tests {
     use super::*;
     #[test]
     fn locale_refresh_preserves_field_values_selection_and_pending_receipt() {
-        let _serial = plx_base::testlock::serial();
-        let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _serial = ott_base::testlock::serial();
+        let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut page = PreferencesPage::new(EntryId(7), Kind::Playback);
         let key = RowId::Field(PickerKind::DirectPlay).key();
         page.form.table.sel = page.form.index_of_key(key).unwrap() as i32;
@@ -819,36 +819,36 @@ mod live_locale_tests {
         tx.send(true).unwrap();
         let old_status = page.state.io.status.clone();
         let before_hash = page.state.hash();
-        let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+        let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
         page.locale_changed(1);
         assert_eq!(page.form.selected_id(), Some(&RowId::Field(PickerKind::DirectPlay)));
         assert_eq!(page.state.selected, key.0);
         assert_eq!(page.field_values, values);
         assert!(page.state.io.busy);
         assert_eq!(page.state.io.status, old_status);
-        assert!(page.copy.contains(plx_platform::i18n::msg::settings_playback_saving()));
+        assert!(page.copy.contains(ott_platform::i18n::msg::settings_playback_saving()));
         assert_eq!(page.state.hash(), before_hash);
         assert_ne!(page.form.table.sections[0].rows[page.form.table.sel as usize].label, old);
         assert!(matches!(&page.txn.pending, Some(Pending::Local(rx)) if rx.try_recv() == Ok(true)));
     }
     #[test]
     fn locale_refresh_keeps_unavailable_quality_unset_from_captured_options() {
-        let _serial = plx_base::testlock::serial();
-        let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _serial = ott_base::testlock::serial();
+        let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut page = PreferencesPage::new(EntryId(7), Kind::Playback);
         page.quality_available = false;
         let before = page.state.hash();
         let selected = page.form.selected_id().copied();
-        let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+        let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
         page.locale_changed(1);
         assert!(!page.quality_available, "locale refresh must not resample the current route");
         assert_eq!(page.state.hash(), before);
         assert_eq!(page.form.selected_id().copied(), selected);
         let at = page.form.index_of_key(RowId::Field(PickerKind::Quality).key()).unwrap();
         assert_eq!(page.form.table.sections[0].rows[at].value.as_deref(),
-            Some(plx_platform::i18n::msg::settings_audio_not_set()));
+            Some(ott_platform::i18n::msg::settings_audio_not_set()));
         assert_eq!(value_readout(PickerKind::Quality, &Value::Quality(Quality::Original), false),
-            plx_platform::i18n::msg::settings_audio_not_set());
+            ott_platform::i18n::msg::settings_audio_not_set());
         assert_eq!(value_readout(PickerKind::Quality, &Value::Quality(Quality::Original), true),
             value_label(PickerKind::Quality, &Value::Quality(Quality::Original)));
     }

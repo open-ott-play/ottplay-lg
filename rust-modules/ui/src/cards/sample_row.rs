@@ -7,7 +7,7 @@
 //! focus is on the page's rows), no hit stops. The wrapper exists so a screen names no L0 tile
 //! painter, as [`AvatarRow`](super::AvatarRow) does for the circular row.
 
-use plx_machine::machine::Measure;
+use ott_machine::machine::Measure;
 
 use crate::card_row::{self, RowStyle, TileLabel};
 use crate::widgets::Art;

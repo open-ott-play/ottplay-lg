@@ -23,9 +23,9 @@
 //! replay fixtures hold), and starts it with no record anywhere else.
 
 use super::{project_sections, SectionQuery, SrcJob, SrcLanding, SrcWhat};
-use plx_machine::job::Port;
-use plx_machine::machine::Addr;
-use plx_plex::plex::{Client, ClientKey, ServerId};
+use ott_machine::job::Port;
+use ott_machine::machine::Addr;
+use ott_plex::plex::{Client, ClientKey, ServerId};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 

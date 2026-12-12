@@ -35,7 +35,7 @@ fn parse_domains(text: &str) -> Vec<String> {
 mod linux {
     use super::*;
     use std::{ffi::CString, os::raw::{c_char,c_int,c_uchar,c_void}, sync::OnceLock};
-    use plx_base::dynlib::Handle;
+    use ott_base::dynlib::Handle;
     type Query = unsafe extern "C" fn(*const c_char,c_int,c_int,*mut c_uchar,c_int)->c_int;
     #[derive(Clone, Copy)]
     struct Api { query: Query, search: Query }

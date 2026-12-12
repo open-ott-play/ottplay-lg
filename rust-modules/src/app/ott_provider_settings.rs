@@ -15,8 +15,8 @@ fn active_slot(saved: &Saved, kind: ProviderKind) -> usize {
 
 fn source_value(kind: ProviderKind, source: &str) -> Result<Value, &'static str> {
     let valid = match kind {
-        ProviderKind::Xtream => plx_data::ott::xtream::Config::parse(source).is_ok(),
-        ProviderKind::Stalker => plx_data::ott::stalker::Config::parse(source).is_ok(),
+        ProviderKind::Xtream => ott_data::ott::xtream::Config::parse(source).is_ok(),
+        ProviderKind::Stalker => ott_data::ott::stalker::Config::parse(source).is_ok(),
         _ => false,
     };
     if !valid {
@@ -232,7 +232,7 @@ mod tests {
             &json!({"password":"updated"}),
         )
         .unwrap();
-        let config = plx_data::ott::xtream::Config::parse(&patched).unwrap();
+        let config = ott_data::ott::xtream::Config::parse(&patched).unwrap();
         assert_eq!(config.output, "ts");
         assert_eq!(config.username, "user");
         assert_eq!(config.password, "updated");
@@ -256,7 +256,7 @@ mod tests {
             &json!({"server":"https://new.example.test/c/","mac":"00:1a:79:00:00:02"}),
         )
         .unwrap();
-        let config = plx_data::ott::stalker::Config::parse(&patched).unwrap();
+        let config = ott_data::ott::stalker::Config::parse(&patched).unwrap();
         assert_eq!(config.sn, "serial");
         assert_eq!(config.device_id, "identity");
         assert!(!config.include_vod);

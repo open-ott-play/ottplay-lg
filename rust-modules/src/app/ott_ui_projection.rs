@@ -1,14 +1,14 @@
 //! Pure presentation of already admitted catalogue facts. No provider fetch,
 //! playback inspection or second catalogue is owned here.
 use super::{CatalogEntry, Favorite, MediaLocator, ProviderKind, ProviderProfile, Runtime};
-use plx_data::ott::favorites::Locator;
-use plx_screens::ott::{OttCatalogProgress, OttMedia, OttMediaKind, OttMediaProgress};
+use ott_data::ott::favorites::Locator;
+use ott_screens::ott::{OttCatalogProgress, OttMedia, OttMediaKind, OttMediaProgress};
 
 /// Common baseline for app-owned catalogue, Guide and USB rows.
 pub(super) fn row(id: String, title: String, detail: String,
-    action: plx_screens::ott::OttAction, favorite: bool) -> plx_screens::ott::OttRow
+    action: ott_screens::ott::OttAction, favorite: bool) -> ott_screens::ott::OttRow
 {
-    plx_screens::ott::OttRow { current_programme: None, content_title: None, guide: None,
+    ott_screens::ott::OttRow { current_programme: None, content_title: None, guide: None,
         guide_available: false, records_available: false, media: None, id, title, detail, action,
         description: String::new(), poster: None, enabled: true, favorite,
     }
@@ -28,10 +28,10 @@ impl<'a> CatalogContext<'a> {
     }
 
     pub(super) fn row(&self, index: usize, entry: &CatalogEntry, favorite: bool,
-        records_available: impl FnOnce(&ProviderProfile, &CatalogEntry) -> bool) -> plx_screens::ott::OttRow
+        records_available: impl FnOnce(&ProviderProfile, &CatalogEntry) -> bool) -> ott_screens::ott::OttRow
     {
         let mut item = row(entry.id.clone(), format!("{}  {}", index + 1, entry.title),
-            entry.category.clone(), plx_screens::ott::OttAction::Play(entry.id.clone()), favorite);
+            entry.category.clone(), ott_screens::ott::OttAction::Play(entry.id.clone()), favorite);
         item.guide_available = self.profile.is_some_and(|profile| super::guide_ui::is_live(profile, entry));
         item.records_available = self.records_profile.is_some_and(|profile| records_available(profile, entry));
         item
@@ -149,7 +149,7 @@ mod guide_compat_tests {
         let profile = ProviderProfile { id: "m3u-fixture".into(), name: "Fixture".into(),
             kind: ProviderKind::M3u, source: "https://fixture.invalid/list.m3u".into(),
             source_alias: String::new(), enabled: true };
-        plx_data::ott::parse_m3u(
+        ott_data::ott::parse_m3u(
             "#EXTM3U\n#EXTINF:-1 tvg-id=\"live\",Station\nhttps://fixture.invalid/live\n#EXTINF:90,Live TV S01E01.m3u8\nhttps://fixture.invalid/film.m3u8\n",
             &profile).unwrap().entries
     }
@@ -184,7 +184,7 @@ mod guide_compat_tests {
     fn favorite_uses_only_its_actual_preview_live_witness() {
         let rows = m3u_entries();
         let favorite = Favorite { title: "Station or finite video".into(),
-            origin: plx_data::ott::favorites::Origin { provider: "m3u".into(), profile: "Fixture".into(),
+            origin: ott_data::ott::favorites::Origin { provider: "m3u".into(), profile: "Fixture".into(),
                 subprofile: None, source_alias: "Fixture".into() },
             locator: Locator::Channel { channel_id: "live".into() } };
         let live = super::favorite(&favorite, Some(&rows[0]), "favorite:one", Some(("favorite:one", 5_000)));

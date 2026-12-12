@@ -13,9 +13,9 @@ mod catalog_snapshot_progressive;
 struct ResetMedia;
 impl Drop for ResetMedia {
     fn drop(&mut self) {
-        plx_media::player::SHARED.reset_session();
-        plx_media::player::TX.reset();
-        plx_media::route::reset_player_control_for_test(&plx_media::route::PlaybackSession::IDLE);
+        ott_media::player::SHARED.reset_session();
+        ott_media::player::TX.reset();
+        ott_media::route::reset_player_control_for_test(&ott_media::route::PlaybackSession::IDLE);
     }
 }
 
@@ -25,7 +25,7 @@ struct Fixture {
 }
 
 fn configure_archive(f: &mut Fixture) -> (ProviderProfile, CatalogEntry, archive_play::Intent) {
-    use plx_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, guide::ChannelMetadata};
+    use ott_data::ott::{archive::{ArchiveInterval, CatchupMode, CatchupSource}, guide::ChannelMetadata};
     let runtime = f.app.ott.as_mut().unwrap();
     let now = archive_play::epoch_seconds(runtime.wall_clock_ms).unwrap();
     let mut profile = synthetic_profile();
@@ -51,7 +51,7 @@ fn configure_archive(f: &mut Fixture) -> (ProviderProfile, CatalogEntry, archive
 
 #[test]
 fn archive_request_survives_resolver_queue_and_failure_cannot_start_live() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let (_, entry, intent) = configure_archive(&mut f);
     let runtime = f.app.ott.as_mut().unwrap();
@@ -74,8 +74,8 @@ fn archive_request_survives_resolver_queue_and_failure_cannot_start_live() {
 
 #[test]
 fn archive_is_exact_and_expired_completion_cannot_reach_decoder() {
-    use plx_data::ott::archive::ArchiveInterval;
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::archive::ArchiveInterval;
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let (profile, entry, intent) = configure_archive(&mut f);
@@ -93,17 +93,17 @@ fn archive_is_exact_and_expired_completion_cannot_reach_decoder() {
     // Model a request that was valid when its asynchronous resolver started.
     runtime.play_target = Some(request);
     let result = super::super::start_resolved(&mut runtime, &mut f.app, profile, entry,
-        ReadySource::External(plx_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
+        ReadySource::External(ott_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
             unsupported_info(), None));
     assert_eq!(result, Err("Archive interval is expired or unavailable"));
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
     assert!(runtime.playing.is_none());
     f.app.ott = Some(runtime);
 }
 
 #[test]
 fn archive_final_admission_rejects_changed_source_and_retires_candidate_lease() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let (profile, entry, intent) = configure_archive(&mut f);
@@ -115,19 +115,19 @@ fn archive_final_admission_rejects_changed_source_and_retires_candidate_lease() 
     runtime.saved.profiles.profiles[0].source = "https://catalog.invalid/replaced.m3u".into();
     let (lease, released, _finished) = crate::app::ott_vportal_lease::Lease::pending_for_test();
     let source = ReadySource::External(
-        plx_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
+        ott_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
         unsupported_info(), Some(lease));
     assert!(super::super::start_resolved(&mut runtime, &mut f.app, profile, entry, source).is_err());
     assert_eq!(released.recv_timeout(Duration::from_millis(100)), Ok(()));
     assert!(runtime.active_lease.as_ref().is_some_and(|lease| !lease.is_playback()));
     assert!(runtime.playing.is_none());
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
     f.app.ott = Some(runtime);
 }
 
 #[test]
 fn archive_calendar_checks_use_raw_wall_clock_not_anchored_command_clock() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let runtime = f.app.ott.as_mut().unwrap();
     runtime.wall_clock_ms = runtime.now_ms().saturating_add(172_800_000);
@@ -138,14 +138,14 @@ fn archive_calendar_checks_use_raw_wall_clock_not_anchored_command_clock() {
     request.advance_on_failure = false;
     runtime.play_request(request.clone()).unwrap();
     let source = ReadySource::External(
-        plx_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
+        ott_media::ff::ExternalSource::Http("https://media.invalid/archive".into()),
         unsupported_info(), None);
     assert!(runtime.validate_archive_admission(&request, &profile, &entry, &source).is_ok());
 }
 
 #[test]
 fn archive_eof_stops_without_successor_or_live_resume_checkpoint() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     install_previous(&mut f, false, true);
@@ -166,13 +166,13 @@ fn archive_eof_stops_without_successor_or_live_resume_checkpoint() {
     assert!(runtime.play_target.is_none());
     assert!(runtime.resolver_next.is_none());
     assert_eq!(runtime.status, "Archive ended");
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 
 fn install_previous(f: &mut Fixture, _leased: bool, _exact: bool) -> Playing {
     // Retain the exact canonical source that real external admission installs.
-    let source = plx_media::ff::ExternalSource::Http(
-        plx_data::ott::http_url("https://media.invalid/previous").unwrap(),
+    let source = ott_media::ff::ExternalSource::Http(
+        ott_data::ott::http_url("https://media.invalid/previous").unwrap(),
     );
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
@@ -180,18 +180,18 @@ fn install_previous(f: &mut Fixture, _leased: bool, _exact: bool) -> Playing {
     info.audio_channels = 2;
     info.audio_sample_rate = 48_000;
     info.audio_bit_depth = 16;
-    plx_media::route::reset_player_control_for_test(&f.app.player.session);
-    plx_media::route::request_external_source(
+    ott_media::route::reset_player_control_for_test(&f.app.player.session);
+    ott_media::route::request_external_source(
         &mut f.app.player.session,
         &info,
         source.clone(),
         "Previous",
         "Series",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    assert!(plx_media::route::playback_identity(&f.app.player.session).is_some());
-    assert_eq!(plx_media::route::external_source(&f.app.player.session), Some(source.clone()));
+    assert!(ott_media::route::playback_identity(&f.app.player.session).is_some());
+    assert_eq!(ott_media::route::external_source(&f.app.player.session), Some(source.clone()));
     // Admission only: never call start_playback or open a decoder/socket.
     let mut entry = synthetic_entry();
     entry.id = "previous".into();
@@ -200,7 +200,7 @@ fn install_previous(f: &mut Fixture, _leased: bool, _exact: bool) -> Playing {
         archive: None,
         transient_owner: None,
         local_selection: None,
-        identity: plx_media::route::playback_identity(&f.app.player.session),
+        identity: ott_media::route::playback_identity(&f.app.player.session),
         profile: synthetic_profile(),
         entry,
         selection_id: "previous".into(),
@@ -220,7 +220,7 @@ fn retire_previous_for_replacement(f: &mut Fixture) {
         &mut f.app.refresh_hubs,
         &mut f.app.pages,
     );
-    assert!(!plx_media::route::has_url(&f.app.player.session));
+    assert!(!ott_media::route::has_url(&f.app.player.session));
 }
 impl Fixture {
     fn new(count: usize) -> Self {
@@ -304,7 +304,7 @@ impl Fixture {
 
 #[test]
 fn catalog_remote_pages_cross_legacy_limit_without_starting_io() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(10_201);
     let caps = f.request("capabilities", json!({})).unwrap();
     assert_eq!(caps["data"]["categories"]["operations"], json!(["list", "select"]));
@@ -335,7 +335,7 @@ fn catalog_remote_pages_cross_legacy_limit_without_starting_io() {
 
 #[test]
 fn catalog_remote_explicit_id_uses_receipt_category_not_current_ui_category() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     let cats = f.categories();
     let series = cats["categories"]
@@ -377,7 +377,7 @@ fn catalog_remote_explicit_id_uses_receipt_category_not_current_ui_category() {
 
 #[test]
 fn catalog_remote_stale_source_and_category_receipt_never_start_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     let cats = f.categories();
     let rejected = f
@@ -405,7 +405,7 @@ fn catalog_remote_stale_source_and_category_receipt_never_start_playback() {
 
 #[test]
 fn catalog_remote_loading_is_explicit_and_append_preserves_read_pages() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     f.app.ott.as_mut().unwrap().catalog_loading = true;
     f.app.ott.as_mut().unwrap().catalog_complete = false;
@@ -430,7 +430,7 @@ fn catalog_remote_loading_is_explicit_and_append_preserves_read_pages() {
 
 #[test]
 fn catalog_remote_search_preserves_unicode_caseless_contract() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(3);
     for (entry, name) in f
         .app
@@ -465,9 +465,9 @@ fn catalog_remote_search_preserves_unicode_caseless_contract() {
 
 #[test]
 fn catalog_remote_global_favorites_keep_their_own_identity_and_order() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(3);
-    let favorite: plx_data::ott::favorites::Favorite = serde_json::from_value(json!({
+    let favorite: ott_data::ott::favorites::Favorite = serde_json::from_value(json!({
         "title":"Saved film", "origin":{"provider":"vportal","profile":"Fixture",
             "subprofile":null,"sourceAlias":"Fixture"},
         "locator":{"kind":"vportal-media","idField":"id","id":"1"}
@@ -506,7 +506,7 @@ fn catalog_remote_global_favorites_keep_their_own_identity_and_order() {
 
 #[test]
 fn catalog_remote_repeat_source_check_precedes_native_start() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let cats = f.categories();
     let page = f.channels(cats["catalog"].as_str().unwrap(), "all", 0);
@@ -530,7 +530,7 @@ fn catalog_remote_repeat_source_check_precedes_native_start() {
             Ok((
                 synthetic_entry(),
                 ReadySource::External(
-                    plx_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
+                    ott_media::ff::ExternalSource::Http("https://media.invalid/video".into()),
                     unsupported_info(),
                     None,
                 ),
@@ -549,7 +549,7 @@ fn catalog_remote_repeat_source_check_precedes_native_start() {
 
 #[test]
 fn catalog_remote_read_in_standby_does_not_allow_play_or_random() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(2);
     f.app.ott_standby = true;
     let cats = f.categories();
@@ -573,7 +573,7 @@ fn catalog_remote_read_in_standby_does_not_allow_play_or_random() {
 
 #[test]
 fn catalog_remote_receipt_cannot_widen_its_category_or_search() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     let cats = f.categories();
     let series = cats["categories"]
@@ -621,7 +621,7 @@ fn catalog_remote_receipt_cannot_widen_its_category_or_search() {
 
 #[test]
 fn catalog_remote_legacy_search_remains_available_without_receipts() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     f.app.ott.as_mut().unwrap().saved.category = "Films".into();
     let result = f.request("channels", json!({"search":"Video"})).unwrap();
@@ -636,7 +636,7 @@ fn catalog_remote_legacy_search_remains_available_without_receipts() {
 
 #[test]
 fn catalog_remote_failed_exact_request_cannot_resume_as_a_different_later_file() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let cats = f.categories();
     let page = f.channels(cats["catalog"].as_str().unwrap(), "all", 0);
@@ -673,7 +673,7 @@ fn catalog_remote_failed_exact_request_cannot_resume_as_a_different_later_file()
 
 #[test]
 fn catalog_remote_failure_retains_unleased_previous_but_retires_closed_leased_picture() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for leased in [false, true] {
         let mut f = Fixture::new(1);
@@ -715,20 +715,20 @@ fn catalog_remote_failure_retains_unleased_previous_but_retires_closed_leased_pi
         if leased {
             assert!(f.app.ott.as_ref().unwrap().playing.is_none());
             assert!(!playing_matches(&previous, &f.app));
-            assert!(plx_media::route::external_source(&f.app.player.session).is_none(),
+            assert!(ott_media::route::external_source(&f.app.player.session).is_none(),
                 "an ended lease must not leave a resumable native source");
-            assert!(!plx_media::route::has_url(&f.app.player.session));
+            assert!(!ott_media::route::has_url(&f.app.player.session));
         } else {
             assert!(f.app.ott.as_ref().unwrap().playing.is_some());
             assert!(playing_matches(&previous, &f.app));
         }
-        plx_media::route::cancel_play(&mut f.app.player.session);
+        ott_media::route::cancel_play(&mut f.app.player.session);
     }
 }
 
 #[test]
 fn catalog_remote_rejected_before_worker_keeps_existing_lease_and_picture() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, true, false);
@@ -753,7 +753,7 @@ fn catalog_remote_rejected_before_worker_keeps_existing_lease_and_picture() {
 
 #[test]
 fn catalog_remote_native_refusal_after_replacement_does_not_restore_destroyed_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     install_previous(&mut f, false, false);
@@ -776,7 +776,7 @@ fn catalog_remote_native_refusal_after_replacement_does_not_restore_destroyed_ow
             Ok((
                 request.entry.unwrap(),
                 ReadySource::External(
-                    plx_media::ff::ExternalSource::Http("https://media.invalid/refused".into()),
+                    ott_media::ff::ExternalSource::Http("https://media.invalid/refused".into()),
                     unsupported_info(),
                     Some(lease),
                 ),
@@ -800,7 +800,7 @@ fn catalog_remote_native_refusal_after_replacement_does_not_restore_destroyed_ow
 
 #[test]
 fn catalog_remote_unrepresentable_metadata_keeps_legacy_search_route() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     f.app.ott.as_mut().unwrap().catalog.entries[0].title = "x".repeat(513);
     let caps = f.request("capabilities", json!({})).unwrap();
@@ -818,7 +818,7 @@ fn catalog_remote_unrepresentable_metadata_keeps_legacy_search_route() {
 
 #[test]
 fn catalog_remote_terminal_scan_failure_is_not_reported_as_endless_loading() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let runtime = f.app.ott.as_mut().unwrap();
     runtime.catalog_complete = false;
@@ -850,7 +850,7 @@ fn catalog_remote_terminal_scan_failure_is_not_reported_as_endless_loading() {
 
 #[test]
 fn catalog_remote_failed_initial_launch_does_not_hide_global_favorites() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(0);
     let runtime = f.app.ott.as_mut().unwrap();
     // The state committed when no catalog worker could be launched.
@@ -873,7 +873,7 @@ fn catalog_remote_failed_initial_launch_does_not_hide_global_favorites() {
 
 #[test]
 fn catalog_remote_delayed_external_failure_after_ack_does_not_auto_next() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, false, true);
@@ -885,9 +885,9 @@ fn catalog_remote_delayed_external_failure_after_ack_does_not_auto_next() {
         .user_selected(runtime.generation, &previous.selection_id);
     runtime.pending_play = None;
     runtime.play_target = None;
-    plx_media::route::refuse_for_test(
+    ott_media::route::refuse_for_test(
         &mut f.app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     assert!(playing_matches(&previous, &f.app));
     runtime_tick(&mut f.app);
@@ -897,27 +897,27 @@ fn catalog_remote_delayed_external_failure_after_ack_does_not_auto_next() {
 
 #[test]
 fn catalog_remote_old_failure_does_not_cancel_a_newer_native_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let old = install_previous(&mut f, true, true);
-    let newer = plx_media::ff::ExternalSource::Http(
-        plx_data::ott::http_url("https://media.invalid/newer").unwrap(),
+    let newer = ott_media::ff::ExternalSource::Http(
+        ott_data::ott::http_url("https://media.invalid/newer").unwrap(),
     );
     retire_previous_for_replacement(&mut f);
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
     info.audio_codec = "aac".into();
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut f.app.player.session,
         &info,
         newer.clone(),
         "Newer",
         "Other",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let newer_identity = plx_media::route::playback_identity(&f.app.player.session);
+    let newer_identity = ott_media::route::playback_identity(&f.app.player.session);
     assert_ne!(newer_identity, old.identity);
     // The retained old owner required a now-ended lease, but its cleanup must
     // not retire the different source already installed by native admission.
@@ -925,17 +925,17 @@ fn catalog_remote_old_failure_does_not_cancel_a_newer_native_source() {
     assert!(runtime.active_lease.is_none());
     runtime.retire_closed_source(&mut f.app);
     f.app.ott = Some(runtime);
-    assert_eq!(plx_media::route::playback_identity(&f.app.player.session), newer_identity);
-    assert_eq!(plx_media::route::external_source(&f.app.player.session), Some(newer.clone()));
-    assert!(plx_media::route::has_url(&f.app.player.session));
-    plx_media::route::refuse_for_test(
+    assert_eq!(ott_media::route::playback_identity(&f.app.player.session), newer_identity);
+    assert_eq!(ott_media::route::external_source(&f.app.player.session), Some(newer.clone()));
+    assert!(ott_media::route::has_url(&f.app.player.session));
+    ott_media::route::refuse_for_test(
         &mut f.app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     assert!(!playing_matches(&old, &f.app));
     runtime_tick(&mut f.app);
     assert_eq!(
-        plx_media::route::external_source(&f.app.player.session),
+        ott_media::route::external_source(&f.app.player.session),
         Some(newer)
     );
     assert!(f.app.ott.as_ref().unwrap().resolver_next.is_none());
@@ -943,7 +943,7 @@ fn catalog_remote_old_failure_does_not_cancel_a_newer_native_source() {
 
 #[test]
 fn catalog_remote_normal_eof_still_advances_after_exact_selection() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let current = install_previous(&mut f, false, true);
@@ -958,27 +958,27 @@ fn catalog_remote_normal_eof_still_advances_after_exact_selection() {
 
 #[test]
 fn catalog_remote_delayed_plex_refusal_after_ack_does_not_auto_next() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     struct ResetRegistry;
     impl Drop for ResetRegistry {
         fn drop(&mut self) {
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
     let _registry = ResetRegistry;
-    plx_plex::plex::reset_servers_for_test();
-    let sid = plx_plex::plex::register_for_test(
+    ott_plex::plex::reset_servers_for_test();
+    let sid = ott_plex::plex::register_for_test(
         "catalog-fixture",
         "127.0.0.1",
         1,
         "fixture-token",
         "fixture-client",
     );
-    plx_plex::plex::client_for(sid).unwrap().disable_data_io();
+    ott_plex::plex::client_for(sid).unwrap().disable_data_io();
     let mut f = Fixture::new(1);
     let mut committed = install_previous(&mut f, false, true);
-    plx_media::route::cancel_play(&mut f.app.player.session);
+    ott_media::route::cancel_play(&mut f.app.player.session);
     committed.profile.kind = ProviderKind::Plex;
     committed.profile.source = "catalog-fixture".into();
     committed.entry.media = MediaLocator::Plex {
@@ -993,10 +993,10 @@ fn catalog_remote_delayed_plex_refusal_after_ack_does_not_auto_next() {
     runtime.playing = Some(committed.clone());
     runtime.pending_play = None;
     runtime.play_target = None;
-    plx_media::route::install_plex_identity_for_test(&mut f.app.player.session, sid, "42");
-    plx_media::route::refuse_for_test(
+    ott_media::route::install_plex_identity_for_test(&mut f.app.player.session, sid, "42");
+    ott_media::route::refuse_for_test(
         &mut f.app.player.session,
-        plx_media::route::PlayVerdict::DirectPlayDisabled,
+        ott_media::route::PlayVerdict::DirectPlayDisabled,
     );
     assert!(playing_matches(&committed, &f.app));
     runtime_tick(&mut f.app);
@@ -1006,7 +1006,7 @@ fn catalog_remote_delayed_plex_refusal_after_ack_does_not_auto_next() {
 
 #[test]
 fn catalog_remote_superseding_request_remembers_previous_lease_was_closed() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     install_previous(&mut f, true, false);
@@ -1059,7 +1059,7 @@ fn catalog_remote_superseding_request_remembers_previous_lease_was_closed() {
 
 #[test]
 fn catalog_remote_candidate_failure_with_restored_owned_lease_preserves_it() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, true, false);
@@ -1095,7 +1095,7 @@ fn catalog_remote_candidate_failure_with_restored_owned_lease_preserves_it() {
 
 #[test]
 fn catalog_remote_superseded_same_source_retry_keeps_new_native_request() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, true, false);
@@ -1116,16 +1116,16 @@ fn catalog_remote_superseded_same_source_retry_keeps_new_native_request() {
     let mut info = unsupported_info();
     info.video_codec = "h264".into();
     info.audio_codec = "aac".into();
-    plx_media::route::request_external_source(
+    ott_media::route::request_external_source(
         &mut f.app.player.session,
         &info,
         previous.source.clone().unwrap(),
         "Retry",
         "Series",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
-    let newer = plx_media::route::play_request_ticket();
+    let newer = ott_media::route::play_request_ticket();
     f.app
         .ott
         .as_ref()
@@ -1138,9 +1138,9 @@ fn catalog_remote_superseded_same_source_retry_keeps_new_native_request() {
         ))
         .unwrap_or_else(|_| panic!("receiver"));
     runtime_tick(&mut f.app);
-    assert!(plx_media::route::play_request_is_current(newer));
+    assert!(ott_media::route::play_request_is_current(newer));
     assert_eq!(
-        plx_media::route::external_source(&f.app.player.session),
+        ott_media::route::external_source(&f.app.player.session),
         previous.source
     );
     assert!(f.app.ott.as_ref().unwrap().playing.is_none());
@@ -1148,7 +1148,7 @@ fn catalog_remote_superseded_same_source_retry_keeps_new_native_request() {
 
 #[test]
 fn catalog_remote_managed_wake_preserves_exact_failure_policy_and_latest_position() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for exact in [true, false] {
         let mut f = Fixture::new(1);
@@ -1161,7 +1161,7 @@ fn catalog_remote_managed_wake_preserves_exact_failure_policy_and_latest_positio
             .user_selected(runtime.generation, &current.selection_id);
         runtime.active_lease = Some(lease.into());
         runtime.saving = true; // Isolate playback policy from the checkpoint writer.
-        plx_media::player::SHARED
+        ott_media::player::SHARED
             .playpos_ns
             .store(4_000_000_000, Ordering::Relaxed);
         f.app.ott_standby = true;
@@ -1213,7 +1213,7 @@ fn catalog_remote_managed_wake_preserves_exact_failure_policy_and_latest_positio
 
 #[test]
 fn catalog_remote_new_selection_retires_parked_managed_resume() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let current = install_previous(&mut f, true, true);
@@ -1254,7 +1254,7 @@ fn catalog_remote_new_selection_retires_parked_managed_resume() {
 
 #[test]
 fn catalog_same_url_new_native_play_retires_old_logical_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, false, true);
@@ -1263,19 +1263,19 @@ fn catalog_same_url_new_native_play_retires_old_logical_owner() {
     assert_eq!(previous.source, current.source, "only logical ownership differs");
     assert!(!playing_matches(&previous, &f.app));
     assert!(playing_superseded(&previous, &f.app));
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     let mut runtime = f.app.ott.take().unwrap();
     runtime.playing = Some(previous);
     runtime.reconcile_owner(&mut f.app);
     assert!(runtime.playing.is_none());
-    assert!(plx_media::route::play_request_is_current(ticket));
-    assert!(plx_media::route::has_url(&f.app.player.session));
+    assert!(ott_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::has_url(&f.app.player.session));
     f.app.ott = Some(runtime);
 }
 
 #[test]
 fn catalog_parked_resume_cannot_reclaim_same_url_new_native_play() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, true, true);
@@ -1293,7 +1293,7 @@ fn catalog_parked_resume_cannot_reclaim_same_url_new_native_play() {
     let current = install_previous(&mut f, false, false);
     assert_eq!(previous.source, current.source);
     f.app.ott.as_mut().unwrap().playing = None;
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     f.app.ott_standby = false;
     super::super::resume(&mut f.app);
     runtime_tick(&mut f.app);
@@ -1301,14 +1301,14 @@ fn catalog_parked_resume_cannot_reclaim_same_url_new_native_play() {
     assert!(runtime.resume_pending.is_none());
     assert!(runtime.resolver_next.is_none(), "old resume must not resolve or select again");
     assert!(runtime.play_target.is_none());
-    assert!(plx_media::route::play_request_is_current(ticket));
-    assert!(plx_media::route::has_url(&f.app.player.session));
+    assert!(ott_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::has_url(&f.app.player.session));
 }
 
 
 #[test]
 fn catalog_exit_from_same_url_new_native_play_cannot_checkpoint_old_owner() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, false, true);
@@ -1323,7 +1323,7 @@ fn catalog_exit_from_same_url_new_native_play_cannot_checkpoint_old_owner() {
         runtime.saving = true;
     }
     mount_player(&mut f.app);
-    plx_media::player::SHARED.playpos_ns.store(25_000_000_000, Ordering::Relaxed);
+    ott_media::player::SHARED.playpos_ns.store(25_000_000_000, Ordering::Relaxed);
     exit_through_content(&mut f.app);
     let exit = f.app.player.pending_exit.as_ref().expect("real Exit captured its receipt");
     assert_eq!(exit.position_ns, 25_000_000_000);
@@ -1337,14 +1337,14 @@ fn catalog_exit_from_same_url_new_native_play_cannot_checkpoint_old_owner() {
 
 #[test]
 fn catalog_matching_exit_checkpoints_its_owner_after_a_new_native_admission() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1);
     let previous = install_previous(&mut f, false, true);
     let checkpoint_key = previous.profile.id.clone();
     f.app.ott.as_mut().unwrap().saving = true;
     mount_player(&mut f.app);
-    plx_media::player::SHARED.playpos_ns.store(37_000_000_000, Ordering::Relaxed);
+    ott_media::player::SHARED.playpos_ns.store(37_000_000_000, Ordering::Relaxed);
     exit_through_content(&mut f.app);
     assert_eq!(f.app.player.pending_exit.as_ref().unwrap().position_ns, 37_000_000_000);
     // The receipt belongs to the exited play even if another native play has
@@ -1352,7 +1352,7 @@ fn catalog_matching_exit_checkpoints_its_owner_after_a_new_native_admission() {
     let current = install_previous(&mut f, false, false);
     assert_eq!(previous.source, current.source);
     f.app.ott.as_mut().unwrap().playing = Some(previous.clone());
-    let ticket = plx_media::route::play_request_ticket();
+    let ticket = ott_media::route::play_request_ticket();
     runtime_tick(&mut f.app);
     let runtime = f.app.ott.as_ref().unwrap();
     let checkpoint = runtime.checkpoints.get(&checkpoint_key)
@@ -1360,8 +1360,8 @@ fn catalog_matching_exit_checkpoints_its_owner_after_a_new_native_admission() {
     assert_eq!(checkpoint.entry_id, previous.selection_id);
     assert_eq!(checkpoint.position_ms, 37_000);
     assert!(f.app.player.pending_exit.is_none());
-    assert!(plx_media::route::play_request_is_current(ticket));
-    assert!(plx_media::route::has_url(&f.app.player.session));
+    assert!(ott_media::route::play_request_is_current(ticket));
+    assert!(ott_media::route::has_url(&f.app.player.session));
 }
 
 // Hold the actual resolver request while the existing catalog receiver advances.
@@ -1389,7 +1389,7 @@ fn pending_append_result(f: &mut Fixture, request: ResolveRequest) {
     let entry = request.entry.expect("exact selected entry captured by the resolver");
     f.app.ott.as_ref().unwrap().tx.send(Job::Play(
         request.generation, request.profile, Ok((entry, ReadySource::External(
-            plx_media::ff::ExternalSource::Http("https://media.invalid/selected".into()),
+            ott_media::ff::ExternalSource::Http("https://media.invalid/selected".into()),
             unsupported_info(), None,
         ))),
     )).unwrap_or_else(|_| panic!("fixture receiver disappeared"));
@@ -1398,7 +1398,7 @@ fn pending_append_result(f: &mut Fixture, request: ResolveRequest) {
 
 #[test]
 fn catalog_pending_append_reaches_native_admission_and_preserves_read_pages() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for completes in [false, true] {
         let (mut f, page, request) = pending_append_fixture();
@@ -1429,13 +1429,13 @@ fn catalog_pending_append_reaches_native_admission_and_preserves_read_pages() {
         assert_eq!(f.app.bridge.metadata_view().now_playing().map(|info| info.title.as_str()),
             Some("Video 0"));
         assert!(f.app.ott.as_ref().unwrap().pending_play.is_none());
-        assert!(!plx_media::route::has_url(&f.app.player.session));
+        assert!(!ott_media::route::has_url(&f.app.player.session));
     }
 }
 
 #[test]
 fn catalog_pending_append_does_not_authorize_a_changed_selected_entry_or_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     for change in ["entry", "source", "generation", "missing"] {
         let (mut f, _page, request) = pending_append_fixture();
@@ -1461,17 +1461,17 @@ fn catalog_pending_append_does_not_authorize_a_changed_selected_entry_or_source(
         assert_eq!(f.app.ott.as_ref().unwrap().status, "Catalog changed before playback admission",
             "{change} must not reuse an earlier exact selection");
         assert!(f.app.bridge.metadata_view().now_playing().is_none());
-        assert!(!plx_media::route::has_url(&f.app.player.session));
+        assert!(!ott_media::route::has_url(&f.app.player.session));
     }
 }
 
 #[test]
 fn catalog_pending_append_does_not_override_a_new_native_playback_identity() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut f, _page, request) = pending_append_fixture();
     let current = install_previous(&mut f, false, false);
-    let identity = plx_media::route::playback_identity(&f.app.player.session);
+    let identity = ott_media::route::playback_identity(&f.app.player.session);
     // Model the newer source with its current position already persisted. The
     // ordinary end-of-tick checkpoint must not start an unrelated real writer
     // and replace the admission error with "Saving…" in this no-IO fixture.
@@ -1486,7 +1486,7 @@ fn catalog_pending_append_does_not_override_a_new_native_playback_identity() {
     let runtime = f.app.ott.as_ref().unwrap();
     assert_eq!(runtime.status, "Playback request superseded");
     assert!(!runtime.saving, "the fixture must not launch the unrelated checkpoint writer");
-    assert_eq!(plx_media::route::playback_identity(&f.app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&f.app.player.session), identity);
     assert!(playing_matches(&current, &f.app));
     assert!(runtime.pending_play.is_none());
     assert!(runtime.play_target.is_none());
@@ -1495,7 +1495,7 @@ fn catalog_pending_append_does_not_override_a_new_native_playback_identity() {
 
 #[test]
 fn catalog_pending_append_allows_presentation_enrichment_of_the_selected_row() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let (mut f, _page, request) = pending_append_fixture();
     let runtime = f.app.ott.as_mut().unwrap();
@@ -1523,7 +1523,7 @@ fn catalog_pending_append_allows_presentation_enrichment_of_the_selected_row() {
 
 #[test]
 fn local_capability_probes_accept_only_true_extension_flags_without_starting_io() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(0);
     let saved = serde_json::to_value(&f.app.ott.as_ref().unwrap().saved).unwrap();
     for params in [
@@ -1557,7 +1557,7 @@ fn local_capability_probes_accept_only_true_extension_flags_without_starting_io(
 
 #[test]
 fn ordinary_capabilities_advertise_plex_state_v2_and_preserve_legacy_runtime() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(0);
     let runtime_id = f.runtime_id();
     let saved = serde_json::to_value(&f.app.ott.as_ref().unwrap().saved).unwrap();
@@ -1589,7 +1589,7 @@ fn ordinary_capabilities_advertise_plex_state_v2_and_preserve_legacy_runtime() {
 
 #[test]
 fn relay_plex_state_v2_probe_flag_is_not_a_native_capability_parameter() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(0);
     let runtime_id = f.runtime_id();
     let saved = serde_json::to_value(&f.app.ott.as_ref().unwrap().saved).unwrap();
@@ -1617,7 +1617,7 @@ mod local_sources_pending;
 
 #[test]
 fn category_select_capability_matches_the_existing_controller_contract() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     let caps = f.request("capabilities", json!({})).unwrap();
     assert_eq!(caps["data"]["categories"],
@@ -1626,7 +1626,7 @@ fn category_select_capability_matches_the_existing_controller_contract() {
 
 #[test]
 fn category_select_admits_one_existing_writer_without_starting_media() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     {
         let runtime = f.app.ott.as_mut().unwrap();
@@ -1662,7 +1662,7 @@ fn category_select_admits_one_existing_writer_without_starting_media() {
 
 #[test]
 fn category_select_is_not_classified_as_read_only_under_strict_kiosk() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     let runtime = f.app.ott.as_mut().unwrap();
     let origin = json!({"provider":"m3u","profile":"Fixture","subprofile":null,"sourceAlias":"Fixture source"});
@@ -1730,7 +1730,7 @@ fn settle_remote_category(f: &mut Fixture, candidate: Saved, inv: Invocation, re
 
 #[test]
 fn category_select_settles_exact_receipt_and_all_without_changing_playback() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = category_mutation_fixture();
     let previous = install_previous(&mut f, false, true);
@@ -1741,8 +1741,8 @@ fn category_select_settles_exact_receipt_and_all_without_changing_playback() {
         entry_id: previous.selection_id.clone(), position_ms,
         source_fingerprint: profile_fingerprint(&previous.profile),
     });
-    let identity = plx_media::route::playback_identity(&f.app.player.session);
-    let source = plx_media::route::external_source(&f.app.player.session);
+    let identity = ott_media::route::playback_identity(&f.app.player.session);
+    let source = ott_media::route::external_source(&f.app.player.session);
     let generation = f.app.ott.as_ref().unwrap().play_generation;
     let (candidate, inv, response, expected) = stage_remote_category(&mut f, "Series");
     assert!(f.app.ott.as_ref().unwrap().saved.category.is_empty());
@@ -1759,8 +1759,8 @@ fn category_select_settles_exact_receipt_and_all_without_changing_playback() {
         assert_eq!(r.playing.as_ref().unwrap().entry.id, "previous");
         assert!(r.play_target.is_none() && r.resolver_next.is_none());
     }
-    assert_eq!(plx_media::route::playback_identity(&f.app.player.session), identity);
-    assert_eq!(plx_media::route::external_source(&f.app.player.session), source);
+    assert_eq!(ott_media::route::playback_identity(&f.app.player.session), identity);
+    assert_eq!(ott_media::route::external_source(&f.app.player.session), source);
     let fresh = f.categories();
     assert_eq!(fresh["selected"], expected["selected"]);
     let page = f.channels(fresh["catalog"].as_str().unwrap(), fresh["selected"].as_str().unwrap(), 0);
@@ -1771,12 +1771,12 @@ fn category_select_settles_exact_receipt_and_all_without_changing_playback() {
     assert_eq!(outcome["status"], "ok");
     assert_eq!(f.app.ott.as_ref().unwrap().saved.category, "");
     assert_eq!(f.app.ott.as_ref().unwrap().ordered_ids().len(), 4);
-    assert_eq!(plx_media::route::playback_identity(&f.app.player.session), identity);
+    assert_eq!(ott_media::route::playback_identity(&f.app.player.session), identity);
 }
 
 #[test]
 fn category_select_saved_choice_survives_serialization_and_profile_roundtrip() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = category_mutation_fixture();
     let (candidate, inv, response, _) = stage_remote_category(&mut f, "Films");
     assert_eq!(settle_remote_category(&mut f, candidate, inv, response)["status"], "ok");
@@ -1807,7 +1807,7 @@ fn category_select_saved_choice_survives_serialization_and_profile_roundtrip() {
 
 #[test]
 fn category_select_rejects_bad_runtime_receipt_membership_and_source_without_a_writer() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in ["runtime", "receipt", "membership", "source", "removed", "channel-receipt", "extra"] {
         let mut f = category_mutation_fixture();
         let cats = f.categories();
@@ -1851,7 +1851,7 @@ fn category_select_rejects_bad_runtime_receipt_membership_and_source_without_a_w
 
 #[test]
 fn category_select_distinguishes_incomplete_catalog_and_matches_ui_parental_policy() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = category_mutation_fixture();
     {
         let r = f.app.ott.as_mut().unwrap();
@@ -1878,7 +1878,7 @@ fn category_select_distinguishes_incomplete_catalog_and_matches_ui_parental_poli
 
 #[test]
 fn category_select_late_saved_cannot_reclaim_navigation_or_claim_dispatch() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for case in ["navigation", "source-generation", "deadline"] {
         let mut f = category_mutation_fixture();
         let (candidate, mut inv, response, _) = stage_remote_category(&mut f, "Series");
@@ -1902,7 +1902,7 @@ fn category_select_late_saved_cannot_reclaim_navigation_or_claim_dispatch() {
 
 #[test]
 fn category_select_uncertain_saved_has_typed_error_and_no_browse_effect() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = category_mutation_fixture();
     let (candidate, inv, _, _) = stage_remote_category(&mut f, "Series");
     let id = inv.id.clone();
@@ -1922,7 +1922,7 @@ fn category_select_uncertain_saved_has_typed_error_and_no_browse_effect() {
 
 #[test]
 fn category_select_favorites_all_retains_its_own_catalog_after_saved() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = category_mutation_fixture();
     {
         let r = f.app.ott.as_mut().unwrap();
@@ -1956,7 +1956,7 @@ fn category_select_favorites_all_retains_its_own_catalog_after_saved() {
 
 #[test]
 fn category_select_expiry_and_strict_policy_use_exact_typed_errors_at_command_boundary() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for expired in [false, true] {
         let mut f = category_mutation_fixture();
         let cats = f.categories();
@@ -1985,7 +1985,7 @@ fn category_select_expiry_and_strict_policy_use_exact_typed_errors_at_command_bo
 
 #[test]
 fn category_select_completion_accepts_additive_batches_but_not_removed_category() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for removed in [false, true] {
         let mut f = category_mutation_fixture();
         let (candidate, inv, response, _) = stage_remote_category(&mut f, "Series");
@@ -2008,7 +2008,7 @@ fn category_select_completion_accepts_additive_batches_but_not_removed_category(
 
 #[test]
 fn continuity_sync_refusal_clears_candidate_and_standby_cannot_restore_it() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1000);
     {
@@ -2043,7 +2043,7 @@ fn continuity_sync_refusal_clears_candidate_and_standby_cannot_restore_it() {
 
 #[test]
 fn continuity_async_failure_waits_on_frame_clock_and_stop_cancels_it() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let _reset = ResetMedia;
     let mut f = Fixture::new(1000);
     {
@@ -2082,7 +2082,7 @@ fn continuity_async_failure_waits_on_frame_clock_and_stop_cancels_it() {
 
 #[test]
 fn receipt_random_v2_admits_complete_channel_receipt_only() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     f.app.ott.as_mut().unwrap().entropy = Some([7;16]);
     let cats = f.categories();
@@ -2103,7 +2103,7 @@ fn receipt_random_v2_admits_complete_channel_receipt_only() {
 
 #[test]
 fn receipt_random_v2_refuses_unknown_semantics_and_loading() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(2);
     f.app.ott.as_mut().unwrap().entropy = Some([7;16]);
     let cats = f.categories();
@@ -2122,8 +2122,8 @@ fn receipt_random_v2_refuses_unknown_semantics_and_loading() {
 
 #[test]
 fn private_archive_source_never_enters_catalog_guide_or_portable_favorites() {
-    use plx_data::ott::{archive::{CatchupMode,CatchupSource},guide::{ChannelMetadata,Coverage,Context,Query,ResultSet}};
-    let _lock = plx_base::testlock::serial();
+    use ott_data::ott::{archive::{CatchupMode,CatchupSource},guide::{ChannelMetadata,Coverage,Context,Query,ResultSet}};
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(1);
     let secret = "private-archive-facts-token-should-never-export";
     let runtime = f.app.ott.as_mut().unwrap();
@@ -2155,7 +2155,7 @@ fn back_from_completed_catalog(f: &mut Fixture) {
 
 #[test]
 fn catalog_remote_completed_return_is_readable_and_plays_without_ui_reentry() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(4);
     back_from_completed_catalog(&mut f);
     let runtime = f.app.ott.as_ref().unwrap();
@@ -2195,7 +2195,7 @@ fn catalog_remote_completed_return_is_readable_and_plays_without_ui_reentry() {
 
 #[test]
 fn catalog_remote_completed_return_rejects_stale_partial_failed_and_background_play() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for change in ["partial", "failed", "generation", "profile", "source", "favorites"] {
         let mut f = Fixture::new(2);
         if change == "partial" { f.app.ott.as_mut().unwrap().catalog_complete = false; f.app.ott.as_mut().unwrap().catalog_loading = true; }
@@ -2228,7 +2228,7 @@ fn catalog_remote_completed_return_rejects_stale_partial_failed_and_background_p
 
 #[test]
 fn catalog_remote_completed_return_random_uses_the_same_completion_authority() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut f = Fixture::new(2);
     f.app.ott.as_mut().unwrap().entropy = Some([1;16]);
     back_from_completed_catalog(&mut f);
@@ -2243,7 +2243,7 @@ fn catalog_remote_completed_return_random_uses_the_same_completion_authority() {
 
 #[test]
 fn catalog_remote_return_reads_and_refused_play_do_not_rebase_stopped_or_paused_intent() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for paused in [false, true] {
         let mut f = Fixture::new(2);
         let old_generation = f.app.ott.as_ref().unwrap().generation;

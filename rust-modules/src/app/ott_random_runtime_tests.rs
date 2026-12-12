@@ -1,14 +1,14 @@
 //! Actual dispatcher and ordinary Play binding, with existing inert fixtures.
 //! Hold resolver/metadata slots; no media IO or successful protected writes.
 use super::*;
-use plx_data::ott::favorites::{Locator, Origin};
+use ott_data::ott::favorites::{Locator, Origin};
 
 fn profile() -> ProviderProfile {
     ProviderProfile { id: "random-fixture".into(), name: "Home".into(), kind: ProviderKind::M3u,
         source: "https://playlist.fixture.invalid/live.m3u".into(), source_alias: "Home".into(), enabled: true }
 }
 fn catalog() -> Catalog {
-    plx_data::ott::parse_m3u(
+    ott_data::ott::parse_m3u(
         "#EXTM3U\n#EXTINF:-1 tvg-id=\"alpha\" group-title=\"News\",Alpha\nhttps://media.fixture.invalid/a.m3u8\n\
          #EXTINF:-1 tvg-id=\"beta\" group-title=\"News\",Beta\nhttps://media.fixture.invalid/b.m3u8\n\
          #EXTINF:-1 tvg-id=\"gamma\" group-title=\"Cinema\",Gamma\nhttps://media.fixture.invalid/c.m3u8\n", &profile()).unwrap()
@@ -65,7 +65,7 @@ fn id(app: &App, title: &str) -> String {
 
 #[test]
 fn actual_dispatch_uses_current_category_and_search_without_saved_or_order_changes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     app.ott.as_mut().unwrap().saved.category = "News".into();
     query(&mut app, "beta");
@@ -84,7 +84,7 @@ fn actual_dispatch_uses_current_category_and_search_without_saved_or_order_chang
 
 #[test]
 fn background_append_does_not_invalidate_a_source_and_view_bound_choice() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
     runtime.catalog_complete = false; runtime.catalog_loading = true;
@@ -102,7 +102,7 @@ fn background_append_does_not_invalidate_a_source_and_view_bound_choice() {
 
 #[test]
 fn b01_membership_projection_is_the_random_candidate_set() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let wanted = id(&app, "Gamma");
     let runtime = app.ott.as_mut().unwrap();
@@ -120,7 +120,7 @@ fn b01_membership_projection_is_the_random_candidate_set() {
 
 #[test]
 fn global_favorite_keeps_its_original_selection_key_and_binds_normally() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let f = favorite("Alpha"); let expected = format!("favorite:{}", f.identity());
     let runtime = app.ott.as_mut().unwrap();
@@ -135,7 +135,7 @@ fn global_favorite_keeps_its_original_selection_key_and_binds_normally() {
 
 #[test]
 fn missing_local_favorite_is_rejected_without_selecting_another_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let runtime = app.ott.as_mut().unwrap();
     runtime.saved.favorites.toggle(Favorite { title: "Detached file".into(),
@@ -150,7 +150,7 @@ fn missing_local_favorite_is_rejected_without_selecting_another_item() {
 
 #[test]
 fn changed_source_or_navigation_rejects_old_action_before_play_mutation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for source in [false, true] {
         let mut app = mounted(); let old = action(&app);
         let runtime = app.ott.as_mut().unwrap();
@@ -164,7 +164,7 @@ fn changed_source_or_navigation_rejects_old_action_before_play_mutation() {
 
 #[test]
 fn editing_saving_uncertain_empty_and_nonmedia_pages_have_no_random_entry() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     ui(&mut app, OttAction::BeginSearch);
     assert!(app.ott.as_ref().unwrap().view().random_context.is_none());
@@ -179,7 +179,7 @@ fn editing_saving_uncertain_empty_and_nonmedia_pages_have_no_random_entry() {
 
 #[test]
 fn protected_channel_pin_and_strict_kiosk_gate_the_resolved_play_action() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for pin in [true, false] {
         let mut app = mounted();
         let runtime = app.ott.as_mut().unwrap();
@@ -200,7 +200,7 @@ fn protected_channel_pin_and_strict_kiosk_gate_the_resolved_play_action() {
 
 #[test]
 fn native_rebind_rejects_replaced_media_after_the_random_target_was_queued() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted(); query(&mut app, "alpha");
     let random = action(&app); ui(&mut app, random);
     let mut runtime = app.ott.take().unwrap();
@@ -215,7 +215,7 @@ fn native_rebind_rejects_replaced_media_after_the_random_target_was_queued() {
 
 #[test]
 fn external_random_requests_remain_explicitly_unsupported() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = mounted();
     let mut runtime = app.ott.take().unwrap();
     for (index, random) in [json!({}), json!({"search":"Alpha"}), json!({"range":[1, 3]})].into_iter().enumerate() {

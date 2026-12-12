@@ -2,13 +2,13 @@
 //! Plex registry, with no worker, network request or decoder execution.
 use super::*;
 use crate::app::ott_runtime::tests::local_integration as fixture;
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 
 struct Reset;
 impl Drop for Reset {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
-        plx_plex::plex::grant::reset_for_test();
+        ott_plex::plex::reset_servers_for_test();
+        ott_plex::plex::grant::reset_for_test();
     }
 }
 fn capture(runtime: &Runtime) -> SourceAuthority {
@@ -58,7 +58,7 @@ fn accept_local(runtime: &mut Runtime, root: &BoundSource, owner: u64) {
 
 #[test]
 fn local_new_queue_and_unrelated_inventory_refresh_keep_the_same_source() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, root) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
     let first = capture(runtime);
@@ -74,7 +74,7 @@ fn local_new_queue_and_unrelated_inventory_refresh_keep_the_same_source() {
 
 #[test]
 fn local_reopened_same_path_retires_old_authority_and_does_not_break_reflexivity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, root) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
     let first = capture(runtime);
@@ -104,7 +104,7 @@ fn local_reopened_same_path_retires_old_authority_and_does_not_break_reflexivity
 
 #[test]
 fn durable_local_profile_reuses_only_one_existing_live_root() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, root) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
     let original = capture(runtime);
@@ -131,7 +131,7 @@ fn durable_local_profile_reuses_only_one_existing_live_root() {
 
 #[test]
 fn none_is_reserved_for_providers_without_extra_source_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (_guard, mut app, _) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
     runtime.transient.accepted = None;
@@ -143,9 +143,9 @@ fn none_is_reserved_for_providers_without_extra_source_authority() {
     assert!(parental_source_authority(runtime).is_err());
 }
 
-fn plex_source(runtime: &mut Runtime, token: &str) -> &'static plx_plex::plex::Client {
-    let origin = plx_plex::plex::Origin::parse("https://parental-source.invalid:443").unwrap();
-    let sid = plx_plex::plex::register_pinned_with_client_id(
+fn plex_source(runtime: &mut Runtime, token: &str) -> &'static ott_plex::plex::Client {
+    let origin = ott_plex::plex::Origin::parse("https://parental-source.invalid:443").unwrap();
+    let sid = ott_plex::plex::register_pinned_with_client_id(
         "parental-source",
         &origin,
         token,
@@ -164,7 +164,7 @@ fn plex_source(runtime: &mut Runtime, token: &str) -> &'static plx_plex::plex::C
     runtime.transient.accepted = None;
     runtime.saved.profiles.profiles = vec![profile.clone()];
     runtime.saved.profiles.active_profile = Some(profile.id);
-    let source = plx_plex::plex::session::SourceRef {
+    let source = ott_plex::plex::session::SourceRef {
         machine_id: "parental-source".into(),
         name: "Plex source".into(),
         address: origin.host().into(),
@@ -177,12 +177,12 @@ fn plex_source(runtime: &mut Runtime, token: &str) -> &'static plx_plex::plex::C
         "nativePlexSources".into(),
         serde_json::to_value(vec![source]).unwrap(),
     );
-    plx_plex::plex::client_for(sid).unwrap()
+    ott_plex::plex::client_for(sid).unwrap()
 }
 
 #[test]
 fn separate_plex_capture_arcs_compare_by_authority_not_allocation() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
@@ -198,7 +198,7 @@ fn separate_plex_capture_arcs_compare_by_authority_not_allocation() {
 
 #[test]
 fn plex_credential_mismatch_fails_and_a_b_a_does_not_restore_old_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();
@@ -218,7 +218,7 @@ fn plex_credential_mismatch_fails_and_a_b_a_does_not_restore_old_authority() {
 
 #[test]
 fn retired_plex_client_never_becomes_a_provider_without_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _reset = Reset;
     let (_guard, mut app, _) = fixture::setup();
     let runtime = app.ott.as_mut().unwrap();

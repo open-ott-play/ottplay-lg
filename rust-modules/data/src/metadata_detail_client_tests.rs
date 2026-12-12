@@ -194,9 +194,9 @@ impl Drop for Pms {
 struct Rig {
     a: Pms,
     b: Pms,
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     /// The client for `a`, taken before the registry moves on.
-    client: &'static plx_plex::plex::Client,
+    client: &'static ott_plex::plex::Client,
 }
 
 impl Rig {
@@ -206,12 +206,12 @@ impl Rig {
 
     /// The rig with `a` as the first server.
     fn over(a: Pms) -> Self {
-        assert!(plx_net::net::global_init() && plx_net::net::available() && plx_net::net::threaded_tls_ready());
-        plx_plex::plex::reset_servers_for_test();
+        assert!(ott_net::net::global_init() && ott_net::net::available() && ott_net::net::threaded_tls_ready());
+        ott_plex::plex::reset_servers_for_test();
         let b = serve();
-        let sid = plx_plex::plex::register_for_test("detail-client", "127.0.0.1", a.port, "token-a", "detail-client-a");
-        let client = plx_plex::plex::client_for(sid).expect("the slot just registered");
-        client.set_link(plx_plex::plex::probe::Location::Local);
+        let sid = ott_plex::plex::register_for_test("detail-client", "127.0.0.1", a.port, "token-a", "detail-client-a");
+        let client = ott_plex::plex::client_for(sid).expect("the slot just registered");
+        client.set_link(ott_plex::plex::probe::Location::Local);
         Rig { a, b, sid, client }
     }
 
@@ -219,17 +219,17 @@ impl Rig {
     /// re-registration at another address). It also blanks the first client's token in place, as a
     /// real re-point does, which the loopback PMS does not look at.
     fn repoint(&self) {
-        let again = plx_plex::plex::register_for_test("detail-client", "127.0.0.1", self.b.port, "token-b", "detail-client-b");
+        let again = ott_plex::plex::register_for_test("detail-client", "127.0.0.1", self.b.port, "token-b", "detail-client-b");
         assert_eq!(again, self.sid, "the same slot");
-        let now = plx_plex::plex::client_for(self.sid).expect("the slot still resolves");
+        let now = ott_plex::plex::client_for(self.sid).expect("the slot still resolves");
         assert!(!std::ptr::eq(now, self.client), "and it holds a different client now");
-        now.set_link(plx_plex::plex::probe::Location::Local);
+        now.set_link(ott_plex::plex::probe::Location::Local);
     }
 }
 
 impl Drop for Rig {
     fn drop(&mut self) {
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 }
 
@@ -239,7 +239,7 @@ fn paths(rows: &[&str]) -> Vec<String> {
 
 #[test]
 fn a_movie_chain_keeps_the_client_it_was_handed_when_the_slot_is_repointed() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
     rig.repoint();
     let d = fetch_full(rig.client, rig.sid, "movie-1", None).expect("the first server answers the page");
@@ -260,7 +260,7 @@ fn a_movie_chain_keeps_the_client_it_was_handed_when_the_slot_is_repointed() {
 
 #[test]
 fn a_chain_whose_extras_were_refused_asks_the_primary_trailer_through_the_same_client() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
     rig.repoint();
     let d = fetch_full(rig.client, rig.sid, "movie-2", None).expect("the first server answers the page");
@@ -279,7 +279,7 @@ fn a_chain_whose_extras_were_refused_asks_the_primary_trailer_through_the_same_c
 
 #[test]
 fn a_show_chain_keeps_the_client_it_was_handed_including_its_opening_season() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
     rig.repoint();
     let d = fetch_full(rig.client, rig.sid, "show-1", None).expect("the first server answers the page");
@@ -301,10 +301,10 @@ fn a_show_chain_keeps_the_client_it_was_handed_including_its_opening_season() {
 
 #[test]
 fn an_emptied_registry_neither_redirects_nor_skips_the_chain() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
-    plx_plex::plex::reset_servers_for_test();
-    assert!(plx_plex::plex::client_for(rig.sid).is_none(), "setup: the registry holds nothing for the slot");
+    ott_plex::plex::reset_servers_for_test();
+    assert!(ott_plex::plex::client_for(rig.sid).is_none(), "setup: the registry holds nothing for the slot");
     let d = fetch_full(rig.client, rig.sid, "movie-1", None).expect("the chain finishes with the client it holds");
     assert_eq!(d.title, "Movie One");
     assert_eq!(d.trailer_rk, "trailer-1", "the last GET of the chain is made as well");
@@ -313,7 +313,7 @@ fn an_emptied_registry_neither_redirects_nor_skips_the_chain() {
 
 #[test]
 fn the_playing_item_is_read_through_the_callers_client() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
     rig.repoint();
     let (item, played) = fetch_playing_item(rig.client, rig.sid, "movie-1", None).expect("an item for a key");
@@ -328,7 +328,7 @@ fn the_playing_item_is_read_through_the_callers_client() {
 /// until the item's answer returned) never gets to.
 #[test]
 fn related_is_asked_beside_the_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (pms, overlapped) = serve_gated("/library/metadata/movie-1", "/library/metadata/movie-1/related");
     let rig = Rig::over(pms);
     let d = fetch_full(rig.client, rig.sid, "movie-1", None).expect("the page answers");
@@ -341,7 +341,7 @@ fn related_is_asked_beside_the_item() {
 /// extras (the movie page then costs item-or-related plus extras) never gets there.
 #[test]
 fn extras_are_asked_while_related_is_still_open() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (pms, overlapped) = serve_gated("/library/metadata/movie-1/related", "/library/metadata/movie-1/extras");
     let rig = Rig::over(pms);
     let d = fetch_full(rig.client, rig.sid, "movie-1", None).expect("the page answers");
@@ -353,11 +353,11 @@ fn extras_are_asked_while_related_is_still_open() {
 /// that was already on its way is not worded as a fact about an item that never loaded.
 #[test]
 fn a_refused_item_logs_no_related_line() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
-    let (page, log) = plx_base::eventlog::with_private_log(|| {
+    let (page, log) = ott_base::eventlog::with_private_log(|| {
         let page = fetch_full(rig.client, rig.sid, "gone-1", None);
-        (page.is_none(), std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default())
+        (page.is_none(), std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default())
     });
     assert!(page, "no item, no page");
     assert!(log.contains("rk=gone-1") && log.contains("no metadata"), "the empty page is said once: {log}");
@@ -368,11 +368,11 @@ fn a_refused_item_logs_no_related_line() {
 /// `related=0` cannot tell the refusal from an item with none.
 #[test]
 fn a_refused_related_is_named_when_the_item_loaded() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let rig = Rig::new();
-    let (title, log) = plx_base::eventlog::with_private_log(|| {
+    let (title, log) = ott_base::eventlog::with_private_log(|| {
         let d = fetch_full(rig.client, rig.sid, "movie-3", None).expect("the item answers");
-        (d.title, std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default())
+        (d.title, std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default())
     });
     assert_eq!(title, "Movie Three");
     assert!(log.contains("rk=movie-3 /related did not answer"), "{log}");

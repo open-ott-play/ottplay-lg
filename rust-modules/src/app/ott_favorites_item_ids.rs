@@ -1,8 +1,8 @@
 //! Receiver-private row identities. Portable Favorites remain the existing Document.
 //! Allocation occurs only in an already-admitted persistence worker, never on reads.
 use super::*;
-use plx_base::task::OffFrame;
-use plx_data::ott::favorites::{Favorite, ENTRY_COUNT};
+use ott_base::task::OffFrame;
+use ott_data::ott::favorites::{Favorite, ENTRY_COUNT};
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,7 +41,7 @@ pub(super) fn uuid(value: &str) -> bool {
         })
 }
 fn key(favorite: &Favorite) -> String {
-    plx_data::ott::favorites_wire::hash(favorite.identity().as_bytes())
+    ott_data::ott::favorites_wire::hash(favorite.identity().as_bytes())
 }
 impl RowIds {
     pub(super) fn validate(&self) -> Result<(), &'static str> {
@@ -116,7 +116,7 @@ pub(super) fn rename(state: &mut Saved, entries: &[(Favorite, Favorite)]) -> Res
 
 pub(super) fn prepare(state: &mut Saved, _off: &OffFrame) -> Result<bool, &'static str> {
     prepare_with(state, &mut || {
-        plx_platform::storage::state::Generation::random()
+        ott_platform::storage::state::Generation::random()
             .map(|value| value.0)
             .map_err(|_| "Could not allocate Favorites row identities")
     })
@@ -208,7 +208,7 @@ pub(super) fn migrate_with(
     if state
         .receipts
         .iter()
-        .any(|receipt| receipt.outcome == plx_data::ott::favorites_wire::Outcome::Unknown)
+        .any(|receipt| receipt.outcome == ott_data::ott::favorites_wire::Outcome::Unknown)
         || ordered(&state).is_ok()
     {
         return (state, false);
@@ -234,7 +234,7 @@ mod tests;
 #[cfg(test)]
 mod storage_diagnostic_tests {
     use super::*;
-    use plx_data::ott::favorites::{Locator, Origin};
+    use ott_data::ott::favorites::{Locator, Origin};
 
     fn legacy_state() -> Saved {
         let mut state = Saved::default();
@@ -256,8 +256,8 @@ mod storage_diagnostic_tests {
 
     fn storage_refusal() -> favorites::WriteFailure {
         favorites::WriteFailure::NotAppliedStorage(private::Error::Store(
-            plx_platform::storage::StoreError::Io {
-                stage: plx_platform::storage::CommitStage::CreateTemp,
+            ott_platform::storage::StoreError::Io {
+                stage: ott_platform::storage::CommitStage::CreateTemp,
                 errno: 13,
             },
         ))

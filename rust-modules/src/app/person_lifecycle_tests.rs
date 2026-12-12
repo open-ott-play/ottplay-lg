@@ -16,7 +16,7 @@ use super::test_support::{detail_arg, person_arg, tick};
 /// `Enter(Fresh)`s the new Person A page. The store must end up holding the person again.
 #[test]
 fn reopening_an_evicted_same_identity_person_leaves_the_store_holding_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut d = Dispatcher::<AppHost>::new();
     let mut rig = Bridge::for_test(|| 0);
     let mut frame_no = 0u32;
@@ -30,12 +30,12 @@ fn reopening_an_evicted_same_identity_person_leaves_the_store_holding_it() {
         "the first mount's Enter(Fresh) must Open the person");
 
     // Fill the stack to exactly CAP live bodies, Person A still at the bottom and still live.
-    for i in 0..(plx_ui::containers::stack::CAP - 1) {
+    for i in 0..(ott_ui::containers::stack::CAP - 1) {
         nav_push(&mut d, detail_arg(&format!("filler-{i}")));
         frame(&mut d, &mut rig, tick(frame_no), vec![]);
         frame_no += 1;
     }
-    assert_eq!(d.nav.bodies().count(), plx_ui::containers::stack::CAP,
+    assert_eq!(d.nav.bodies().count(), ott_ui::containers::stack::CAP,
         "the stack must be exactly full before the reopening push");
     assert!(d.nav.entry(bottom).unwrap().inst.is_some(),
         "Person A's body must still be live and un-evicted right before the reopening push");

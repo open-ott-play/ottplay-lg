@@ -1,7 +1,7 @@
 //! Temporary title filtering of the Runtime's existing projected list.
 //! No catalog, persistence, transport, worker or separate intent counter lives here.
 use super::*;
-use plx_screens::ott::{OttEditorKind, OttSearch};
+use ott_screens::ott::{OttEditorKind, OttSearch};
 
 pub(super) const MAX_QUERY_CHARS: usize = 256;
 
@@ -18,7 +18,7 @@ impl Context {
         // address, category text or search text becomes an instance identifier.
         let value = format!("{:?}|{:?}|{}:{}|{}", self.profile,
             self.transient.map(|owner| owner.0), self.category.len(), self.category, self.favorites);
-        plx_data::ott::favorites_wire::hash(value.as_bytes())
+        ott_data::ott::favorites_wire::hash(value.as_bytes())
     }
 }
 
@@ -47,14 +47,14 @@ impl Search {
     }
     fn matches(&self, context: &Context, title: &str) -> bool {
         self.context.as_ref() != Some(context) || self.key.is_empty()
-            || plx_base::unicode::caseless_key(title).contains(&self.key)
+            || ott_base::unicode::caseless_key(title).contains(&self.key)
     }
     fn commit(&mut self, context: Context, value: String) -> Result<(), &'static str> {
         if value.chars().count() > MAX_QUERY_CHARS || value.chars().any(char::is_control) {
             return Err("Search must be a single line of at most 256 characters");
         }
         self.context = Some(context);
-        self.key = plx_base::unicode::caseless_key(&value);
+        self.key = ott_base::unicode::caseless_key(&value);
         self.query = value;
         Ok(())
     }
@@ -111,7 +111,7 @@ impl Runtime {
     pub(super) fn search_view(&self) -> Option<OttSearch> {
         let context = self.search_list_context()?;
         let scope = if context.favorites {
-            plx_platform::i18n::msg::ott_favorites().to_owned()
+            ott_platform::i18n::msg::ott_favorites().to_owned()
         } else {
             let name = self.transient.accepted.as_ref().and_then(transient::TransientMedia::root)
                 .map(|root| root.name.as_str())
@@ -144,7 +144,7 @@ impl Runtime {
         // before its editor so navigation memory captures the actual source row.
         self.publish(app);
         app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(owner),
-            Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
+            Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
                 session: id, kind: OttEditorKind::Search, key: String::new(),
                 title,
                 value: self.search.query(&context).into(), secret: false, limit: MAX_QUERY_CHARS,
@@ -189,7 +189,7 @@ impl Runtime {
             self.editor_result(app, &request, result.as_ref().err().map(|error| (*error).into()));
         } else {
             app.pages.emit(MachineId::Nav, Fx::Deliver(MachineId::Instance(owner),
-                Delivery::Screen(plx_ui::screen::ScreenEvent::App(AppMsg::OttEditorResult {
+                Delivery::Screen(ott_ui::screen::ScreenEvent::App(AppMsg::OttEditorResult {
                     session, error: Some("Search editor is no longer active".into()),
                 }))));
         }

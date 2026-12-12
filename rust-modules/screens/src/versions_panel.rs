@@ -7,29 +7,29 @@
 //! instance named on its argument and the PAGE plays it, the way its Play pill does (resuming), so
 //! "what Play means on this page" stays in one place.
 //!
-//! The rows are `plx_appkit::version_list`, the same builder the item menu's Play Version page
+//! The rows are `ott_appkit::version_list`, the same builder the item menu's Play Version page
 //! draws, captured when the panel opens: a refetch landing behind an open list does not move a
 //! row under the cursor. It opens on the version Play takes unasked, the server's first
-//! (`plx_plex::plex::Metadata::media_version(None)`).
+//! (`ott_plex::plex::Metadata::media_version(None)`).
 
 use std::borrow::Cow;
 use std::convert::Infallible;
 
-use plx_data::pms::MediaVersion;
-use plx_plex::plex::{MediaId, ServerId};
+use ott_data::pms::MediaVersion;
+use ott_plex::plex::{MediaId, ServerId};
 use crate::registry::{AppLike, AppMsg, PageMemory};
-use plx_ui::frame::Budget;
-use plx_machine::machine::{
+use ott_ui::frame::Budget;
+use ott_machine::machine::{
     Canon, Cx, Delivery, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, InputKind,
     InstanceId, Key, LogicalState, Machine, MachineId, NavOp,
 };
-use plx_ui::screen::{
+use ott_ui::screen::{
     Activate, At, AxisMask, Dir, DrawFrame, EdgeRule, ElemKind, FocusSource, Focusable, GroupKind,
     GroupSpec, Hover, HitSource, Placed, RenderStrategy, Screen, ScreenEvent, Scrim, Seat, Step,
     Stop,
 };
-use plx_ui::form::{Form, FormId, FormTable, RowKey};
-use plx_ui::Rect;
+use ott_ui::form::{Form, FormId, FormTable, RowKey};
+use ott_ui::Rect;
 
 /// The fields [`VersionsPanelScreen::write`] canonicalises, for the recorder's shape pin (§5.4).
 pub const SHAPE: &str =
@@ -70,7 +70,7 @@ impl FormId for VersionRow {
 
 /// The pinned ~20px corner radius, the item menu's and *Also available*'s.
 const PANEL_RAD: f32 = 20.0;
-const RISE: f32 = plx_ui::popover::Popover::RISE;
+const RISE: f32 = ott_ui::popover::Popover::RISE;
 
 pub struct VersionsPanelScreen {
     entry: EntryId,
@@ -83,17 +83,17 @@ pub struct VersionsPanelScreen {
 
 impl VersionsPanelScreen {
     pub fn new(entry: EntryId, arg: VersionsArg, versions: &[MediaVersion]) -> Self {
-        let mut form = FormTable::new(plx_ui::table_screen::BAND_BASE);
+        let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
         // rows carry a sub-line: the track menu's size class
         form.table.compact = false;
-        form.set(Form::new().section(plx_appkit::version_list::section(versions, VersionRow, |v| v.id)), Some(&VersionRow(0)));
+        form.set(Form::new().section(ott_appkit::version_list::section(versions, VersionRow, |v| v.id)), Some(&VersionRow(0)));
         Self { entry, arg, versions: versions.iter().map(|v| v.id).collect(), version_rows: versions.to_vec(), form }
     }
 
     /// Under the disc when there is room, above it when there is not.
-    pub fn frame(&self, measure: &dyn plx_machine::machine::Measure) -> Rect {
+    pub fn frame(&self, measure: &dyn ott_machine::machine::Measure) -> Rect {
         let [x, y, w, h] = self.arg.anchor.map(f32::from_bits);
-        plx_ui::popover::under_or_above(Rect::new(x, y, w, h), self.form.table.measured_width(measure), self.form.table.measured_height())
+        ott_ui::popover::under_or_above(Rect::new(x, y, w, h), self.form.table.measured_width(measure), self.form.table.measured_height())
     }
 
     fn dismiss<H: AppLike>(&self, fx: &mut Effects<'_, H>) {
@@ -104,7 +104,7 @@ impl VersionsPanelScreen {
     /// names the stop it hit (`AltSourcesScreen::commit`).
     fn commit<H: AppLike>(&mut self, elem: u32, fx: &mut Effects<'_, H>) {
         let media = match self.form.index_of_key(RowKey(elem)).and_then(|i| self.form.activate(i)) {
-            Some(plx_ui::form::Activation::Action(media)) => Some(media),
+            Some(ott_ui::form::Activation::Action(media)) => Some(media),
             _ => None,
         };
         self.dismiss(fx);
@@ -135,7 +135,7 @@ impl<H: AppLike<Memory = PageMemory>> Machine<H> for VersionsPanelScreen {
                 if let Some(i) = self.form.index_of_key(RowKey(to.elem)) {
                     self.form.table.sel = i as i32;
                 }
-                fx.invalidate(plx_machine::present::Provenance::Input);
+                fx.invalidate(ott_machine::present::Provenance::Input);
                 Handled::Yes
             }
             ScreenEvent::Activate(elem) => {
@@ -226,7 +226,7 @@ impl LogicalState for VersionsPanelScreen {
 impl<H: AppLike<Memory = PageMemory>> Screen<H> for VersionsPanelScreen {
     fn locale_changed(&mut self, _epoch: u64) {
         self.form.refresh(Form::new().section(
-            plx_appkit::version_list::section(&self.version_rows, VersionRow, |v| v.id)));
+            ott_appkit::version_list::section(&self.version_rows, VersionRow, |v| v.id)));
     }
     fn name(&self) -> &'static str {
         "versions"
@@ -239,7 +239,7 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for VersionsPanelScreen {
     }
     fn prepare(&mut self, _b: &mut Budget, _cx: &Cx<'_, H>) {}
     fn scrim(&self) -> Scrim {
-        Scrim::dim(plx_ui::theme::underlay::DIM_PANEL)
+        Scrim::dim(ott_ui::theme::underlay::DIM_PANEL)
     }
     fn draw(&mut self, f: &mut DrawFrame<'_, '_, H>) {
         let appear = f.page_alpha;
@@ -247,8 +247,8 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for VersionsPanelScreen {
         let p = f.painter.alpha(appear).translate(0.0, RISE * (1.0 - appear));
         let measure = f.measure;
         let field = f.underlay;
-        plx_ui::profile::phase("dt.versions", || {
-            plx_ui::widgets::panel_ground(p, r, PANEL_RAD, field, plx_ui::widgets::Ground::Sheet);
+        ott_ui::profile::phase("dt.versions", || {
+            ott_ui::widgets::panel_ground(p, r, PANEL_RAD, field, ott_ui::widgets::Ground::Sheet);
             self.form.table.draw(p, r, measure);
         });
         let hit_p = f.painter.alpha(appear);
@@ -291,8 +291,8 @@ impl<H: AppLike<Memory = PageMemory>> Screen<H> for VersionsPanelScreen {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::Host;
-    use plx_ui::screen::ScreenArg;
+    use ott_machine::machine::Host;
+    use ott_ui::screen::ScreenArg;
 
     #[derive(Clone)]
     struct Arg;
@@ -301,11 +301,11 @@ mod tests {
         fn probe(&self, _: &mut String) {}
     }
     impl ScreenArg for Arg {
-        fn chrome(&self) -> plx_machine::machine::Chrome {
-            plx_machine::machine::Chrome::None
+        fn chrome(&self) -> ott_machine::machine::Chrome {
+            ott_machine::machine::Chrome::None
         }
-        fn id(&self) -> plx_machine::machine::ScreenId {
-            plx_machine::machine::ScreenId(1)
+        fn id(&self) -> ott_machine::machine::ScreenId {
+            ott_machine::machine::ScreenId(1)
         }
         fn title(&self) -> Option<&str> {
             None
@@ -330,7 +330,7 @@ mod tests {
         VersionsPanelScreen::new(
             EntryId(3),
             VersionsArg { host: InstanceId(9), sid: ServerId::from_raw(1), rk: "42".into(), anchor },
-            &plx_appkit::version_list::sample(),
+            &ott_appkit::version_list::sample(),
         )
     }
 
@@ -339,7 +339,7 @@ mod tests {
     fn a_row_reports_its_version_to_the_host_page() {
         let mut p = panel();
         let mut out = Vec::new();
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut fx: Effects<'_, HostFixture> =
             Effects::new(&mut out, MachineId::Instance(InstanceId(4)), &mut present);
         p.commit(1, &mut fx);
@@ -349,24 +349,24 @@ mod tests {
             Fx::Deliver(MachineId::Instance(InstanceId(9)), Delivery::Screen(ScreenEvent::App(AppMsg::PlayVersion(m)))) => Some(*m),
             _ => None,
         });
-        assert_eq!(played, Some(plx_appkit::version_list::sample()[1].id), "the host page is told which version");
+        assert_eq!(played, Some(ott_appkit::version_list::sample()[1].id), "the host page is told which version");
     }
 
     #[test]
     fn locale_refresh_retains_version_ids_and_focused_row() {
-        let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut p = panel();
         p.form.table.sel = 1;
         let ids = p.versions.clone();
         let selected = p.form.selected_id().cloned();
         let before_hash = p.hash();
-        let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+        let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
         <VersionsPanelScreen as Screen<HostFixture>>::locale_changed(&mut p, 1);
         assert_eq!(p.versions, ids);
         assert_eq!(p.hash(), before_hash);
         assert_eq!(p.form.selected_id(), selected.as_ref());
-        let mut expected: FormTable<VersionRow, MediaId, Infallible> = FormTable::new(plx_ui::table_screen::BAND_BASE);
-        expected.set(Form::new().section(plx_appkit::version_list::section(&plx_appkit::version_list::sample(), VersionRow, |v| v.id)), None);
+        let mut expected: FormTable<VersionRow, MediaId, Infallible> = FormTable::new(ott_ui::table_screen::BAND_BASE);
+        expected.set(Form::new().section(ott_appkit::version_list::section(&ott_appkit::version_list::sample(), VersionRow, |v| v.id)), None);
         assert_eq!(p.form.table.sections[0].rows[1].label, expected.table.sections[0].rows[1].label);
     }
 

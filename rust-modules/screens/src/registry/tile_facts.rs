@@ -12,7 +12,7 @@
 //!   [`TileFacts::resume`], so the bar, the watched mark and the Continue Watching caption cannot
 //!   read it differently;
 //! - **whether a thumb is the server's generated collection composite** is
-//!   [`plx_plex::plex::collections::composite_parts`], answered here as `composite_thumb`;
+//!   [`ott_plex::plex::collections::composite_parts`], answered here as `composite_thumb`;
 //! - **what kind a row is** is the row's numeric `kind`, named here.
 //!
 //! Cheap by construction: every text field is a borrow of the row, so building one per tile per
@@ -21,9 +21,9 @@
 
 use std::os::raw::c_int;
 
-use plx_data::pms::{PmsMovie, KIND_COLLECTION};
-use plx_ui::caption_policy::CaptionFacts;
-use plx_ui::tile::{Resume, TileFacts, TileKind};
+use ott_data::pms::{PmsMovie, KIND_COLLECTION};
+use ott_ui::caption_policy::CaptionFacts;
+use ott_ui::tile::{Resume, TileFacts, TileKind};
 
 /// The facts of a catalog row a caption policy words its lines from: every poster shelf's captions
 /// (Home, Recommended, the Library grid, the Watchlist) and the Under posters preview's tiles read
@@ -68,10 +68,10 @@ pub fn caption_facts(item: &PmsMovie) -> CaptionFacts {
 /// Recommended, Detail and the Collection screen. A name the face cuts is carried whole by the
 /// caption ([`CaptionFacts::name_cut`]).
 pub fn face_cuts_name(item: &PmsMovie) -> bool {
-    use plx_ui::collection_tile::{name_is_cut, Face};
+    use ott_ui::collection_tile::{name_is_cut, Face};
     let facts = of(item);
     let face = if facts.thumb.is_empty() { Face::Neutral } else if facts.composite_thumb { Face::Fan } else { return false };
-    name_is_cut(face, &item.title, plx_ui::Rect::new(0.0, 0.0, plx_ui::consts::CARD_W, plx_ui::consts::CARD_H))
+    name_is_cut(face, &item.title, ott_ui::Rect::new(0.0, 0.0, ott_ui::consts::CARD_W, ott_ui::consts::CARD_H))
 }
 
 /// What `ui` reads of `m`. The result borrows from the row for `'a`, and carries the row's address
@@ -117,7 +117,7 @@ pub fn of(m: &PmsMovie) -> TileFacts<'_> {
 /// (`/library/collections/{rk}/composite/{stamp}`), the thumb the poster store bakes into our fan
 /// and whose collection name the card then sets live. A custom poster, or no art at all, is not.
 pub fn is_composite_thumb(thumb: &str) -> bool {
-    plx_plex::plex::collections::composite_parts(thumb).is_some()
+    ott_plex::plex::collections::composite_parts(thumb).is_some()
 }
 
 /// The row's numeric kind (`0` movie, `1` show, `2` season, `3` episode, `4` collection), named.
@@ -137,7 +137,7 @@ fn kind_of(kind: c_int) -> TileKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_ui::widgets::{poster_mark, row_watch_state, PosterMark};
+    use ott_ui::widgets::{poster_mark, row_watch_state, PosterMark};
 
     /// A MOVIE row at a given watched state. `dur_ns` is 100 min, so `resume_ms` reads as a
     /// percentage of the way in. For a LEAF the two flags really are each other's negation.

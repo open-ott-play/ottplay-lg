@@ -295,7 +295,7 @@ impl PcmDecoder {
     /// or whose codec is not one of the app-decoded set.
     pub unsafe fn open(par: *const AVCodecParameters, out: PcmOut) -> Result<PcmDecoder, String> {
         let name = std::ffi::CStr::from_ptr(crate::ff::avcodec_get_name((*par).codec_id)).to_string_lossy();
-        let Some(entry) = plx_platform::devcaps::app_decoded_by_ffmpeg_name(&name) else {
+        let Some(entry) = ott_platform::devcaps::app_decoded_by_ffmpeg_name(&name) else {
             return Err(format!("{name} is not an app-decoded codec"));
         };
         Self::open_shape(par, out, entry.lossy)

@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CRATE = "plxnative_modules"
 # The layer crates split out of the app crate (docs/module-layers.md), each a dependency of it and
 # each held to the same rule: an rlib, never an archive. One archive is linked, and it is the app's.
-LAYER_CRATES = ("plx_base", "plx_machine", "plx_net", "plx_platform", "plx_gfx", "plx_ui", "plx_plex", "plx_telemetry", "plx_data", "plx_session", "plx_media", "plx_appkit", "plx_screens")
+LAYER_CRATES = ("ott_base", "ott_machine", "ott_net", "ott_platform", "ott_gfx", "ott_ui", "ott_plex", "ott_telemetry", "ott_data", "ott_session", "ott_media", "ott_appkit", "ott_screens")
 TOOLCHAIN = pinned()  # the repo's one toolchain
 # What the workspace needs for cargo to resolve (not compile) the app package: the manifest and
 # lockfile, the `.cargo/config.toml` that cargo finds from the working directory, and the sources
@@ -135,7 +135,7 @@ class ParserTests(unittest.TestCase):
                               for u in self.graph(types, name=layer)["units"]]}
         self.assertEqual(layer_offences(layers()), [])
         self.assertEqual(layer_offences(layers(("staticlib",))), [(layer, "staticlib") for layer in LAYER_CRATES])
-        self.assertEqual(layer_offences(layers(skip=("plx_machine",))), [("plx_machine", "no library unit at all")])
+        self.assertEqual(layer_offences(layers(skip=("ott_machine",))), [("ott_machine", "no library unit at all")])
         self.assertEqual(layer_offences(self.graph()), [(layer, "no library unit at all") for layer in LAYER_CRATES])
 
     def test_other_crates_may_be_archives(self):
@@ -157,25 +157,25 @@ class HostBuildTests(unittest.TestCase):
         packages = {package["name"]: package for package in meta["packages"]}
         providers = {
             "plxnative-modules": "rust-modules/build.rs",
-            "plx_base": "rust-modules/base/build.rs",
-            "plx_gfx": "rust-modules/gfx/build.rs",
-            "plx_platform": "rust-modules/platform/build.rs",
+            "ott_base": "rust-modules/base/build.rs",
+            "ott_gfx": "rust-modules/gfx/build.rs",
+            "ott_platform": "rust-modules/platform/build.rs",
         }
         for name, relative in providers.items():
             scripts = [target for target in packages[name]["targets"]
                        if target.get("kind") == ["custom-build"]]
             self.assertEqual(len(scripts), 1, name)
             self.assertEqual(Path(scripts[0]["src_path"]).resolve(), (ROOT / relative).resolve())
-        for name in ("plx_ui", "plx_appkit", "plx_screens"):
+        for name in ("ott_ui", "ott_appkit", "ott_screens"):
             self.assertFalse(any(target.get("kind") == ["custom-build"]
                                  for target in packages[name]["targets"]), name)
         required = {
-            "plx_gfx": ("plx_base",),
-            "plx_platform": ("plx_base",),
-            "plxnative-modules": ("plx_base", "plx_gfx", "plx_platform"),
-            "plx_ui": ("plx_base", "plx_gfx", "plx_platform"),
-            "plx_appkit": ("plx_base", "plx_gfx", "plx_platform"),
-            "plx_screens": ("plx_base", "plx_gfx", "plx_platform"),
+            "ott_gfx": ("ott_base",),
+            "ott_platform": ("ott_base",),
+            "plxnative-modules": ("ott_base", "ott_gfx", "ott_platform"),
+            "ott_ui": ("ott_base", "ott_gfx", "ott_platform"),
+            "ott_appkit": ("ott_base", "ott_gfx", "ott_platform"),
+            "ott_screens": ("ott_base", "ott_gfx", "ott_platform"),
         }
         for consumer, names in required.items():
             for provider in names:

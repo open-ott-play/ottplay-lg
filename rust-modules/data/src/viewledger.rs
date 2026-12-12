@@ -168,7 +168,7 @@ impl ViewLedger {
 mod tests {
     use super::*;
     use crate::pms::PmsMovie;
-    use plx_plex::plex::ServerId;
+    use ott_plex::plex::ServerId;
 
     fn row(rk: &str) -> PmsMovie {
         let mut m = PmsMovie::default();

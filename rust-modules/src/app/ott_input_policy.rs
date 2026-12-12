@@ -126,7 +126,7 @@ pub(super) fn read_only(inv: &Invocation) -> bool {
 /// another catalog or take the shared resolver. Parsing also prevents an extra
 /// operation field from disguising a mutating `op` as a status request.
 fn plex_remote(runtime: &mut Runtime, inv: &Invocation) -> Result<(), &'static str> {
-    use crate::app::ott_plex_queue::{
+    use crate::app::plex_queue::{
         self as plex, LibraryRequest, PlexRequest, PrepareKind, QueueRequest,
     };
     let request = plex::parse(&inv.action, &inv.params, runtime.remote.runtime())
@@ -250,8 +250,8 @@ pub(super) fn remote(runtime: &mut Runtime, inv: &Invocation) -> Result<(), &'st
         _ => Ok(()),
     }
 }
-pub(super) fn player(runtime: &Runtime, request: &plx_screens::registry::PlayerReq) -> bool {
-    use plx_screens::registry::PlayerReq;
+pub(super) fn player(runtime: &Runtime, request: &ott_screens::registry::PlayerReq) -> bool {
+    use ott_screens::registry::PlayerReq;
     if !pending(runtime) && !strict(runtime) {
         return true;
     }

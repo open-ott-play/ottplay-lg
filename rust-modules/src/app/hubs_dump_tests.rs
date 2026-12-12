@@ -13,9 +13,9 @@ use super::test_support::{frame, tick};
 
 /// A Bridge with `n` registered servers, so Home's first tick spawns one hub request per server.
 fn hubs_rig(n: i32) -> Bridge {
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
     for i in 0..n {
-        plx_plex::plex::register_for_test(&format!("hubs-dump-{i}"), "127.0.0.1", 9 + i, "synthetic", "cid");
+        ott_plex::plex::register_for_test(&format!("hubs-dump-{i}"), "127.0.0.1", 9 + i, "synthetic", "cid");
     }
     Bridge::for_test(|| 0)
 }
@@ -50,7 +50,7 @@ fn hold_frame(d: &mut Dispatcher<AppHost>, rig: &mut Bridge, at: Tick) -> u32 {
 /// instead of sleeping, and `extra` varies where in the worker's own loop its post lands.
 #[test]
 fn home_hubs_land_on_the_next_frame_whatever_the_worker_timing() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for extra in [0u32, 1, 7, 400, 20_000] {
         let mut rig = hubs_rig(1);
         rig.stores.landgate.arm_dump_paced(0);
@@ -69,13 +69,13 @@ fn home_hubs_land_on_the_next_frame_whatever_the_worker_timing() {
             rig.stores.landgate.unconverted_takes());
         rig.stores.landgate.disarm();
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// Two sources spawned in one tick answer at different points; one iteration's take collects both.
 #[test]
 fn every_hub_request_spawned_in_one_frame_lands_in_the_next() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = hubs_rig(2);
     rig.stores.landgate.arm_dump_paced(0);
     let mut d = Dispatcher::<AppHost>::new();
@@ -86,7 +86,7 @@ fn every_hub_request_spawned_in_one_frame_lands_in_the_next() {
     assert_eq!(rig.stores.hubs.owed_for_test(), 0, "both landings were taken in the next frame");
     assert!(rig.stores.hubs.take_results().is_empty(), "and none is left for frame 2");
     rig.stores.landgate.disarm();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// With a landing lag the frame a hub request lands on is the dump's choice: its claim is first
@@ -98,7 +98,7 @@ fn every_hub_request_spawned_in_one_frame_lands_in_the_next() {
 #[test]
 fn a_paced_hub_landing_is_due_a_lag_after_its_request_and_not_when_the_worker_answers() {
     const LAG: u64 = 3;
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for extra in [0u32, 20_000] {
         let mut rig = hubs_rig(1);
         rig.stores.landgate.arm_dump_paced(LAG);
@@ -124,7 +124,7 @@ fn a_paced_hub_landing_is_due_a_lag_after_its_request_and_not_when_the_worker_an
         });
         rig.stores.landgate.disarm();
     }
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// The same frames without dump mode do NOT promise the landing frame: the late worker posts only
@@ -132,7 +132,7 @@ fn a_paced_hub_landing_is_due_a_lag_after_its_request_and_not_when_the_worker_an
 /// exactly what dump mode replaces.
 #[test]
 fn without_dump_mode_the_hub_landing_still_follows_the_worker() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = hubs_rig(1);
     let mut d = Dispatcher::<AppHost>::new();
     crate::app::adapters::stores::with_late_hubs_launches_for_test(0, 3, || {
@@ -141,17 +141,17 @@ fn without_dump_mode_the_hub_landing_still_follows_the_worker() {
         assert_eq!(rig.stores.hubs.hub_len_for_test(0), 0,
             "the next frame saw an empty mailbox: the worker posts only after a take found nothing");
     });
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }
 
 /// A Bridge in controlled-Home shape (the only one whose `take_live_results` takes a discovery
 /// result), with one registered server.
 fn discovery_rig() -> Bridge {
-    plx_plex::plex::reset_servers_for_test();
-    plx_plex::plex::register_for_test("discovery-dump", "127.0.0.1", 9, "synthetic", "cid");
+    ott_plex::plex::reset_servers_for_test();
+    ott_plex::plex::register_for_test("discovery-dump", "127.0.0.1", 9, "synthetic", "cid");
     let mut rig = Bridge::for_test(|| 0);
-    let mt = unsafe { plx_base::task::MainThread::assume() };
-    let publisher = plx_plex::plex::session::ProfilePublisher::scoped(&mt);
+    let mt = unsafe { ott_base::task::MainThread::assume() };
+    let publisher = ott_plex::plex::session::ProfilePublisher::scoped(&mt);
     rig.home_io = Some(crate::app::HomeIo {
         replay: false,
         preferences: Default::default(),
@@ -166,11 +166,11 @@ fn discovery_rig() -> Bridge {
 #[test]
 #[should_panic(expected = "store still owes an answer")]
 fn the_controlled_home_discovery_take_waits_for_a_request_it_owes_under_dump_mode() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = discovery_rig();
     // The request is held, never started: the step raised the claim and no worker will ever
     // answer.
-    rig.stores.browse.borrow_mut().controlled_discover(&plx_data::pms::registry_keys_for_test());
+    rig.stores.browse.borrow_mut().controlled_discover(&ott_data::pms::registry_keys_for_test());
     assert!(rig.stores.browse.borrow().has_jobs() && rig.stores.browse.borrow().discovery_owed(),
         "the request is out");
     rig.stores.landgate.arm_dump(std::time::Duration::from_millis(20));
@@ -181,7 +181,7 @@ fn the_controlled_home_discovery_take_waits_for_a_request_it_owes_under_dump_mod
 
 #[test]
 fn the_controlled_home_discovery_take_does_not_wait_without_a_request() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut rig = discovery_rig();
     assert!(!rig.stores.browse.borrow().discovery_owed());
     rig.stores.landgate.arm_dump(std::time::Duration::from_millis(20));
@@ -190,5 +190,5 @@ fn the_controlled_home_discovery_take_does_not_wait_without_a_request() {
     assert!(rig.stores.landgate.unconverted_takes().iter().all(|(ord, _)| *ord != browse_ord),
         "the discovery take is a converted site: {:?}", rig.stores.landgate.unconverted_takes());
     rig.stores.landgate.disarm();
-    plx_plex::plex::reset_servers_for_test();
+    ott_plex::plex::reset_servers_for_test();
 }

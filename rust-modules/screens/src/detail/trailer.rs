@@ -14,17 +14,17 @@
 //! the screen owns — so the key policy, the auto-hide and the hint's visibility are all host-
 //! testable without driving the process-wide `player::preview` singleton or a live engine.
 
-use plx_appkit::held_key::HeldKey;
-use plx_ui::icons::Icon;
-use plx_appkit::player_hud::{classic::Knob, classic::Playbar, TransportMark};
-use plx_ui::widgets::KeyHint;
-use plx_ui::{consts, theme, Painter};
+use ott_appkit::held_key::HeldKey;
+use ott_ui::icons::Icon;
+use ott_appkit::player_hud::{classic::Knob, classic::Playbar, TransportMark};
+use ott_ui::widgets::KeyHint;
+use ott_ui::{consts, theme, Painter};
 use std::ffi::CString;
 
 /// How long the trailer transport lingers after the key that raised it, and how long
 /// [`TransportMark::Play`] stands after a resume: the player HUD's own two constants, so the
 /// trailer's controls leave the screen — and its resume mark clears — on the same beat a film's do.
-use plx_appkit::player_hud::{LINGER_MS, PLAY_MARK_MS};
+use ott_appkit::player_hud::{LINGER_MS, PLAY_MARK_MS};
 
 /// Which title the transport shows under the `Trailer` kicker: the FILM/SHOW title by default, so
 /// a trailer whose own PMS-scanned title is the boilerplate "Trailer" does not repeat the kicker
@@ -38,7 +38,7 @@ pub(super) fn transport_title<'a>(film_title: &'a str, extra_title: &'a str) -> 
     // own word and the server's "Trailer" count as saying nothing new.
     if trimmed.is_empty()
         || trimmed.eq_ignore_ascii_case("trailer")
-        || trimmed.to_lowercase() == plx_data::metadata::ExtraContext::Trailer.label().to_lowercase()
+        || trimmed.to_lowercase() == ott_data::metadata::ExtraContext::Trailer.label().to_lowercase()
     {
         film_title
     } else {
@@ -83,7 +83,7 @@ pub(super) enum TrailerKey {
 /// own admitted-reload accounting rather than this key ladder routing around it — see
 /// `player/preview.rs`'s module doc for the budget/breaker rules a commit now goes through.
 pub(super) fn trailer_key(
-    key: plx_machine::machine::Key,
+    key: ott_machine::machine::Key,
     sym: u32,
     wcode: u32,
 ) -> Option<TrailerKey> {
@@ -267,12 +267,12 @@ impl Transport {
         self.scrub_commit_at = 0; // more input → cancel a pending tap commit
         if !self.scrub_key.engaged {
             let step = if fwd {
-                plx_appkit::player_hud::scrub_step_ns()
+                ott_appkit::player_hud::scrub_step_ns()
             } else {
-                -plx_appkit::player_hud::scrub_step_ns()
+                -ott_appkit::player_hud::scrub_step_ns()
             };
             self.scrub_ns =
-                plx_appkit::player_hud::scrub_clamp_target(self.scrub_ns.max(0) + step, dur_ns);
+                ott_appkit::player_hud::scrub_clamp_target(self.scrub_ns.max(0) + step, dur_ns);
         }
         self.scrub_key.press(now, fwd);
         settled
@@ -311,7 +311,7 @@ impl Transport {
             return None;
         }
         let was = self.scrub_ns;
-        self.scrub_ns = plx_appkit::player_hud::scrub_clamp_target(
+        self.scrub_ns = ott_appkit::player_hud::scrub_clamp_target(
             was + self.scrub_key.advance_ns(now),
             dur_ns,
         );
@@ -337,7 +337,7 @@ impl Transport {
         // deliberately left alone (not `cancel_scrub`): a same-direction tap arriving before the
         // debounce fires must see `dir != 0` and keep accumulating from the preview already in
         // flight, exactly like the HUD's own `key_scrub_release` tap arm.
-        self.scrub_commit_at = now.wrapping_add(plx_appkit::player_hud::TAP_COMMIT_MS).max(1);
+        self.scrub_commit_at = now.wrapping_add(ott_appkit::player_hud::TAP_COMMIT_MS).max(1);
     }
 
     /// The tap debounce, stepped every frame — the HUD's own `step_tap_commit`. Fires once
@@ -420,12 +420,12 @@ impl Transport {
     /// own travel instead, exactly the `scrubbing`/`travel_ns` arm [`transport_mark`] carries for
     /// the player HUD's pointer drag.
     ///
-    /// [`transport_mark`]: plx_appkit::player_hud::transport_mark
+    /// [`transport_mark`]: ott_appkit::player_hud::transport_mark
     pub(super) fn mark(&self, paused: bool, live_ns: i64) -> TransportMark {
         let scrubbing = self.scrubbing();
-        plx_appkit::player_hud::transport_mark(
+        ott_appkit::player_hud::transport_mark(
             paused,
-            plx_appkit::player_hud::Busy::None,
+            ott_appkit::player_hud::Busy::None,
             scrubbing,
             if scrubbing { self.scrub_ns } else { live_ns },
             live_ns,
@@ -449,29 +449,29 @@ impl Transport {
         film_title: &str,
         extra_title: &str,
         paused: bool,
-        measure: &dyn plx_machine::machine::Measure,
+        measure: &dyn ott_machine::machine::Measure,
     ) {
         if self.alpha <= 0.01 {
             return;
         }
         let p = p.alpha(self.alpha);
-        plx_appkit::player_hud::classic::draw_scrim(p);
+        ott_appkit::player_hud::classic::draw_scrim(p);
         // `if let Ok`, not `.unwrap_or_default()` — the player HUD's own rule (5a221a54): a title
         // with an interior NUL skips the title block rather than drawing an empty line under the
         // kicker. The transport below it still draws; only the unprintable text is dropped.
         if let Ok(title) = CString::new(transport_title(film_title, extra_title)) {
-            plx_appkit::player_hud::classic::draw_title(
+            ott_appkit::player_hud::classic::draw_title(
                 p,
-                plx_appkit::player_hud::classic::Kicker::Context(plx_platform::i18n::msg::browse_detail_trailer_c().as_ptr()),
+                ott_appkit::player_hud::classic::Kicker::Context(ott_platform::i18n::msg::browse_detail_trailer_c().as_ptr()),
                 title.as_ptr(),
             );
         }
-        let live_ns = plx_media::player::playpos_ns();
-        plx_appkit::player_hud::classic::draw_playbar(
+        let live_ns = ott_media::player::playpos_ns();
+        ott_appkit::player_hud::classic::draw_playbar(
             p,
             Playbar {
                 pos_ns: if self.scrubbing() { self.scrub_ns } else { live_ns },
-                dur_ns: plx_media::player::duration_ns(),
+                dur_ns: ott_media::player::duration_ns(),
                 // The trailer's playbar is not FOCUSABLE and a pointer cannot drag it — the tick
                 // knob everywhere else on this transport is a read-out — but LEFT/RIGHT do move
                 // it now, same as the player HUD's own scrubber.
@@ -491,11 +491,11 @@ impl Transport {
     /// line's own centre (the logo/title row) rather than sitting under the action row, so the
     /// hint reads as a third element on that line — logo, hint, whatever else shares it — and not
     /// as page furniture pushed down over the video.
-    pub(super) fn draw_hint(&self, p: Painter, cy: f32, measure: &dyn plx_machine::machine::Measure) {
+    pub(super) fn draw_hint(&self, p: Painter, cy: f32, measure: &dyn ott_machine::machine::Measure) {
         if self.hint <= 0.01 {
             return;
         }
-        let hint = KeyHint::translated_glyph(plx_platform::i18n::msg::browse_detail_full_screen_hint("\u{fffc}"), Icon::ChevronUp);
+        let hint = KeyHint::translated_glyph(ott_platform::i18n::msg::browse_detail_full_screen_hint("\u{fffc}"), Icon::ChevronUp);
         let x = hint_cx(hint.width(measure));
         hint.draw(p.alpha(self.hint), x, cy, measure);
     }
@@ -521,7 +521,7 @@ pub(super) fn hint_cy(row_top: f32, row_h: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_machine::machine::Key as MKey;
+    use ott_machine::machine::Key as MKey;
 
     /// **The "Trailer / Trailer" duplicate case.** When the extra's own PMS title is the
     /// boilerplate "Trailer" (however it's cased/spaced — most servers scan trailers this way),
@@ -593,12 +593,12 @@ mod tests {
 
     /// **Requirement 4's key-ladder half: a fresh LEFT/RIGHT hops the default step, and a plain tap
     /// (key-up with no auto-repeat ever arriving) does not commit at once** — it arms the
-    /// [`TAP_COMMIT_MS`](plx_appkit::player_hud::TAP_COMMIT_MS) debounce instead, so a rapid burst
+    /// [`TAP_COMMIT_MS`](ott_appkit::player_hud::TAP_COMMIT_MS) debounce instead, so a rapid burst
     /// of taps coalesces into one seek rather than issuing a reload per press.
     #[test]
     fn a_fresh_press_hops_the_default_step_and_a_tap_arms_the_debounce_instead_of_committing_at_once()
     {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         let mut t = Transport::IDLE;
         let dur = 120_000_000_000i64;
         let live = 30_000_000_000i64;
@@ -616,7 +616,7 @@ mod tests {
         assert!(t.scrubbing(), "the preview stays up while the debounce runs");
         assert_eq!(t.step_tap_commit(100), None, "the debounce has not elapsed yet");
 
-        let target = t.step_tap_commit(plx_appkit::player_hud::TAP_COMMIT_MS);
+        let target = t.step_tap_commit(ott_appkit::player_hud::TAP_COMMIT_MS);
         assert_eq!(
             target,
             Some(live + 10_000_000_000),
@@ -628,12 +628,12 @@ mod tests {
     /// **The trailer shares the Skip interval**: a fresh press hops the chosen length, both ways.
     #[test]
     fn a_fresh_press_hops_the_chosen_skip_interval() {
-        use plx_plex::plex::session::SkipInterval;
-        let _g = plx_base::testlock::serial();
+        use ott_plex::plex::session::SkipInterval;
+        let _g = ott_base::testlock::serial();
         const S: i64 = 1_000_000_000;
         let (dur, live) = (200 * S, 100 * S);
         for interval in SkipInterval::LADDER {
-            let _i = plx_appkit::player_hud::SkipIntervalGuard::set(interval);
+            let _i = ott_appkit::player_hud::SkipIntervalGuard::set(interval);
             let mut t = Transport::IDLE;
             t.scrub_fresh(true, 0, dur, live);
             assert_eq!(t.scrub_ns, live + interval.ns(), "{interval:?} forward");
@@ -676,7 +676,7 @@ mod tests {
         t.scrub_release(now);
         assert_eq!(t.step_scrub_hold(now, dur), None, "…not before the bounce window has passed");
         assert_eq!(
-            t.step_scrub_hold(now + plx_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS, dur),
+            t.step_scrub_hold(now + ott_appkit::player_hud::SCRUB_RELEASE_DEBOUNCE_MS, dur),
             Some(before_release),
             "a held direction commits on key-up, once the bounce window is over"
         );
@@ -748,7 +748,7 @@ mod tests {
         t.scrub_fresh(false, 0, dur, live);
         t.scrub_repeat(0);
         assert_eq!(t.step_scrub_hold(100, dur), None, "well inside the alive window");
-        let target = t.step_scrub_hold(100 + plx_appkit::player_hud::SCRUB_LOST_MS + 1, dur);
+        let target = t.step_scrub_hold(100 + ott_appkit::player_hud::SCRUB_LOST_MS + 1, dur);
         assert!(target.is_some(), "no repeat for SCRUB_LOST_MS — the safety net commits");
         assert!(!t.scrubbing(), "committing ends the gesture");
     }

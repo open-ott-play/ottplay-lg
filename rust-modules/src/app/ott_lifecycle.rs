@@ -211,31 +211,31 @@ struct AdmittedRecovery {
 
 struct InstalledRecovery {
     generation: u64,
-    identity: plx_media::route::PlaybackIdentity,
+    identity: ott_media::route::PlaybackIdentity,
     last_ms: u64,
     position: Option<i64>,
     quiet_ms: u64,
 }
 
-fn startup(phase: plx_media::player::PlaybackState) -> bool {
-    use plx_media::player::PlaybackState as Phase;
+fn startup(phase: ott_media::player::PlaybackState) -> bool {
+    use ott_media::player::PlaybackState as Phase;
     matches!(phase, Phase::Resolving | Phase::Connecting | Phase::Buffering | Phase::Seeking)
 }
 
 fn quiet_after(quiet: u64, elapsed: Option<u64>, before: Option<i64>, after: Option<i64>,
-    phase: plx_media::player::PlaybackState) -> u64
+    phase: ott_media::player::PlaybackState) -> u64
 {
     let Some(elapsed) = elapsed else { return 0; };
     // Startup is a bounded wait for readiness, not an inference of frozen video.
     // Unknown positions in established playback are never treated as a stall.
-    if startup(phase) || phase == plx_media::player::PlaybackState::Error
+    if startup(phase) || phase == ott_media::player::PlaybackState::Error
         || matches!((before, after), (Some(before), Some(after)) if before == after)
     {
         quiet.saturating_add(elapsed)
     } else { 0 }
 }
 
-fn retry_due(phase: plx_media::player::PlaybackState, quiet: u64) -> bool {
+fn retry_due(phase: ott_media::player::PlaybackState, quiet: u64) -> bool {
     quiet >= if startup(phase) { 60_000 } else { 10_000 }
 }
 
@@ -351,7 +351,7 @@ impl Runtime {
 
     pub(super) fn kiosk_health(&self, app: &App) -> Result<KioskStatus, ()> {
         use crate::app::ott_kiosk_policy::State as Kiosk;
-        use plx_media::player::PlaybackState as Phase;
+        use ott_media::player::PlaybackState as Phase;
         let policy = self.track_selection_kiosk()?;
         let screen_suspended = !playback_allowed(app);
         let admitted = self.source_lifecycle.recovery.as_ref().and_then(|state| match state {
@@ -370,7 +370,7 @@ impl Runtime {
                 else { KioskHealth::Starting }
             }
             Kiosk::Locked { .. } if !self.current_kiosk_pin_owned(app) => KioskHealth::Waiting,
-            Kiosk::Locked { .. } => match plx_media::player::state(&app.player.session) {
+            Kiosk::Locked { .. } => match ott_media::player::state(&app.player.session) {
                 Phase::Playing if !lifecycle::viewer_paused() => KioskHealth::Playing,
                 Phase::Resolving | Phase::Connecting | Phase::Buffering | Phase::Seeking => {
                     if self.source_lifecycle.retry_pending { KioskHealth::Retrying }
@@ -394,7 +394,7 @@ impl Runtime {
 
     pub(super) fn kiosk_recovery_tick_at(&mut self, app: &mut App, now: u64) {
         use crate::app::ott_kiosk_policy::State as Kiosk;
-        use plx_media::player::PlaybackState as Phase;
+        use ott_media::player::PlaybackState as Phase;
         if self.archive_playback_owned(app) {
             self.reset_kiosk_recovery();
             return;
@@ -421,16 +421,16 @@ impl Runtime {
             self.source_lifecycle.recovery = None;
             return;
         }
-        let Some(identity) = plx_media::route::playback_identity(&app.player.session) else {
+        let Some(identity) = ott_media::route::playback_identity(&app.player.session) else {
             self.source_lifecycle.recovery = None;
             return;
         };
-        let phase = plx_media::player::state(&app.player.session);
+        let phase = ott_media::player::state(&app.player.session);
         if matches!(phase, Phase::Idle | Phase::Paused) {
             self.source_lifecycle.recovery = None;
             return;
         }
-        let position = plx_media::player::playpos_ns();
+        let position = ott_media::player::playpos_ns();
         let position = (position >= 0).then_some(position);
         let fresh = !matches!(self.source_lifecycle.recovery.as_ref(), Some(Recovery::Installed(old))
             if old.generation == self.play_generation && old.identity == identity);
@@ -465,7 +465,7 @@ impl Runtime {
 #[cfg(test)]
 mod recovery_interval_tests {
     use super::*;
-    use plx_media::player::PlaybackState as Phase;
+    use ott_media::player::PlaybackState as Phase;
     #[test]
     fn admitted_startup_with_unknown_position_has_a_bounded_readiness_wait() {
         for phase in [Phase::Resolving, Phase::Connecting, Phase::Buffering, Phase::Seeking] {

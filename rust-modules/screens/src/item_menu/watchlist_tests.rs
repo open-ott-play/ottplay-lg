@@ -1,10 +1,10 @@
 use super::*;
 use crate::item_menu::{build_card, build_catalog, build_episode, build_season, ItemForm};
-use plx_data::pms::PmsMovie;
-use plx_data::watchlist::model::TileState;
-use plx_media::route::DeckPress;
-use plx_ui::form::{FormId, FormTable};
-use plx_ui::widgets::PosterMark;
+use ott_data::pms::PmsMovie;
+use ott_data::watchlist::model::TileState;
+use ott_media::route::DeckPress;
+use ott_ui::form::{FormId, FormTable};
+use ott_ui::widgets::PosterMark;
 
 const HEX: [u8; 12] = [0xab; 12];
 
@@ -85,7 +85,7 @@ fn an_episode_names_the_show() {
     let add = menu(build_episode("9", PosterMark::None, &[], Some(&face(Membership::Off, Kind::Show, true))));
     assert_eq!(add.label(ItemRow::WatchlistAdd), "Add Show to Watchlist");
     let on = menu(build_episode("9", PosterMark::None, &[], Some(&face(Membership::On, Kind::Show, true))));
-    assert_eq!(on.label(ItemRow::WatchlistRemove), plx_platform::i18n::msg::watchlist_action_remove_show());
+    assert_eq!(on.label(ItemRow::WatchlistRemove), ott_platform::i18n::msg::watchlist_action_remove_show());
     assert_eq!(on.action(ItemRow::WatchlistRemove), Action::WatchlistRemove(guid_of(Kind::Show, &HEX)));
     let ep_card = card(3, Some(&face(Membership::Off, Kind::Show, true)));
     assert_eq!(ep_card.label(ItemRow::WatchlistAdd), "Add Show to Watchlist");

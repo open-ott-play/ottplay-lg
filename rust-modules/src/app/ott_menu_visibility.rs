@@ -1,6 +1,6 @@
 //! Durable, installation-wide menu presentation using the sole Saved writer.
 use super::*;
-use plx_appkit::menu_visibility::{Change, Item, Visibility};
+use ott_appkit::menu_visibility::{Change, Item, Visibility};
 use std::collections::BTreeSet;
 
 pub(super) const KEY: &str = "nativeMenuVisibility";

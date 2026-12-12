@@ -61,17 +61,17 @@ fn decode(source: ExternalSource, seek: i64) -> Vec<i64> {
     FEED_AUDIO.store(false, Ordering::Relaxed);
     let mut video = crate::aq::aq_new(1024 * 1024);
     let mut audio = crate::aq::aq_new(128 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let (v, a, h) = (
         SendPtr(&mut *video),
         SendPtr(&mut *audio),
         SendPtr(&mut *hs),
     );
     let th = std::thread::spawn(move || {
-        plx_base::eventlog::with_private_log(|| {
-            let off = plx_base::task::OffFrame::for_test();
+        ott_base::eventlog::with_private_log(|| {
+            let off = ott_base::task::OffFrame::for_test();
             demux_external(&off, 0, source, None, "h264".into(), String::new(), None, v, a, h, crate::player::text_style::TextStyle::current(Default::default()));
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         })
     });
     let deadline = Instant::now() + Duration::from_secs(15);
@@ -92,9 +92,9 @@ fn decode(source: ExternalSource, seek: i64) -> Vec<i64> {
     crate::aq::aq_abort(&mut *video);
     crate::aq::aq_abort(&mut *audio);
     crate::curlio::abort_active();
-    plx_net::stream::http_shutdown(&mut *hs);
+    ott_net::stream::http_shutdown(&mut *hs);
     let log = th.join().unwrap();
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video);
     crate::aq::aq_destroy(&mut *audio);
     assert!(
@@ -117,7 +117,7 @@ fn decode(source: ExternalSource, seek: i64) -> Vec<i64> {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI"]
 fn native_local_mkv_avi_and_mp4_produce_video_aus_and_seek() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
     let dir = Scratch::new();
     for ext in ["mp4", "mkv", "avi"] {
@@ -256,9 +256,9 @@ impl Drop for HttpFixture {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI"]
 fn external_hls_extensionless_vod_is_inspected_demuxed_and_seeked() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let mp4 = fixture(&dir.0, "mp4");
@@ -323,9 +323,9 @@ impl Drop for ProxyEnvironment {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI"]
 fn owned_companion_keeps_exact_capability_without_proxy_or_child_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     fixture(&dir.0, "mp4");
@@ -353,9 +353,9 @@ fn owned_companion_keeps_exact_capability_without_proxy_or_child_requests() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI with libx264"]
 fn independent_hls_audio_pick_emits_selected_tone_across_reordered_segments() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     SHARED.reset_session();
     struct AudioFeed(bool);
@@ -391,10 +391,10 @@ fn independent_hls_audio_pick_emits_selected_tone_across_reordered_segments() {
     let english = hls_audio::Selection::new(&info.tracks, 0).unwrap();
     let spanish = hls_audio::Selection::new(&info.tracks, 1).unwrap();
     let mut aq = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let mut segment = |name: &str, pick: &hls_audio::Selection| {
-        let parsed = plx_plex::plex::StreamUrl::parse(&format!("{}/{name}", http.url));
+        let parsed = ott_plex::plex::StreamUrl::parse(&format!("{}/{name}", http.url));
         let source = crate::hls::Segment {
             sequence: 0, duration: Duration::from_secs(1),
             resource: crate::hls::Resource::new(parsed.origin, parsed.path).unwrap(),
@@ -430,7 +430,7 @@ fn independent_hls_audio_pick_emits_selected_tone_across_reordered_segments() {
     assert!((800.0..960.0).contains(&reordered), "Reordered Spanish tone {reordered}");
     assert!(segment("missing.ts", &spanish).is_err(), "missing selected audio must not fall back to English");
     drop(segment);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -438,9 +438,9 @@ fn independent_hls_audio_pick_emits_selected_tone_across_reordered_segments() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI with libx264"]
 fn hls_audio_stream_survives_late_pmt_stream_table_growth() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     SHARED.reset_session();
     struct AudioFeed(bool);
@@ -486,13 +486,13 @@ fn hls_audio_stream_survives_late_pmt_stream_table_growth() {
     assert!(body.len() <= 8 * 1024 * 1024, "fixture must fit the unchanged segment body cap");
     std::fs::write(dir.0.join("growing.ts"), body).unwrap();
     let http = HttpFixture::start(dir.0.clone());
-    let parsed = plx_plex::plex::StreamUrl::parse(&format!("{}/growing.ts", http.url));
+    let parsed = ott_plex::plex::StreamUrl::parse(&format!("{}/growing.ts", http.url));
     let segment = crate::hls::Segment {
         sequence: 0, duration: Duration::from_secs(19),
         resource: crate::hls::Resource::new(parsed.origin, parsed.path).unwrap(),
     };
     let mut aq = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
     let output = unsafe {
@@ -518,7 +518,7 @@ fn hls_audio_stream_survives_late_pmt_stream_table_growth() {
     let tail = &samples[samples.len() - 3 * 48_000..];
     let hz = tail.windows(2).filter(|w| w[0] <= 0 && w[1] > 0).count() as f64 / 3.0;
     assert!((180.0..260.0).contains(&hz), "selected audio changed: {hz} Hz");
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -528,9 +528,9 @@ fn hls_audio_stream_survives_late_pmt_stream_table_growth() {
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI"]
 fn hls_rendition_lane_extraction_keeps_source_timing_and_rejects_shape_changes() {
     use super::hls_rendition::{Binding, Lane, TimedLaneSegment};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     SHARED.reset_session();
     struct AudioFeed(bool);
@@ -565,10 +565,10 @@ fn hls_rendition_lane_extraction_keeps_source_timing_and_rejects_shape_changes()
         "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-f", "mpegts"], &dir.0.join("muxed.ts"));
     let http = HttpFixture::start(dir.0.clone());
     let mut aq = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let fetch = |name: &str, lane: Lane, expected: Option<&Binding>, aq: *mut AuQueue, net: &mut HlsNet| {
-        let parsed = plx_plex::plex::StreamUrl::parse(&format!("{}/{name}", http.url));
+        let parsed = ott_plex::plex::StreamUrl::parse(&format!("{}/{name}", http.url));
         let source = crate::hls::Segment {
             sequence: 7, duration: Duration::from_secs(1),
             resource: crate::hls::Resource::new(parsed.origin, parsed.path).unwrap(),
@@ -651,7 +651,7 @@ fn hls_rendition_lane_extraction_keeps_source_timing_and_rejects_shape_changes()
     crate::aq::aq_abort(&mut *aq);
     assert!(matches!(fetch("audio.ts", Lane::Audio, None, &mut *aq, &mut net), Err(HlsExit::Aborted)));
     assert!(http.requests.lock().unwrap().is_empty(), "cancelled generation must perform no fetch");
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
 }
 
@@ -674,9 +674,9 @@ fn external_hls_webvtt_selection_uses_probed_clock_and_preserves_av_on_failure()
 }
 
 fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitles: bool) {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     struct AudioFeed(bool);
     impl Drop for AudioFeed { fn drop(&mut self) { FEED_AUDIO.store(self.0, Ordering::Relaxed); } }
@@ -755,7 +755,7 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
         let mut ps = route::PlaybackSession::IDLE;
         route::reset_player_control_for_test(&ps);
         route::request_external_source(&mut ps, &info, ExternalSource::Hls(url.clone()),
-            "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+            "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
         route::reset_player_control_for_test(&ps);
         let catalog = route::hls_track_catalog(&ps).unwrap();
         let rows = catalog.subtitle_rows();
@@ -773,7 +773,7 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
         let audio_switch = crate::player::audio_switching();
         let request = route::begin_hls_track_request(&mut ps,
             &catalog.subtitle_choice(Some(selected)).unwrap()).unwrap();
-        let off = plx_base::task::OffFrame::for_test();
+        let off = ott_base::task::OffFrame::for_test();
         let prepared = request.prepare(&off, Arc::new(AtomicBool::new(false))).unwrap();
         assert_eq!(route::hls_track_catalog(&ps).unwrap().selected_subtitle(), None,
             "network and sidecar preparation cannot publish selection");
@@ -817,11 +817,11 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
         SHARED.seek_to_ns.store(seek, Ordering::Release);
         let mut video = crate::aq::aq_new(1024 * 1024);
         let mut audio = crate::aq::aq_new(1024 * 1024);
-        let mut hs = plx_net::stream::http_stream_boxed();
+        let mut hs = ott_net::stream::http_stream_boxed();
         let (v, a, h) = (SendPtr(&mut *video), SendPtr(&mut *audio), SendPtr(&mut *hs));
-        let source = ExternalSource::Hls(plx_data::ott::http_url(&url).unwrap());
+        let source = ExternalSource::Hls(ott_data::ott::http_url(&url).unwrap());
         let worker = std::thread::spawn(move || {
-            let off = plx_base::task::OffFrame::for_test();
+            let off = ott_base::task::OffFrame::for_test();
             demux_external(&off, 0, source, Some(info.duration_ns), "h264".into(), "aac".into(), Some(HlsTrackSelection::Rendition(selected)),
                 v, a, h, crate::player::text_style::TextStyle::current(Default::default()));
         });
@@ -848,9 +848,9 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
             if !drained { std::thread::sleep(Duration::from_millis(2)); }
         }
         crate::aq::aq_abort(&mut *video); crate::aq::aq_abort(&mut *audio);
-        crate::curlio::abort_active(); plx_net::stream::http_shutdown(&mut *hs);
+        crate::curlio::abort_active(); ott_net::stream::http_shutdown(&mut *hs);
         worker.join().unwrap();
-        plx_net::stream::http_close(&mut *hs);
+        ott_net::stream::http_close(&mut *hs);
         crate::aq::aq_destroy(&mut *video); crate::aq::aq_destroy(&mut *audio);
         assert!(!SHARED.demux_failed.load(Ordering::Acquire));
         assert!(!SHARED.demux_io_failed.load(Ordering::Acquire));
@@ -887,9 +887,9 @@ fn check_external_hls_audio_presentation(with_subtitles: bool, exercise_subtitle
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg CLI"]
 fn external_hls_first_segment_cross_origin_redirect_reaches_actual_video_aus() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     struct RestoreFeed(bool);
     impl Drop for RestoreFeed {
@@ -938,22 +938,22 @@ fn external_hls_first_segment_cross_origin_redirect_reaches_actual_video_aus() {
     // The internal PMS opener keeps its stricter same-origin contract. This is
     // the existing production entry, not a new policy type available only later.
     let before_pms = target_heads.lock().unwrap().len();
-    let parsed = plx_plex::plex::StreamUrl::parse(&format!(
+    let parsed = ott_plex::plex::StreamUrl::parse(&format!(
         "{}/segment-redirect?token=origin-only-test-token", origin.url
     ));
     let resource = crate::hls::Resource::new(parsed.origin, parsed.path).unwrap();
     let mut aq = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let opened = hls_open_source(
         &resource, &resource.path, &mut *aq, &mut net,
         Some(Instant::now() + Duration::from_secs(2)),
-        &mut plx_base::checkpoint::NoCheckpoint,
+        &mut ott_base::checkpoint::NoCheckpoint,
     );
     let refused = matches!(&opened, Err(HlsExit::Failed("HTTP redirect refused")));
     drop(opened);
     drop(net);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *aq);
     assert!(refused, "PMS same-origin restriction must remain enforced");
     assert_eq!(target_heads.lock().unwrap().len(), before_pms, "PMS must not dial the redirected origin");
@@ -1091,7 +1091,7 @@ fn entry_demux_tracks_with_abort(http: &HttpFixture, name: &str, seek: i64, audi
     let feed = FEED_AUDIO.swap(audio_enabled, Ordering::Relaxed);
     let mut video = crate::aq::aq_new(16 * 1024 * 1024);
     let mut audio = crate::aq::aq_new(128 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     if aborted { crate::aq::aq_abort(&mut *video); }
     let result = external_hls::demux(&format!("{}/{name}", http.url), if audio_enabled { "aac" } else { "" }, None,
         &mut *video, &mut *audio, &mut *hs, None);
@@ -1119,7 +1119,7 @@ fn entry_demux_tracks_with_abort(http: &HttpFixture, name: &str, seek: i64, audi
         }
         assert!(SHARED.retire_native_session(epoch));
     }
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video);
     crate::aq::aq_destroy(&mut *audio);
     FEED_AUDIO.store(feed, Ordering::Relaxed);
@@ -1131,9 +1131,9 @@ fn entry_demux_tracks_with_abort(http: &HttpFixture, name: &str, seek: i64, audi
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_hls_continuation_keeps_non_idr_frames_and_resets_entry_proof() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let text = entry_fixture(&dir.0, "30");
@@ -1173,9 +1173,9 @@ fn external_hls_continuation_keeps_non_idr_frames_and_resets_entry_proof() {
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_hls_cold_entry_skips_prefix_to_idr_without_rebasing_time() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture(&dir.0, "15");
@@ -1200,9 +1200,9 @@ fn external_hls_cold_entry_skips_prefix_to_idr_without_rebasing_time() {
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264/AAC and ffprobe CLI; synthetic localhost only"]
 fn external_hls_cold_entry_filters_audio_before_the_retained_idr() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_audio(&dir.0, "15", true);
@@ -1232,7 +1232,7 @@ fn external_hls_cold_entry_filters_audio_before_the_retained_idr() {
 #[test]
 #[ignore = "requires bundled host FFmpeg and NATIVE_HLS_REPLAY_DIR with six TS bodies and replay.m3u8; localhost only"]
 fn external_hls_private_six_segment_chain_reaches_dependent_tail() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let root = PathBuf::from(std::env::var_os("NATIVE_HLS_REPLAY_DIR")
         .expect("set NATIVE_HLS_REPLAY_DIR to the private six-segment fixture directory"));
     let mut bytes = 0u64;
@@ -1262,7 +1262,7 @@ fn external_hls_private_six_segment_chain_reaches_dependent_tail() {
             "private replay must contain only its ordered relative segment aliases");
     }
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let http = HttpFixture::start(root);
     let (result, aus, failed) = entry_demux(&http, "replay.m3u8", -1);
@@ -1284,10 +1284,10 @@ fn external_hls_private_six_segment_chain_reaches_dependent_tail() {
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection() {
     use crate::{player::{sidecar, text_style::TextStyle}, route};
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
     let _globals = route::HlsTrackRequest::test_globals_guard();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let _text = entry_fixture_with_audio(&dir.0, "10", true);
@@ -1311,18 +1311,18 @@ fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection
     let mut ps = route::PlaybackSession::IDLE;
     route::reset_player_control_for_test(&ps);
     route::request_external_source(&mut ps, &info, source.clone(), "Live fixture", "M3U",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     route::reset_player_control_for_test(&ps);
     SHARED.reset_session();
     SHARED.seek_to_ns.store(-1, Ordering::Release);
     let prior_feed = FEED_AUDIO.swap(true, Ordering::Relaxed);
     let mut video = crate::aq::aq_new(1024 * 1024);
     let mut audio = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let (v, a, h) = (SendPtr(&mut *video), SendPtr(&mut *audio), SendPtr(&mut *hs));
     let selected = playback.clone();
     let worker = std::thread::spawn(move || {
-        let off = plx_base::task::OffFrame::for_test();
+        let off = ott_base::task::OffFrame::for_test();
         demux_external(&off, 0, source, Some(info.duration_ns), "h264".into(), "aac".into(), Some(HlsTrackSelection::Rendition(selected)),
             v, a, h, TextStyle::current(Default::default()));
     });
@@ -1343,9 +1343,9 @@ fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection
     }
     // Always stop and join the media producer before assertion/route failures.
     crate::aq::aq_abort(&mut *video); crate::aq::aq_abort(&mut *audio);
-    crate::curlio::abort_active(); plx_net::stream::http_shutdown(&mut *hs);
+    crate::curlio::abort_active(); ott_net::stream::http_shutdown(&mut *hs);
     worker.join().unwrap();
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *video); crate::aq::aq_destroy(&mut *audio);
     FEED_AUDIO.store(prior_feed, Ordering::Relaxed);
     assert!(!SHARED.demux_failed.load(Ordering::Acquire));
@@ -1363,7 +1363,7 @@ fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection
     let expected = format!("00:00:{:02}.{:03}", expected_ms / 1000, expected_ms % 1000);
     assert!(String::from_utf8(canonical).unwrap().contains(&expected), "cue must retain the actual muxed audio/video lead");
     let request = route::begin_hls_track_request(&mut ps, &catalog.subtitle_choice(Some(id)).unwrap()).unwrap();
-    let off = plx_base::task::OffFrame::for_test();
+    let off = ott_base::task::OffFrame::for_test();
     let prepared = request.prepare(&off, Arc::new(AtomicBool::new(false))).unwrap();
     assert!(route::complete_hls_track_request(&mut ps, &request, prepared).unwrap());
     let style = TextStyle::current(route::subtitle_text_appearance(&ps));
@@ -1382,9 +1382,9 @@ fn external_live_hls_subtitles_use_committed_mux_video_clock_and_route_selection
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_hls_cold_entry_continues_past_a_wholly_dependent_segment() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture_with_length(&dir.0, "20", false, "4", 4);
@@ -1425,9 +1425,9 @@ fn external_hls_cold_entry_continues_past_a_wholly_dependent_segment() {
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_hls_cold_search_cannot_skip_fatal_input_or_escape_its_bounds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture(&dir.0, "20");
@@ -1473,9 +1473,9 @@ fn external_hls_cold_search_cannot_skip_fatal_input_or_escape_its_bounds() {
 #[test]
 #[ignore = "requires bundled host FFmpeg, ffmpeg/libx264 and ffprobe CLI; synthetic localhost only"]
 fn external_hls_cold_entry_deadline_bounds_http_without_shortening_normal_acquisition() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     entry_fixture(&dir.0, "20");
@@ -1489,13 +1489,13 @@ fn external_hls_cold_entry_deadline_bounds_http_without_shortening_normal_acquis
     let feed = FEED_AUDIO.swap(false, Ordering::Relaxed);
     for bounded in [true, false] {
         let mut video = crate::aq::aq_new(1024 * 1024);
-        let mut hs = plx_net::stream::http_stream_boxed();
+        let mut hs = ott_net::stream::http_stream_boxed();
         let mut net = HlsNet { hs: &mut *hs, curl: None };
         let mut clock = crate::hls::SegmentTimeline::default().begin(Duration::from_secs(1)).unwrap();
         let segment = crate::hls::Segment {
             sequence: 2,
             duration: Duration::from_secs(1),
-            resource: crate::hls::Resource::new(plx_plex::plex::StreamUrl::parse(&http.url).origin,
+            resource: crate::hls::Resource::new(ott_plex::plex::StreamUrl::parse(&http.url).origin,
                 "/part-2.ts").unwrap(),
         };
         let mut state = H264SegmentState::default();
@@ -1512,7 +1512,7 @@ fn external_hls_cold_entry_deadline_bounds_http_without_shortening_normal_acquis
             assert!(result.is_ok(), "normal initial acquisition keeps its existing budget: {:?}", result.as_ref().err());
         }
         drop(net);
-        plx_net::stream::http_close(&mut *hs);
+        ott_net::stream::http_close(&mut *hs);
         crate::aq::aq_destroy(&mut *video);
     }
     assert!(http.requests.lock().unwrap().iter().filter(|path| path.as_str() == "/part-2.ts").count() >= 2,
@@ -1524,9 +1524,9 @@ fn external_hls_cold_entry_deadline_bounds_http_without_shortening_normal_acquis
 #[test]
 #[ignore = "requires bundled host FFmpeg and ffmpeg/libx264/AAC; synthetic localhost only"]
 fn external_hls_resident_coverage_uses_actual_25fps_48khz_samples_and_remaps_them() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _ff = super::image_subtitle_tests::bind_host_ffmpeg();
-    assert!(plx_net::net::global_init());
+    assert!(ott_net::net::global_init());
     crate::curlio::boot();
     let dir = Scratch::new();
     let file = dir.0.join("coverage.ts");
@@ -1539,10 +1539,10 @@ fn external_hls_resident_coverage_uses_actual_25fps_48khz_samples_and_remaps_the
     SHARED.reset_session();
     let previous = FEED_AUDIO.swap(true, Ordering::Relaxed);
     let mut queue = crate::aq::aq_new(1024 * 1024);
-    let mut hs = plx_net::stream::http_stream_boxed();
+    let mut hs = ott_net::stream::http_stream_boxed();
     let mut net = HlsNet { hs: &mut *hs, curl: None };
     let segment = crate::hls::Segment { sequence: 0, duration: Duration::from_secs(1),
-        resource: crate::hls::Resource::new(plx_plex::plex::StreamUrl::parse(&http.url).origin,
+        resource: crate::hls::Resource::new(ott_plex::plex::StreamUrl::parse(&http.url).origin,
             "/coverage.ts").unwrap() };
     let mut clock = crate::hls::SegmentTimeline::default().begin(segment.duration).unwrap();
     let mut state = H264SegmentState::default();
@@ -1562,7 +1562,7 @@ fn external_hls_resident_coverage_uses_actual_25fps_48khz_samples_and_remaps_the
     assert_eq!(shifted.video[0], (proof.video[0].0 + 2_000_000_000, proof.video[0].1 + 2_000_000_000));
     assert_eq!(shifted.audio[0], (proof.audio[0].0 + 2_000_000_000, proof.audio[0].1 + 2_000_000_000));
     drop(net);
-    plx_net::stream::http_close(&mut *hs);
+    ott_net::stream::http_close(&mut *hs);
     crate::aq::aq_destroy(&mut *queue);
     FEED_AUDIO.store(previous, Ordering::Relaxed);
     SHARED.reset_session();

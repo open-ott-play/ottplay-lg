@@ -4,43 +4,43 @@
 //! The machine itself (`ForegroundLifecycle`, already a tested `State + Event -> Effects`
 //! machine), the foreground driver and the transport-pause contract (`paused`,
 //! `viewer_paused`, `set_transport_paused`, ...) describe the PLAYER's transport, so they live in
-//! [`plx_media::player::lifecycle`] (the machine), [`plx_media::player::foreground`] (the driver
-//! and the actuator trait) and [`plx_media::player::transport`] (the pause contract; module-layer
+//! [`ott_media::player::lifecycle`] (the machine), [`ott_media::player::foreground`] (the driver
+//! and the actuator trait) and [`ott_media::player::transport`] (the pause contract; module-layer
 //! step L12: `player` may not name `app`) and are re-exported here, which keeps every `app` caller
 //! spelling the names it always did. Moved out of `app.rs` verbatim in phase 1a (a pure move;
 //! `pub(crate)` widening only).
 
 use super::*;
 
-pub(crate) use plx_media::player::foreground::{
+pub(crate) use ott_media::player::foreground::{
     drive_foreground, park_pending_foreground_flight, poll_foreground_flight,
     poll_foreground_load, FlightLanding, ForegroundActivation, ForegroundActuator,
 };
-pub(crate) use plx_media::player::lifecycle::{
+pub(crate) use ott_media::player::lifecycle::{
     ForegroundClock, ForegroundEvent, ForegroundInput, ForegroundLifecycle, ForegroundLoadStart,
     ForegroundLoadStatus, Successor,
 };
-pub(crate) use plx_media::player::transport::{
+pub(crate) use ott_media::player::transport::{
     paused, resume_if_paused, set_paused, set_transport_paused, transport_target, viewer_paused,
 };
 // Only `app::run`'s hostsim lifecycle tests name the machine's state, so a re-export outside
 // them would be an unused import.
 #[cfg(all(test, feature = "hostsim"))]
-pub(crate) use plx_media::player::lifecycle::ForegroundState;
+pub(crate) use ott_media::player::lifecycle::ForegroundState;
 
 pub(crate) struct PlayerForegroundActuator<'a> {
     /// The native session slot — phase 9's replacement for the `&MainThread` this held, and the
     /// same value every other player call in the loop is threaded (`player::adapter`).
-    pub(crate) pa: &'a mut plx_media::player::adapter::PlayerAdapter,
+    pub(crate) pa: &'a mut ott_media::player::adapter::PlayerAdapter,
     pub(crate) repause_at: &'a mut i64,
 }
 
 /// What the foreground's `Load` does with the Original rollback's answer: the rebase is a flight
 /// (`Pending`), or — once it landed and reloaded — the exact attempt to follow.
 fn foreground_load_start(
-    recovery: plx_media::player::ForegroundOriginalRecovery,
-) -> ForegroundLoadStart<plx_media::route::RouteStartAttempt> {
-    use plx_media::player::ForegroundOriginalRecovery as Recovery;
+    recovery: ott_media::player::ForegroundOriginalRecovery,
+) -> ForegroundLoadStart<ott_media::route::RouteStartAttempt> {
+    use ott_media::player::ForegroundOriginalRecovery as Recovery;
     match recovery {
         Recovery::NotOriginal | Recovery::RetryPrepared => ForegroundLoadStart::Failed,
         Recovery::Pending => ForegroundLoadStart::Pending,
@@ -52,41 +52,41 @@ fn foreground_load_start(
 impl PlayerForegroundActuator<'_> {
     /// The lifecycle is about to follow `start`'s exact attempt: mark that Load as the foreground
     /// machine's own, so the pump's failed-open ladder leaves its synchronous refusal to the
-    /// lifecycle's `Failed` settlement ([`plx_media::player::foreground_follows_load`]).
+    /// lifecycle's `Failed` settlement ([`ott_media::player::foreground_follows_load`]).
     fn following(
         &mut self,
-        start: ForegroundLoadStart<plx_media::route::RouteStartAttempt>,
-    ) -> ForegroundLoadStart<plx_media::route::RouteStartAttempt> {
+        start: ForegroundLoadStart<ott_media::route::RouteStartAttempt>,
+    ) -> ForegroundLoadStart<ott_media::route::RouteStartAttempt> {
         if let ForegroundLoadStart::Launched(attempt) = start {
-            plx_media::player::foreground_follows_load(self.pa, attempt);
+            ott_media::player::foreground_follows_load(self.pa, attempt);
         }
         start
     }
 }
 
 impl ForegroundActuator for PlayerForegroundActuator<'_> {
-    type Attempt = plx_media::route::RouteStartAttempt;
+    type Attempt = ott_media::route::RouteStartAttempt;
 
-    fn prepare_resume(&mut self, ps: &mut plx_media::route::PlaybackSession, resume_ns: i64) -> plx_media::player::ResumeStart {
-        plx_media::player::begin_resume(ps, resume_ns)
+    fn prepare_resume(&mut self, ps: &mut ott_media::route::PlaybackSession, resume_ns: i64) -> ott_media::player::ResumeStart {
+        ott_media::player::begin_resume(ps, resume_ns)
     }
 
-    fn land_prepare(&mut self, ps: &mut plx_media::route::PlaybackSession) -> FlightLanding<plx_media::player::ResumeOutcome> {
-        match plx_media::player::land_resume(ps) {
+    fn land_prepare(&mut self, ps: &mut ott_media::route::PlaybackSession) -> FlightLanding<ott_media::player::ResumeOutcome> {
+        match ott_media::player::land_resume(ps) {
             Some(outcome) => FlightLanding::Landed(outcome),
             // `land_resume` reaped a stale landing first: nothing outstanding means the flight
             // ended (a Back, a newer request) and its ender owns what comes next.
-            None if plx_media::route::resume_flight_outstanding() => FlightLanding::Waiting,
+            None if ott_media::route::resume_flight_outstanding() => FlightLanding::Waiting,
             None => FlightLanding::Stale,
         }
     }
 
-    fn land_recovery(&mut self, ps: &mut plx_media::route::PlaybackSession) -> FlightLanding<ForegroundLoadStart<Self::Attempt>> {
+    fn land_recovery(&mut self, ps: &mut ott_media::route::PlaybackSession) -> FlightLanding<ForegroundLoadStart<Self::Attempt>> {
         // A start deferred behind the previous object's `Unload` lands the way a rollback does:
         // polled once a frame, started the frame the tail has run, failed typed at the deadline.
         if self.pa.watching_queued_start() {
-            use plx_media::player::adapter::QueuedLanding;
-            plx_media::player::engine::poll_release_frame(ps, self.pa);
+            use ott_media::player::adapter::QueuedLanding;
+            ott_media::player::engine::poll_release_frame(ps, self.pa);
             return match self.pa.take_queued_landing() {
                 QueuedLanding::Waiting => FlightLanding::Waiting,
                 QueuedLanding::Stale => FlightLanding::Stale,
@@ -96,8 +96,8 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
                 QueuedLanding::Failed => FlightLanding::Landed(ForegroundLoadStart::Failed),
             };
         }
-        use plx_media::player::RollbackLanding;
-        match plx_media::player::land_engineless_rollback(ps, self.pa) {
+        use ott_media::player::RollbackLanding;
+        match ott_media::player::land_engineless_rollback(ps, self.pa) {
             RollbackLanding::Waiting => FlightLanding::Waiting,
             RollbackLanding::Stale => FlightLanding::Stale,
             RollbackLanding::Landed(recovery) => FlightLanding::Landed(self.following(foreground_load_start(recovery))),
@@ -109,7 +109,7 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
             ForegroundClock::Paused => {
                 *self.repause_at = resume_ns;
                 set_resume_pend(true);
-                plx_media::player::TX.begin_paused_seek();
+                ott_media::player::TX.begin_paused_seek();
             }
             // A paused save the claim restores Playing (a PLAY press, or a toggle on a paused
             // decoder-release park): the park left the viewer's pause standing, and the Load is
@@ -118,30 +118,30 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
             // restore) owns its clock, and `PlayClock` resumes it after `Started`, which it does
             // only while `TX.paused` still reads Paused.
             ForegroundClock::Playing if paused() && !self.pa.is_live() => {
-                plx_media::player::transport::commit_viewer_resume_for_load();
+                ott_media::player::transport::commit_viewer_resume_for_load();
             }
             ForegroundClock::Playing => {}
         }
     }
 
-    fn start_load(&mut self, ps: &mut plx_media::route::PlaybackSession) -> ForegroundLoadStart<Self::Attempt> {
-        let first = plx_media::player::start_bufferfeed_tracked(ps, self.pa);
-        if matches!(first, plx_media::player::BufferfeedStartOutcome::Failed) {
+    fn start_load(&mut self, ps: &mut ott_media::route::PlaybackSession) -> ForegroundLoadStart<Self::Attempt> {
+        let first = ott_media::player::start_bufferfeed_tracked(ps, self.pa);
+        if matches!(first, ott_media::player::BufferfeedStartOutcome::Failed) {
             // A synchronous failure inside an Original trial has no Engine for player::pump to
             // recover. Take the same explicit rollback edge here and follow its exact HLS Load.
-            return self.following(foreground_load_start(plx_media::player::recover_failed_foreground_original(ps)));
+            return self.following(foreground_load_start(ott_media::player::recover_failed_foreground_original(ps)));
         }
         match first {
-            plx_media::player::BufferfeedStartOutcome::AlreadyRunning => {
+            ott_media::player::BufferfeedStartOutcome::AlreadyRunning => {
                 ForegroundLoadStart::AlreadyRunning
             }
-            plx_media::player::BufferfeedStartOutcome::Launched(attempt) => {
+            ott_media::player::BufferfeedStartOutcome::Launched(attempt) => {
                 self.following(ForegroundLoadStart::Launched(attempt))
             }
-            plx_media::player::BufferfeedStartOutcome::Failed => unreachable!("handled above"),
+            ott_media::player::BufferfeedStartOutcome::Failed => unreachable!("handled above"),
             // The previous object is still inside its `Unload`: the start is queued in the release
             // machine and the lifecycle polls it (`land_recovery`) instead of blocking the frame.
-            plx_media::player::BufferfeedStartOutcome::Deferred => {
+            ott_media::player::BufferfeedStartOutcome::Deferred => {
                 self.pa.watch_queued_start();
                 ForegroundLoadStart::Deferred
             }
@@ -149,23 +149,23 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
     }
 
     fn load_status(&mut self, attempt: Self::Attempt) -> ForegroundLoadStatus<Self::Attempt> {
-        match plx_media::route::route_start_status(attempt) {
-            plx_media::route::RouteStartStatus::Pending => ForegroundLoadStatus::Pending,
-            plx_media::route::RouteStartStatus::Started => ForegroundLoadStatus::Started,
-            plx_media::route::RouteStartStatus::Failed => ForegroundLoadStatus::Failed,
-            plx_media::route::RouteStartStatus::Superseded(replacement) => {
+        match ott_media::route::route_start_status(attempt) {
+            ott_media::route::RouteStartStatus::Pending => ForegroundLoadStatus::Pending,
+            ott_media::route::RouteStartStatus::Started => ForegroundLoadStatus::Started,
+            ott_media::route::RouteStartStatus::Failed => ForegroundLoadStatus::Failed,
+            ott_media::route::RouteStartStatus::Superseded(replacement) => {
                 // The lifecycle now follows the replacement's Load, so its synchronous refusal is
                 // the lifecycle's too.
-                plx_media::player::foreground_follows_load(self.pa, replacement);
+                ott_media::player::foreground_follows_load(self.pa, replacement);
                 ForegroundLoadStatus::Superseded(replacement)
             }
-            plx_media::route::RouteStartStatus::Stale => ForegroundLoadStatus::Stale,
+            ott_media::route::RouteStartStatus::Stale => ForegroundLoadStatus::Stale,
         }
     }
 
     fn after_load(
         &mut self,
-        ps: &mut plx_media::route::PlaybackSession,
+        ps: &mut ott_media::route::PlaybackSession,
         attempt: Option<Self::Attempt>,
         clock: ForegroundClock,
         started: bool,
@@ -174,14 +174,14 @@ impl ForegroundActuator for PlayerForegroundActuator<'_> {
             if started {
                 set_resume_pend(true);
             } else {
-                plx_media::player::TX.finish_seek_preroll();
+                ott_media::player::TX.finish_seek_preroll();
             }
         }
         if !started && attempt.is_some() {
             // `sf_load == 0` publishes Error but intentionally leaves the Engine available for
             // diagnostics. Retire it only if it still owns the observed token: player::pump may
             // already have launched a healthy replacement before foreground polls this result.
-            let _ = plx_media::player::suspend_bufferfeed_if_attempt(ps, self.pa, attempt.unwrap());
+            let _ = ott_media::player::suspend_bufferfeed_if_attempt(ps, self.pa, attempt.unwrap());
         }
     }
 
@@ -232,16 +232,16 @@ mod root_back_tests {
     /// and asked webOS for nothing: `left: 0, right: 1`.
     #[test]
     fn back_at_home_root_shows_the_platform_home() {
-        let _g = plx_base::testlock::serial();
-        plx_platform::tv::home::release_root_press();
-        let before = plx_platform::tv::home::home_requests();
+        let _g = ott_base::testlock::serial();
+        ott_platform::tv::home::release_root_press();
+        let before = ott_platform::tv::home::home_requests();
         back_at_root();
         assert_eq!(
-            plx_platform::tv::home::home_requests(),
+            ott_platform::tv::home::home_requests(),
             before + 1,
             "BACK at Home's root must ask webOS for its Home screen"
         );
-        plx_platform::tv::home::release_root_press();
+        ott_platform::tv::home::release_root_press();
     }
 
     /// **A refused root BACK leaves the sign-in it refused to leave RUNNING, and asks for the
@@ -266,13 +266,13 @@ mod root_back_tests {
         assert_eq!(after_cancel(true), AfterCancel::BackedOut);
     }
 
-    fn back_input(ms: u32) -> plx_machine::machine::InputEvent<u32> {
-        plx_machine::machine::InputEvent {
-            at: plx_machine::machine::Tick { ms, dt_us: 16_000 },
-            source: plx_machine::machine::Source::Script,
-            kind: plx_machine::machine::InputKind::Key {
-                key: plx_machine::machine::Key::Back, sym: 0, wcode: 0,
-                edge: plx_machine::machine::Edge::Down, at_edge: false,
+    fn back_input(ms: u32) -> ott_machine::machine::InputEvent<u32> {
+        ott_machine::machine::InputEvent {
+            at: ott_machine::machine::Tick { ms, dt_us: 16_000 },
+            source: ott_machine::machine::Source::Script,
+            kind: ott_machine::machine::InputKind::Key {
+                key: ott_machine::machine::Key::Back, sym: 0, wcode: 0,
+                edge: ott_machine::machine::Edge::Down, at_edge: false,
             },
         }
     }
@@ -282,31 +282,31 @@ mod root_back_tests {
     /// torn down, and the container's root fallback is not accidentally entered a second time.
     #[test]
     fn owned_home_root_back_reaches_platform_home_without_moving_the_root() {
-        let _guard = plx_base::testlock::serial();
-        plx_platform::tv::home::release_root_press();
-        let before = plx_platform::tv::home::home_requests();
-        let mut d = plx_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
+        let _guard = ott_base::testlock::serial();
+        ott_platform::tv::home::release_root_press();
+        let before = ott_platform::tv::home::home_requests();
+        let mut d = ott_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
         let mut rig = crate::app::bridge::Bridge::for_test(|| 0);
-        crate::app::bridge::nav_root(&mut d, plx_screens::registry::AppArg::Home);
-        crate::app::bridge::frame(&mut d, &mut rig, plx_machine::machine::Tick::default(), vec![]);
+        crate::app::bridge::nav_root(&mut d, ott_screens::registry::AppArg::Home);
+        crate::app::bridge::frame(&mut d, &mut rig, ott_machine::machine::Tick::default(), vec![]);
         let entry = d.nav.top_page().expect("Home root").id;
         let instance = d.nav.instance_of(entry).expect("owned Home body");
         assert!(d.top_screen().unwrap().as_any().unwrap()
-            .is::<plx_screens::home::HomeScreen>());
+            .is::<ott_screens::home::HomeScreen>());
 
         let (_, report) = crate::app::bridge::frame(&mut d, &mut rig,
-            plx_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![back_input(16)]);
+            ott_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![back_input(16)]);
         assert!(!report.back_at_root, "Home answered its own root BACK exactly once");
         let requests = rig.take_reqs();
         assert!(matches!(requests.as_slice(),
-            [plx_screens::registry::LoopReq::BackAtRoot]));
+            [ott_screens::registry::LoopReq::BackAtRoot]));
         for request in requests {
             assert!(crate::app::run::reduce_navigation_request(request, &mut d).is_ok());
         }
-        assert_eq!(plx_platform::tv::home::home_requests(), before + 1);
+        assert_eq!(ott_platform::tv::home::home_requests(), before + 1);
         assert_eq!(d.nav.top_page().map(|page| page.id), Some(entry));
         assert_eq!(d.nav.instance_of(entry), Some(instance));
-        plx_platform::tv::home::release_root_press();
+        ott_platform::tv::home::release_root_press();
     }
 
     /// A BACK on an actual non-root Detail page is the page's typed `ContentReq::Back`, never the
@@ -314,35 +314,35 @@ mod root_back_tests {
     /// without recreating its alphabet.
     #[test]
     fn nonroot_owned_page_back_never_reaches_platform_home() {
-        let _guard = plx_base::testlock::serial();
-        plx_platform::tv::home::release_root_press();
-        let before = plx_platform::tv::home::home_requests();
-        let mut d = plx_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
+        let _guard = ott_base::testlock::serial();
+        ott_platform::tv::home::release_root_press();
+        let before = ott_platform::tv::home::home_requests();
+        let mut d = ott_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
         let mut rig = crate::app::bridge::Bridge::for_test(|| 0);
-        crate::app::bridge::nav_root(&mut d, plx_screens::registry::AppArg::Home);
-        crate::app::bridge::frame(&mut d, &mut rig, plx_machine::machine::Tick::default(), vec![]);
-        crate::app::bridge::nav_push(&mut d, plx_screens::registry::AppArg::Content(
-            plx_screens::registry::ContentArg::Detail {
-                sid: plx_plex::plex::ServerId::UNSET, rk: "nonroot-back".into(),
+        crate::app::bridge::nav_root(&mut d, ott_screens::registry::AppArg::Home);
+        crate::app::bridge::frame(&mut d, &mut rig, ott_machine::machine::Tick::default(), vec![]);
+        crate::app::bridge::nav_push(&mut d, ott_screens::registry::AppArg::Content(
+            ott_screens::registry::ContentArg::Detail {
+                sid: ott_plex::plex::ServerId::UNSET, rk: "nonroot-back".into(),
             }));
         crate::app::bridge::frame(&mut d, &mut rig,
-            plx_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![]);
+            ott_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![]);
         let detail_entry = d.nav.top_page().expect("Detail page").id;
         let detail_instance = d.nav.instance_of(detail_entry).expect("owned Detail body");
 
         let (_, report) = crate::app::bridge::frame(&mut d, &mut rig,
-            plx_machine::machine::Tick { ms: 32, dt_us: 16_000 }, vec![back_input(32)]);
+            ott_machine::machine::Tick { ms: 32, dt_us: 16_000 }, vec![back_input(32)]);
         assert!(!report.back_at_root);
         assert!(rig.take_reqs().iter().all(|req|
-            !matches!(req, plx_screens::registry::LoopReq::BackAtRoot)));
+            !matches!(req, ott_screens::registry::LoopReq::BackAtRoot)));
         assert!(rig.take_content_reqs().iter().any(|(from, req, _)| matches!(
             (from, req),
-            (plx_machine::machine::MachineId::Instance(instance),
-                plx_screens::registry::ContentReq::Back) if *instance == detail_instance
+            (ott_machine::machine::MachineId::Instance(instance),
+                ott_screens::registry::ContentReq::Back) if *instance == detail_instance
         )));
-        assert_eq!(plx_platform::tv::home::home_requests(), before);
+        assert_eq!(ott_platform::tv::home::home_requests(), before);
         assert_eq!(d.nav.instance_of(detail_entry), Some(detail_instance));
-        plx_platform::tv::home::release_root_press();
+        ott_platform::tv::home::release_root_press();
     }
 
     /// First-run BACK starts as a request from the real `OnboardScreen`, then runs the exact
@@ -350,29 +350,29 @@ mod root_back_tests {
     /// The emitted enum stays live across the actual match arm; there is no copied route oracle.
     #[test]
     fn onboard_back_request_mounts_the_owned_profiles_screen() {
-        let _guard = plx_base::testlock::serial();
-        let mut d = plx_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
+        let _guard = ott_base::testlock::serial();
+        let mut d = ott_ui::dispatch::Dispatcher::<crate::app::bridge::AppHost>::new();
         let mut rig = crate::app::bridge::Bridge::for_test(|| 0);
-        crate::app::bridge::nav_root(&mut d, plx_screens::registry::AppArg::Onboard);
-        crate::app::bridge::frame(&mut d, &mut rig, plx_machine::machine::Tick::default(), vec![]);
+        crate::app::bridge::nav_root(&mut d, ott_screens::registry::AppArg::Onboard);
+        crate::app::bridge::frame(&mut d, &mut rig, ott_machine::machine::Tick::default(), vec![]);
         let onboard_entry = d.nav.top_page().expect("Onboard root").id;
         let onboard_instance = d.nav.instance_of(onboard_entry).expect("owned Onboard body");
-        assert!(matches!(d.top_arg(), Some(plx_screens::registry::AppArg::Onboard)));
+        assert!(matches!(d.top_arg(), Some(ott_screens::registry::AppArg::Onboard)));
         assert_eq!(d.top_screen().unwrap().name(), "onboard");
 
         let (_, report) = crate::app::bridge::frame(&mut d, &mut rig,
-            plx_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![back_input(16)]);
+            ott_machine::machine::Tick { ms: 16, dt_us: 16_000 }, vec![back_input(16)]);
         assert!(!report.back_at_root, "Onboard has an in-app destination");
         let requests = rig.take_reqs();
         assert!(matches!(requests.as_slice(),
-            [plx_screens::registry::LoopReq::OnboardBack]));
+            [ott_screens::registry::LoopReq::OnboardBack]));
 
         for request in requests {
             assert!(crate::app::run::reduce_navigation_request(request, &mut d).is_ok());
         }
         crate::app::bridge::frame(&mut d, &mut rig,
-            plx_machine::machine::Tick { ms: 32, dt_us: 16_000 }, vec![]);
-        assert!(matches!(d.top_arg(), Some(plx_screens::registry::AppArg::Profiles)));
+            ott_machine::machine::Tick { ms: 32, dt_us: 16_000 }, vec![]);
+        assert!(matches!(d.top_arg(), Some(ott_screens::registry::AppArg::Profiles)));
         assert_eq!(d.top_screen().unwrap().name(), "profiles");
         assert_ne!(d.nav.instance_of(d.nav.top_page().unwrap().id), Some(onboard_instance));
     }

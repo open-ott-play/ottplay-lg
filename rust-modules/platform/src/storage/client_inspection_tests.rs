@@ -135,7 +135,7 @@ fn inspection_transport_rejects_other_operations_before_io() {
 #[cfg(target_os = "linux")]
 #[test]
 fn missing_inspection_root_never_creates_or_activates_it() {
-    let root = plx_base::testscratch::process_dir("inspection-missing-root");
+    let root = ott_base::testscratch::process_dir("inspection-missing-root");
     let missing = root.join("not-created");
     let before = {
         let gate = START_GATE.lock().unwrap();
@@ -166,7 +166,7 @@ fn missing_inspection_root_never_creates_or_activates_it() {
 #[test]
 fn legacy_only_listener_is_never_contacted_or_modified() {
     use std::os::unix::{fs::PermissionsExt, net::UnixListener};
-    let root = plx_base::testscratch::process_dir("inspection-legacy-endpoint");
+    let root = ott_base::testscratch::process_dir("inspection-legacy-endpoint");
     std::fs::set_permissions(&root, std::fs::Permissions::from_mode(0o700)).unwrap();
     let listener = UnixListener::bind(root.join(wire::SOCKET_NAME)).unwrap();
     listener.set_nonblocking(true).unwrap();

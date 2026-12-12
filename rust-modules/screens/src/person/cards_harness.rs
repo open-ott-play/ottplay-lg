@@ -2,10 +2,10 @@
 //! credit shelves (movies, then shows). A child module of `person` so it reads the screen's
 //! private geometry the way its own tests do.
 use super::*;
-use plx_machine::machine::{FocusKey, FocusRead, Host, InputOwner, PressRead, Tick};
-use plx_ui::screen::{Placed, Step};
-use plx_ui::cards::conformance::{CardHarness, Landing, Nb};
-use plx_ui::fixture::FixtureMeasure;
+use ott_machine::machine::{FocusKey, FocusRead, Host, InputOwner, PressRead, Tick};
+use ott_ui::screen::{Placed, Step};
+use ott_ui::cards::conformance::{CardHarness, Landing, Nb};
+use ott_ui::fixture::FixtureMeasure;
 
 struct PersonHost;
 impl Host for PersonHost {
@@ -13,12 +13,12 @@ impl Host for PersonHost {
     type Fx = AppFx;
     type Msg = super::super::registry::AppMsg;
     type Elem = u32;
-    type Views<'a> = plx_data::person::PersonView<'a>;
+    type Views<'a> = ott_data::person::PersonView<'a>;
     type Init = super::super::family::NoInit;
     type Memory = PageMemory;
 }
 impl PersonLike for PersonHost {
-    fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a> { cx.views }
+    fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a> { cx.views }
 }
 
 const ENTRY: EntryId = EntryId(0);
@@ -32,7 +32,7 @@ fn new_screen() -> PersonScreen {
 }
 
 pub(crate) struct Harness {
-    store: plx_data::stores::person::PersonStore,
+    store: ott_data::stores::person::PersonStore,
     screen: PersonScreen,
     movies: Vec<String>,
     focus: Option<FocusKey<u32>>,
@@ -44,7 +44,7 @@ pub(crate) fn mount(n: usize) -> Box<dyn CardHarness> { Box::new(Harness::new((0
 
 impl Harness {
     fn new(movies: Vec<String>) -> Self {
-        let mut store = plx_data::stores::person::PersonStore::default();
+        let mut store = ott_data::stores::person::PersonStore::default();
         store.run(PersonCmd::Open { sid: ServerId::UNSET, key: "161".into(),
             guid: "5d77682aeb5d26001f1de4b0".into(), name: "Idina Menzel".into(), thumb: String::new() });
         let mut h = Self { store, screen: new_screen(), movies, focus: None, press: 1.0, ms: 0 };
@@ -74,14 +74,14 @@ impl Harness {
     }
 
     fn step(&mut self, ev: ScreenEvent<PersonHost>) -> bool {
-        let mut present = plx_machine::present::Present::new();
+        let mut present = ott_machine::present::Present::new();
         let mut out = Vec::new();
-        let (_, moving) = plx_machine::idle::scoped_motion(|| {
+        let (_, moving) = ott_machine::idle::scoped_motion(|| {
             let cx = Cx { views: self.store.view(), tick: Tick { ms: self.ms, dt_us: 16_667 }, measure: &FixtureMeasure,
                 press: PressRead { scale: self.press, owner: self.focus, ..Default::default() },
                 focus: FocusRead { current: self.focus, ..Default::default() }, owner: InputOwner::Entry(ENTRY) };
             let mut fx = Effects::new(&mut out,
-                plx_machine::machine::MachineId::Instance(plx_machine::machine::InstanceId(0)), &mut present);
+                ott_machine::machine::MachineId::Instance(ott_machine::machine::InstanceId(0)), &mut present);
             Machine::<PersonHost>::step(&mut self.screen, &ev, &cx, &mut fx);
         });
         moving || present.page_moving()
@@ -134,7 +134,7 @@ impl CardHarness for Harness {
     fn drawn_rect(&self, elem: u32, _press: f32) -> Option<Rect> {
         self.at(elem)?;
         let cx = self.cx();
-        let mut frame = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut frame = DrawFrame::new(&cx, ott_ui::Painter::root());
         self.screen.stack.view(&self.screen.page).record_stops(&mut frame);
         frame.stops().iter().find(|s| s.key.elem == elem).map(|s| s.rect)
     }
@@ -156,7 +156,7 @@ impl CardHarness for Harness {
             Landing::RemoveFocused => { self.movies.remove(focused.1); }
         }
         self.install();
-        self.step(ScreenEvent::StoreChanged(plx_data::stores::StoreId::Person.ord(), 1));
+        self.step(ScreenEvent::StoreChanged(ott_data::stores::StoreId::Person.ord(), 1));
         let want = self.focus.unwrap();
         let now = Focusable::<PersonHost>::reconcile(&self.screen, want, &self.cx());
         if now != want { self.focus(now.elem, By::Reconcile); }

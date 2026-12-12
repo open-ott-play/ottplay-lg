@@ -123,7 +123,7 @@ class GraphMetrics(unittest.TestCase):
 class FeatureResolution(unittest.TestCase):
     """The tool measures what a build compiles, not what `cargo metadata` unifies.
 
-    The layer crates carry a `test-support` feature with optional dependencies (plx_net: rcgen,
+    The layer crates carry a `test-support` feature with optional dependencies (ott_net: rcgen,
     rustls, serde_json) that the app crate enables from its `[dev-dependencies]` only. Metadata
     resolves features across dependency kinds, so it counted those crates as shipped (108 packages
     against a limit of 72) although no build of the app compiles them.

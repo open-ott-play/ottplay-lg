@@ -5,8 +5,8 @@
 //! index per part, and PMS serves single stills out of it at
 //! `/library/parts/{part}/indexes/sd/{ms}` — about 10 KB of 320×180 JPEG each, the nearest frame
 //! to `ms`. The whole BIF is tens of MB against a 32-bit heap, so it is never fetched: each still
-//! is ordinary keyed art through the poster source and the render cache (`plx_ui::tex`), exactly
-//! like a chapter card's thumbnail. `plx_platform::imgcache` keeps them off the disk tier.
+//! is ordinary keyed art through the poster source and the render cache (`ott_ui::tex`), exactly
+//! like a chapter card's thumbnail. `ott_platform::imgcache` keeps them off the disk tier.
 //!
 //! **Absence is the ordinary case.** Many libraries have preview thumbnails off, and then every
 //! still is a 404. The first request of a playback that settles as a miss before any still has
@@ -21,7 +21,7 @@
 //! The memo is a RENDER memo, like [`crate::player_hud::motion::HudMotion`]'s label widths: what it
 //! holds is which still the draw can show, and it is stepped where the art is probed — in the draw.
 
-use plx_ui::{theme, Painter, Rect};
+use ott_ui::{theme, Painter, Rect};
 
 /// The stills' request size: the BIF's own 320×180, so the server's transcoder never upscales.
 pub const REQ_W: i32 = 320;
@@ -958,7 +958,7 @@ mod tests {
     /// ramp's progress — never at a size in between.
     #[test]
     fn the_knob_clock_crossfades_two_ladder_rungs() {
-        use plx_ui::theme::size::{BODY, CAPTION};
+        use ott_ui::theme::size::{BODY, CAPTION};
         assert_eq!(CLOCK_GROWN_SZ, BODY, "the rung nearest 1.25x CAPTION");
         let mut m = Motion::new();
         m.step_live(true, 0);
@@ -1036,7 +1036,7 @@ mod tests {
 
     #[test]
     fn a_resting_or_fully_grown_clock_is_one_face() {
-        use plx_ui::theme::size::CAPTION;
+        use ott_ui::theme::size::CAPTION;
         assert_eq!(clock_faces(CAPTION, 0.0), [Some((CAPTION, 1.0)), None]);
         assert_eq!(clock_faces(CAPTION, 1.0), [None, Some((CLOCK_GROWN_SZ, 1.0))]);
     }

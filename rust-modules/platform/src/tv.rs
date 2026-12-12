@@ -19,8 +19,8 @@ use std::sync::OnceLock;
 pub enum LocaleReply { NoPlatform, Unavailable, Reply(String) }
 
 pub struct Port {
-    pub removable_identities: fn(&plx_base::task::OffFrame, &[removable::MountCandidate], &mut dyn FnMut() -> bool) -> Result<Vec<removable::identity::IdentityObservation>, removable::identity::IdentityError>,
-    pub removable_snapshot: fn(&plx_base::task::OffFrame, &mut dyn FnMut() -> bool) -> Result<Vec<removable::MountCandidate>, removable::ReadError>,
+    pub removable_identities: fn(&ott_base::task::OffFrame, &[removable::MountCandidate], &mut dyn FnMut() -> bool) -> Result<Vec<removable::identity::IdentityObservation>, removable::identity::IdentityError>,
+    pub removable_snapshot: fn(&ott_base::task::OffFrame, &mut dyn FnMut() -> bool) -> Result<Vec<removable::MountCandidate>, removable::ReadError>,
     pub probe_device: fn(),
     pub start_capability_probe: fn(),
     pub repair_sandbox: fn() -> Result<(), sandbox::Failure>,
@@ -107,7 +107,7 @@ fn absent() -> &'static Port {
     #[cfg(not(any(test, feature = "test-support")))]
     {
         static SAID: std::sync::Once = std::sync::Once::new();
-        SAID.call_once(|| plx_base::eventlog::log("tv: port not installed - using the no-port defaults"));
+        SAID.call_once(|| ott_base::eventlog::log("tv: port not installed - using the no-port defaults"));
     }
     &ABSENT
 }

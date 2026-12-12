@@ -6,16 +6,16 @@ fn admit(playback: HlsPlayback) -> PlaybackSession {
         resolved_source: None, hls_playback: Some(playback), tracks: Default::default(),
         video_codec: "h264".into(), audio_codec: "aac".into(), width: 160, height: 90,
         fps: 24.0, duration_ns: 1_000_000_000, audio_channels: 2, audio_sample_rate: 48000,
-        audio_bit_depth: 0, dovi: plx_data::metadata::Dovi::NONE,
+        audio_bit_depth: 0, dovi: ott_data::metadata::Dovi::NONE,
     };
     request_external_source(&mut ps, &info, crate::ff::ExternalSource::Hls("https://example.invalid/master.m3u8".into()),
-        "Fixture", "M3U", plx_platform::devcaps::assumed_shared()).unwrap();
+        "Fixture", "M3U", ott_platform::devcaps::assumed_shared()).unwrap();
     crate::route::reset_player_control_for_test(&ps);
     ps
 }
 #[test]
 fn current_prepared_rendition_changes_only_its_native_audio_route() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let playback = HlsPlayback::fixture_for_test();
     let mut ps = admit(playback.clone());
@@ -36,7 +36,7 @@ fn current_prepared_rendition_changes_only_its_native_audio_route() {
 }
 #[test]
 fn later_user_selection_retires_preparation_even_when_its_target_is_unchanged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let playback = HlsPlayback::fixture_for_test();
     let mut ps = admit(playback.clone());
@@ -52,7 +52,7 @@ fn later_user_selection_retires_preparation_even_when_its_target_is_unchanged() 
 }
 #[test]
 fn reopen_same_url_rejects_old_menu_and_private_urls_do_not_enter_debug() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let playback = HlsPlayback::fixture_for_test();
     let old = admit(playback.clone());
@@ -86,7 +86,7 @@ fn install_subtitle(ps: &mut PlaybackSession, index: usize) {
 
 #[test]
 fn hls_webvtt_prepares_then_installs_without_audio_reload_or_transport_change() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -112,7 +112,7 @@ fn hls_webvtt_prepares_then_installs_without_audio_reload_or_transport_change() 
 
 #[test]
 fn hls_subtitle_off_retires_pending_result_and_clears_shared_renderer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -133,7 +133,7 @@ fn hls_subtitle_off_retires_pending_result_and_clears_shared_renderer() {
 
 #[test]
 fn hls_subtitle_applied_seek_keeps_installed_script_but_retires_unfinished_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -154,7 +154,7 @@ fn hls_subtitle_applied_seek_keeps_installed_script_but_retires_unfinished_selec
 
 #[test]
 fn hls_subtitle_same_url_new_playback_and_foreign_prepared_target_are_rejected() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let playback = HlsPlayback::fixture_with_subtitles_for_test();
@@ -180,7 +180,7 @@ fn hls_subtitle_same_url_new_playback_and_foreign_prepared_target_are_rejected()
 
 #[test]
 fn hls_same_subtitle_reselection_keeps_offset_and_supersedes_pending_other_track() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -200,7 +200,7 @@ fn hls_same_subtitle_reselection_keeps_offset_and_supersedes_pending_other_track
 
 #[test]
 fn subtitle_preparation_keeps_previous_refresh_until_successful_commit() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -223,7 +223,7 @@ fn subtitle_preparation_keeps_previous_refresh_until_successful_commit() {
 
 #[test]
 fn live_menu_subtitle_uses_existing_request_path_and_rejects_old_decoder_epoch() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let playback = HlsPlayback::fixture_live_with_subtitles_for_test();
@@ -244,7 +244,7 @@ fn auto_policy(mode: HlsSubtitleMode, language: &str) -> HlsSubtitlePolicy {
 }
 #[test]
 fn automatic_default_and_forced_requests_use_canonical_policy_and_manual_off_wins() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -272,7 +272,7 @@ fn automatic_default_and_forced_requests_use_canonical_policy_and_manual_off_win
 
 #[test]
 fn automatic_policy_off_retires_auto_cues_but_preserves_manual_selection() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -296,7 +296,7 @@ fn automatic_policy_off_retires_auto_cues_but_preserves_manual_selection() {
 
 #[test]
 fn manual_track_and_policy_change_retire_private_automatic_candidates() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());
@@ -315,7 +315,7 @@ fn manual_track_and_policy_change_retire_private_automatic_candidates() {
 
 #[test]
 fn manual_off_survives_audio_reload_and_logical_continuation_but_new_item_resets_it() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let playback = HlsPlayback::fixture_with_subtitles_for_test();
@@ -335,14 +335,14 @@ fn manual_off_survives_audio_reload_and_logical_continuation_but_new_item_resets
     cancel_play(&mut ps);
     reset_player_control_for_test(&ps);
     continue_external_source(&mut ps, &info, source.clone(), "Fixture", "M3U",
-        plx_platform::devcaps::assumed_shared(), &owner).unwrap();
+        ott_platform::devcaps::assumed_shared(), &owner).unwrap();
     assert_eq!(hls_subtitle_intent(&ps), HlsSubtitleIntent::ManualOff);
     assert!(begin_automatic_hls_subtitle_request(&mut ps).unwrap().is_none());
     clear_url(&mut ps);
     cancel_play(&mut ps);
     reset_player_control_for_test(&ps);
     request_external_source(&mut ps, &info, source, "New item", "M3U",
-        plx_platform::devcaps::assumed_shared()).unwrap();
+        ott_platform::devcaps::assumed_shared()).unwrap();
     reset_player_control_for_test(&ps);
     assert_eq!(hls_subtitle_intent(&ps), HlsSubtitleIntent::Unset);
     assert_eq!(hls_subtitle_policy(&ps), auto_policy(HlsSubtitleMode::Auto, "en"));
@@ -351,7 +351,7 @@ fn manual_off_survives_audio_reload_and_logical_continuation_but_new_item_resets
 
 #[test]
 fn embedded_catalog_off_retires_an_auto_hls_rendition_and_fences_late_automatic_work() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = HlsTrackRequest::test_globals_guard();
     let _subtitles = ResetHlsSubtitles::new();
     let mut ps = admit(HlsPlayback::fixture_with_subtitles_for_test());

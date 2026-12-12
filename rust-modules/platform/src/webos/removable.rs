@@ -1,6 +1,6 @@
 //! App-namespace observation only; no mount operation, root helper or UUID claim.
 use crate::tv::removable::{candidates, MountCandidate, ReadError, INPUT_LIMIT};
-use plx_base::task::OffFrame;
+use ott_base::task::OffFrame;
 use std::io::Read;
 
 pub fn observe(

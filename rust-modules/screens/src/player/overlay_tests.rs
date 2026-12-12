@@ -19,62 +19,62 @@
 
 use super::overlay::{OverlayKind, Panel, PlayerOverlayScreen};
 use crate::registry::{AppFx, AppMsg, PageMemory, PlayerReq};
-use plx_ui::consts::{SDLK_DOWN, SDLK_RETURN, SDLK_UP, WCODE_BACK, WCODE_PAUSE, WCODE_PLAY,
+use ott_ui::consts::{SDLK_DOWN, SDLK_RETURN, SDLK_UP, WCODE_BACK, WCODE_PAUSE, WCODE_PLAY,
     WCODE_PLAYPAUSE, WCODE_STOP};
-use plx_ui::fixture::FixtureMeasure;
-use plx_ui::form::FormId;
-use plx_appkit::more_menu::{Action as MoreAction, MoreRow, MorePage};
-use plx_ui::page_stack::TITLE_KEY;
-use plx_appkit::track_menu::{StyleField, TrackPage, TrackRow};
-use plx_machine::machine::{
+use ott_ui::fixture::FixtureMeasure;
+use ott_ui::form::FormId;
+use ott_appkit::more_menu::{Action as MoreAction, MoreRow, MorePage};
+use ott_ui::page_stack::TITLE_KEY;
+use ott_appkit::track_menu::{StyleField, TrackPage, TrackRow};
+use ott_machine::machine::{
     Cx, Edge, Effects, EntryId, FocusKey, Fx, GroupId, Handled, Host, InputEvent, InputKind,
     InputOwner, InstanceId, Machine, MachineId, NavOp, PressId, Source, Tick,
 };
-use plx_ui::screen::{At, By, Focusable, Placed, ScreenEvent};
+use ott_ui::screen::{At, By, Focusable, Placed, ScreenEvent};
 #[path = "hud_pins_tests.rs"] mod hud_pins;
 
 pub(super) struct TestHost;
 impl Host for TestHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
     type Views<'a> = ();
-    type Init = plx_ui::fixture::FixtureArg;
+    type Init = ott_ui::fixture::FixtureArg;
     type Memory = PageMemory;
 }
 
 impl crate::registry::PlayerLike for TestHost {
-    fn session<'a>(_cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession {
-        plx_media::route::idle_session_for_test()
+    fn session<'a>(_cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession {
+        ott_media::route::idle_session_for_test()
     }
 }
 
 thread_local! {
     // TEST ONLY: see `screens::detail::tests`'s `TEST_METADATA` for why this lives here rather
     // than being threaded as a parameter.
-    static TEST_METADATA: std::cell::UnsafeCell<plx_data::stores::metadata::MetadataStore> =
-        std::cell::UnsafeCell::new(plx_data::stores::metadata::MetadataStore::default());
+    static TEST_METADATA: std::cell::UnsafeCell<ott_data::stores::metadata::MetadataStore> =
+        std::cell::UnsafeCell::new(ott_data::stores::metadata::MetadataStore::default());
 }
 
-fn test_store() -> &'static mut plx_data::stores::metadata::MetadataStore {
+fn test_store() -> &'static mut ott_data::stores::metadata::MetadataStore {
     TEST_METADATA.with(|cell| unsafe { &mut *cell.get() })
 }
 
 /// A scoped metadata owner for Info's conditional Go to Movie/Show action.
 /// Restore the entire thread-local store even if a geometry assertion panics.
 #[must_use]
-struct InfoMetadata(plx_data::stores::metadata::MetadataStore);
+struct InfoMetadata(ott_data::stores::metadata::MetadataStore);
 impl Drop for InfoMetadata {
     fn drop(&mut self) {
         std::mem::swap(test_store(), &mut self.0);
     }
 }
 fn info_metadata(detail_rk: Option<&str>) -> InfoMetadata {
-    let mut store = plx_data::stores::metadata::MetadataStore::default();
+    let mut store = ott_data::stores::metadata::MetadataStore::default();
     if let Some(detail_rk) = detail_rk {
-        store.run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
-            plx_data::metadata::NowPlaying {
+        store.run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(
+            ott_data::metadata::NowPlaying {
                 ott: None, is_episode: false, is_real_episode: false,
                 title: "Fixture movie".into(), ep_title: String::new(), season: 0, index: 0,
                 summary: String::new(), year: 2026, dur_ms: 60_000,
@@ -86,7 +86,7 @@ fn info_metadata(detail_rk: Option<&str>) -> InfoMetadata {
 }
 
 impl crate::registry::MetadataLike for TestHost {
-    fn metadata<'a>(_cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> {
+    fn metadata<'a>(_cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> {
         test_store().view()
     }
 }
@@ -95,29 +95,29 @@ impl crate::registry::MetadataLike for TestHost {
 /// events exercise admission even when a previous frame still retained its hits.
 struct ClassicInfoHost;
 impl Host for ClassicInfoHost {
-    type Arg = plx_ui::fixture::FixtureArg;
+    type Arg = ott_ui::fixture::FixtureArg;
     type Fx = AppFx;
     type Msg = AppMsg;
     type Elem = u32;
     type Views<'a> = ();
-    type Init = plx_ui::fixture::FixtureArg;
+    type Init = ott_ui::fixture::FixtureArg;
     type Memory = PageMemory;
-    fn ui_mode(_: &()) -> plx_machine::machine::UiMode { plx_machine::machine::UiMode::Classic }
+    fn ui_mode(_: &()) -> ott_machine::machine::UiMode { ott_machine::machine::UiMode::Classic }
 }
 impl crate::registry::PlayerLike for ClassicInfoHost {
-    fn session<'a>(_: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession {
-        plx_media::route::idle_session_for_test()
+    fn session<'a>(_: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession {
+        ott_media::route::idle_session_for_test()
     }
 }
 impl crate::registry::MetadataLike for ClassicInfoHost {
-    fn metadata<'a>(_: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a> { test_store().view() }
+    fn metadata<'a>(_: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a> { test_store().view() }
 }
 
 fn classic_info_event(page: &mut PlayerOverlayScreen, ev: ScreenEvent<ClassicInfoHost>) -> (Handled, Vec<PlayerReq>, bool) {
     let cx = Cx::<ClassicInfoHost> { views: (), tick: Tick::default(), measure: &FixtureMeasure,
         focus: Default::default(), press: Default::default(), owner: InputOwner::Entry(ENTRY) };
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(&ev, &cx, &mut Effects::new(&mut out, MachineId::Instance(INST), &mut present));
     let mut requests = Vec::new();
     let mut dismissed = false;
@@ -133,9 +133,9 @@ fn classic_info_event(page: &mut PlayerOverlayScreen, ev: ScreenEvent<ClassicInf
 
 #[test]
 fn classic_info_refuses_stale_modern_activation_and_deferred_commit() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _metadata = info_metadata(Some("playing"));
-    let mut page = PlayerOverlayScreen::new(&plx_media::route::PlaybackSession::IDLE,
+    let mut page = PlayerOverlayScreen::new(&ott_media::route::PlaybackSession::IDLE,
         test_store().view(), ENTRY, OverlayKind::Info);
     for ev in [ScreenEvent::Activate(0), ScreenEvent::PressCommit(PressId(7))] {
         let (handled, requests, dismissed) = classic_info_event(&mut page, ev);
@@ -143,19 +143,19 @@ fn classic_info_refuses_stale_modern_activation_and_deferred_commit() {
         assert!(!dismissed);
         assert!(!requests.iter().any(|r| matches!(r, PlayerReq::Info(_) | PlayerReq::ArmInfoPress)));
     }
-    assert!(page.info_press_action(test_store().view(), plx_machine::machine::UiMode::Classic).is_none());
+    assert!(page.info_press_action(test_store().view(), ott_machine::machine::UiMode::Classic).is_none());
 }
 
 #[test]
 fn classic_description_up_down_stays_in_the_reader_even_at_its_edge() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let _metadata = info_metadata(Some("playing"));
-    let mut page = PlayerOverlayScreen::new(&plx_media::route::PlaybackSession::IDLE,
+    let mut page = PlayerOverlayScreen::new(&ott_media::route::PlaybackSession::IDLE,
         test_store().view(), ENTRY, OverlayKind::Info);
     for sym in [SDLK_UP, SDLK_DOWN] {
         for at_edge in [false, true] {
             let (handled, requests, dismissed) = classic_info_event(&mut page, ScreenEvent::Input(InputEvent {
-                kind: InputKind::Key { key: plx_machine::machine::Key::Other, sym, wcode: 0,
+                kind: InputKind::Key { key: ott_machine::machine::Key::Other, sym, wcode: 0,
                     edge: Edge::Down, at_edge }, at: Tick { ms: 1_000, dt_us: 0 }, source: Source::Sdl,
             }));
             assert_eq!(handled, Handled::Yes);
@@ -167,12 +167,12 @@ fn classic_description_up_down_stays_in_the_reader_even_at_its_edge() {
 
 #[test]
 fn info_snapshot_is_addressed_deduplicated_and_enters_the_canon() {
-    use plx_machine::machine::{Canon, LogicalState};
-    use plx_appkit::info_panel::InfoPresentation;
-    use plx_appkit::player_hud::model::OsdOpacity;
-    let _guard = plx_base::testlock::serial();
-    let meta = plx_data::stores::metadata::MetadataStore::default();
-    let mut page = PlayerOverlayScreen::new(&plx_media::route::PlaybackSession::IDLE,
+    use ott_machine::machine::{Canon, LogicalState};
+    use ott_appkit::info_panel::InfoPresentation;
+    use ott_appkit::player_hud::model::OsdOpacity;
+    let _guard = ott_base::testlock::serial();
+    let meta = ott_data::stores::metadata::MetadataStore::default();
+    let mut page = PlayerOverlayScreen::new(&ott_media::route::PlaybackSession::IDLE,
         meta.view(), ENTRY, OverlayKind::Info);
     let fingerprint = |page: &PlayerOverlayScreen| {
         let mut canon = Canon::new(); page.write(&mut canon); canon.finish()
@@ -195,13 +195,13 @@ fn info_snapshot_is_addressed_deduplicated_and_enters_the_canon() {
 
 #[test]
 fn classic_info_screen_tick_trace_does_not_depend_on_drawing() {
-    use plx_machine::machine::{Canon, LogicalState};
-    use plx_ui::screen::{DrawFrame, Screen};
-    use plx_appkit::info_panel::InfoPresentation;
-    let _guard = plx_base::testlock::serial();
+    use ott_machine::machine::{Canon, LogicalState};
+    use ott_ui::screen::{DrawFrame, Screen};
+    use ott_appkit::info_panel::InfoPresentation;
+    let _guard = ott_base::testlock::serial();
     let _metadata = info_metadata(Some("playing"));
-    let _no_live_metrics = plx_ui::text_view::ForbidLive::enter();
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _no_live_metrics = ott_ui::text_view::ForbidLive::enter();
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let mut shown = PlayerOverlayScreen::new(&ps, test_store().view(), ENTRY, OverlayKind::Info);
     let mut skipped = PlayerOverlayScreen::new(&ps, test_store().view(), ENTRY, OverlayKind::Info);
     let fingerprint = |page: &PlayerOverlayScreen| {
@@ -210,8 +210,8 @@ fn classic_info_screen_tick_trace_does_not_depend_on_drawing() {
     let draw = |page: &mut PlayerOverlayScreen| {
         let cx = Cx::<ClassicInfoHost> { views: (), tick: Tick::default(), measure: &FixtureMeasure,
             focus: Default::default(), press: Default::default(), owner: InputOwner::Entry(ENTRY) };
-        plx_ui::draw_census::capture_text(|| plx_ui::record_walk(|| {
-            let mut frame = DrawFrame::new(&cx, plx_ui::Painter::recording());
+        ott_ui::draw_census::capture_text(|| ott_ui::record_walk(|| {
+            let mut frame = DrawFrame::new(&cx, ott_ui::Painter::recording());
             frame.page_alpha = 1.0;
             Screen::<ClassicInfoHost>::draw(page, &mut frame);
         }))
@@ -223,13 +223,13 @@ fn classic_info_screen_tick_trace_does_not_depend_on_drawing() {
     for (generation, summary) in ["Long description. ".repeat(700), "Replacement description".into()].iter().enumerate() {
         let mut now = test_store().view().now_playing().unwrap().clone();
         now.summary = summary.clone();
-        test_store().run(plx_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
+        test_store().run(ott_data::stores::metadata::MetadataCmd::SetNowPlaying(Some(now)));
         let sample = InfoPresentation { opacity: Default::default(), wall_now_s: Some(150 + generation as i64) };
         for page in [&mut shown, &mut skipped] {
             classic_info_event(page, ScreenEvent::App(AppMsg::PlayerInfoPresentation(sample)));
             classic_info_event(page, ScreenEvent::Mount);
             classic_info_event(page, ScreenEvent::Input(InputEvent {
-                kind: InputKind::Key { key: plx_machine::machine::Key::Down, sym: SDLK_DOWN,
+                kind: InputKind::Key { key: ott_machine::machine::Key::Down, sym: SDLK_DOWN,
                     wcode: 0, edge: Edge::Down, at_edge: false },
                 at: Tick { ms: 1_000, dt_us: 0 }, source: Source::Sdl,
             }));
@@ -265,7 +265,7 @@ fn cx() -> Cx<'static, TestHost> {
 /// it asked the container to dismiss it)` — the three things every test below reads back.
 fn deliver(page: &mut PlayerOverlayScreen, ev: ScreenEvent<TestHost>) -> (Handled, Vec<PlayerReq>, bool) {
     let mut out = Vec::new();
-    let mut present = plx_machine::present::Present::new();
+    let mut present = ott_machine::present::Present::new();
     let handled = page.step(
         &ev,
         &cx(),
@@ -283,12 +283,12 @@ fn deliver(page: &mut PlayerOverlayScreen, ev: ScreenEvent<TestHost>) -> (Handle
     (handled, reqs, dismissed)
 }
 
-fn track_requests(reqs: &[PlayerReq]) -> Vec<plx_appkit::track_menu::TrackCommit> {
+fn track_requests(reqs: &[PlayerReq]) -> Vec<ott_appkit::track_menu::TrackCommit> {
     reqs.iter().filter_map(|r| match r {
         PlayerReq::CommitTrackAddressed(r) => Some(r.commit.clone()), _ => None,
     }).collect()
 }
-fn acknowledge(page: &mut PlayerOverlayScreen, reqs: &[PlayerReq], outcome: plx_appkit::track_menu::TrackCommitOutcome) -> bool {
+fn acknowledge(page: &mut PlayerOverlayScreen, reqs: &[PlayerReq], outcome: ott_appkit::track_menu::TrackCommitOutcome) -> bool {
     let request = reqs.iter().find_map(|r| match r { PlayerReq::CommitTrackAddressed(r) => Some(r), _ => None })
         .expect("addressed track request");
     deliver(page, ScreenEvent::Async(request.reply.req, AppMsg::TrackCommitReply { outcome })).2
@@ -300,7 +300,7 @@ fn press(page: &mut PlayerOverlayScreen, sym: u32, wcode: u32, edge: Edge) -> (H
         page,
         ScreenEvent::Input(InputEvent {
             kind: InputKind::Key {
-                key: plx_machine::machine::Key::Other,
+                key: ott_machine::machine::Key::Other,
                 sym,
                 wcode,
                 edge,
@@ -321,7 +321,7 @@ fn press_at_edge(page: &mut PlayerOverlayScreen, sym: u32) -> (Handled, Vec<Play
         page,
         ScreenEvent::Input(InputEvent {
             kind: InputKind::Key {
-                key: plx_machine::machine::Key::Other,
+                key: ott_machine::machine::Key::Other,
                 sym,
                 wcode: 0,
                 edge: Edge::Down,
@@ -366,14 +366,14 @@ const MODAL: [(OverlayKind, &str); 3] = [
 /// same toggle. Either way the panel is untouched, which is the half `Fx::Nav(Dismiss)` grades.
 #[test]
 fn a_transport_key_is_forwarded_by_a_modal_panel_and_leaves_it_up() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (kind, name) in MODAL {
         for (wcode, want) in [
             (WCODE_PAUSE, Some(false)),
             (WCODE_PLAY, Some(true)),
             (WCODE_PLAYPAUSE, None),
         ] {
-            let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+            let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
             let (handled, reqs, dismissed) = press(&mut page, 0, wcode, Edge::Down);
             assert_eq!(handled, Handled::Yes, "{name}: the surface owns the press");
             assert_eq!(
@@ -394,9 +394,9 @@ fn a_transport_key_is_forwarded_by_a_modal_panel_and_leaves_it_up() {
 /// stays the panel's own, since dismissing a modal is not a focus move.
 #[test]
 fn a_fresh_direction_and_ok_fall_through_to_the_engine_and_back_is_still_the_panels_own() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (kind, name) in MODAL {
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let (handled, reqs, _) = press(&mut page, SDLK_UP, 0, Edge::Down);
         assert_eq!(handled, Handled::No, "{name}: UP is now the engine's to move");
         assert!(
@@ -404,11 +404,11 @@ fn a_fresh_direction_and_ok_fall_through_to_the_engine_and_back_is_still_the_pan
             "{name}: UP is not a transport key",
         );
 
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let (handled, ..) = press(&mut page, SDLK_RETURN, 0, Edge::Down);
         assert_eq!(handled, Handled::No, "{name}: OK is the engine's Activate/PressArm to answer");
 
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let (handled, _, dismissed) = press(&mut page, 0, WCODE_BACK, Edge::Down);
         assert_eq!(handled, Handled::Yes, "{name}: BACK is still the panel's");
         assert!(dismissed, "{name}: and BACK is what closes it");
@@ -419,9 +419,9 @@ fn a_fresh_direction_and_ok_fall_through_to_the_engine_and_back_is_still_the_pan
 /// would end playback underneath a still-open panel.
 #[test]
 fn stop_stays_swallowed_by_the_three_reading_panels() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (kind, name) in MODAL {
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let (handled, reqs, dismissed) = press(&mut page, 0, WCODE_STOP, Edge::Down);
         assert_eq!(handled, Handled::Yes, "{name}: STOP is panel-owned");
         assert!(reqs.is_empty(), "{name}: STOP must not reach the player");
@@ -434,9 +434,9 @@ fn stop_stays_swallowed_by_the_three_reading_panels() {
 /// the failure read-out's own recovery path.
 #[test]
 fn the_options_popover_keeps_the_old_swallow_everything_behaviour() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for wcode in [WCODE_PAUSE, WCODE_PLAY, WCODE_PLAYPAUSE] {
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
         let (handled, reqs, dismissed) = press(&mut page, 0, wcode, Edge::Down);
         assert_eq!(handled, Handled::Yes);
         assert!(
@@ -449,15 +449,15 @@ fn the_options_popover_keeps_the_old_swallow_everything_behaviour() {
 
 #[test]
 fn back_dismisses_more_at_the_root_and_pops_the_quality_page_first() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     // the ordinary entry is the root: BACK dismisses
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
     let (handled, reqs, dismissed) = press(&mut page, 0, WCODE_BACK, Edge::Down);
     assert_eq!(handled, Handled::Yes, "More owns BACK");
     assert!(reqs.is_empty(), "BACK must not activate a More row");
     assert!(dismissed, "BACK must dismiss the More root");
     // the quality recovery entry opens ON the Quality page: BACK goes up one page, then dismisses
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: Some(MorePage::Quality) });
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: Some(MorePage::Quality) });
     assert_eq!(more_page(&page), Some(MorePage::Quality));
     let (handled, reqs, dismissed) = press(&mut page, 0, WCODE_BACK, Edge::Down);
     assert_eq!(handled, Handled::Yes);
@@ -472,9 +472,9 @@ fn back_dismisses_more_at_the_root_and_pops_the_quality_page_first() {
 /// root before it dismisses.
 #[test]
 fn the_more_popover_mounts_on_the_speed_page_when_addressed_to_it() {
-    plx_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    ott_media::ff::force_speed_decoder_for_test(true); // a host test loads no FFmpeg
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::More { page: Some(MorePage::Speed) });
     assert_eq!(more_page(&page), Some(MorePage::Speed));
     let (_, reqs, dismissed) = press(&mut page, 0, WCODE_BACK, Edge::Down);
@@ -505,10 +505,10 @@ fn more_open(page: &mut PlayerOverlayScreen, row: MoreRow) -> (Handled, Vec<Play
 /// the ordinary `More(SetQuality)` request and dismisses exactly as the flat ladder's rung did.
 #[test]
 fn the_quality_row_pushes_and_left_back_and_the_title_pop() {
-    use plx_ui::consts::{SDLK_LEFT, SDLK_RIGHT};
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_ui::consts::{SDLK_LEFT, SDLK_RIGHT};
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::More { page: None });
     assert_eq!(more_page(&page), None);
 
@@ -537,11 +537,11 @@ fn the_quality_row_pushes_and_left_back_and_the_title_pop() {
 
     // a rung on the page commits `More(SetQuality)` and dismisses
     more_open(&mut page, MoreRow::OpenQuality);
-    let rung = MoreRow::Act(MoreAction::SetQuality(plx_media::route::Quality::P720));
+    let rung = MoreRow::Act(MoreAction::SetQuality(ott_media::route::Quality::P720));
     let (_, reqs, dismissed) = more_open(&mut page, rung);
     assert!(dismissed, "a rung pick closes the menu, as it always did");
     assert!(
-        reqs.iter().any(|r| matches!(r, PlayerReq::More(MoreAction::SetQuality(plx_media::route::Quality::P720)))),
+        reqs.iter().any(|r| matches!(r, PlayerReq::More(MoreAction::SetQuality(ott_media::route::Quality::P720)))),
         "the pick reports the ordinary SetQuality request: {reqs:?}"
     );
 }
@@ -550,19 +550,19 @@ fn the_quality_row_pushes_and_left_back_and_the_title_pop() {
 /// column; the root registers none. Mid-slide a stop sits where the page is DRAWN.
 #[test]
 fn the_more_title_band_is_a_pointer_only_stop_and_slides_with_its_page() {
-    use plx_ui::screen::{DrawFrame, Screen};
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_ui::screen::{DrawFrame, Screen};
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::More { page: None });
     let stops_of = |page: &PlayerOverlayScreen| {
         let cx = cx();
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut f);
         f.into_stops()
     };
     let tick = |page: &mut PlayerOverlayScreen, ms: u32| {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         deliver(page, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
     };
     tick(&mut page, 1_000);
@@ -574,7 +574,7 @@ fn the_more_title_band_is_a_pointer_only_stop_and_slides_with_its_page() {
     tick(&mut page, 1_016);
     let mid = stops_of(&page);
     let title = mid.iter().find(|s| s.key.elem == TITLE_KEY).expect("a pushed page registers its title stop");
-    assert_eq!(title.hover, plx_ui::screen::Hover::Ignore, "pointer-only: hovering it moves no focus");
+    assert_eq!(title.hover, ott_ui::screen::Hover::Ignore, "pointer-only: hovering it moves no focus");
     assert!(title.rect.x > title.rest_rect.x, "mid-slide the stop is where the page is DRAWN");
     let cx = cx();
     let placed = Focusable::<TestHost>::place(&page, &TITLE_KEY, &cx, At::Drawn).expect("replay can place the title key");
@@ -597,8 +597,8 @@ fn the_more_title_band_is_a_pointer_only_stop_and_slides_with_its_page() {
 /// press before it, which is what `rearm` is for.
 #[test]
 fn a_held_direction_is_paced_and_a_fresh_press_is_never_swallowed() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
     // A fresh press rearms the cadence and is handed to the engine.
     let (handled, ..) = press(&mut page, SDLK_DOWN, 0, Edge::Down);
     assert_eq!(handled, Handled::No, "the fresh press falls through to the engine");
@@ -623,9 +623,9 @@ fn a_held_direction_is_paced_and_a_fresh_press_is_never_swallowed() {
 /// other panel — see `activate`/`press_commit` below for what a resolved hit does now.
 #[test]
 fn a_click_no_longer_scans_pixels_or_dismisses_inside_step() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (kind, name) in MODAL.into_iter().chain([(OverlayKind::More { page: None }, "More")]) {
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let (handled, reqs, dismissed) = click(&mut page, 10.0, 10.0);
         assert_eq!(handled, Handled::No, "{name}: the engine's hit map resolves a click, not step");
         assert!(reqs.is_empty(), "{name}: step raises nothing from a raw click");
@@ -638,11 +638,11 @@ fn a_click_no_longer_scans_pixels_or_dismisses_inside_step() {
 /// The valid two-row case still rejects the old constant `len: 1` stub.
 #[test]
 fn groups_publishes_the_active_panels_real_row_count() {
-    let _guard = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _guard = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (detail_rk, expected) in [(None, 1), (Some("fixture-movie"), 2)] {
         let _metadata = info_metadata(detail_rk);
-        assert_eq!(plx_appkit::info_panel::detail_rk(test_store().view()), detail_rk);
+        assert_eq!(ott_appkit::info_panel::detail_rk(test_store().view()), detail_rk);
         let page = PlayerOverlayScreen::new(&ps, test_store().view(), ENTRY, OverlayKind::Info);
         let mut groups = Vec::new();
         Focusable::<TestHost>::groups(&page, &cx(), &mut groups);
@@ -655,8 +655,8 @@ fn groups_publishes_the_active_panels_real_row_count() {
 /// for every key regardless of which — the hit map needs the real rect to resolve a click at all.
 #[test]
 fn place_answers_each_rows_own_rect_not_one_full_screen_stop() {
-    let _guard = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _guard = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
     {
         let _metadata = info_metadata(None);
         let page = PlayerOverlayScreen::new(&ps, test_store().view(), ENTRY, OverlayKind::Info);
@@ -673,7 +673,7 @@ fn place_answers_each_rows_own_rect_not_one_full_screen_stop() {
         (second.rect.y, second.rect.h),
         "each row is its own rect, not the whole screen twice",
     );
-    let full = plx_ui::Rect::FULL;
+    let full = ott_ui::Rect::FULL;
     assert_ne!(
         (first.rect.x, first.rect.y, first.rect.w, first.rect.h),
         (full.x, full.y, full.w, full.h),
@@ -690,8 +690,8 @@ fn place_answers_each_rows_own_rect_not_one_full_screen_stop() {
 /// panel's own cursor could never follow an engine-driven move at all.
 #[test]
 fn focus_moved_writes_the_new_cursor_into_the_open_panel() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
     assert_eq!(page.sel(), 0);
     let (_, reqs, _) = deliver(
         &mut page,
@@ -709,13 +709,13 @@ fn focus_moved_writes_the_new_cursor_into_the_open_panel() {
 /// `Key::Ok` arms.
 #[test]
 fn activate_commits_the_bare_rows_directly() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
     let (_, _, dismissed) = activate(&mut page, 0);
     assert!(dismissed, "Tracks: Activate commits and dismisses");
 
     // an Options row: the root's first row is the Quality drill-in, which opens a page instead
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::More { page: None });
     let (_, reqs, dismissed) = more_open(&mut page, MoreRow::Act(MoreAction::ToggleStats));
     assert!(dismissed, "More: Activate commits and dismisses");
     assert!(
@@ -731,9 +731,9 @@ fn activate_commits_the_bare_rows_directly() {
 /// a commit.
 #[test]
 fn resolve_menupick_row_parses_a_number_or_an_audio_tab_name() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let ps = ott_media::route::PlaybackSession::IDLE;
     let audio_page =
-        PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
+        PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
     assert_eq!(audio_page.resolve_menupick_row("3"), Some(3), "a plain row number always resolves");
     // no enhancement offered on an idle session with no playing item: the names resolve to nothing
     assert_eq!(audio_page.resolve_menupick_row("boost"), None);
@@ -741,7 +741,7 @@ fn resolve_menupick_row_parses_a_number_or_an_audio_tab_name() {
     assert_eq!(audio_page.resolve_menupick_row("not-a-thing"), None);
 
     let sub_page =
-        PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 1 });
+        PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 1 });
     assert_eq!(sub_page.resolve_menupick_row("2"), Some(2), "a plain row number still resolves on Subtitles");
     assert_eq!(sub_page.resolve_menupick_row("boost"), None, "names are an Audio-tab-only contract");
 }
@@ -769,10 +769,10 @@ fn tracks_selected(page: &PlayerOverlayScreen) -> Option<TrackRow> {
 /// still commits and closes. OK on a Nav row pushes a page and asks for nothing.
 #[test]
 fn a_style_pick_commits_without_dismissing_the_tracks_panel() {
-    let _g = plx_base::testlock::serial(); // the panel seeds its tone from the player's global
-    plx_media::player::restore_subtitle_tone(plx_plex::plex::session::SubtitleTone::White);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    let _g = ott_base::testlock::serial(); // the panel seeds its tone from the player's global
+    ott_media::player::restore_subtitle_tone(ott_plex::plex::session::SubtitleTone::White);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
     // no playing item: Off, then the headerless Timing + Style section; the element is the row's KEY
     let (_, reqs, dismissed) = open_row(&mut page, TrackRow::Style);
@@ -788,21 +788,21 @@ fn a_style_pick_commits_without_dismissing_the_tracks_panel() {
     assert!(!dismissed, "a Style pick keeps the panel open");
     assert!(reqs.iter().any(|r| matches!(
         r,
-        PlayerReq::CommitTrackAddressed(crate::registry::TrackCommitRequest { commit: plx_appkit::track_menu::TrackCommit::SubtitleTone(
-            plx_plex::plex::session::SubtitleTone::Silver
+        PlayerReq::CommitTrackAddressed(crate::registry::TrackCommitRequest { commit: ott_appkit::track_menu::TrackCommit::SubtitleTone(
+            ott_plex::plex::session::SubtitleTone::Silver
         ), .. })
     )));
     assert!(reqs.iter().any(|r| matches!(r, PlayerReq::ExtendHud(_))));
     assert_eq!(tracks_path(&page).len(), 2, "and stays on the picker page");
 
-    assert!(!acknowledge(&mut page, &reqs, plx_appkit::track_menu::TrackCommitOutcome::Saved));
+    assert!(!acknowledge(&mut page, &reqs, ott_appkit::track_menu::TrackCommitOutcome::Saved));
     // BACK twice returns to the root; Off closes only after owner admission.
     press(&mut page, 0, WCODE_BACK, Edge::Down);
     press(&mut page, 0, WCODE_BACK, Edge::Down);
     assert!(tracks_path(&page).is_empty());
     let (_, reqs, dismissed) = open_row(&mut page, TrackRow::SubOff);
     assert!(!dismissed, "Off awaits owner admission");
-    assert!(acknowledge(&mut page, &reqs, plx_appkit::track_menu::TrackCommitOutcome::Admitted));
+    assert!(acknowledge(&mut page, &reqs, ott_appkit::track_menu::TrackCommitOutcome::Admitted));
 }
 
 /// **Nav keys through the surface**: BACK and LEFT pop a sub-page (focus returns to the opener by
@@ -810,10 +810,10 @@ fn a_style_pick_commits_without_dismissing_the_tracks_panel() {
 /// enters it (and on anything else is the tab switch, as before).
 #[test]
 fn back_and_left_pop_a_sub_page_and_right_enters_a_nav_row() {
-    use plx_ui::consts::{SDLK_LEFT, SDLK_RIGHT};
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_ui::consts::{SDLK_LEFT, SDLK_RIGHT};
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
 
     // RIGHT on the Style row enters the page (an edge re-delivery, as the engine does)
@@ -848,15 +848,15 @@ fn back_and_left_pop_a_sub_page_and_right_enters_a_nav_row() {
 /// registered with the hit map and placeable for replay, but it is not in the D-pad column.
 #[test]
 fn clicking_the_title_band_pops_one_page() {
-    use plx_ui::screen::DrawFrame;
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_ui::screen::DrawFrame;
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
 
     let stops_of = |page: &PlayerOverlayScreen| {
         let cx = cx();
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut f);
         f.into_stops()
     };
@@ -865,7 +865,7 @@ fn clicking_the_title_band_pops_one_page() {
     open_row(&mut page, TrackRow::Style);
     let stops = stops_of(&page);
     let title = stops.iter().find(|s| s.key.elem == TITLE_KEY).expect("a pushed page registers its title stop");
-    assert_eq!(title.hover, plx_ui::screen::Hover::Ignore, "pointer-only: hovering it moves no focus");
+    assert_eq!(title.hover, ott_ui::screen::Hover::Ignore, "pointer-only: hovering it moves no focus");
     let cx = cx();
     let placed = Focusable::<TestHost>::place(&page, &TITLE_KEY, &cx, At::Drawn).expect("replay can place the title key");
     assert_eq!((placed.rect.x, placed.rect.y), (title.rect.x, title.rect.y), "place and stop agree");
@@ -885,13 +885,13 @@ fn clicking_the_title_band_pops_one_page() {
 /// layout.
 #[test]
 fn the_pointer_is_held_while_a_page_slides_and_released_at_rest() {
-    use plx_ui::screen::{DrawFrame, Screen};
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_ui::screen::{DrawFrame, Screen};
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
     let tick = |page: &mut PlayerOverlayScreen, ms: u32| {
-        plx_machine::idle::frame_begin(1.0 / 60.0);
+        ott_machine::idle::frame_begin(1.0 / 60.0);
         deliver(page, ScreenEvent::Tick(Tick { ms, dt_us: 16_667 }));
     };
     tick(&mut page, 1_000);
@@ -901,7 +901,7 @@ fn the_pointer_is_held_while_a_page_slides_and_released_at_rest() {
     assert!(Screen::<TestHost>::pointer_held(&page), "a push holds the pointer from the first frame");
     let stops_of = |page: &PlayerOverlayScreen| {
         let cx = cx();
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut f);
         f.into_stops()
     };
@@ -926,10 +926,10 @@ fn the_pointer_is_held_while_a_page_slides_and_released_at_rest() {
 /// and the selected KEY all move the hash; the same state hashes the same.
 #[test]
 fn the_replay_canon_includes_the_page_path_and_return_ids() {
-    use plx_machine::machine::{Canon, LogicalState};
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    use ott_machine::machine::{Canon, LogicalState};
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let fp = |page: &PlayerOverlayScreen| {
         let mut c = Canon::new();
         page.write(&mut c);
@@ -974,11 +974,11 @@ fn the_replay_canon_includes_the_page_path_and_return_ids() {
 /// panel would throw away the viewer's place for no effect at all.
 #[test]
 fn ok_on_the_dim_timing_row_while_off_keeps_the_panel_open() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
     let mut page = PlayerOverlayScreen::new(&ps, meta.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
     // no playing item: Off, then Timing, then Color — and Off is the checked row
     let timing = TrackRow::Timing.key().0;
@@ -998,10 +998,10 @@ fn ok_on_the_dim_timing_row_while_off_keeps_the_panel_open() {
 /// A playing item whose audio is English and whose subtitles are `subs`: the audio's language is
 /// "yours" (`subtitle_yours_langs`), so English subtitles are rows on the Subtitles root, not behind
 /// "Other languages".
-fn english_audio_with_subs(ps: &plx_media::route::PlaybackSession, subs: Vec<plx_data::metadata::Stream>) -> plx_data::metadata::PlayingItem {
-    let mut item = plx_data::metadata::PlayingItem::with_subs(subs);
-    item.audio = vec![plx_data::metadata::Stream {
-        id: plx_media::route::cur_audio_sid(ps),
+fn english_audio_with_subs(ps: &ott_media::route::PlaybackSession, subs: Vec<ott_data::metadata::Stream>) -> ott_data::metadata::PlayingItem {
+    let mut item = ott_data::metadata::PlayingItem::with_subs(subs);
+    item.audio = vec![ott_data::metadata::Stream {
+        id: ott_media::route::cur_audio_sid(ps),
         lang: "English".into(),
         lang_code: "eng".into(),
         codec: "ac3".into(),
@@ -1019,13 +1019,13 @@ fn english_audio_with_subs(ps: &plx_media::route::PlaybackSession, subs: Vec<plx
 /// about to hide would be dead motion.
 #[test]
 fn open_timing_dismisses_tracks_and_opens_the_capsule_with_no_extend_hud() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut store = plx_data::stores::metadata::MetadataStore::default();
-    assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
-        english_audio_with_subs(&ps, vec![plx_data::metadata::Stream {
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut store = ott_data::stores::metadata::MetadataStore::default();
+    assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
+        english_audio_with_subs(&ps, vec![ott_data::metadata::Stream {
             id: 1,
             index: 0,
             lang: "English".into(),
@@ -1062,25 +1062,25 @@ fn timings_word_and_slot() {
 /// both.
 #[test]
 fn timing_left_and_right_commit_subtitle_offset() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
-    let (handled, reqs, dismissed) = press(&mut page, plx_ui::consts::SDLK_RIGHT, 0, Edge::Down);
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+    let (handled, reqs, dismissed) = press(&mut page, ott_ui::consts::SDLK_RIGHT, 0, Edge::Down);
     assert_eq!(handled, Handled::Yes, "the capsule owns every key, never falls through");
     assert!(!dismissed);
     assert_eq!(
         track_requests(&reqs),
-        vec![plx_appkit::track_menu::TrackCommit::SubtitleOffset(100)],
+        vec![ott_appkit::track_menu::TrackCommit::SubtitleOffset(100)],
         "RIGHT steps +100ms",
     );
 
-    assert!(!acknowledge(&mut page, &reqs, plx_appkit::track_menu::TrackCommitOutcome::Admitted));
-    let (_, reqs, _) = press(&mut page, plx_ui::consts::SDLK_LEFT, 0, Edge::Down);
+    assert!(!acknowledge(&mut page, &reqs, ott_appkit::track_menu::TrackCommitOutcome::Admitted));
+    let (_, reqs, _) = press(&mut page, ott_ui::consts::SDLK_LEFT, 0, Edge::Down);
     assert_eq!(
         track_requests(&reqs),
-        vec![plx_appkit::track_menu::TrackCommit::SubtitleOffset(0)],
+        vec![ott_appkit::track_menu::TrackCommit::SubtitleOffset(0)],
         "LEFT steps back down",
     );
 }
@@ -1091,12 +1091,12 @@ fn timing_left_and_right_commit_subtitle_offset() {
 /// every way the surface can close).
 #[test]
 fn timing_ok_and_back_close_and_keep_the_offset() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(300);
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(300);
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for (sym, wcode) in [(SDLK_RETURN, 0), (0, WCODE_BACK)] {
-        let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+        let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
         let (handled, reqs, dismissed) = press(&mut page, sym, wcode, Edge::Down);
         assert_eq!(handled, Handled::Yes);
         assert!(dismissed, "sym={sym} wcode={wcode}: closes the capsule");
@@ -1109,11 +1109,11 @@ fn timing_ok_and_back_close_and_keep_the_offset() {
 /// checked before the Timing branch in `key()` so the capsule never swallows it.
 #[test]
 fn timing_forwards_transport_and_leaves_the_capsule_up() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
     let (handled, reqs, dismissed) = press(&mut page, 0, WCODE_PAUSE, Edge::Down);
     assert_eq!(handled, Handled::Yes);
     assert_eq!(reqs, vec![PlayerReq::Transport(Some(false))]);
@@ -1125,11 +1125,11 @@ fn timing_forwards_transport_and_leaves_the_capsule_up() {
 /// read time would fight that.
 #[test]
 fn timing_ticks_do_not_extend_the_hud() {
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
     let (_, reqs, _) = deliver(&mut page, ScreenEvent::Tick(Tick { ms: 1_016, dt_us: 16_000 }));
     assert!(
         !reqs.iter().any(|r| matches!(r, PlayerReq::ExtendHud(_) | PlayerReq::ExtendDefaultHud)),
@@ -1144,13 +1144,13 @@ fn timing_ticks_do_not_extend_the_hud() {
 /// (`PlayerReq::ArmInfoPress`, read back on the spring-back by `commit_info_press`).
 #[test]
 fn infos_activate_and_press_commit_take_different_roads() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
     let (_, reqs, dismissed) = activate(&mut page, 0);
     assert!(dismissed, "a pointer click applies the card's action at once");
     assert!(reqs.iter().any(|r| matches!(r, PlayerReq::Info(_))));
 
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
     let (_, reqs, dismissed) = press_commit(&mut page, 0);
     assert!(!dismissed, "a keyboard OK defers instead of acting now");
     assert!(reqs.iter().any(|r| matches!(r, PlayerReq::ArmInfoPress)));
@@ -1160,8 +1160,8 @@ fn infos_activate_and_press_commit_take_different_roads() {
 /// `PressCommit` on release seeks and dismisses, exactly as the old ladder's `Key::Ok` did.
 #[test]
 fn chapters_press_commit_seeks_and_dismisses() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Chapters);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Chapters);
     let (_, _, dismissed) = press_commit(&mut page, 0);
     assert!(
         dismissed,
@@ -1175,9 +1175,9 @@ fn chapters_press_commit_seeks_and_dismisses() {
 /// ladder's LEFT/RIGHT arm.
 #[test]
 fn tracks_edge_key_switches_tab_instead_of_moving_within_the_group() {
-    use plx_ui::consts::SDLK_RIGHT;
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
+    use ott_ui::consts::SDLK_RIGHT;
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
     assert!(matches!(page.kind(), OverlayKind::Tracks { .. }));
     let (handled, ..) = press_at_edge(&mut page, SDLK_RIGHT);
     assert_eq!(handled, Handled::Yes, "the panel answers its own edge crossing");
@@ -1189,9 +1189,9 @@ fn tracks_edge_key_switches_tab_instead_of_moving_within_the_group() {
 /// invisible to both the way a `Legacy` screen is.
 #[test]
 fn the_overlay_answers_engine_for_both_focus_and_hits() {
-    use plx_ui::screen::{FocusSource, HitSource, Screen};
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
+    use ott_ui::screen::{FocusSource, HitSource, Screen};
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
     assert_eq!(Screen::<TestHost>::focus_source(&page), FocusSource::Engine);
     assert_eq!(Screen::<TestHost>::hit_source(&page), HitSource::Engine);
 }
@@ -1200,8 +1200,8 @@ fn the_overlay_answers_engine_for_both_focus_and_hits() {
 /// round-trip property `screens/player/mod.rs`'s own `Focusable` suite pins for its four.
 #[test]
 fn the_active_groups_seat_round_trips_through_group_of() {
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Info);
     let mut groups = Vec::new();
     Focusable::<TestHost>::groups(&page, &cx(), &mut groups);
     assert_eq!(groups.len(), 1, "one focus group for the action column");
@@ -1209,9 +1209,9 @@ fn the_active_groups_seat_round_trips_through_group_of() {
         &page,
         groups[0].id,
         Placed {
-            rect: plx_ui::Rect::FULL,
-            rest_rect: plx_ui::Rect::FULL,
-            clip: plx_ui::Rect::FULL,
+            rect: ott_ui::Rect::FULL,
+            rest_rect: ott_ui::Rect::FULL,
+            clip: ott_ui::Rect::FULL,
             index: None,
         },
         &cx(),
@@ -1224,7 +1224,7 @@ fn the_active_groups_seat_round_trips_through_group_of() {
 
 /// **The player's panels dim through the container, in the neutral over-video dim.** GL cannot read
 /// the video plane, so the track menu and the `…` menu ask for a dim over
-/// [`UnderlaySource::Flat`](plx_ui::screen::UnderlaySource::Flat) at their `theme::underlay` roles
+/// [`UnderlaySource::Flat`](ott_ui::screen::UnderlaySource::Flat) at their `theme::underlay` roles
 /// and the playing item's UltraBlur envelope is not even carried to the player (`PlayingItem` has no
 /// `blur`): the artwork's colour never casts on it. The Info card and Chapters strip ask for no dim, as they drew none.
 ///
@@ -1233,13 +1233,13 @@ fn the_active_groups_seat_round_trips_through_group_of() {
 /// removed, with `blur: Some(corners)` installed).
 #[test]
 fn the_player_panels_dim_through_the_container_in_the_neutral_dim_whatever_the_items_blur() {
-    use plx_ui::screen::{Screen, UnderlaySource};
-    use plx_ui::theme::underlay::{DIM_PLAYER, DIM_SHEET};
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut store = plx_data::stores::metadata::MetadataStore::default();
-    assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(plx_data::metadata::PlayingItem {
+    use ott_ui::screen::{Screen, UnderlaySource};
+    use ott_ui::theme::underlay::{DIM_PLAYER, DIM_SHEET};
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut store = ott_data::stores::metadata::MetadataStore::default();
+    assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(ott_data::metadata::PlayingItem {
         part_id: 0,
-        sid: plx_plex::plex::ServerId::from_raw(0), rk: "rk".into(), show_rk: String::new(), kind: String::new(), audio: Vec::new(), subs: Vec::new(),
+        sid: ott_plex::plex::ServerId::from_raw(0), rk: "rk".into(), show_rk: String::new(), kind: String::new(), audio: Vec::new(), subs: Vec::new(),
         video_fps: 0.0, width: 0, height: 0, bitrate: 0, dovi: Default::default(),
         markers: Vec::new(), chapters: Vec::new(), hdr: false,
     }))));
@@ -1256,7 +1256,7 @@ fn the_player_panels_dim_through_the_container_in_the_neutral_dim_whatever_the_i
             assert_eq!(scrim.source, UnderlaySource::Flat, "{}: the neutral dim, not the item's light", kind.word());
         }
     }
-    let bare = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
+    let bare = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Tracks { tab: 0 });
     assert_eq!(Screen::<TestHost>::scrim(&bare).source, UnderlaySource::Flat, "no envelope: the same neutral dim");
 }
 
@@ -1267,13 +1267,13 @@ fn the_player_panels_dim_through_the_container_in_the_neutral_dim_whatever_the_i
 /// does, then activated by the key the map returned.
 #[test]
 fn a_pointer_click_activates_the_row_it_hit_by_key() {
-    use plx_ui::hit::HitMap;
-    use plx_ui::screen::DrawFrame;
-    let _g = plx_base::testlock::serial();
-    plx_media::player::sidecar::reset();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut store = plx_data::stores::metadata::MetadataStore::default();
-    let sub = |id: i64, index: i64, lang: &str, code: &str| plx_data::metadata::Stream {
+    use ott_ui::hit::HitMap;
+    use ott_ui::screen::DrawFrame;
+    let _g = ott_base::testlock::serial();
+    ott_media::player::sidecar::reset();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut store = ott_data::stores::metadata::MetadataStore::default();
+    let sub = |id: i64, index: i64, lang: &str, code: &str| ott_data::metadata::Stream {
         id,
         index,
         lang: lang.into(),
@@ -1281,12 +1281,12 @@ fn a_pointer_click_activates_the_row_it_hit_by_key() {
         codec: "srt".into(),
         ..Default::default()
     };
-    assert!(store.run(plx_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
+    assert!(store.run(ott_data::stores::metadata::MetadataCmd::InstallPlaying(Some(
         english_audio_with_subs(&ps, vec![sub(11, 0, "English", "eng"), sub(22, 1, "English", "eng")]),
     ))));
     let mut page = PlayerOverlayScreen::new(&ps, store.view(), ENTRY, OverlayKind::Tracks { tab: 1 });
     let cx = cx();
-    let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+    let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
     page.record_stops(&mut f);
     let stops = f.into_stops();
     let mut map = HitMap::new();
@@ -1311,8 +1311,8 @@ fn a_pointer_click_activates_the_row_it_hit_by_key() {
     let second = TrackRow::Sub(1).key().0;
     let (_, reqs, dismissed) = activate(&mut page, second);
     assert!(!dismissed, "a track pick waits for admission");
-    assert!(acknowledge(&mut page, &reqs, plx_appkit::track_menu::TrackCommitOutcome::Admitted));
-    assert!(reqs.iter().any(|r| matches!(r, PlayerReq::CommitTrackAddressed(crate::registry::TrackCommitRequest { commit: plx_appkit::track_menu::TrackCommit::Subtitle { .. }, .. }))));
+    assert!(acknowledge(&mut page, &reqs, ott_appkit::track_menu::TrackCommitOutcome::Admitted));
+    assert!(reqs.iter().any(|r| matches!(r, PlayerReq::CommitTrackAddressed(crate::registry::TrackCommitRequest { commit: ott_appkit::track_menu::TrackCommit::Subtitle { .. }, .. }))));
     // (the harness host's metadata view is empty, so the commit carries no stream id; the id the
     // panel resolved the key to is what it records as the checked track)
     let Panel::Tracks(menu) = page.panel() else { panic!("Tracks panel") };
@@ -1327,10 +1327,10 @@ fn a_pointer_click_activates_the_row_it_hit_by_key() {
 /// test metadata the Tracks and Chapters panels declare no rows, so for those two it is vacuous.
 #[test]
 fn every_panel_row_the_dpad_reaches_is_clickable_with_the_pointer() {
-    use plx_ui::hit::{pointer_gaps, HitMap};
-    use plx_ui::screen::DrawFrame;
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
+    use ott_ui::hit::{pointer_gaps, HitMap};
+    use ott_ui::screen::DrawFrame;
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
     for kind in [
         OverlayKind::Tracks { tab: 0 },
         OverlayKind::Tracks { tab: 1 },
@@ -1339,9 +1339,9 @@ fn every_panel_row_the_dpad_reaches_is_clickable_with_the_pointer() {
         OverlayKind::More { page: None },
         OverlayKind::More { page: Some(MorePage::Quality) },
     ] {
-        let page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
+        let page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, kind);
         let cx = cx();
-        let mut f = DrawFrame::new(&cx, plx_ui::Painter::root());
+        let mut f = DrawFrame::new(&cx, ott_ui::Painter::root());
         page.record_stops(&mut f);
         let mut map = HitMap::new();
         map.fill(f.into_stops());
@@ -1398,11 +1398,11 @@ fn every_kind_is_listed_once() {
 /// panel settles at `CTRL_RIGHT - pw`, bottom 764, as the constants placed it.
 #[test]
 fn every_classic_opener_hands_its_menu_the_control_rows_anchor() {
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
-    let row = plx_appkit::player_hud::classic::frame_geometry().row;
-    assert_eq!(row.x + row.w, plx_appkit::player_hud::classic::CTRL_RIGHT);
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
+    let row = ott_appkit::player_hud::classic::frame_geometry().row;
+    assert_eq!(row.x + row.w, ott_appkit::player_hud::classic::CTRL_RIGHT);
     for (kind, name) in MENUS {
         let page = PlayerOverlayScreen::new_with(&ps, meta.view(), ENTRY, kind, false);
         assert_eq!(menu_anchor_of(&page, name), row, "{name}");
@@ -1415,11 +1415,11 @@ fn every_classic_opener_hands_its_menu_the_control_rows_anchor() {
 /// Direct Play fallback of the quality entry needs a forced session no host test can build.)
 #[test]
 fn every_menu_arm_latches_the_anchor_it_is_handed() {
-    let _g = plx_base::testlock::serial();
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let meta = plx_data::stores::metadata::MetadataStore::default();
-    let anchor = plx_ui::Rect::new(333.0, 222.0, 111.0, 55.0);
-    assert_ne!(anchor, plx_appkit::player_hud::classic::frame_geometry().row);
+    let _g = ott_base::testlock::serial();
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let meta = ott_data::stores::metadata::MetadataStore::default();
+    let anchor = ott_ui::Rect::new(333.0, 222.0, 111.0, 55.0);
+    assert_ne!(anchor, ott_appkit::player_hud::classic::frame_geometry().row);
     for (kind, name) in MENUS {
         let page = PlayerOverlayScreen::new_anchored(&ps, meta.view(), ENTRY, kind, false, anchor);
         assert_eq!(menu_anchor_of(&page, name), anchor, "{name}");
@@ -1433,7 +1433,7 @@ const MENUS: [(OverlayKind, &str); 4] = [
     (OverlayKind::More { page: Some(MorePage::Quality) }, "failure read-out"),
 ];
 
-fn menu_anchor_of(page: &PlayerOverlayScreen, name: &str) -> plx_ui::Rect {
+fn menu_anchor_of(page: &PlayerOverlayScreen, name: &str) -> ott_ui::Rect {
     match page.panel() {
         Panel::Tracks(p) => p.anchor(),
         Panel::More(p) => p.anchor(),
@@ -1443,41 +1443,41 @@ fn menu_anchor_of(page: &PlayerOverlayScreen, name: &str) -> plx_ui::Rect {
 
 #[test]
 fn timing_pending_blocks_further_steps_and_busy_closes_for_authoritative_reopen() {
-    let _guard = plx_base::testlock::serial();
-    let original = plx_media::player::subtitle_offset_ms();
+    let _guard = ott_base::testlock::serial();
+    let original = ott_media::player::subtitle_offset_ms();
     struct RestoreOffset(i64);
-    impl Drop for RestoreOffset { fn drop(&mut self) { plx_media::player::set_subtitle_offset(self.0); } }
+    impl Drop for RestoreOffset { fn drop(&mut self) { ott_media::player::set_subtitle_offset(self.0); } }
     let _restore = RestoreOffset(original);
-    plx_media::player::set_subtitle_offset(0);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let mut page = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
-    let (_, reqs, dismissed) = press(&mut page, plx_ui::consts::SDLK_RIGHT, 0, Edge::Down);
+    ott_media::player::set_subtitle_offset(0);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let mut page = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+    let (_, reqs, dismissed) = press(&mut page, ott_ui::consts::SDLK_RIGHT, 0, Edge::Down);
     assert!(!dismissed);
-    assert_eq!(track_requests(&reqs), vec![plx_appkit::track_menu::TrackCommit::SubtitleOffset(100)]);
-    let (_, repeated, _) = press(&mut page, plx_ui::consts::SDLK_RIGHT, 0, Edge::Down);
+    assert_eq!(track_requests(&reqs), vec![ott_appkit::track_menu::TrackCommit::SubtitleOffset(100)]);
+    let (_, repeated, _) = press(&mut page, ott_ui::consts::SDLK_RIGHT, 0, Edge::Down);
     assert!(track_requests(&repeated).is_empty());
-    assert!(acknowledge(&mut page, &reqs, plx_appkit::track_menu::TrackCommitOutcome::Rejected(
-        plx_appkit::track_menu::TrackCommitFailure::Busy)));
-    let mut reopened = PlayerOverlayScreen::new(&ps, plx_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
-    let (_, next, _) = press(&mut reopened, plx_ui::consts::SDLK_RIGHT, 0, Edge::Down);
-    assert_eq!(track_requests(&next), vec![plx_appkit::track_menu::TrackCommit::SubtitleOffset(100)], "reopen reads actual zero, not the unapplied 100");
+    assert!(acknowledge(&mut page, &reqs, ott_appkit::track_menu::TrackCommitOutcome::Rejected(
+        ott_appkit::track_menu::TrackCommitFailure::Busy)));
+    let mut reopened = PlayerOverlayScreen::new(&ps, ott_data::stores::metadata::MetadataStore::default().view(), ENTRY, OverlayKind::Timing);
+    let (_, next, _) = press(&mut reopened, ott_ui::consts::SDLK_RIGHT, 0, Edge::Down);
+    assert_eq!(track_requests(&next), vec![ott_appkit::track_menu::TrackCommit::SubtitleOffset(100)], "reopen reads actual zero, not the unapplied 100");
 }
 
 
 #[test]
 fn geometry_controls_are_absent_without_an_explicit_native_offer() {
-    let _lock = plx_base::testlock::serial();
-    plx_media::ff::force_speed_decoder_for_test(true);
-    let ps = plx_media::route::PlaybackSession::IDLE;
-    let metadata = plx_data::stores::metadata::MetadataStore::default();
+    let _lock = ott_base::testlock::serial();
+    ott_media::ff::force_speed_decoder_for_test(true);
+    let ps = ott_media::route::PlaybackSession::IDLE;
+    let metadata = ott_data::stores::metadata::MetadataStore::default();
     for entry_page in [None, Some(MorePage::Picture), Some(MorePage::Zoom)] {
         let mut page = PlayerOverlayScreen::new(&ps, metadata.view(), ENTRY,
             OverlayKind::More { page: entry_page });
         deliver(&mut page, ScreenEvent::Tick(Tick::default()));
         assert_eq!(more_page(&page), None, "an unsupported direct entry falls back to the ordinary root");
         for row in [MoreRow::OpenPicture, MoreRow::OpenZoom,
-            MoreRow::Picture(plx_media::player::video_geometry::PictureMode::Fill),
-            MoreRow::Zoom(plx_media::player::video_geometry::Zoom::X175)] {
+            MoreRow::Picture(ott_media::player::video_geometry::PictureMode::Fill),
+            MoreRow::Zoom(ott_media::player::video_geometry::Zoom::X175)] {
             let (_, reqs, dismissed) = activate(&mut page, row.key().0);
             assert!(reqs.is_empty(), "an unavailable geometry key cannot select a neighbour");
             assert!(!dismissed);

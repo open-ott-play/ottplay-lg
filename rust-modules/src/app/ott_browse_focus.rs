@@ -81,7 +81,7 @@ fn current_profile<'a>(saved: &'a Saved, id: &str) -> Option<&'a ProviderProfile
 fn favorite_focus(saved: &Saved, digest: &str) -> Option<FavoriteFocus> {
     saved.favorites.entries().iter().find_map(|favorite| {
         let id = format!("favorite:{}", favorite.identity());
-        (plx_data::ott::favorites_wire::hash(id.as_bytes()) == digest)
+        (ott_data::ott::favorites_wire::hash(id.as_bytes()) == digest)
             .then(|| FavoriteFocus { id, digest: digest.into() })
     })
 }
@@ -122,7 +122,7 @@ impl State {
     fn favorite(&mut self, id: &str) -> bool {
         if !id.starts_with("favorite:")
             || self.pending_favorite.as_ref().or(self.favorite.as_ref()).is_some_and(|old| old.id == id) { return false; }
-        self.pending_favorite = Some(FavoriteFocus { id: id.into(), digest: plx_data::ott::favorites_wire::hash(id.as_bytes()) });
+        self.pending_favorite = Some(FavoriteFocus { id: id.into(), digest: ott_data::ott::favorites_wire::hash(id.as_bytes()) });
         self.temporary = None;
         true
     }
@@ -170,9 +170,9 @@ impl State {
 fn renamed_digest(plan: &profile_rename::Plan, digest: &str) -> Option<String> {
     plan.entries.iter().find_map(|(old, new)| {
         let old = format!("favorite:{}", old.identity());
-        (plx_data::ott::favorites_wire::hash(old.as_bytes()) == digest).then(|| {
+        (ott_data::ott::favorites_wire::hash(old.as_bytes()) == digest).then(|| {
             let new = format!("favorite:{}", new.identity());
-            plx_data::ott::favorites_wire::hash(new.as_bytes())
+            ott_data::ott::favorites_wire::hash(new.as_bytes())
         })
     })
 }
@@ -204,7 +204,7 @@ pub(super) fn rename_pending(runtime: &mut Runtime, plan: &profile_rename::Plan)
     }
     for value in state.favorite.iter_mut().chain(state.pending_favorite.iter_mut()) {
         if let Some(id) = plan.selection(&value.id) {
-            value.digest = plx_data::ott::favorites_wire::hash(id.as_bytes());
+            value.digest = ott_data::ott::favorites_wire::hash(id.as_bytes());
             value.id = id;
         }
     }
@@ -281,9 +281,9 @@ mod tests {
         saved
     }
     fn local_favorite(path: &str) -> Favorite {
-        Favorite { title: "Video".into(), origin: plx_data::ott::favorites::Origin {
+        Favorite { title: "Video".into(), origin: ott_data::ott::favorites::Origin {
             provider: "local".into(), profile: "Local videos".into(), subprofile: None, source_alias: "Movies".into(),
-        }, locator: plx_data::ott::favorites::Locator::Local { root_alias: "Movies".into(), relative_path: path.into() } }
+        }, locator: ott_data::ott::favorites::Locator::Local { root_alias: "Movies".into(), relative_path: path.into() } }
     }
     #[test]
     fn focus_roundtrip_never_changes_playback_resume_profiles_or_category() {

@@ -57,13 +57,13 @@
 //! differing line, on any difference. After a deliberate change to the table, rewrite it with
 //!
 //! ```text
-//! PLX_HUD_SCHEMA_WRITE=1 PATH="$HOME/.cargo/bin:$PATH" make test-crate C=plx_appkit T=hud_format
+//! PLX_HUD_SCHEMA_WRITE=1 PATH="$HOME/.cargo/bin:$PATH" make test-crate C=ott_appkit T=hud_format
 //! ```
 //!
 //! and commit the result. The same variable rewrites the published examples' lint reports
 //! (`site/hud/examples/invalid/*.lint.json`).
 
-use plx_ui::rec::strict_json::{Map, Number, Value};
+use ott_ui::rec::strict_json::{Map, Number, Value};
 
 use super::schema::{self, Cmd, Field, Node, NodeKind, Pattern, Since, Ty};
 

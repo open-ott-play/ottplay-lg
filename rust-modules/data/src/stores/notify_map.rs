@@ -55,8 +55,8 @@
 use super::notify::{NotifyLibrary, NotifyOut, FRAMES_PER_S};
 use super::{browse, ContentArg, HeldKeys, Stores};
 use crate::watchlist::model::Kind as WatchKind;
-use plx_plex::plex::notify::{LibraryKind, LibraryState, PlayState};
-use plx_plex::plex::ServerId;
+use ott_plex::plex::notify::{LibraryKind, LibraryState, PlayState};
+use ott_plex::plex::ServerId;
 use std::collections::HashSet;
 
 /// Sessions remembered across all servers. A busy household's concurrent sessions are far fewer;
@@ -94,7 +94,7 @@ impl Transitions {
             return;
         }
         let by = self.0;
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "notify: sessions playing={} paused={} buffering={} stopped={} other={}",
             by[0], by[1], by[2], by[3], by[4]
         ));
@@ -137,7 +137,7 @@ impl Owed {
         self.reads.is_empty() && self.refetch.is_empty() && self.invalidate.is_empty() && self.listings.is_empty()
     }
     fn read(&mut self, key: Key, owing: bool) {
-        match self.reads.iter_mut().find(|(k, _)| plx_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
+        match self.reads.iter_mut().find(|(k, _)| ott_plex::plex::same_item((k.0, &k.1), (key.0, &key.1))) {
             Some((_, o)) => *o |= owing,
             None => self.reads.push((key, owing)),
         }
@@ -298,10 +298,10 @@ struct Held {
 
 impl Held {
     fn card(&self, sid: ServerId, rk: &str) -> bool {
-        self.cards.iter().any(|(s, k)| plx_plex::plex::same_item((*s, k), (sid, rk)))
+        self.cards.iter().any(|(s, k)| ott_plex::plex::same_item((*s, k), (sid, rk)))
     }
     fn detail(&self, sid: ServerId, rk: &str) -> bool {
-        self.details.iter().any(|(s, k)| plx_plex::plex::same_item((*s, k), (sid, rk)))
+        self.details.iter().any(|(s, k)| ott_plex::plex::same_item((*s, k), (sid, rk)))
     }
 }
 
@@ -361,7 +361,7 @@ impl Stores {
         pages: &[ContentArg],
         shown: Shown,
         directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys,
+        clients: &ott_plex::plex::ClientKeys,
     ) -> Spent {
         self.notify_map.frame += 1;
         for (sid, _epoch) in &out.resynced {
@@ -455,7 +455,7 @@ impl Stores {
                 }
             }
         }
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "notify: library sid={} created={created} deleted={deleted}",
             sid.raw()
         ));
@@ -486,14 +486,14 @@ impl Stores {
             }
             if n > 0 {
                 self.notify_map.library_spent(sid, kind);
-                plx_base::eventlog::log(&format!("notify: library re-match sid={} guids={n}", sid.raw()));
+                ott_base::eventlog::log(&format!("notify: library re-match sid={} guids={n}", sid.raw()));
             }
         }
         self.notify_map.library = kept;
     }
 
     fn spend_notify_owed(&mut self, shown: Shown, directory: browse::DirectoryView<'_>,
-        clients: &plx_plex::plex::ClientKeys) -> Spent {
+        clients: &ott_plex::plex::ClientKeys) -> Spent {
         let mut spent = Spent::default();
         if self.notify_map.owed_is_empty() || !self.reread_allowed() {
             return spent;
@@ -504,7 +504,7 @@ impl Stores {
         if owed.is_empty() {
             return spent;
         }
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "notify: owes reads={} (detail={}) refetch={} invalidate={} listings={}",
             owed.reads.len(),
             owed.reads.iter().filter(|(_, d)| *d).count(),

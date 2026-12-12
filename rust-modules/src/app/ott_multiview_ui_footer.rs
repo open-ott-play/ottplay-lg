@@ -1,8 +1,8 @@
 //! Each footer belongs to an admitted source ticket, independent of focus and audio.
 use super::*;
-use plx_data::metadata::{NowPlaying, OttLivePlaying, OttNextPlaying, OttNowNext, OttNowPlaying};
-use plx_data::ott::guide::{Context, Query, Request};
-use plx_data::ott::multiview::{ResolveTicket, SlotId};
+use ott_data::metadata::{NowPlaying, OttLivePlaying, OttNextPlaying, OttNowNext, OttNowPlaying};
+use ott_data::ott::guide::{Context, Query, Request};
+use ott_data::ott::multiview::{ResolveTicket, SlotId};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 #[derive(Default)]
@@ -201,7 +201,7 @@ impl Footers {
         changed
     }
 
-    pub(super) fn project(&self, frame: &mut plx_appkit::multiview_chrome::ChromeFrame) {
+    pub(super) fn project(&self, frame: &mut ott_appkit::multiview_chrome::ChromeFrame) {
         for footer in self.slots.iter().flatten() {
             let slot = footer.ticket.slot().index() as u8;
             frame.set_footer(slot, footer.playing.clone());
@@ -306,7 +306,7 @@ fn start_guide(
     let cancel = Arc::new(AtomicBool::new(false));
     let worker_cancel = Arc::clone(&cancel);
     let (tx, reply) = mpsc::channel();
-    plx_base::task::spawn_off_frame("ott-multiview-guide", move |worker| {
+    ott_base::task::spawn_off_frame("ott-multiview-guide", move |worker| {
         let result = super::super::ott_provider_http::guide_configured_cancellable(
             worker,
             &profile,
@@ -319,7 +319,7 @@ fn start_guide(
         .filter(|result| result.can_publish(&request, worker_cancel.load(Ordering::Acquire)))
         .and_then(|result| guide_projection::current_next(&result, now));
         if tx.send(result).is_ok() {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
     })
     .then_some(GuideJob {
@@ -351,8 +351,8 @@ fn install_guide(footer: &mut Footer, ticket: ResolveTicket, facts: OttNowNext) 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::metadata::OttGuideProgramme;
-    use plx_data::ott::multiview::{Layout, MediaRef, Scene, SceneId, SourceRef};
+    use ott_data::metadata::OttGuideProgramme;
+    use ott_data::ott::multiview::{Layout, MediaRef, Scene, SceneId, SourceRef};
     use std::num::NonZeroU64;
 
     fn footer(ticket: ResolveTicket) -> Footer {

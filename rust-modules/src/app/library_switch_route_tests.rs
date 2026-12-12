@@ -8,7 +8,7 @@ use super::test_support::tick;
 /// The section the STORE holds as current: the truth the page's published snapshot follows a frame
 /// later.
 fn store_current(r: &World) -> Option<usize> {
-    let mut snapshot = plx_data::stores::browse::DirectorySnapshot::default();
+    let mut snapshot = ott_data::stores::browse::DirectorySnapshot::default();
     r.bridge.stores.browse.borrow_mut().capture_directory(&mut snapshot);
     snapshot.view().current()
 }

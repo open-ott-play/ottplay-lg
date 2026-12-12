@@ -1,7 +1,7 @@
 //! The narrow, credential-free preference door. Protected state keeps its own
 //! authority and is never replaced with a public document after a failed read.
 use super::*;
-use plx_platform::storage::{public_preferences as store, CommitReceipt};
+use ott_platform::storage::{public_preferences as store, CommitReceipt};
 pub(super) use store::{Patch, Snapshot};
 
 const ADDRESS: &str = "nativeRemoteServerAddress";
@@ -130,7 +130,7 @@ pub(super) fn notifications_enabled(state: &State) -> Option<bool> {
 
 /// None means not loaded/readable yet; Some(None) means no bookmark for this source.
 pub(super) fn classic_bookmark(state: &State, source: &str)
-    -> Option<Option<plx_platform::storage::wire::ott::ClassicBookmark>>
+    -> Option<Option<ott_platform::storage::wire::ott::ClassicBookmark>>
 {
     if !state.loaded || state.failure.is_some() || state.uncertain { return None; }
     Some(state.snapshot.as_ref().and_then(|snapshot| snapshot.value.classic_bookmarks.iter()

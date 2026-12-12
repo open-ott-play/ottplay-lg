@@ -1,14 +1,14 @@
 //! Movie-grid captions from the listing snapshot, formatted once in CaptionCache.
 //! Unix dates are converted in the presentation layer; stores retain the server timestamps.
-use plx_data::pms::PmsMovie;
-use plx_platform::i18n::{current, msg};
-use plx_ui::{cards::TileLabel, fmt};
+use ott_data::pms::PmsMovie;
+use ott_platform::i18n::{current, msg};
+use ott_ui::{cards::TileLabel, fmt};
 
 pub(crate) fn label(item: &PmsMovie, key: &str) -> TileLabel {
     let title = (!item.title.is_empty()).then(|| item.title.clone());
     let year = (item.year > 0).then(|| item.year.to_string());
     let mut label = TileLabel::from_lines([title, year]).within_tile();
-    if item.kind == plx_data::pms::KIND_COLLECTION {
+    if item.kind == ott_data::pms::KIND_COLLECTION {
         label.caption = std::ffi::CString::new(fmt::collection_count(item.subtype.as_deref(), item.child_count)).ok();
         return label;
     }
@@ -17,7 +17,7 @@ pub(crate) fn label(item: &PmsMovie, key: &str) -> TileLabel {
     let term = key.split(',').next().unwrap_or(key).split(':').next().unwrap_or(key);
     let key = term.rsplit('.').next().unwrap_or(term);
     let facts = item.sort_info.as_ref();
-    let date = |value: Option<i64>| value.and_then(plx_platform::i18n::local_calendar_date)
+    let date = |value: Option<i64>| value.and_then(ott_platform::i18n::local_calendar_date)
         .and_then(|[y, m, d]| current().date_medium(y, m as u8, d as u8));
     let mut mark = &[][..];
     let value = match key {
@@ -33,7 +33,7 @@ pub(crate) fn label(item: &PmsMovie, key: &str) -> TileLabel {
                 else { item.audience_rating.map(f64::from) };
             let image = facts.map_or("", |f| if key == "rating" { &f.rating_image } else { &f.audience_image });
             value.filter(|v| v.is_finite() && *v > 0.0 && *v <= 10.0).map(|value| {
-                use plx_data::metadata::RatingArt;
+                use ott_data::metadata::RatingArt;
                 match RatingArt::from_image(image) {
                     Some(art) => {
                         mark = crate::registry::captions::rating_mark(art);
@@ -80,8 +80,8 @@ fn version(value: String, multiple: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::pms::SortInfo;
-    use plx_platform::i18n::{language_on_this_thread_for_test, Preference};
+    use ott_data::pms::SortInfo;
+    use ott_platform::i18n::{language_on_this_thread_for_test, Preference};
 
     fn movie() -> PmsMovie {
         PmsMovie { title: "Film".into(), year: 1997, aired: "1997-12-12".into(),
@@ -159,15 +159,15 @@ mod tests {
     #[test]
     fn review_preserves_the_existing_russian_sort_names() {
         let _locale = language_on_this_thread_for_test(Preference::Ru);
-        assert_eq!(plx_data::sortfacts::SortFact::Rating.label(), "Оценка");
-        assert_eq!(plx_data::sortfacts::SortFact::AudienceRating.label(), "Оценка зрителей");
+        assert_eq!(ott_data::sortfacts::SortFact::Rating.label(), "Оценка");
+        assert_eq!(ott_data::sortfacts::SortFact::AudienceRating.label(), "Оценка зрителей");
     }
 
     #[test]
     fn verdict_marks_keep_the_shared_provider_mapping() {
-        use plx_data::metadata::RatingArt;
+        use ott_data::metadata::RatingArt;
         let mark = crate::registry::captions::rating_mark;
-        assert_eq!(mark(RatingArt::TomatoRotten)[0].1, plx_ui::theme::RATING_MUTED);
+        assert_eq!(mark(RatingArt::TomatoRotten)[0].1, ott_ui::theme::RATING_MUTED);
         assert_ne!(mark(RatingArt::PopcornUpright)[0].1, mark(RatingArt::PopcornSpilled)[0].1,
             "audience verdicts retain main's colour distinction");
         let mut m = movie();
@@ -190,8 +190,8 @@ mod tests {
 #[cfg(test)]
 #[test]
 fn review_preserves_main_rating_marks() {
-    use plx_data::metadata::RatingArt as A;
-    use plx_ui::{icons::Icon, theme};
+    use ott_data::metadata::RatingArt as A;
+    use ott_ui::{icons::Icon, theme};
     let mark = crate::registry::captions::rating_mark;
     assert_eq!(mark(A::TomatoRotten), &[(Icon::TomatoHollow, theme::RATING_MUTED),
         (Icon::TomatoCalyx, theme::RATING_MUTED)]);
@@ -204,10 +204,10 @@ fn review_preserves_main_rating_marks() {
 fn review_timestamp_dates_follow_timezone() {
     // Each timezone gets a fresh process: libc's timezone state is not changed under other tests.
     if let Ok(day) = std::env::var("PLX_SORT_DATE_TEST_DAY") {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let stamp = 1_793_233_800; // 2026-10-29 00:30 UTC
         let item = PmsMovie { added_at: Some(stamp),
-            sort_info: Some(plx_data::pms::SortInfo { last_viewed_at: Some(stamp), ..Default::default() }),
+            sort_info: Some(ott_data::pms::SortInfo { last_viewed_at: Some(stamp), ..Default::default() }),
             ..Default::default() };
         for key in ["addedAt", "lastViewedAt"] {
             let value = label(&item, key).sort_info.unwrap();

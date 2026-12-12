@@ -12,7 +12,7 @@ fn view(available: bool) -> OttView {
 
 #[test]
 fn records_action_requires_explicit_selected_row_capability_and_keeps_stable_id() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let snapshot = view(true);
     let actions = navigation::available(&snapshot, Some(0), Default::default());
     let action = actions.iter().find(|action| action.id == "nav:records").unwrap();

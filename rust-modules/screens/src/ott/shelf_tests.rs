@@ -51,7 +51,7 @@ fn settle(d: &mut Dispatcher<TestHost>, rig: &mut TestRig, now: &mut u32) {
 
 #[test]
 fn category_shelves_remember_each_rows_item_on_vertical_and_wheel_keys() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     assert_item(&d, "category-a", "entry-0");
@@ -72,7 +72,7 @@ fn category_shelves_remember_each_rows_item_on_vertical_and_wheel_keys() {
 
 #[test]
 fn category_shelf_vertical_links_reach_footer_only_after_last_shelf() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     step(&mut d, &mut rig, &mut now, Key::Right);
@@ -87,7 +87,7 @@ fn category_shelf_vertical_links_reach_footer_only_after_last_shelf() {
 
 #[test]
 fn shared_item_occurrences_have_distinct_focus_and_canonical_tap_hold_actions() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for hold in [false, true] {
         let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
         let mut now = 256;
@@ -99,7 +99,7 @@ fn shared_item_occurrences_have_distinct_focus_and_canonical_tap_hold_actions() 
         assert_eq!(screen(&d).form.selected_id().map(String::as_str), Some("item:entry-0"));
         rig.actions.clear();
         frame(&mut d, &mut rig, now, vec![key(Key::Ok, tick(now))]);
-        let end = now + if hold { plx_ui::press::LONG_MS + 64 } else { 64 };
+        let end = now + if hold { ott_ui::press::LONG_MS + 64 } else { 64 };
         for ms in (now + 16..end).step_by(16) { frame(&mut d, &mut rig, ms, vec![]); }
         frame(&mut d, &mut rig, end, vec![key_up(Key::Ok, tick(end))]);
         now = end + 16;
@@ -113,14 +113,14 @@ fn shared_item_occurrences_have_distinct_focus_and_canonical_tap_hold_actions() 
 
 #[test]
 fn shelf_boundaries_and_channel_paging_stay_in_the_current_row() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     step(&mut d, &mut rig, &mut now, Key::Left);
     assert_item(&d, "category-a", "entry-0");
     let first = d.focus().unwrap().elem;
     let expected = screen(&d).remote_page_key(first, 1).unwrap();
-    let event = |edge| InputEvent { at: tick(now), source: plx_machine::machine::Source::Sdl,
+    let event = |edge| InputEvent { at: tick(now), source: ott_machine::machine::Source::Sdl,
         kind: InputKind::Key { key: Key::Other, sym: 0, wcode: 301, edge, at_edge: false } };
     frame(&mut d, &mut rig, now, vec![event(Edge::Down), event(Edge::Up)]);
     assert_eq!(d.focus().unwrap().elem, expected);
@@ -134,7 +134,7 @@ fn shelf_boundaries_and_channel_paging_stay_in_the_current_row() {
 
 #[test]
 fn shelf_append_reorder_and_source_replacement_preserve_only_valid_occurrences() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     step(&mut d, &mut rig, &mut now, Key::Down);
@@ -160,7 +160,7 @@ fn shelf_append_reorder_and_source_replacement_preserve_only_valid_occurrences()
 
 #[test]
 fn shelf_browse_return_and_navigation_memory_keep_occurrence_and_scroll() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     for _ in 0..8 { step(&mut d, &mut rig, &mut now, Key::Right); }
@@ -185,7 +185,7 @@ fn shelf_browse_return_and_navigation_memory_keep_occurrence_and_scroll() {
 
 #[test]
 fn category_shelves_do_not_change_classic_search_favorites_or_invalid_maps() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for case in 0..5 {
         let mut view = (*fixture(OttMediaKind::Movie)).clone();
         let mode = if case == 0 { UiMode::Classic } else { UiMode::Modern };
@@ -204,7 +204,7 @@ fn category_shelves_do_not_change_classic_search_favorites_or_invalid_maps() {
 
 #[test]
 fn portrait_and_landscape_shelf_focus_is_visible_in_the_right_content_column() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for kind in [OttMediaKind::Movie, OttMediaKind::LiveChannel] {
         let (mut d, mut rig) = mount_snapshot(fixture(kind));
         let mut now = 256;
@@ -212,7 +212,7 @@ fn portrait_and_landscape_shelf_focus_is_visible_in_the_right_content_column() {
         settle(&mut d, &mut rig, &mut now);
         let current = d.focus().unwrap();
         let cx = Cx { views: rig.mode, tick: tick(now), measure: &rig.measure,
-            press: Default::default(), focus: plx_machine::machine::FocusRead { current: Some(current), ..Default::default() },
+            press: Default::default(), focus: ott_machine::machine::FocusRead { current: Some(current), ..Default::default() },
             owner: InputOwner::Entry(current.entry) };
         let placed = Focusable::<TestHost>::place(screen(&d), &current.elem, &cx, At::Drawn).unwrap();
         let content = navigation::route().content;
@@ -225,7 +225,7 @@ fn portrait_and_landscape_shelf_focus_is_visible_in_the_right_content_column() {
 
 #[test]
 fn removed_remembered_item_reenters_its_category_without_stale_or_other_row_focus() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     step(&mut d, &mut rig, &mut now, Key::Right);
@@ -245,7 +245,7 @@ fn removed_remembered_item_reenters_its_category_without_stale_or_other_row_focu
 
 #[test]
 fn action_context_rotation_keeps_shelf_memory_but_source_replacement_retires_it() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let (mut d, mut rig) = mount_snapshot(fixture(OttMediaKind::Movie));
     let mut now = 256;
     for _ in 0..8 { step(&mut d, &mut rig, &mut now, Key::Right); }
@@ -285,7 +285,7 @@ fn action_context_rotation_keeps_shelf_memory_but_source_replacement_retires_it(
 
 #[test]
 fn flat_modern_memory_is_source_fenced_while_classic_keeps_its_existing_restore_contract() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut snapshot = (*fixture(OttMediaKind::Movie)).clone();
         snapshot.shelves.clear();
@@ -436,7 +436,7 @@ fn invalid_empty_classic_and_filtered_layouts_retire_all_shelf_keys() {
 
 #[test]
 fn modern_browse_settings_two_backs_restore_exact_occurrence_and_each_shelf_viewport() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     for scenario in ["same-source", "replacement-source", "unbound-memory", "owned-intervening-page"] {
         let mut original = (*fixture(OttMediaKind::Movie)).clone();
         // Both shelves can scroll, and the selected leaf occurs in both. A
@@ -469,7 +469,7 @@ fn modern_browse_settings_two_backs_restore_exact_occurrence_and_each_shelf_view
         settings.shelf_context = None;
         rig.transition = Some((OttAction::ShowSettings, Arc::new(settings)));
         let rect = draw_pointer_map_with_activation(&mut d, &rig, &["nav:settings"],
-            plx_ui::screen::Activate::Direct)[0];
+            ott_ui::screen::Activate::Direct)[0];
         click_header(&mut d, &mut rig, rect, now);
         now += 416;
         assert_eq!(screen(&d).snapshot.page_id, "settings");

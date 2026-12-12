@@ -3,7 +3,7 @@
 
 use super::*;
 
-type Container = plx_plex::plex::MediaContainer;
+type Container = ott_plex::plex::MediaContainer;
 
 /// A hub of twelve cards: row `r` card `i` is keyed `r * 1000 + i`.
 pub(crate) fn hub_json(r: usize) -> serde_json::Value {
@@ -53,7 +53,7 @@ impl HubServer {
     }
 }
 
-fn collect(ids: &mut Vec<String>, hubs: &[plx_plex::plex::Hub]) {
+fn collect(ids: &mut Vec<String>, hubs: &[ott_plex::plex::Hub]) {
     ids.extend(hubs.iter().map(|hub| hub.hub_identifier.clone()));
 }
 

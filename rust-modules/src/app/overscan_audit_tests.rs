@@ -7,10 +7,10 @@
 //! belongs to the layer that owns all of those (docs/module-layers.md, step L13). The safe-area
 //! tokens it grades against are still `ui::consts`'.
 
-use plx_ui::consts::{
+use ott_ui::consts::{
     inside_safe, CARD_DY, CARD_H, CARD_W, GRID_TOP_Y, MARGIN_X, MARGIN_Y, SAFE, SCR_H, TITLE_DY,
 };
-use plx_ui::Rect;
+use ott_ui::Rect;
 
 /// **NO REQUIRED CONTENT ENTERS THE OVERSCAN EXCLUSION ZONE, ON EITHER AXIS.**
 ///
@@ -65,14 +65,14 @@ fn no_required_content_enters_the_safe_area_exclusion_zone() {
     };
 
     // ---- the shared chrome, and the screens composed on it ------------------------------
-    probe("widgets", &plx_ui::widgets::overscan_rects);
-    probe("detail", &plx_ui::detail_layout::overscan_rects);
-    probe("player_hud", &plx_appkit::player_hud::overscan_rects);
+    probe("widgets", &ott_ui::widgets::overscan_rects);
+    probe("detail", &ott_ui::detail_layout::overscan_rects);
+    probe("player_hud", &ott_appkit::player_hud::overscan_rects);
 
     // ---- the panels, each at the widest/tallest state its own clamp admits ---------------
-    probe("account_menu", &plx_screens::account_menu::overscan_rects);
-    probe("track_menu", &plx_appkit::track_menu::overscan_rects);
-    probe("more_menu", &plx_appkit::more_menu::overscan_rects);
+    probe("account_menu", &ott_screens::account_menu::overscan_rects);
+    probe("track_menu", &ott_appkit::track_menu::overscan_rects);
+    probe("more_menu", &ott_appkit::more_menu::overscan_rects);
     probe("stats", &crate::app::diagnostics::overscan_rects);
     drop(probe);
 
@@ -81,7 +81,7 @@ fn no_required_content_enters_the_safe_area_exclusion_zone() {
     // first shelf heading is the highest ink the page draws under the bar.
     r.push((
         "home hero text column",
-        Rect::new(MARGIN_X, 380.0, plx_ui::landing_hero::COL_W, 400.0),
+        Rect::new(MARGIN_X, 380.0, ott_ui::landing_hero::COL_W, 400.0),
     ));
     r.push((
         "home first shelf heading (grid view)",
@@ -104,10 +104,10 @@ fn no_required_content_enters_the_safe_area_exclusion_zone() {
     ));
 
     // Search: the bare query line, and the scope line below it.
-    r.push(("search field", plx_screens::search::layout::FIELD));
+    r.push(("search field", ott_screens::search::layout::FIELD));
     r.push((
         "search first shelf heading",
-        Rect::new(MARGIN_X, plx_screens::search::layout::CONTENT_TOP, 400.0, 40.0),
+        Rect::new(MARGIN_X, ott_screens::search::layout::CONTENT_TOP, 400.0, 40.0),
     ));
 
     // Person: the portrait at the margin, and the air the reveal keeps under a shelf.
@@ -120,7 +120,7 @@ fn no_required_content_enters_the_safe_area_exclusion_zone() {
     // Onboarding + login: both centre or hang off the same margin.
     r.push((
         "onboard copy column",
-        Rect::new(MARGIN_X, 150.0, plx_ui::landing_hero::COL_W, 500.0),
+        Rect::new(MARGIN_X, 150.0, ott_ui::landing_hero::COL_W, 500.0),
     ));
 
     for (name, rect) in r {

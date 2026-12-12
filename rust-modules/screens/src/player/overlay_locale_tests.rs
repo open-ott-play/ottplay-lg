@@ -3,13 +3,13 @@ use super::*;
 
 #[test]
 fn locale_hook_keeps_the_exact_pending_menu_receipt_and_source() {
-    let _serial = plx_base::testlock::serial();
-    let _en = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+    let _serial = ott_base::testlock::serial();
+    let _en = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
     let mut f = Fixture::new();
     let request = f.request();
     let mut before = Canon::new(); f.page.write(&mut before);
     let before = before.finish();
-    let _ru = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::Ru);
+    let _ru = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::Ru);
     <PlayerOverlayScreen as Screen<TestHost>>::locale_changed(&mut f.page, 9);
     let mut after = Canon::new(); f.page.write(&mut after);
     assert_eq!(after.finish(), before);

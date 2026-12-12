@@ -1,7 +1,7 @@
 //! Process-lifetime trust input for the explicitly enabled HostFixture adapter.
 //! Included only by the macOS + hostsim + devtriggers module; never persisted as authority.
 use super::{checked_file_at, read_bounded};
-use plx_base::sha256::sha256;
+use ott_base::sha256::sha256;
 use std::{
     ffi::CString,
     fs::{File, OpenOptions, Permissions},

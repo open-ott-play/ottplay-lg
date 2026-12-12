@@ -1,8 +1,8 @@
 //! Presentation regressions: no player, worker or clock timer is started.
 use super::*;
-use plx_appkit::player_hud::model::{OsdOpacity, PermanentClock};
-use plx_machine::machine::UiMode;
-use plx_media::route::PlaybackSession;
+use ott_appkit::player_hud::model::{OsdOpacity, PermanentClock};
+use ott_machine::machine::UiMode;
+use ott_media::route::PlaybackSession;
 
 fn hidden_clock() -> PlayerScreen {
     let mut page = PlayerScreen::new(EntryId(1));
@@ -16,7 +16,7 @@ fn hidden_clock() -> PlayerScreen {
 
 #[test]
 fn permanent_clock_advances_by_displayed_minute_with_hidden_paused_hud_in_both_modes() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     for mode in [UiMode::Classic, UiMode::Modern] {
         let mut page = hidden_clock();
         let ps = PlaybackSession::IDLE;
@@ -32,7 +32,7 @@ fn permanent_clock_advances_by_displayed_minute_with_hidden_paused_hud_in_both_m
 
 #[test]
 fn permanent_clock_is_absent_under_other_surfaces_and_restores_latest_time() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let ps = PlaybackSession::IDLE;
     let mut page = hidden_clock();
     let visible = page.permanent_clock_key().unwrap();
@@ -53,7 +53,7 @@ fn permanent_clock_is_absent_under_other_surfaces_and_restores_latest_time() {
 
 #[test]
 fn disabled_or_missing_clock_owes_no_frames_for_wall_time() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let ps = PlaybackSession::IDLE;
     let mut page = hidden_clock();
     page.model.permanent_clock = PermanentClock::Off;
@@ -70,7 +70,7 @@ fn disabled_or_missing_clock_owes_no_frames_for_wall_time() {
 
 #[test]
 fn background_changes_invalidate_visible_ground_without_pin_or_transparent_clock_redraw() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let ps = PlaybackSession::IDLE;
     let mut page = hidden_clock();
     for mode in [UiMode::Classic, UiMode::Modern] {

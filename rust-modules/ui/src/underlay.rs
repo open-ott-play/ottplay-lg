@@ -60,7 +60,7 @@
 //! *right* shape for four corners and the wrong one for 120 cells. Catmull-Rom is C1, so the
 //! reconstruction is done on the CPU, once, into a texture that bilinear magnification then only
 //! has to smooth 32x further. 4x per axis is where the crease stops being findable.
-use plx_gfx::gfx;
+use ott_gfx::gfx;
 use crate::theme;
 use crate::widgets::AmbientWash;
 use crate::{Painter, Rect};
@@ -123,7 +123,7 @@ pub enum Role {
 /// A value rather than four branches inside `draw`, because the one property that must not drift
 /// is unobservable from a host test the moment it is expressed as GL calls: at `weight == 0`, and
 /// on an unlatched field, this surface is the flat scrim the app already drew, to the last bit.
-/// A field tinted to `[0,0,0,a]` is NOT that — `plx_dither` would add its ±1 LSB of noise to a
+/// A field tinted to `[0,0,0,a]` is NOT that — `ott_dither` would add its ±1 LSB of noise to a
 /// surface whose whole content is one code — so the flat path is a different draw, not a special
 /// case of the same one.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -249,7 +249,7 @@ impl UnderlayField {
                 }
                 gfx::FieldRead::Pending => {
                     self.pending = Some(t);
-                    plx_machine::idle::wake();
+                    ott_machine::idle::wake();
                     return FrameLatch::Pending;
                 }
                 gfx::FieldRead::Lost => {}
@@ -259,7 +259,7 @@ impl UnderlayField {
             Some(t) => {
                 self.pending = Some(t);
                 // A frame for the read to land in, whether or not anything else moves.
-                plx_machine::idle::wake();
+                ott_machine::idle::wake();
                 FrameLatch::Pending
             }
             None => FrameLatch::Refused,
@@ -729,7 +729,7 @@ mod interface_palette_field_tests {
 
     #[test]
     fn retained_field_uses_current_background_and_surface_then_restores_its_plan() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _restore = Restore(palette::current());
         palette::project(Config::default());
         let field = UnderlayField::latched_for_test(0);

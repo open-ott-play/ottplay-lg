@@ -120,8 +120,8 @@ pub(super) fn tick(runtime: &mut Runtime, app: &App) -> Result<bool, SourceError
     if runtime.saving || runtime.persistence_uncertain {
         return Ok(false);
     }
-    if plx_media::player::state(&app.player.session) != plx_media::player::PlaybackState::Playing
-        || plx_media::player::transport::paused()
+    if ott_media::player::state(&app.player.session) != ott_media::player::PlaybackState::Playing
+        || ott_media::player::transport::paused()
     {
         return Ok(false);
     }

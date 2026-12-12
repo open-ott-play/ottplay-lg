@@ -8,7 +8,7 @@ use super::test_support::*;
 #[test]
 fn tab_strip_canonical_motion_covers_both_capsules_and_each_spring() {
     let hash = |strip: &TabStrip| {
-        let mut c = plx_machine::machine::Canon::new();
+        let mut c = ott_machine::machine::Canon::new();
         strip.write_motion(&mut c);
         c.finish()
     };
@@ -900,10 +900,10 @@ fn the_top_bar_draws_every_label_at_full_ink_in_one_weight_per_frame() {
     struct Frozen(bool);
     impl Drop for Frozen {
         fn drop(&mut self) {
-            plx_gfx::gfx::set_page_frozen(self.0);
+            ott_gfx::gfx::set_page_frozen(self.0);
         }
     }
-    let _frozen = Frozen(plx_gfx::gfx::set_page_frozen(true));
+    let _frozen = Frozen(ott_gfx::gfx::set_page_frozen(true));
     let faces = [
         TabFace::Label("Home".into()),
         TabFace::Label("Movies".into()),
@@ -975,10 +975,10 @@ fn painted_pill_frames_stand_one_gap_apart_in_the_top_bar_and_in_a_strip() {
     struct Frozen(bool);
     impl Drop for Frozen {
         fn drop(&mut self) {
-            plx_gfx::gfx::set_page_frozen(self.0);
+            ott_gfx::gfx::set_page_frozen(self.0);
         }
     }
-    let _frozen = Frozen(plx_gfx::gfx::set_page_frozen(true));
+    let _frozen = Frozen(ott_gfx::gfx::set_page_frozen(true));
     // a label's frame (x, w) from the first run that says it
     fn frame(runs: &[crate::draw_census::Run], word: &str, pad: f32) -> (f32, f32) {
         let run = runs.iter().find(|r| r.text == word).unwrap_or_else(|| panic!("\"{word}\" is not drawn"));

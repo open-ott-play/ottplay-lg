@@ -32,7 +32,7 @@ impl Lease {
         let (release, receiver) = mpsc::channel();
         let (done, finished) = mpsc::channel();
         let cleanup = stop.clone();
-        if !plx_base::task::spawn_off_frame("ott-vportal-session", move |_| {
+        if !ott_base::task::spawn_off_frame("ott-vportal-session", move |_| {
             run(&stop, heartbeat.as_deref(), &receiver, request);
             let _ = done.send(());
         }) {
@@ -66,12 +66,12 @@ impl Lease {
             }
             Err(mpsc::TryRecvError::Empty) => {}
         }
-        match plx_base::task::time::drain_for(
+        match ott_base::task::time::drain_for(
             &self.finished,
             allowance.min(Duration::from_secs(11)),
             |_| false,
         ) {
-            plx_base::task::time::DrainResult::Complete => Ok(()),
+            ott_base::task::time::DrainResult::Complete => Ok(()),
             _ => Err("Previous playback session did not finish closing"),
         }
     }
@@ -92,12 +92,12 @@ impl Drop for Lease {
 
 fn request(url: &str) {
     // No redirects: the validated session URL cannot grant another origin GETs.
-    let _ = plx_net::net::request(
+    let _ = ott_net::net::request(
         url,
         &[],
         "GET",
         None,
-        plx_net::net::Timeouts {
+        ott_net::net::Timeouts {
             connect_s: 3,
             total_s: 5,
             total_ms: 0,
@@ -219,7 +219,7 @@ impl LeaseSet {
     pub(super) fn for_test(leases: Vec<Lease>) -> Self {
         Self { leases: leases.into_iter().map(Some).collect() }
     }
-    pub(super) fn adopt(worker: &plx_base::task::OffFrame, budget: plx_base::task::time::Budget, sessions: Vec<(String, Option<String>)>) -> Result<Self, &'static str> {
+    pub(super) fn adopt(worker: &ott_base::task::OffFrame, budget: ott_base::task::time::Budget, sessions: Vec<(String, Option<String>)>) -> Result<Self, &'static str> {
         let mut leases = Vec::with_capacity(sessions.len());
         let mut fallback = Vec::new();
         for (stop, heartbeat) in sessions {
@@ -242,14 +242,14 @@ impl LeaseSet {
     }
     pub(super) fn take(&mut self, index: usize) -> Option<Lease> { self.leases.get_mut(index).and_then(Option::take) }
     pub(super) fn into_leases(self) -> Vec<Lease> { self.leases.into_iter().flatten().collect() }
-    pub(super) fn finish_before(self, worker: &plx_base::task::OffFrame, budget: plx_base::task::time::Budget) -> Result<(), &'static str> {
+    pub(super) fn finish_before(self, worker: &ott_base::task::OffFrame, budget: ott_base::task::time::Budget) -> Result<(), &'static str> {
         finish_many_before(worker, self.into_leases(), budget)
     }
 }
-pub(super) fn finish_many(worker: &plx_base::task::OffFrame, leases: Vec<Lease>, allowance: Duration) -> Result<(), &'static str> {
-    finish_many_before(worker, leases, plx_base::task::time::Budget::start(worker, allowance))
+pub(super) fn finish_many(worker: &ott_base::task::OffFrame, leases: Vec<Lease>, allowance: Duration) -> Result<(), &'static str> {
+    finish_many_before(worker, leases, ott_base::task::time::Budget::start(worker, allowance))
 }
-pub(super) fn finish_many_before(worker: &plx_base::task::OffFrame, leases: Vec<Lease>, budget: plx_base::task::time::Budget) -> Result<(), &'static str> {
+pub(super) fn finish_many_before(worker: &ott_base::task::OffFrame, leases: Vec<Lease>, budget: ott_base::task::time::Budget) -> Result<(), &'static str> {
     for lease in &leases { lease.begin_release(); }
     let mut failure = None;
     for lease in leases {
@@ -269,7 +269,7 @@ fn fallback_requests(stops: &[String], mut remaining: impl FnMut() -> Duration,
 fn request_bounded(url: &str, allowance: Duration) {
     let millis = allowance.as_millis().min(5000);
     if millis == 0 { return; }
-    let _ = plx_net::net::request(url, &[], "GET", None, plx_net::net::Timeouts {
+    let _ = ott_net::net::request(url, &[], "GET", None, ott_net::net::Timeouts {
         connect_s: 3, total_s: 0, total_ms: millis as _, low_speed_bps: 1, low_speed_s: 3,
     }, false, Some(4096), None);
 }
@@ -278,7 +278,7 @@ mod set_tests {
     use super::*;
     #[test]
     fn zero_budget_drains_every_completed_slot_and_releases_all() {
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         let (a, ar, ad) = Lease::pending_for_test(); let (b, br, bd) = Lease::pending_for_test();
         ad.send(()).unwrap(); bd.send(()).unwrap();
         assert!(finish_many(&worker, vec![a,b], Duration::ZERO).is_ok());
@@ -286,7 +286,7 @@ mod set_tests {
     }
     #[test]
     fn an_unsettled_slot_fails_without_skipping_release_of_later_slots() {
-        let worker = plx_base::task::OffFrame::for_test();
+        let worker = ott_base::task::OffFrame::for_test();
         let (a, ar, _ad) = Lease::pending_for_test(); let (b, br, bd) = Lease::pending_for_test(); bd.send(()).unwrap();
         assert!(finish_many(&worker, vec![a,b], Duration::ZERO).is_err());
         assert_eq!(ar.try_recv(), Ok(())); assert_eq!(br.try_recv(), Ok(()));

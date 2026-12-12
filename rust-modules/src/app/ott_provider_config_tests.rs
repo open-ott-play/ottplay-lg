@@ -1,5 +1,5 @@
 use super::*;
-use plx_base::task::{time::ClockSample, OffFrame};
+use ott_base::task::{time::ClockSample, OffFrame};
 fn command_with(
     runtime: &mut Runtime, inv: &Invocation, now: u64,
     save: impl FnOnce(&mut Runtime, Saved, Invocation, bool, Value) -> Result<(), &'static str>,
@@ -64,9 +64,9 @@ fn refuse_save(
 }
 #[test]
 fn provider_config_v1_canonical_defaults_and_noop_do_not_save_or_reload() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
-    let kind = ProviderKind::Operator(plx_data::ott::OperatorId::from_id("shura").unwrap());
+    let kind = ProviderKind::Operator(ott_data::ott::OperatorId::from_id("shura").unwrap());
     insert_profile(
         &mut runtime.saved,
         kind,
@@ -93,7 +93,7 @@ fn provider_config_v1_canonical_defaults_and_noop_do_not_save_or_reload() {
 }
 #[test]
 fn provider_config_v1_patch_slot_runtime_and_epoch_changes_are_bound_one_use() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     for scenario in ["patch", "slot", "runtime", "edit-aba", "navigation-aba"] {
         let (inv, response) = compare(&mut runtime, "edem", 3, json!({"key":"private_key"}));
@@ -122,7 +122,7 @@ fn provider_config_v1_patch_slot_runtime_and_epoch_changes_are_bound_one_use() {
 }
 #[test]
 fn provider_config_v1_source_away_and_back_retires_receipt() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     insert_profile(
         &mut runtime.saved,
@@ -150,7 +150,7 @@ fn provider_config_v1_source_away_and_back_retires_receipt() {
 }
 #[test]
 fn provider_config_v1_inactive_write_waits_for_confirmed_persistence_and_preserves_active_source() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     let active = runtime.saved.profiles.active_profile.clone();
     let selected = runtime.provider;
@@ -196,7 +196,7 @@ fn provider_config_v1_inactive_write_waits_for_confirmed_persistence_and_preserv
 }
 #[test]
 fn provider_config_v1_expiry_storage_failure_and_late_source_change_never_claim_saved() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     let (inv, response) = compare(&mut runtime, "edem", 2, json!({"key":"private_key"}));
     let set = set_request(&runtime, &inv, &response);
@@ -227,7 +227,7 @@ fn provider_config_v1_expiry_storage_failure_and_late_source_change_never_claim_
 }
 #[test]
 fn provider_config_v1_unknown_outcome_is_not_false_noop_and_private_receipts_are_bounded() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     for _ in 0..100 {
         let (_, result) = compare(&mut runtime, "edem", 1, json!({"key":"private_key"}));
@@ -247,7 +247,7 @@ fn provider_config_v1_unknown_outcome_is_not_false_noop_and_private_receipts_are
 }
 #[test]
 fn provider_config_v1_value_only_and_unguarded_legacy_writes_refuse_and_fields_are_closed() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     let (mut inv, _) = compare(&mut runtime, "edem", 1, json!({"key":"private_key"}));
     inv = runtime
@@ -297,7 +297,7 @@ fn provider_config_v1_capability_and_reply_shapes_match_shared_fixture() {
         .collect::<std::collections::BTreeSet<_>>();
     assert_eq!(actual, expected);
     assert_eq!(cap["operations"], json!(["compare", "set"]));
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     let (inv, response) = compare(&mut runtime, "edem", 1, json!({"key":"private_key"}));
     assert_eq!(response["data"].as_object().unwrap().len(), 7);
@@ -312,7 +312,7 @@ fn provider_config_v1_capability_and_reply_shapes_match_shared_fixture() {
 
 #[test]
 fn compare_expiring_during_entropy_does_not_publish_a_receipt() {
-    let _lock = plx_base::testlock::serial();
+    let _lock = ott_base::testlock::serial();
     let mut runtime = fixture();
     let (inv, _) = compare(&mut runtime, "edem", 1, json!({"key":"fixture"}));
     let before = runtime.command_receipts.native_provider.rows.len();

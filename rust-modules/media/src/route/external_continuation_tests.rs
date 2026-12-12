@@ -108,7 +108,7 @@ fn admit() -> PlaybackSession {
         source("old"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     // Settle the route controller without starting a decoder, as in the
@@ -133,7 +133,7 @@ fn resume(ps: &mut PlaybackSession, identity: &PlaybackIdentity) {
         source("renewed"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         identity,
     )
     .unwrap();
@@ -142,7 +142,7 @@ fn resume(ps: &mut PlaybackSession, identity: &PlaybackIdentity) {
 
 #[test]
 fn managed_external_continuation_preserves_selected_audio() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -157,7 +157,7 @@ fn managed_external_continuation_preserves_selected_audio() {
 
 #[test]
 fn managed_external_continuation_preserves_subtitle_and_offset() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Subtitle, Some(0));
@@ -174,7 +174,7 @@ fn managed_external_continuation_preserves_subtitle_and_offset() {
 
 #[test]
 fn managed_external_continuation_preserves_supported_playback_rate() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     // Route tests do not load FFmpeg, so use the same decoder-capability seam
     // as the player's speed tests. This does not run or simulate a decoder.
@@ -201,7 +201,7 @@ fn managed_external_continuation_preserves_supported_playback_rate() {
 
 #[test]
 fn managed_external_continuation_does_not_leak_across_fresh_admission_or_stale_identity() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -215,7 +215,7 @@ fn managed_external_continuation_does_not_leak_across_fresh_admission_or_stale_i
         source("different-item"),
         "Other",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     let fresh = playback_identity(&ps).unwrap();
@@ -234,7 +234,7 @@ fn managed_external_continuation_does_not_leak_across_fresh_admission_or_stale_i
             source("late-old-result"),
             "Old",
             "Managed",
-            plx_platform::devcaps::assumed_shared(),
+            ott_platform::devcaps::assumed_shared(),
             &old
         ),
         Err(ExternalError::StalePlayback)
@@ -246,7 +246,7 @@ fn managed_external_continuation_does_not_leak_across_fresh_admission_or_stale_i
 
 #[test]
 fn managed_external_continuation_matches_reordered_track_metadata_not_old_ordinals() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -276,7 +276,7 @@ fn managed_external_continuation_matches_reordered_track_metadata_not_old_ordina
         source("reordered"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -292,7 +292,7 @@ fn managed_external_continuation_matches_reordered_track_metadata_not_old_ordina
 
 #[test]
 fn managed_external_continuation_does_not_guess_missing_or_ambiguous_tracks() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     for ambiguous in [false, true] {
         let mut ps = admit();
@@ -327,7 +327,7 @@ fn managed_external_continuation_does_not_guess_missing_or_ambiguous_tracks() {
             source("changed-tracks"),
             "Film",
             "Managed",
-            plx_platform::devcaps::assumed_shared(),
+            ott_platform::devcaps::assumed_shared(),
             &identity,
         )
         .unwrap();
@@ -345,7 +345,7 @@ fn managed_external_continuation_does_not_guess_missing_or_ambiguous_tracks() {
 
 #[test]
 fn managed_external_continuation_keeps_explicit_subtitles_off() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Subtitle, Some(0));
@@ -363,7 +363,7 @@ fn managed_external_continuation_keeps_explicit_subtitles_off() {
         source("new-default-subtitle"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -374,7 +374,7 @@ fn managed_external_continuation_keeps_explicit_subtitles_off() {
 
 #[test]
 fn managed_external_continuation_invalid_candidate_leaves_retained_selection_untouched() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -393,7 +393,7 @@ fn managed_external_continuation_invalid_candidate_leaves_retained_selection_unt
             source("invalid"),
             "Film",
             "Managed",
-            plx_platform::devcaps::assumed_shared(),
+            ott_platform::devcaps::assumed_shared(),
             &identity
         ),
         Err(ExternalError::UnsupportedVideo)
@@ -410,7 +410,7 @@ fn managed_external_continuation_invalid_candidate_leaves_retained_selection_unt
 
 #[test]
 fn managed_external_continuation_restores_the_selected_audio_codec_declaration() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut info = media();
     info.tracks.audio[1].codec = "aac".into();
@@ -422,7 +422,7 @@ fn managed_external_continuation_restores_the_selected_audio_codec_declaration()
         source("old"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     reset_player_control_for_test(&ps);
@@ -436,7 +436,7 @@ fn managed_external_continuation_restores_the_selected_audio_codec_declaration()
         source("renewed"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -448,7 +448,7 @@ fn managed_external_continuation_restores_the_selected_audio_codec_declaration()
 
 #[test]
 fn managed_external_continuation_does_not_guess_which_duplicate_old_track_survived() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut original = media();
     let mut duplicate_audio = original.tracks.audio[0].clone();
@@ -467,7 +467,7 @@ fn managed_external_continuation_does_not_guess_which_duplicate_old_track_surviv
         source("old-duplicates"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     reset_player_control_for_test(&ps);
@@ -490,7 +490,7 @@ fn managed_external_continuation_does_not_guess_which_duplicate_old_track_surviv
         source("single-survivor"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -504,7 +504,7 @@ fn managed_external_continuation_does_not_guess_which_duplicate_old_track_surviv
 
 #[test]
 fn managed_external_continuation_keeps_duplicate_tracks_when_layout_is_exactly_unchanged() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut info = media();
     let mut duplicate_audio = info.tracks.audio[0].clone();
@@ -523,7 +523,7 @@ fn managed_external_continuation_keeps_duplicate_tracks_when_layout_is_exactly_u
         source("duplicates"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     reset_player_control_for_test(&ps);
@@ -538,7 +538,7 @@ fn managed_external_continuation_keeps_duplicate_tracks_when_layout_is_exactly_u
         source("same-layout"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -551,7 +551,7 @@ fn managed_external_continuation_keeps_duplicate_tracks_when_layout_is_exactly_u
 
 #[test]
 fn managed_external_continuation_does_not_reuse_withdrawn_decoder_support() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -568,7 +568,7 @@ fn managed_external_continuation_does_not_reuse_withdrawn_decoder_support() {
         source("decoder-withdrawn"),
         "Film",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
         &identity,
     )
     .unwrap();
@@ -582,7 +582,7 @@ fn managed_external_continuation_does_not_reuse_withdrawn_decoder_support() {
 
 #[test]
 fn managed_external_continuation_fresh_empty_inventory_keeps_initial_audio_fallback() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let _globals = Globals::capture();
     let mut ps = admit();
     choose(&mut ps, TrackKind::Audio, Some(1));
@@ -595,7 +595,7 @@ fn managed_external_continuation_fresh_empty_inventory_keeps_initial_audio_fallb
         source("empty-inventory"),
         "Other",
         "Managed",
-        plx_platform::devcaps::assumed_shared(),
+        ott_platform::devcaps::assumed_shared(),
     )
     .unwrap();
     assert_eq!(external_tracks(&ps).unwrap().selected_audio(), None);

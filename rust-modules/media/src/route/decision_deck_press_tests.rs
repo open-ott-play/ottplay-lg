@@ -2,7 +2,7 @@
 //! pick is the seated profile's own (P1a), so each test signs a profile in.
 use super::prefs_characterisation_tests::{picked, sign_in};
 use super::*;
-use plx_plex::plex::session::{DeckPress, DeckPressPref};
+use ott_plex::plex::session::{DeckPress, DeckPressPref};
 
 struct Restore(DeckPress);
 impl Drop for Restore {
@@ -14,8 +14,8 @@ impl Drop for Restore {
 /// **A durable pick is live and read back by the next load**; the default is Details.
 #[test]
 fn a_durable_pick_is_live_and_persisted() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("deck-press-set");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("deck-press-set");
     sign_in(&session);
     let _restore = Restore(deck_press());
     restore_deck_press(DeckPress::Details);
@@ -33,8 +33,8 @@ fn a_durable_pick_is_live_and_persisted() {
 /// **A failed write claims nothing**: the live value stays.
 #[test]
 fn a_failed_write_changes_nothing() {
-    let _g = plx_base::testlock::serial();
-    let session = plx_plex::plex::session::TempSession::new("deck-press-failed");
+    let _g = ott_base::testlock::serial();
+    let session = ott_plex::plex::session::TempSession::new("deck-press-failed");
     sign_in(&session);
     let _restore = Restore(deck_press());
     restore_deck_press(DeckPress::Details);
@@ -43,10 +43,10 @@ fn a_failed_write_changes_nothing() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("blocker"), b"x").unwrap();
-    plx_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
+    ott_plex::plex::session::redirect_for_test(Some(dir.join("blocker").join("auth.json")));
 
     let saved = set_deck_press(DeckPress::Play);
-    plx_plex::plex::session::redirect_for_test(None);
+    ott_plex::plex::session::redirect_for_test(None);
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!saved);
     assert_eq!(deck_press(), DeckPress::Details);

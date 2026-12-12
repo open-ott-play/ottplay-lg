@@ -1,7 +1,7 @@
 //! Repairing an existing oversized value must not require deleting the whole
 //! field. These use the real editor and provider validator, without storage IO.
 use super::*;
-use plx_data::ott::{ProviderKind, ProviderProfile};
+use ott_data::ott::{ProviderKind, ProviderProfile};
 
 fn open(screen: &mut OttScreen, key: &str, value: &str, limit: usize) {
     deliver(screen, ScreenEvent::App(AppMsg::OttEditor(Arc::new(OttEditor {
@@ -12,8 +12,8 @@ fn open(screen: &mut OttScreen, key: &str, value: &str, limit: usize) {
 }
 
 fn input(screen: &mut OttScreen, edit: TextEdit) -> Vec<Stamped<TestHost>> {
-    deliver_recorded(screen, ScreenEvent::Input(plx_machine::machine::InputEvent {
-        at: Default::default(), source: plx_machine::machine::Source::Sdl,
+    deliver_recorded(screen, ScreenEvent::Input(ott_machine::machine::InputEvent {
+        at: Default::default(), source: ott_machine::machine::Source::Sdl,
         kind: InputKind::Text(edit),
     }))
 }
@@ -30,7 +30,7 @@ fn has_submission(effects: &[Stamped<TestHost>]) -> bool {
 
 #[test]
 fn valid_stalker_mac_above_editor_cap_can_be_shortened_without_clearing() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mac = format!("00:00:00:00:00:01{}", " ".repeat(8192));
     let source = serde_json::json!({"portal":"https://fixture.invalid/portal", "mac":mac.clone()}).to_string();
     let profile = ProviderProfile {
@@ -71,7 +71,7 @@ fn valid_stalker_mac_above_editor_cap_can_be_shortened_without_clearing() {
 
 #[test]
 fn over_declared_limit_unicode_draft_keeps_atomic_insertion_and_scalar_deletion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut screen = OttScreen::new(EntryId(1), InstanceId(1));
     open(&mut screen, "profile.name", "映画🙂xy", 3);
     input(&mut screen, TextEdit::Left);

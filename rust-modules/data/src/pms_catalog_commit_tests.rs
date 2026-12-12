@@ -7,7 +7,7 @@ use super::test_support::*;
 
 #[test]
 fn collection_rows_have_their_own_kind_and_unknown_types_are_not_listable() {
-    let row = |kind: &str| plx_plex::plex::Metadata {
+    let row = |kind: &str| ott_plex::plex::Metadata {
         kind: kind.into(), rating_key: "42".into(), title: "Not a movie".into(),
         thumb: "/poster".into(), ..Default::default()
     };
@@ -24,7 +24,7 @@ fn collection_rows_have_their_own_kind_and_unknown_types_are_not_listable() {
 /// count; a season or episode reads no `childCount`, so the field never means something else there.
 #[test]
 fn a_collection_row_carries_its_member_count() {
-    let row = |kind: &str, child_count: i64| plx_plex::plex::Metadata {
+    let row = |kind: &str, child_count: i64| ott_plex::plex::Metadata {
         kind: kind.into(), rating_key: "50001".into(), title: "Trilogy".into(), child_count,
         ..Default::default()
     };
@@ -39,7 +39,7 @@ fn a_collection_row_carries_its_member_count() {
 /// bar, the item menu) trusts the row.
 #[test]
 fn a_collection_row_has_no_watch_or_resume_state() {
-    let row = plx_plex::plex::Metadata {
+    let row = ott_plex::plex::Metadata {
         kind: "collection".into(), rating_key: "50001".into(), title: "Trilogy".into(),
         view_count: 2, view_offset: 60_000, duration: 120_000, leaf_count: 3, viewed_leaf_count: 3,
         ..Default::default()
@@ -53,7 +53,7 @@ fn a_collection_row_has_no_watch_or_resume_state() {
 #[test]
 #[should_panic(expected = "requires its server in the retained Browse directory")]
 fn a_directory_scoped_hubs_fixture_refuses_an_empty_browse_publication() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut o = Owner::default();
     let directory = crate::stores::browse::DirectorySnapshot::default();
     seed_for_directory_test(
@@ -62,7 +62,7 @@ fn a_directory_scoped_hubs_fixture_refuses_an_empty_browse_publication() {
 
 #[test]
 fn every_catalog_commit_advances_the_published_generation() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     let before = o.state.catalog_gen;
@@ -73,7 +73,7 @@ fn every_catalog_commit_advances_the_published_generation() {
 
 #[test]
 fn retained_home_publication_survives_commit_and_reset_without_copying_items() {
-    let _guard = plx_base::testlock::serial();
+    let _guard = ott_base::testlock::serial();
     let mut o = Owner::default();
     seed_for_test(&mut o.state, &o.adapter, 3, HubState::Ready);
     let first = hubs_snapshot(&o.state);
@@ -129,7 +129,7 @@ fn home_group_falls_back_to_provider_key_not_label_or_position() {
 #[test]
 fn an_episode_keeps_its_own_still_without_a_show_poster() {
     let ep = |gp: &str| {
-        let it = plx_plex::plex::Metadata {
+        let it = ott_plex::plex::Metadata {
             kind: "episode".into(),
             rating_key: "9".into(),
             title: "The Meeting".into(),
@@ -159,7 +159,7 @@ fn an_episode_keeps_its_own_still_without_a_show_poster() {
 
     // a MOVIE carries no still: its `thumb` already IS its own artwork
     let film = parse_item(
-        &plx_plex::plex::Metadata {
+        &ott_plex::plex::Metadata {
             kind: "movie".into(),
             rating_key: "4".into(),
             title: "Snatch".into(),
@@ -173,7 +173,7 @@ fn an_episode_keeps_its_own_still_without_a_show_poster() {
 
 #[test]
 fn a_flat_season_listing_keeps_its_show_title_and_own_poster() {
-    let season: plx_plex::plex::Metadata = serde_json::from_str(r#"{
+    let season: ott_plex::plex::Metadata = serde_json::from_str(r#"{
         "type":"season", "ratingKey":"17", "title":"Season 2", "index":2,
         "parentRatingKey":"9", "parentTitle":"Example Show", "thumb":"/season/poster"
     }"#).unwrap();
@@ -193,7 +193,7 @@ fn a_flat_season_listing_keeps_its_show_title_and_own_poster() {
 /// the wrong film from the item menu and the wrong backdrop on the detail page.
 #[test]
 fn a_catalog_row_is_found_by_its_server_and_key_never_by_the_key_alone() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     reset(&mut o.state, &o.adapter);
     let (a, b) = (sid(0), sid(1));
@@ -244,7 +244,7 @@ fn a_catalog_row_is_found_by_its_server_and_key_never_by_the_key_alone() {
 /// the state machine must come back as a fresh boot's (Loading, no source, no backoff owed).
 #[test]
 fn reset_wipes_the_catalog_and_re_arms_the_fetch() {
-    let _g = plx_base::testlock::serial();
+    let _g = ott_base::testlock::serial();
     let mut o = Owner::default();
     seed(&mut o.state, vec![src(0, "", HubState::Ready, Some(build_test(4)))]);
     reset(&mut o.state, &o.adapter);
@@ -269,25 +269,25 @@ fn a_playlists_hub_reaches_no_shelf_so_its_key_is_not_admitted() {
       {"hubIdentifier":"home.mixed.playlists","key":"/playlists/all","type":"mixed","title":"Mixed","size":1,"more":true,
        "Metadata":[{"ratingKey":"9","type":"playlist","title":"Mix 3","thumb":"/p"}]}
     ]}}"#;
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(body).unwrap().media_container;
-    let build = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(body).unwrap().media_container;
+    let build = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
     assert!(build.shelves.is_empty(), "no playlist card reaches a shelf");
-    assert!(!plx_plex::plex::is_pageable_hub_key("/playlists/all"));
-    assert!(!plx_plex::plex::is_pageable_hub_key("/playlists/all?playlistType=video"));
+    assert!(!ott_plex::plex::is_pageable_hub_key("/playlists/all"));
+    assert!(!ott_plex::plex::is_pageable_hub_key("/playlists/all?playlistType=video"));
 }
 
 /// An episode whose server sent no `parentIndex` has an UNKNOWN season, which is not Specials
 /// (`parentIndex` 0): a `Scope::Season { index: 0 }` change must not reach it.
 #[test]
 fn an_episode_without_a_parent_index_has_an_unknown_season_not_specials() {
-    let row = |parent_index: Option<i64>| plx_plex::plex::Metadata {
+    let row = |parent_index: Option<i64>| ott_plex::plex::Metadata {
         kind: "episode".into(), rating_key: "9".into(), parent_index, ..Default::default()
     };
     assert_eq!(parse_item(&row(Some(0)), sid(0)).season_index, 0, "Specials");
     assert_eq!(parse_item(&row(Some(3)), sid(0)).season_index, 3);
     assert_eq!(parse_item(&row(None), sid(0)).season_index, SEASON_UNKNOWN);
     let json = r#"{"ratingKey":"9","type":"episode","index":2}"#;
-    let parsed: plx_plex::plex::Metadata = serde_json::from_str(json).expect("lenient parse");
+    let parsed: ott_plex::plex::Metadata = serde_json::from_str(json).expect("lenient parse");
     assert_eq!(parsed.parent_index, None, "an absent field stays absent through the wire parse");
 }
 
@@ -303,9 +303,9 @@ fn an_untitled_season_is_still_a_card_on_every_hub_path() {
         "parentRatingKey":"980009","thumb":"/library/metadata/982010/thumb/1"}"#;
     let body = format!(r#"{{"MediaContainer":{{"Hub":[{{"type":"season","hubIdentifier":"mock.seasons",
         "title":"Recently Added Seasons","key":"/hubs/mock/seasons","Metadata":[{season}]}}]}}}}"#);
-    let mc = serde_json::from_str::<plx_plex::plex::Envelope>(&body).unwrap().media_container;
+    let mc = serde_json::from_str::<ott_plex::plex::Envelope>(&body).unwrap().media_container;
 
-    let home = project(&mc, &plx_plex::plex::MediaContainer::default(), sid(0));
+    let home = project(&mc, &ott_plex::plex::MediaContainer::default(), sid(0));
     assert_eq!(home.shelves.len(), 1, "Home's projection keeps the shelf");
     assert_eq!(home.shelves[0].items.iter().map(|m| m.rk.as_str()).collect::<Vec<_>>(), ["982010"], "Home's shelf holds the untitled season");
     let kept = &home.shelves[0].items[0];

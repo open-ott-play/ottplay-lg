@@ -363,7 +363,7 @@ pub enum ReadError {
 
 /// The application calls this only from its existing Local IO worker.
 pub fn observe(
-    off: &plx_base::task::OffFrame,
+    off: &ott_base::task::OffFrame,
     check: &mut dyn FnMut() -> bool,
 ) -> Result<Vec<MountCandidate>, ReadError> {
     (super::port().removable_snapshot)(off, check)

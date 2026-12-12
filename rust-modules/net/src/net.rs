@@ -10,7 +10,7 @@
 //! through here too whenever the origin is TLS. `crate::http` is the door that decides which of
 //! the two transports a request takes; this module is only ever the https half of it. Direct
 //! callers are `plex::account`, auth's public headerless QR-image fetch, and — since the telemetry
-//! work — `plx_telemetry::telemetry::sender`, which is the first traffic in this app's history to a host
+//! work — `ott_telemetry::telemetry::sender`, which is the first traffic in this app's history to a host
 //! that is neither Plex nor the user's own server. It goes through [`post_ca`]: CA-verified,
 //! unpinned, bounded sink. **This list has stood here while becoming untrue before**, which is why
 //! it is worth checking rather than trusting; that is twice.
@@ -84,7 +84,7 @@ pub struct CurlVersionInfo {
 // It is LAST deliberately — a television never reaches it, so this costs the device nothing but
 // one extra failed `dlopen` in the already-fatal no-curl case, and the candidate list stays
 // ordered by "what the fleet actually answers to" first.
-plx_base::dynlib! {
+ott_base::dynlib! {
     pub curl: ["libcurl.so.4", "libcurl.so.5", "libcurl.4.dylib"] {
     fn curl_global_init(flags: c_long) -> c_int;
     fn curl_version() -> *const c_char;
@@ -350,7 +350,7 @@ fn threaded_tls_policy(version: &str, locks: LegacyCrypto) -> bool {
 /// callback owned by another component would be strictly less safe.
 fn setup_legacy_crypto_locks(soname: &'static str) -> LegacyCrypto {
     *LEGACY_CRYPTO_RESULT.get_or_init(|| {
-        let Some((scope, _)) = plx_base::dynlib::Handle::open(&[soname]) else {
+        let Some((scope, _)) = ott_base::dynlib::Handle::open(&[soname]) else {
             return LegacyCrypto::Missing;
         };
         let (Some(num), Some(get), Some(set)) = (
@@ -427,7 +427,7 @@ pub fn threaded_tls_ready() -> bool {
 }
 
 /// Test seam: make [`threaded_tls_ready`] answer `false`, the way the old-OpenSSL fallback does.
-/// Process-global, so a test holds `plx_base::testlock::serial()` while its guard lives.
+/// Process-global, so a test holds `ott_base::testlock::serial()` while its guard lives.
 #[cfg(any(test, feature = "test-support"))]
 static FORCE_SERIAL_TLS: AtomicBool = AtomicBool::new(false);
 
@@ -541,7 +541,7 @@ pub fn global_init() -> bool {
 
 fn global_init_once() -> bool {
     match curl::load(None) {
-        plx_base::dynlib::Loaded::Ok(soname) => {
+        ott_base::dynlib::Loaded::Ok(soname) => {
             unsafe { curl_global_init(CURL_GLOBAL_ALL) };
             // The version string carries the TLS backend and its version, which is the fact worth
             // having in a bug report from hardware nobody here owns.
@@ -578,12 +578,12 @@ fn global_init_once() -> bool {
             } else {
                 "no"
             };
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "net: bound libcurl -> {soname} ({v}; AsynchDNS={async_dns}); \
                  threaded-tls={threaded} legacy-locks={locks:?}"
             ));
             if legacy && !threaded {
-                plx_base::eventlog::log(
+                ott_base::eventlog::log(
                     "net: legacy OpenSSL concurrency unavailable — serialized HTTPS control \
                      remains available; concurrent HTTPS media is disabled",
                 );
@@ -591,15 +591,15 @@ fn global_init_once() -> bool {
             CURL_OK.store(true, Ordering::Release);
             true
         }
-        plx_base::dynlib::Loaded::NoLibrary => {
-            plx_base::eventlog::log(
+        ott_base::dynlib::Loaded::NoLibrary => {
+            ott_base::eventlog::log(
                 "net: no libcurl on this device (tried .so.4, .so.5 and .4.dylib) — \
                  account calls and HTTPS PMS control unavailable",
             );
             false
         }
-        plx_base::dynlib::Loaded::Incomplete(soname, n) => {
-            plx_base::eventlog::log(&format!(
+        ott_base::dynlib::Loaded::Incomplete(soname, n) => {
+            ott_base::eventlog::log(&format!(
                 "net: {soname} is missing {n} symbol(s) — account calls and HTTPS PMS control unavailable"
             ));
             false
@@ -1020,7 +1020,7 @@ pub fn request_strict_https(
     timeouts: Timeouts, max_body: usize,
 ) -> Option<Resp> {
     if !url.starts_with("https://") { return None; }
-    let bundle = shipped_ca_bundle(plx_base::paths::app_dir());
+    let bundle = shipped_ca_bundle(ott_base::paths::app_dir());
     let tls = bundle.as_deref().map_or(Tls::Ca, Tls::CaBundle);
     request_tls_sink(url, headers, verb, body, timeouts, false, Some(max_body),
         tls, None, false, TlsFallback::Disabled, &SinkMode::Buffer).ok()
@@ -1029,7 +1029,7 @@ pub fn request_strict_https(
 /// Test-only override of the CA trust root `request_result` verifies against — see that
 /// function's doc. Process-global rather than thread-local: `auth::race_batch` dials each
 /// candidate on a real worker thread (`task::spawn_small`), which a thread-local would never see.
-/// Guard every read/write with `plx_base::testlock::serial()`, matching this crate's existing
+/// Guard every read/write with `ott_base::testlock::serial()`, matching this crate's existing
 /// convention for shared test-global state (see `lib.rs`'s `testlock` module doc).
 #[cfg(any(test, feature = "test-support"))]
 pub mod test_ca_bundle {
@@ -1038,7 +1038,7 @@ pub mod test_ca_bundle {
     static BUNDLE: Mutex<Option<String>> = Mutex::new(None);
 
     /// Point every `request_result` call at `path` (a PEM CA bundle) until cleared. Caller must
-    /// hold `plx_base::testlock::serial()` for the duration any dial using it can run.
+    /// hold `ott_base::testlock::serial()` for the duration any dial using it can run.
     pub fn set(path: Option<&str>) {
         *BUNDLE.lock().unwrap_or_else(|e| e.into_inner()) = path.map(str::to_owned);
     }
@@ -1691,7 +1691,7 @@ mod loopback_pms {
 
     /// The `sha256//…` pin of `cert`'s key.
     pub fn leaf_pin(cert: &TestCert) -> String {
-        plx_base::spki::pin_from_spki_der(&cert.spki_der)
+        ott_base::spki::pin_from_spki_der(&cert.spki_der)
     }
 }
 #[cfg(any(test, feature = "test-support"))]
@@ -1915,7 +1915,7 @@ impl<'a> StreamSink<'a> {
             self.end(StreamEnd::Unsupported);
             static REPORTED: AtomicBool = AtomicBool::new(false);
             if !REPORTED.swap(true, Ordering::Relaxed) {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "net: this libcurl ({version:#08x}) takes neither CURLOPT_XFERINFOFUNCTION nor CURLOPT_PROGRESSFUNCTION — no streaming reads"
                 ));
             }
@@ -2159,7 +2159,7 @@ fn request_tls_sink(
     // The one funnel every libcurl easy request passes (plex.tv account calls, PMS TLS control
     // calls via `request_result_evidence`). A frame-thread caller would freeze the HUD for up to
     // the request timeout: panic in host tests, abort under `threadcheck`.
-    let _block = plx_base::task::assert_may_block(const { &plx_base::task::BlockingLabel::new("curl request") });
+    let _block = ott_base::task::assert_may_block(const { &ott_base::task::BlockingLabel::new("curl request") });
     // Every fallible CString is built BEFORE the easy handle exists. The RAII guards below still
     // make later early returns safe, but this ordering also means malformed caller input never
     // enters curl with a half-configured request.
@@ -2186,7 +2186,7 @@ fn request_tls_sink(
     // header, names one the transport writes itself (the `User-Agent` libcurl would otherwise REPLACE
     // the installed one with, `Host`, the body's framing) or is not a header is refused, never sent.
     if let Err(refusal) = headers::check_block(headers) {
-        plx_base::eventlog::log(&format!("net: request refused: {refusal}"));
+        ott_base::eventlog::log(&format!("net: request refused: {refusal}"));
         return Err(RequestError::Transport.into());
     }
     // **A redirect is followed only by a request that carries no header of the caller's.** libcurl
@@ -2196,7 +2196,7 @@ fn request_tls_sink(
     // one caller that follows redirects (`https_get_public`, the QR fetch) sends none; this is what
     // keeps it so for the next one.
     if follow_redirects && !headers.is_empty() {
-        plx_base::eventlog::log("net: request refused: a request that follows redirects carries no caller headers");
+        ott_base::eventlog::log("net: request refused: a request that follows redirects carries no caller headers");
         return Err(RequestError::Transport.into());
     }
     let hdr_owned: Vec<CString> = headers
@@ -2261,7 +2261,7 @@ fn request_tls_sink(
                 ($call:expr, $name:literal) => {{
                     let rc = $call;
                     if rc != 0 {
-                        plx_base::eventlog::log(&format!(
+                        ott_base::eventlog::log(&format!(
                             "net: libcurl refused security option {} (rc={rc}); request cancelled",
                             $name
                         ));
@@ -2373,7 +2373,7 @@ fn request_tls_sink(
                 TlsCfg::CaBundle(p) => {
                     let rc = curl_easy_setopt_ptr(easy.0, CURLOPT_CAINFO, p.as_ptr() as *const c_void);
                     if rc != 0 {
-                        plx_base::eventlog::log(&format!("net: this libcurl refuses CURLOPT_CAINFO (rc={rc}) — refusing to send against an unknown trust store"));
+                        ott_base::eventlog::log(&format!("net: this libcurl refuses CURLOPT_CAINFO (rc={rc}) — refusing to send against an unknown trust store"));
                         return Err(RequestError::Transport.into());
                     }
                 }
@@ -2384,7 +2384,7 @@ fn request_tls_sink(
                         p.as_ptr() as *const c_void,
                     );
                     if rc != 0 {
-                        plx_base::eventlog::log(&format!("net: this libcurl refuses CURLOPT_PINNEDPUBLICKEY (rc={rc}) — refusing to send unpinned"));
+                        ott_base::eventlog::log(&format!("net: this libcurl refuses CURLOPT_PINNEDPUBLICKEY (rc={rc}) — refusing to send unpinned"));
                         return Err(RequestError::Transport.into());
                     }
                     require_setopt!(
@@ -2403,7 +2403,7 @@ fn request_tls_sink(
             // falls back to the strict failure it already had (or, if none, to a strict attempt).
             if let Some(pin) = &pin_c {
                 if let Err(rc) = keypin::apply(easy.0, pin) {
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "net: this libcurl refuses the key-mode options (rc={rc}) — the request stays strict"
                     ));
                     return Ok(None);
@@ -2417,7 +2417,7 @@ fn request_tls_sink(
             // start), the same fail-closed posture as the `TlsCfg::CaBundle` arm.
             if let Some(path) = &roots_c {
                 if let Err(rc) = keypin::apply_roots(easy.0, path) {
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "net: this libcurl refuses CURLOPT_CAINFO (rc={rc}) — refusing to send against an unknown trust store"
                     ));
                     return Ok(None);
@@ -2516,7 +2516,7 @@ fn request_tls_sink(
             }
 
             if sink.overflowed {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "net: response exceeded {} byte body limit",
                     max_body.unwrap_or(0)
                 ));
@@ -2624,7 +2624,7 @@ fn request_tls_sink(
         // A key-mode pin mismatch has its own line ([`keypin::key_refused`]); this one would call
         // it a stale lab session.
         if !(matches!(final_mode, keypin::Mode::Key { .. }) && rc == keypin::PIN_MISMATCH) {
-            plx_base::eventlog::log(&format!("net: curl rc={rc} — {why}"));
+            ott_base::eventlog::log(&format!("net: curl rc={rc} — {why}"));
         }
     }
     // `done_verify` is read only for the one code that carries it, from the attempt that DECIDED
@@ -2719,7 +2719,7 @@ fn peer_leaf_pin(easy: *mut CURL) -> Option<String> {
 /// # Safety
 /// `info` is null or points to a well-formed `curl_certinfo` whose lists and strings stay valid
 /// for the call. Every pointer is null-checked and both walks are bounded; the PEM text itself is
-/// untrusted network input and goes through [`plx_base::spki::pin_from_pem`], which bounds-checks it.
+/// untrusted network input and goes through [`ott_base::spki::pin_from_pem`], which bounds-checks it.
 unsafe fn leaf_pin_of_certinfo(info: *const CurlCertInfo) -> Option<String> {
     let info = unsafe { info.as_ref() }?;
     if info.num_of_certs < 1 || info.certinfo.is_null() {
@@ -2734,7 +2734,7 @@ unsafe fn leaf_pin_of_certinfo(info: *const CurlCertInfo) -> Option<String> {
                 if pem.len() > CERTINFO_MAX_PEM {
                     return None;
                 }
-                return plx_base::spki::pin_from_pem(std::str::from_utf8(pem).ok()?);
+                return ott_base::spki::pin_from_pem(std::str::from_utf8(pem).ok()?);
             }
         }
         node = n.next;
@@ -2887,14 +2887,14 @@ pub fn post_pinned(
 /// rotation, on televisions nobody can update. That is the opposite trade from the lab receiver's.
 #[allow(dead_code)] // no sender yet — see `telemetry::sentry`
 pub fn post_ca(url: &str, headers: &[String], body: &[u8], t: Timeouts) -> Option<Resp> {
-    let bundle = shipped_ca_bundle(plx_base::paths::app_dir());
+    let bundle = shipped_ca_bundle(ott_base::paths::app_dir());
     // Once per process, not per send. Which trust store verified a telemetry endpoint is a fact
     // that is unanswerable after the event and free to state before it — but it does not change
     // between sends, and a line per upload would drown the log it is written into.
     static SAID: std::sync::Once = std::sync::Once::new();
     SAID.call_once(|| match &bundle {
-        Some(p) => plx_base::eventlog::log(&format!("net: telemetry TLS verifies against the shipped bundle ({p})")),
-        None => plx_base::eventlog::log("net: telemetry TLS verifies against the DEVICE trust store (no roots.pem beside the binary)"),
+        Some(p) => ott_base::eventlog::log(&format!("net: telemetry TLS verifies against the shipped bundle ({p})")),
+        None => ott_base::eventlog::log("net: telemetry TLS verifies against the DEVICE trust store (no roots.pem beside the binary)"),
     });
     let tls = match bundle.as_deref() {
         Some(p) => Tls::CaBundle(p),
@@ -2945,7 +2945,7 @@ pub fn https_get_public(url: &str) -> Option<Resp> {
 /// `slow` variant first spends `connect_s`, the budget a worker would have lost waiting on that
 /// resolver. `false` without the trigger, and at compile time without `devtriggers`.
 pub fn refuse_name(host: &str, connect_s: c_long) -> bool {
-    let Some(nw) = plx_base::devtrig::no_wan() else {
+    let Some(nw) = ott_base::devtrig::no_wan() else {
         return false;
     };
     let bare = host
@@ -2961,7 +2961,7 @@ pub fn refuse_name(host: &str, connect_s: c_long) -> bool {
     // `host=`, not a bare `{host}` interpolation, so `eventlog::scrub::scrub_local`'s host clause
     // catches it — a private hostname reaching this line unredacted is the exact device leak
     // `stream.rs`'s DNS-failure line had.
-    plx_base::eventlog::log(&format!("net: nowan — refused name host={host}"));
+    ott_base::eventlog::log(&format!("net: nowan — refused name host={host}"));
     true
 }
 
@@ -3034,14 +3034,14 @@ pub mod resolve {
             static REPORTED: std::sync::atomic::AtomicBool =
                 std::sync::atomic::AtomicBool::new(false);
             if !REPORTED.swap(true, Ordering::Relaxed) {
-                plx_base::eventlog::log(
+                ott_base::eventlog::log(
                     "net: resolve pin not applied (rc=48, this libcurl has no CURLOPT_RESOLVE); \
                      names resolve through DNS",
                 );
             }
-            return if plx_base::devtrig::no_wan().is_some() { Err(()) } else { Ok(()) };
+            return if ott_base::devtrig::no_wan().is_some() { Err(()) } else { Ok(()) };
         }
-        plx_base::eventlog::log(&format!("net: resolve pin refused (rc={rc}); request cancelled"));
+        ott_base::eventlog::log(&format!("net: resolve pin refused (rc={rc}); request cancelled"));
         Err(())
     }
 
@@ -3249,9 +3249,9 @@ pub mod keypin {
     /// change between requests.
     fn roots_bundle() -> Option<String> {
         #[cfg(any(test, feature = "test-support"))]
-        let path = test_roots::get().map_or_else(|| plx_base::paths::in_app_dir(ROOTS_FILE), std::path::PathBuf::from);
+        let path = test_roots::get().map_or_else(|| ott_base::paths::in_app_dir(ROOTS_FILE), std::path::PathBuf::from);
         #[cfg(not(any(test, feature = "test-support")))]
-        let path = plx_base::paths::in_app_dir(ROOTS_FILE);
+        let path = ott_base::paths::in_app_dir(ROOTS_FILE);
         // Opened, then asked of the descriptor: readable and a regular, non-empty file in one look.
         let usable = std::fs::File::open(&path)
             .and_then(|f| f.metadata())
@@ -3260,7 +3260,7 @@ pub mod keypin {
         if found.is_none() {
             static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
             if !SAID.swap(true, Ordering::Relaxed) {
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "net: no usable {ROOTS_FILE} beside the binary (missing, empty or unreadable) — the bundled public roots are not available as a fallback"
                 ));
             }
@@ -3554,7 +3554,7 @@ pub mod keypin {
             }
         }
         drop(st);
-        plx_base::eventlog::log("net: a synthetic key-mode fact was planted by the clockfact dev trigger");
+        ott_base::eventlog::log("net: a synthetic key-mode fact was planted by the clockfact dev trigger");
     }
 
     /// The mode a request starts in: key mode while the host is latched and the latch is live,
@@ -3644,7 +3644,7 @@ pub mod keypin {
         match ran {
             Mode::Strict if !roots_tried && is_untrusted_issuer(rc, verify) && is_plex_direct(host_of_key(key)) => {
                 let path = roots_bundle()?;
-                plx_base::eventlog::log(&format!(
+                ott_base::eventlog::log(&format!(
                     "net: a plex.direct certificate failed the device trust store (X509 verify result {}) — retrying against the bundled public roots",
                     verify.unwrap_or_default()
                 ));
@@ -3692,7 +3692,7 @@ pub mod keypin {
             !live
         };
         if first {
-            plx_base::eventlog::log(&match verify {
+            ott_base::eventlog::log(&match verify {
                 Some(v) => format!("net: a plex.direct certificate verified against the bundled public roots (the device trust store failed it with X509 verify result {v})"),
                 None => "net: a plex.direct certificate verified against the bundled public roots".to_owned(),
             });
@@ -3704,7 +3704,7 @@ pub mod keypin {
     /// request starts strict again, and says so with the verify result only.
     pub fn roots_failed(key: &str, rc: c_int, verify: Option<c_long>) {
         state().roots_latched.remove(key);
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "net: the bundled public roots did not verify the plex.direct certificate either (curl rc={rc}, X509 verify result {})",
             verify.map_or_else(|| "not reported".to_owned(), |v| v.to_string())
         ));
@@ -3821,7 +3821,7 @@ pub mod keypin {
             }
         }
         if let Some(year) = told_year {
-            plx_base::eventlog::log(&engaged_line(verify, year));
+            ott_base::eventlog::log(&engaged_line(verify, year));
         }
     }
 
@@ -3829,7 +3829,7 @@ pub mod keypin {
     /// key mode, publish it ([`Blocked::KeyChanged`]) and say why.
     pub(super) fn key_refused(key: &str) {
         key_changed(key);
-        plx_base::eventlog::log("net: the server presented a different key than the remembered one — refusing");
+        ott_base::eventlog::log("net: the server presented a different key than the remembered one — refusing");
     }
 
     /// The one line logged when a host first goes into key mode. Built on [`tls_verify_why`] so it
@@ -3976,7 +3976,7 @@ pub mod keypin {
     /// The test seam for [`ROOTS_FILE`]'s location: the host suite has no app directory with a
     /// shipped bundle, and the fallback must also be provable ABSENT, so a test installs one for
     /// as long as its guard lives. Process-global like `test_ca_bundle`; hold
-    /// `plx_base::testlock::serial()` while it is installed.
+    /// `ott_base::testlock::serial()` while it is installed.
     #[cfg(any(test, feature = "test-support"))]
     pub mod test_roots {
         use std::sync::Mutex;
@@ -4099,7 +4099,7 @@ mod wire_fixtures {
             scope.spawn(|| {
                 let until = Instant::now() + Duration::from_secs(5);
                 while !stop.load(Ordering::Acquire) && Instant::now() < until {
-                    if let Ok((mut socket, _)) = plx_base::testnet::accept(&server) {
+                    if let Ok((mut socket, _)) = ott_base::testnet::accept(&server) {
                         socket.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
                         socket.set_write_timeout(Some(Duration::from_secs(2))).unwrap();
                         let _ = socket.read(&mut [0; 4096]);
@@ -4121,7 +4121,7 @@ mod wire_fixtures {
 
     /// One real HTTP/2 `RST_STREAM` exchange for `status` against the local Python/OpenSSL fixture,
     /// with libcurl trusting its CA. Hands the transport's failure to `check` while the fixture is
-    /// still up, then lets the fixture finish. The caller holds `plx_base::testlock::serial()`.
+    /// still up, then lets the fixture finish. The caller holds `ott_base::testlock::serial()`.
     pub fn with_h2_reset_failure(status: u16, check: impl FnOnce(RequestFailure)) {
         use std::io::{BufRead, Write};
         use std::process::{Command, Stdio};
@@ -4163,7 +4163,7 @@ mod request_tests {
     use super::wire_fixtures::{with_h2_reset_failure, with_response};
 
     fn truncated_refusal_keeps_status(status: u16) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(global_init() && available(), "this transport regression requires host libcurl");
         let reply = format!("HTTP/1.1 {status} Refused\r\nContent-Length: 1000\r\nConnection: close\r\n\r\nshort");
         with_response(reply.into_bytes(), false, |url| {
@@ -4196,7 +4196,7 @@ mod request_tests {
 
     #[test]
     fn ca_trusted_http2_wire_reset_retains_refusal() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for status in [401, 403, 404, 410] {
             with_h2_reset_failure(status, |_| {});
         }
@@ -4204,7 +4204,7 @@ mod request_tests {
 
     #[test]
     fn evidence_bounds_and_completion_use_the_real_request_path() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(global_init() && available());
         for status in [200, 401, 403] {
             for len in [31, 32, 33, 65536] {
@@ -4229,7 +4229,7 @@ mod request_tests {
 
     #[test]
     fn body_timeout_retains_status_but_legacy_projection_stays_timed_out() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(global_init() && available());
         let reply = b"HTTP/1.1 403 Refused\r\nContent-Length: 1000\r\n\r\nshort".to_vec();
         let t = Timeouts { total_ms: 200, ..API };
@@ -4245,7 +4245,7 @@ mod request_tests {
 
     #[test]
     fn absent_invalid_and_redirect_failure_status_are_not_evidence() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(global_init() && available());
         for reply in [Vec::new(), b"HTTP/1.1 999 Invalid\r\nContent-Length: 0\r\n\r\n".to_vec()] {
             with_response(reply, false, |url| {
@@ -4284,7 +4284,7 @@ mod request_tests {
 
     #[test]
     fn option_wrappers_preserve_complete_and_incomplete_projection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         assert!(global_init() && available());
         for post in [false, true] {
             for complete in [false, true] {
@@ -4350,7 +4350,7 @@ mod request_tests {
         std::thread::scope(|sc| {
             sc.spawn(|| {
                 while !stop.load(Ordering::Acquire) {
-                    match plx_base::testnet::accept(&srv) {
+                    match ott_base::testnet::accept(&srv) {
                         Ok((mut s, _)) => {
                             accepts.fetch_add(1, Ordering::AcqRel);
                             let _ = s.set_read_timeout(Some(std::time::Duration::from_secs(2)));
@@ -4385,7 +4385,7 @@ mod request_tests {
     /// through `CURLOPT_RESOLVE` and not through DNS. Vacuous on a host with no libcurl.
     #[test]
     fn a_resolve_entry_dials_the_address_without_dns() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         if !(global_init() && available()) {
             return;
         }
@@ -4414,7 +4414,7 @@ mod request_tests {
     /// Skips where `::1` cannot be bound.
     #[test]
     fn a_v6_resolve_entry_dials_the_address_in_this_curls_syntax() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         if !(global_init() && available()) {
             return;
         }
@@ -4502,7 +4502,7 @@ mod keypin_latch_tests {
     const SECOND: Duration = Duration::from_secs(1);
 
     fn pin() -> String {
-        plx_base::spki::pin_from_spki_der(&[7; 8])
+        ott_base::spki::pin_from_spki_der(&[7; 8])
     }
 
     fn is_key(mode: &Mode) -> bool {
@@ -4511,7 +4511,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn the_latch_lapses_after_its_interval_and_a_new_success_starts_a_fresh_one() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("latch-lapse.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         let t0 = Instant::now();
@@ -4528,7 +4528,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn a_second_key_mode_success_inside_the_interval_does_not_extend_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("latch-no-slide.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         let t0 = Instant::now();
@@ -4550,7 +4550,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn a_date_failure_with_no_key_publishes_no_key_and_only_then() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for (n, (rc, verify)) in [(60, Some(9)), (60, Some(10))].into_iter().enumerate() {
             let key = keypin::key_of("fact-nokey.invalid", n as i32);
             let _scoped = keypin::Scoped::watch(&key);
@@ -4576,7 +4576,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn a_date_failure_of_a_host_that_is_no_media_server_publishes_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // plex.tv fails its date check on a wrong clock too, but it is not a server key mode could
         // ever serve and nothing but a plex.tv success would clear the fact: it would colour a Home
         // that failed for an unrelated reason.
@@ -4602,7 +4602,7 @@ mod keypin_latch_tests {
     #[cfg(feature = "devtriggers")]
     #[test]
     fn a_planted_fact_is_read_and_outlives_a_sign_out_projection() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         struct Forget;
         impl Drop for Forget {
             fn drop(&mut self) {
@@ -4628,7 +4628,7 @@ mod keypin_latch_tests {
     /// blames a clock that is right.
     #[test]
     fn a_later_strict_failure_that_is_not_the_date_clears_no_key_and_not_a_changed_key() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("fact-later.invalid", 1);
         let _scoped = keypin::Scoped::watch(&key);
         for (rc, verify) in [(7, None), (28, None), (60, Some(20)), (60, Some(18)), (51, Some(9)), (60, None)] {
@@ -4655,7 +4655,7 @@ mod keypin_latch_tests {
     /// server. The fact is asked for BY MACHINE.
     #[test]
     fn a_fact_is_answered_for_the_machine_it_was_published_about_only() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (ka, kb) = (keypin::key_of("fact-scope-a.invalid", 1), keypin::key_of("fact-scope-b.invalid", 1));
         let kb2 = keypin::key_of("fact-scope-b2.invalid", 1);
         let _scoped = (
@@ -4677,7 +4677,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn a_changed_key_publishes_key_changed_and_outranks_no_key() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("fact-changed.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         keypin::key_refused(&key);
@@ -4696,7 +4696,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn a_success_or_a_pin_change_clears_that_host_only() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let a = keypin::key_of("fact-clear-a.invalid", 1);
         let b = keypin::key_of("fact-clear-b.invalid", 1);
         let c = keypin::key_of("fact-clear-c.invalid", 1);
@@ -4718,14 +4718,14 @@ mod keypin_latch_tests {
         assert_eq!(blocked_of(&c), None, "a key-mode success clears its host");
 
         keypin::key_changed(&a);
-        keypin::set_for_test(&a, &plx_base::spki::pin_from_spki_der(&[8; 8]));
+        keypin::set_for_test(&a, &ott_base::spki::pin_from_spki_der(&[8; 8]));
         assert_eq!(blocked_of(&a), None, "a pin change clears it");
         assert_eq!(blocked_of(&b), Some(keypin::Blocked::NoKey));
     }
 
     #[test]
     fn a_pin_arriving_for_a_blocked_host_clears_no_key_and_a_projection_that_changes_nothing_does_not() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let machine = "fact-project-machine";
         let key = keypin::key_of("fact-project.invalid", 1);
         let _scoped = keypin::Scoped::watch(&key);
@@ -4751,7 +4751,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn the_engaged_year_is_the_first_one_and_survives_a_latch_lapse() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("fact-engaged.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         assert_eq!(keypin::fact_for(&key).engaged, None, "not engaged yet");
@@ -4768,7 +4768,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn an_engagement_with_no_known_year_records_none_inside() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("fact-engaged-noyear.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         keypin::key_established_in(&key, &pin(), None, Instant::now(), || None);
@@ -4777,7 +4777,7 @@ mod keypin_latch_tests {
 
     #[test]
     fn the_revision_moves_on_each_change_and_not_otherwise() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let key = keypin::key_of("fact-revision.invalid", 1);
         let _scoped = keypin::Scoped::new(key.clone(), &pin());
         let r0 = keypin::revision();
@@ -5017,7 +5017,7 @@ mod blocking_guard_tests {
     #[test]
     #[should_panic(expected = "main-thread block: curl request")]
     fn a_plex_tv_call_inside_a_frame_is_rejected() {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         let _ = request_evidence("https://plex.tv.invalid/api/v2/ping", &[], "GET", None, API, false, None, None);
     }
 
@@ -5027,7 +5027,7 @@ mod blocking_guard_tests {
     #[test]
     fn the_curl_guard_reports_each_callers_own_site() {
         fn refused(call: impl FnOnce() + std::panic::UnwindSafe) -> String {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             let payload = std::panic::catch_unwind(call).expect_err("a frame-thread request is refused");
             payload.downcast_ref::<String>().cloned().expect("a formatted panic")
         }
@@ -5077,7 +5077,7 @@ mod peer_pin_tests {
 
     fn minted() -> (String, String) {
         let cert = mint_cert(&["certinfo.invalid"]);
-        (cert.pem.clone(), plx_base::spki::pin_from_spki_der(&cert.spki_der))
+        (cert.pem.clone(), ott_base::spki::pin_from_spki_der(&cert.spki_der))
     }
 
     /// The pin of certificate 0 in a `curl_certinfo` made of `chain`.

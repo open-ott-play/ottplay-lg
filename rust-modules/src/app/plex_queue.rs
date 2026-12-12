@@ -29,7 +29,7 @@ impl StateVersion {
     fn item_limit(self) -> usize {
         match self {
             Self::V1 => ITEM_LIMIT,
-            Self::V2 => plx_data::ott::favorites::ENTRY_COUNT,
+            Self::V2 => ott_data::ott::favorites::ENTRY_COUNT,
         }
     }
     fn byte_limit(self) -> usize {
@@ -87,7 +87,7 @@ impl DecimalId {
 pub(super) struct RestoreIds(Vec<DecimalId>);
 impl RestoreIds {
     pub fn new(ids: Vec<DecimalId>) -> Result<Self, WireError> {
-        if ids.is_empty() || ids.len() > plx_data::ott::favorites::ENTRY_COUNT {
+        if ids.is_empty() || ids.len() > ott_data::ott::favorites::ENTRY_COUNT {
             return Err(WireError::InvalidRequest);
         }
         Ok(Self(ids))
@@ -441,7 +441,7 @@ pub(super) fn prepare_restore(
     prepare_bounded(
         ids.as_slice(),
         records,
-        plx_data::ott::favorites::ENTRY_COUNT,
+        ott_data::ott::favorites::ENTRY_COUNT,
     )
 }
 fn prepare_bounded(

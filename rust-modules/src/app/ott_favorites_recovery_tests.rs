@@ -351,7 +351,7 @@ mod runtime_tests {
         runtime.remote = Remote::disabled_for_test("dev_fixture", "fixture");
         runtime.loaded = true;
         runtime.clock_sample = Some(
-            plx_base::task::time::ClockSample::capture(&plx_base::task::OffFrame::for_test())
+            ott_base::task::time::ClockSample::capture(&ott_base::task::OffFrame::for_test())
                 .unwrap(),
         );
         runtime
@@ -390,7 +390,7 @@ mod runtime_tests {
     }
     #[test]
     fn held_reader_blocks_overlap_and_landing_does_not_release_worker_early() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut runtime = runtime();
         let first = request(&mut runtime, 1);
         let work = held(&mut runtime, &first);
@@ -411,7 +411,7 @@ mod runtime_tests {
     }
     #[test]
     fn landing_rechecks_physical_and_live_membership_and_entire_journal() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for physical_changed in [false, true] {
             let mut runtime = runtime();
             runtime.saved = state(1);
@@ -439,7 +439,7 @@ mod runtime_tests {
     }
     #[test]
     fn late_writer_uncertainty_authority_or_expiry_cannot_publish_success() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for variant in 0..4 {
             let mut runtime = runtime();
             let request = request(&mut runtime, 1);

@@ -3,11 +3,11 @@
 use super::*;
 use super::{multiview as scene, multiview_service as service, multiview_sources as sources};
 use crate::app::ott_remote::multiview as wire;
-use plx_base::task::{self, time::Deadline, OffFrame};
-use plx_data::ott::multiview::{
+use ott_base::task::{self, time::Deadline, OffFrame};
+use ott_data::ott::multiview::{
     AdmissionOutcome, AudioPolicy, Layout, ResolveTicket, SceneId, SlotId,
 };
-use plx_media::route;
+use ott_media::route;
 use std::{
     collections::VecDeque,
     sync::mpsc,
@@ -777,7 +777,7 @@ impl Driver {
         let bytes = serde_json::to_vec(&(entropy, runtime.remote.runtime(), self.serial))
             .map_err(|_| wire::Reason::Unavailable)?;
         self.serial = next;
-        Ok(plx_data::ott::favorites_wire::hash(&bytes)[..32].into())
+        Ok(ott_data::ott::favorites_wire::hash(&bytes)[..32].into())
     }
     fn observe_frame(&mut self, runtime: &Runtime) {
         if self.clock_sample.is_none() {
@@ -1091,7 +1091,7 @@ impl Driver {
                 }
                 let slot = SlotId::new(slot.slot_id).ok_or(wire::Reason::InvalidRequest)?;
                 if runtime.multiview.slot_status(slot).ok()
-                    != Some(plx_data::ott::multiview::SlotStatus::Empty)
+                    != Some(ott_data::ott::multiview::SlotStatus::Empty)
                 {
                     return Err(wire::Reason::Unsupported);
                 }
@@ -2238,7 +2238,7 @@ impl Driver {
                 .multiview
                 .preview_stop_completion(runtime, *ticket)
                 .map_err(|error| match error {
-                    scene::Error::Scene(plx_data::ott::multiview::Error::RevisionExhausted) => {
+                    scene::Error::Scene(ott_data::ott::multiview::Error::RevisionExhausted) => {
                         wire::Reason::LimitExceeded
                     }
                     _ => wire::Reason::SlotChanged,
@@ -2434,7 +2434,7 @@ impl Driver {
             },
             true,
             move |off, cancel| {
-                let digest = plx_data::ott::favorites_wire::hash(
+                let digest = ott_data::ott::favorites_wire::hash(
                     format!("off:{}:{}", context.server_epoch, context.session_id).as_bytes(),
                 );
                 let id = service::RequestId::parse(&digest[..32])
@@ -3204,7 +3204,7 @@ fn geometry(
     layout: wire::Layout,
     canvas: &service::Canvas,
 ) -> Result<service::Geometry, wire::Reason> {
-    use plx_appkit::multiview_layout::{Layout as Geometry, Mode};
+    use ott_appkit::multiview_layout::{Layout as Geometry, Mode};
     if matches!(layout, wire::Layout::Single) {
         return Ok(service::Geometry {
             canvas: canvas.clone(),
@@ -3228,7 +3228,7 @@ fn geometry(
         wire::Layout::Perimeter { satellites } => Mode::Perimeter { satellites },
     };
     let raster = Geometry::new(
-        plx_ui::Rect::new(0.0, 0.0, canvas.width as f32, canvas.height as f32),
+        ott_ui::Rect::new(0.0, 0.0, canvas.width as f32, canvas.height as f32),
         mode,
         1.0,
     )

@@ -6,7 +6,7 @@ use super::engine::{
 };
 use super::shared::{HlsPauseCompletion, HlsPrimeKind, HlsSeekPause, Stage};
 use super::{seek_mode, SeekMode, ACB_OK, SHARED, TX};
-use plx_base::task::MainThread;
+use ott_base::task::MainThread;
 use std::os::raw::c_char;
 use std::sync::atomic::Ordering::{Acquire, Relaxed, Release};
 use std::time::Duration;
@@ -554,7 +554,7 @@ fn finish_preview_open_failure(
     if crate::player::preview::abandoning() {
         return;
     }
-    let seam_absent = cfg!(feature = "hostsim") && !plx_base::devtrig::flag("clocksink");
+    let seam_absent = cfg!(feature = "hostsim") && !ott_base::devtrig::flag("clocksink");
     if seam_absent {
         crate::player::preview::note_admission_refused();
     } else {
@@ -587,7 +587,7 @@ fn media_presented(eng: &Engine) -> bool {
 /// What the ladder decides on, read at the moment of a failure ([`super::recovery::OpenFacts`]).
 /// `native_audio` is what the caller's failure names ([`native_audio_fact`]); the branches which
 /// are not a pipeline refusal pass `None`.
-fn open_facts(ps: &crate::route::PlaybackSession, eng: &Engine, native_audio: Option<plx_platform::devcaps::Facet>) -> super::recovery::OpenFacts {
+fn open_facts(ps: &crate::route::PlaybackSession, eng: &Engine, native_audio: Option<ott_platform::devcaps::Facet>) -> super::recovery::OpenFacts {
     super::recovery::OpenFacts {
         pending_original: crate::route::original_recovery_pending(),
         auto_original: crate::route::auto_original_watch(ps).is_some(),
@@ -623,7 +623,7 @@ fn load_refusal() -> super::recovery::LoadRefusal {
 /// fed natively) or the stall watchdog raised, and the audio the demuxer is feeding. Peeks the flag,
 /// which [`confirm_refusal`] consumes when the ladder asks for the write (the facet itself travels
 /// on the effect); a flag raised with nothing fed natively is dropped here, as it always was.
-fn native_audio_fact() -> Option<plx_platform::devcaps::Facet> {
+fn native_audio_fact() -> Option<ott_platform::devcaps::Facet> {
     if !SHARED.native_audio_refused.load(Acquire) {
         return None;
     }
@@ -664,9 +664,9 @@ fn drive_open_recovery(ps: &mut crate::route::PlaybackSession, first: super::rec
         for effect in fx {
             let dispatched = match effect {
                 RecoveryEffect::ConfirmRefusal { facet, evidence } => {
-                    let record: fn(&plx_platform::devcaps::Facet) -> bool = match evidence {
-                        Evidence::Named => plx_plex::plex::session::record_named_refusal,
-                        Evidence::Proof => plx_plex::plex::session::record_refusal_proof,
+                    let record: fn(&ott_platform::devcaps::Facet) -> bool = match evidence {
+                        Evidence::Named => ott_plex::plex::session::record_named_refusal,
+                        Evidence::Proof => ott_plex::plex::session::record_refusal_proof,
                     };
                     confirm_refusal(&facet, evidence, why, record);
                     continue;
@@ -699,8 +699,8 @@ fn drive_open_recovery(ps: &mut crate::route::PlaybackSession, first: super::rec
                     // refused audio keeps the route as planned (an Original remux still copies the
                     // video).
                     let lane = match facet {
-                        plx_platform::devcaps::Facet::Audio { .. } => crate::route::VideoLane::AsPlanned,
-                        plx_platform::devcaps::Facet::Video { .. } => crate::route::VideoLane::Encode,
+                        ott_platform::devcaps::Facet::Audio { .. } => crate::route::VideoLane::AsPlanned,
+                        ott_platform::devcaps::Facet::Video { .. } => crate::route::VideoLane::Encode,
                     };
                     crate::route::dispatch_refusal_conversion(ps, secs, lane)
                 }
@@ -725,7 +725,7 @@ fn drive_open_recovery(ps: &mut crate::route::PlaybackSession, first: super::rec
                     crate::route::dispatch_unopened_auto_hls(ps, secs)
                 }
                 RecoveryEffect::DecodeInApp { audio, refusal } => {
-                    if let plx_platform::devcaps::Facet::Audio { codec, .. } = &audio {
+                    if let ott_platform::devcaps::Facet::Audio { codec, .. } = &audio {
                         super::log(&format!("open recovery: decoding {codec} in the app (stereo) after {refusal}"));
                     }
                     run = OpenRecoveryRun::DecodeInApp { offset_ns: SHARED.playpos_ns.load(Relaxed) };
@@ -780,7 +780,7 @@ fn recover_failed_open(
     ps: &mut crate::route::PlaybackSession,
     eng: &Engine,
     refusal: super::recovery::LoadRefusal,
-    native_audio: Option<plx_platform::devcaps::Facet>,
+    native_audio: Option<ott_platform::devcaps::Facet>,
     why: &str,
 ) -> OpenRecoveryRun {
     let facts = open_facts(ps, eng, native_audio);
@@ -808,9 +808,9 @@ fn decode_in_app(ps: &mut crate::route::PlaybackSession, pa: &mut super::adapter
 
 /// The native audio the demuxer is feeding, as the capability facet the pipeline's refusal of it
 /// removes from an attempt (`Caps::without`). `None` when nothing is fed natively.
-fn refused_native_audio() -> Option<plx_platform::devcaps::Facet> {
+fn refused_native_audio() -> Option<ott_platform::devcaps::Facet> {
     let (kind, channels) = crate::ff::native_audio::fed()?;
-    Some(plx_platform::devcaps::Facet::Audio { codec: kind.ffmpeg_name().into(), channels })
+    Some(ott_platform::devcaps::Facet::Audio { codec: kind.ffmpeg_name().into(), channels })
 }
 
 /// The machine asked for `facet` to be recorded as refused on this firmware (`record`, which is
@@ -822,10 +822,10 @@ fn refused_native_audio() -> Option<plx_platform::devcaps::Facet> {
 /// [`super::recovery::suspect`] and its loop guard, so a combination already stored, and so already
 /// absent from the attempt, gets no second conversion; the answer only words nothing today.
 fn confirm_refusal(
-    facet: &plx_platform::devcaps::Facet,
+    facet: &ott_platform::devcaps::Facet,
     evidence: super::recovery::Evidence,
     why: &str,
-    record: impl FnOnce(&plx_platform::devcaps::Facet) -> bool,
+    record: impl FnOnce(&ott_platform::devcaps::Facet) -> bool,
 ) -> bool {
     match evidence {
         super::recovery::Evidence::Named => {
@@ -891,7 +891,7 @@ fn native_audio_stall_fired(eng: &Engine, now: u32) -> bool {
 /// ([`super::era_callbacks`]). It only reads counters and logs; nothing branches on it.
 fn note_missing_era_callback(eng: &mut Engine) {
     use super::era_callbacks::{line, Probe, Step};
-    let major = plx_platform::tv::device::info().major;
+    let major = ott_platform::tv::device::info().major;
     let probe = Probe {
         ticks: SHARED.dg_pos_ticks.load(Relaxed),
         displayed: SHARED.dg_sink_displayed_cb.load(Relaxed),
@@ -1456,7 +1456,7 @@ fn settle_paused_seek(pa: &mut super::adapter::PlayerAdapter, now: u32) {
         && !eng.flushed && !eng.rebase_pending
         && TX.seek_to_ns.load(Relaxed) < 0
         && !crate::route::flight_outstanding()
-        && super::sink().seek_preroll() == plx_platform::tv::sink::SeekPreroll::Exhausted;
+        && super::sink().seek_preroll() == ott_platform::tv::sink::SeekPreroll::Exhausted;
     if landed || empty_exact_tail {
         // An exact seek beyond the last picture is a completed empty preroll, not a fabricated
         // frame and not permission to advance a paused playlist. Resume may finish it later.
@@ -1532,7 +1532,7 @@ fn inject_refuse601(ps: &crate::route::PlaybackSession, eng: &Engine) {
     {
         return;
     }
-    if !plx_base::devtrig::flag("refuse601") {
+    if !ott_base::devtrig::flag("refuse601") {
         return;
     }
     if REFUSED_FOR.swap(generation, std::sync::atomic::Ordering::AcqRel) == generation {
@@ -1598,7 +1598,7 @@ fn pump_with_before_feed(
     // result here, after installation and before any worker publication can be accepted.
     crate::route::drain_route_start_results(ps);
     inject_refuse601(ps, eng);
-    if super::sink().seek_preroll() == plx_platform::tv::sink::SeekPreroll::Failed {
+    if super::sink().seek_preroll() == ott_platform::tv::sink::SeekPreroll::Failed {
         super::log("host exact seek: decoder failed or preroll deadline expired");
         SHARED.load_failed.store(true, Release);
         fail_engine_for_good();
@@ -2402,7 +2402,7 @@ fn pump_with_before_feed(
             // `rv=1` accepted, 1600 audio AUs fed with `reply=O` and no error of any kind, and the
             // television's own read-out — "Dolby Vision / Dolby Atmos", both lines — photographed
             // in a DISPLAY capture at 11 s. `/tmp/plxnative-noatmosacb` is the way back out.
-            if crate::route::stream_immersive(ps) && !plx_base::devtrig::flag("noatmosacb") {
+            if crate::route::stream_immersive(ps) && !ott_base::devtrig::flag("noatmosacb") {
                 let rv = unsafe { super::sink().plane_send_atmos(mt, id.as_ptr()) };
                 super::log(&format!("atmos: acb setMediaAudioData rv={rv}"));
             }
@@ -2430,7 +2430,7 @@ fn pump_with_before_feed(
             // `vp9_hdr`). `/tmp/plxnative-novp9hdr` sends the envelope as the pipeline made it.
             let container_hdr = *SHARED.container_hdr.lock().unwrap();
             if let Some(h) = container_hdr {
-                if !plx_base::devtrig::flag("novp9hdr") {
+                if !ott_base::devtrig::flag("novp9hdr") {
                     if let Some(rewritten) = super::vp9_hdr::rewrite_source_info(&bytes, &h) {
                         super::log(&super::vp9_hdr::log_line(&h));
                         bytes = rewritten;
@@ -2483,9 +2483,9 @@ fn pump_with_before_feed(
         if stream {
             // Two-lane feed, then the prime attempt — the ordering and the reason both live in
             // `feed_both_lanes`, so this call site cannot drift from them.
-            plx_base::diag::spans::span("feed", || feed_both_lanes(mt, eng, volume));
+            ott_base::diag::spans::span("feed", || feed_both_lanes(mt, eng, volume));
         } else {
-            plx_base::diag::spans::span("feed", || feed_sample(mt, eng));
+            ott_base::diag::spans::span("feed", || feed_sample(mt, eng));
         }
     }
 
@@ -2517,11 +2517,11 @@ fn pump_with_before_feed(
         let dur = SHARED.duration_ns.load(Relaxed);
         let pos = SHARED.playpos_ns.load(Relaxed);
         let exact = super::sink().seek_preroll();
-        let exact_holds_end = matches!(exact, plx_platform::tv::sink::SeekPreroll::Waiting | plx_platform::tv::sink::SeekPreroll::Failed)
-            || (exact != plx_platform::tv::sink::SeekPreroll::Inactive && TX.paused.load(Acquire));
+        let exact_holds_end = matches!(exact, ott_platform::tv::sink::SeekPreroll::Waiting | ott_platform::tv::sink::SeekPreroll::Failed)
+            || (exact != ott_platform::tv::sink::SeekPreroll::Inactive && TX.paused.load(Acquire));
         let reached_end = match exact {
-            plx_platform::tv::sink::SeekPreroll::Inactive => stream_ended(pos, dur, SHARED.pipeline_eos.load(Relaxed)),
-            plx_platform::tv::sink::SeekPreroll::Exhausted => true,
+            ott_platform::tv::sink::SeekPreroll::Inactive => stream_ended(pos, dur, SHARED.pipeline_eos.load(Relaxed)),
+            ott_platform::tv::sink::SeekPreroll::Exhausted => true,
             _ => SHARED.pipeline_eos.load(Relaxed), // target arithmetic is not decoded output
         };
         if !exact_holds_end && reached_end {
@@ -2564,16 +2564,16 @@ mod tests {
     #[test]
     fn confirm_refusal_writes_only_through_the_injected_recorder() {
         use super::super::recovery::Evidence;
-        use plx_platform::devcaps::Facet;
+        use ott_platform::devcaps::Facet;
         use std::sync::atomic::Ordering::{Acquire, Release};
-        let _guard = plx_base::testlock::serial();
-        let _set = plx_platform::devcaps::firmware_on_this_thread_for_test(
+        let _guard = ott_base::testlock::serial();
+        let _set = ott_platform::devcaps::firmware_on_this_thread_for_test(
             "fw",
             "B",
-            plx_platform::devcaps::Caps { audio: "aac,ac3,eac3,opus".into(), ..plx_platform::devcaps::Caps::assumed() },
+            ott_platform::devcaps::Caps { audio: "aac,ac3,eac3,opus".into(), ..ott_platform::devcaps::Caps::assumed() },
         );
-        let _session = plx_plex::plex::session::TempSession::new("confirm-refusal-recorder");
-        let before = plx_platform::devcaps::caps();
+        let _session = ott_plex::plex::session::TempSession::new("confirm-refusal-recorder");
+        let before = ott_platform::devcaps::caps();
         let recorded = std::cell::RefCell::new(Vec::new());
         let recorder = |facet: &Facet| {
             recorded.borrow_mut().push(facet.clone());
@@ -2602,21 +2602,21 @@ mod tests {
         super::SHARED.reset_session();
 
         // The injected recorder was the only writer: the install's record holds nothing yet.
-        plx_base::storage_worker::drain_for_test();
-        assert!(plx_plex::plex::session::peek().native_audio_refused().is_empty(), "the fake recorder wrote nothing");
+        ott_base::storage_worker::drain_for_test();
+        assert!(ott_plex::plex::session::peek().native_audio_refused().is_empty(), "the fake recorder wrote nothing");
 
         // The real recorder, same call: the write is queued and the answer has not moved by the time
         // `confirm_refusal` returns; the record holds the row once the queue has drained.
         super::SHARED.native_audio_refused.store(true, Release);
-        assert!(super::confirm_refusal(&opus6, Evidence::Named, "test", plx_plex::plex::session::record_named_refusal));
-        assert!(std::sync::Arc::ptr_eq(&before, &plx_platform::devcaps::caps()), "queueing the write moved no global");
-        plx_base::storage_worker::drain_for_test();
-        assert_eq!(plx_plex::plex::session::peek().native_audio_refused().len(), 1, "the real recorder wrote the row");
+        assert!(super::confirm_refusal(&opus6, Evidence::Named, "test", ott_plex::plex::session::record_named_refusal));
+        assert!(std::sync::Arc::ptr_eq(&before, &ott_platform::devcaps::caps()), "queueing the write moved no global");
+        ott_base::storage_worker::drain_for_test();
+        assert_eq!(ott_plex::plex::session::peek().native_audio_refused().len(), 1, "the real recorder wrote the row");
         // Installing the record moves nothing either; the play-start edge is what reads it, and a named row applies at once.
         assert!(before.audio_supports("opus", 6), "sanity: announced before the record is read");
-        plx_plex::plex::session::save(&plx_plex::plex::session::peek());
-        assert!(std::sync::Arc::ptr_eq(&before, &plx_platform::devcaps::caps()), "installing the record moves no global");
-        let start = plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals());
+        ott_plex::plex::session::save(&ott_plex::plex::session::peek());
+        assert!(std::sync::Arc::ptr_eq(&before, &ott_platform::devcaps::caps()), "installing the record moves no global");
+        let start = ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals());
         assert!(!start.audio_supports("opus", 6), "the start value lacks the named row's Opus 5.1");
         assert!(start.audio_supports("opus", 2), "a surround refusal keeps the codec to stereo");
         super::SHARED.reset_session();
@@ -2677,7 +2677,7 @@ mod tests {
     /// not when the fetch completes.
     #[test]
     fn a_stopped_native_clock_reaches_the_terminal_boundary_the_arithmetic_never_will() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Segment 9 demuxed: 48 video AUs at 24 fps and 94 AAC frames, ending the tenth 2 s
         // segment of the stream (`hls: segment=9 ... v=48 a=94`, log line 235).
         SHARED.hls_video_tail_ns.store(29_958_000_000, Release);
@@ -2787,7 +2787,7 @@ mod tests {
     /// rather than as a gap the size of the seek.
     #[test]
     fn a_seek_leaves_no_silence_observation_behind() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let restore = SHARED.dg_vpres_at.swap(0, Relaxed);
         assert_eq!(
             native_clock_silence_ms(),
@@ -2821,7 +2821,7 @@ mod tests {
     /// resets the mailbox. Returns what was carried, the mailbox after the re-arm, and whether the
     /// reducer still owed the seek intent.
     fn run_carry(pending_seek: i64, pressed: Option<i64>) -> (Option<i64>, i64, bool) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         TX.reset();
         crate::route::reject_user_seek();
         if let Some(target) = pressed {
@@ -2939,7 +2939,7 @@ mod flight_tests {
         /// One frame, exactly as the run loop drives it: inside a `FrameScope`, so a PMS call
         /// without an `allow_blocking` panics.
         fn frame(&mut self) {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             self.now += 16;
             pump(&mut self.ps, &mut self.pa, &mut super::super::volume::VolumeState::new(), self.now);
         }
@@ -3625,7 +3625,7 @@ mod flight_tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while replacement_stops(&rig.flight) == 0 {
             {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 assert!(land_resume(&mut rig.ps).is_none(), "a dropped flight landed");
             }
             assert!(std::time::Instant::now() < deadline, "timed out waiting for the late landing's reap");
@@ -3633,13 +3633,13 @@ mod flight_tests {
         }
 
         let started = {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             begin_resume(&mut rig.ps, saved_ns)
         };
         assert_eq!(started, ResumeStart::Pending, "the foreground restore's resume was refused");
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         loop {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             if let Some(outcome) = land_resume(&mut rig.ps) {
                 assert_eq!(outcome, ResumeOutcome::Prepared);
                 break;
@@ -3864,7 +3864,7 @@ mod flight_tests {
 
         rig.flight.hold_answers();
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             start_original_trial_reload(&mut rig.ps, &mut rig.pa, crate::route::AutoOriginalReload::Remux, 60_000_000_000);
         }
         assert_eq!(
@@ -3882,7 +3882,7 @@ mod flight_tests {
         while crate::route::engineless_flight_outstanding() {
             assert!(std::time::Instant::now() < deadline, "timed out waiting for the rollback's landing");
             std::thread::sleep(Duration::from_millis(2));
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             drain_engineless_rollback(&mut rig.ps, &mut rig.pa);
         }
         assert_eq!(rig.flight.decisions(), decisions + 1, "exactly one rebuild /decision for the rollback");
@@ -3921,7 +3921,7 @@ mod flight_tests {
         let answered = rig.flight.answered();
         rig.flight.hold_answers();
         let recovery = {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             recover_failed_foreground_original(&mut rig.ps)
         };
         assert!(matches!(recovery, ForegroundOriginalRecovery::Pending));
@@ -4039,13 +4039,13 @@ mod flight_tests {
 
     /// This thread plays a set whose pipeline announces Opus, on a firmware the learned refusals key
     /// on (the process-wide answer is write-once; see `devcaps::firmware_on_this_thread_for_test`).
-    fn firmware_announcing_opus() -> plx_platform::devcaps::CapsGuard {
-        plx_platform::devcaps::firmware_on_this_thread_for_test(
+    fn firmware_announcing_opus() -> ott_platform::devcaps::CapsGuard {
+        ott_platform::devcaps::firmware_on_this_thread_for_test(
             "kisscurl-koli",
             "6.5.3-47",
-            plx_platform::devcaps::Caps {
+            ott_platform::devcaps::Caps {
                 audio: "aac,ac3,eac3,opus".into(),
-                ..plx_platform::devcaps::Caps::assumed()
+                ..ott_platform::devcaps::Caps::assumed()
             },
         )
     }
@@ -4060,16 +4060,16 @@ mod flight_tests {
     fn a_native_audio_refusal_before_the_first_frame_ends_in_a_recovery_flight_not_error() {
         let mut rig = Rig::new(150);
         let _set = firmware_announcing_opus();
-        let _session = plx_plex::plex::session::TempSession::new("named-opus-flight");
+        let _session = ott_plex::plex::session::TempSession::new("named-opus-flight");
         rig.flight.begin_attempt(&rig.ps);
         // The route was planned before the refusal, from the capability value read then: Opus at
         // any channel count. The attempt holds that value, not the process-wide answer.
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::caps());
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::caps());
         FlightRig::declare_audio(&mut rig.ps, "opus", 6);
         rig.frame();
         let answered = rig.flight.answered();
         let epoch = engine_epoch(&mut rig);
-        let opus_channels = || plx_platform::devcaps::caps().audio_channels.get("opus").copied();
+        let opus_channels = || ott_platform::devcaps::caps().audio_channels.get("opus").copied();
         assert_eq!(opus_channels(), None, "the set announces Opus at any channel count until it is refused");
 
         crate::ff::native_audio::publish_fed(crate::ff::native_audio::Kind::Opus, 6);
@@ -4121,10 +4121,10 @@ mod flight_tests {
         // The earlier `None` was not vacuous: the named row was written, and the NEXT play's start
         // value (`devcaps::start_caps`) carries the ceiling the record taught. The boot answer
         // stays as it was.
-        plx_base::storage_worker::drain_for_test();
-        plx_plex::plex::session::save(&plx_plex::plex::session::peek());
+        ott_base::storage_worker::drain_for_test();
+        ott_plex::plex::session::save(&ott_plex::plex::session::peek());
         assert_eq!(opus_channels(), None, "the landed record moved the process-wide answer");
-        let start = plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals());
+        let start = ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals());
         assert_eq!(start.audio_channels.get("opus").copied(), Some(2), "the landed record gives the next start the ceiling");
         rig.flight.wait_for("the replaced encoder's stop", |f| f.stopped().iter().any(|s| s == "rig-1"));
     }
@@ -4141,7 +4141,7 @@ mod flight_tests {
         let mut rig = Rig::new(150);
         let _set = firmware_announcing_opus();
         // The play began on the value the set announced: Opus at any channel count.
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::caps());
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::caps());
         FlightRig::declare_audio(&mut rig.ps, "opus", 6);
         land_original_trial(&mut rig);
         let decisions = rig.flight.decisions();
@@ -4178,7 +4178,7 @@ mod flight_tests {
         let _set = firmware_announcing_opus();
         // The play began on the value the set announced (Opus at any width), as in the tests above:
         // an attempt which never announced Opus has nothing to narrow, so it gets no conversion.
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::caps());
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::caps());
         FlightRig::declare_audio(&mut rig.ps, "opus", 6);
         rig.flight.refuse_decisions(1);
         rig.frame();
@@ -4214,16 +4214,16 @@ mod flight_tests {
         reset_watch();
         // The install learned this combination on an earlier play: the stored record holds it named,
         // and the play start derives its value from the record, so the attempt already lacks it.
-        let _session = plx_plex::plex::session::TempSession::new("known-stall");
-        let known = plx_plex::plex::session::NativeAudioRefusal::of_facet(
-            &plx_platform::devcaps::Facet::Audio { codec: "opus".into(), channels: 6 },
+        let _session = ott_plex::plex::session::TempSession::new("known-stall");
+        let known = ott_plex::plex::session::NativeAudioRefusal::of_facet(
+            &ott_platform::devcaps::Facet::Audio { codec: "opus".into(), channels: 6 },
             "kisscurl-koli",
             "6.5.3-47",
             None,
         )
         .expect("a named row");
-        plx_plex::plex::session::save(&plx_plex::plex::session::peek().with_native_audio_refusal(&known).expect("news"));
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals()));
+        ott_plex::plex::session::save(&ott_plex::plex::session::peek().with_native_audio_refusal(&known).expect("news"));
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals()));
         assert!(!crate::route::audio_track_direct_plays(&rig.ps, "opus", 6, 48_000), "sanity: the attempt lacks the stored refusal");
         crate::ff::native_audio::publish_fed(crate::ff::native_audio::Kind::Opus, 6);
         let epoch = engine_epoch(&mut rig).expect("the rig's Engine");
@@ -4236,12 +4236,12 @@ mod flight_tests {
             let q = &mut **queue.expect("the Engine's AU queues") as *mut crate::aq::AuQueue;
             assert_eq!(crate::aq::aq_push(q, [0u8; 64].as_ptr(), 64, 0, 1, es), 0);
         }
-        let log = plx_base::eventlog::with_private_log(|| {
+        let log = ott_base::eventlog::with_private_log(|| {
             rig.frame();
             assert_ne!(crate::player::state(&rig.ps), crate::player::PlaybackState::Error, "the watchdog only armed");
             rig.now += NATIVE_AUDIO_STALL_MS + 100;
             rig.frame();
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         let state = crate::player::state(&rig.ps);
         reset_watch();
@@ -4258,11 +4258,11 @@ mod flight_tests {
     /// The set the attempt started on: its pipeline announces DTS at six channels (the shape of
     /// `plan_track_selection_tests`' DTS row), so taking `dts:6` out of the attempt is a real
     /// narrowing and the facet rung has something to convert.
-    fn dts_announcing_start() -> std::sync::Arc<plx_platform::devcaps::Caps> {
-        std::sync::Arc::new(plx_platform::devcaps::Caps {
+    fn dts_announcing_start() -> std::sync::Arc<ott_platform::devcaps::Caps> {
+        std::sync::Arc::new(ott_platform::devcaps::Caps {
             audio: "aac,ac3,eac3,dts".into(),
             audio_channels: [("dts".into(), 6)].into(),
-            ..plx_platform::devcaps::Caps::assumed()
+            ..ott_platform::devcaps::Caps::assumed()
         })
     }
 
@@ -4650,19 +4650,19 @@ mod flight_tests {
     // ---- S2a: a refusal is learned only from a facet-clean proof ---------------------------------
 
     /// This thread plays the DTS set of [`dts_announcing_start`] on firmware `fw`, build `B`.
-    fn firmware_announcing_dts() -> plx_platform::devcaps::CapsGuard {
-        plx_platform::devcaps::firmware_on_this_thread_for_test("fw", "B", (*dts_announcing_start()).clone())
+    fn firmware_announcing_dts() -> ott_platform::devcaps::CapsGuard {
+        ott_platform::devcaps::firmware_on_this_thread_for_test("fw", "B", (*dts_announcing_start()).clone())
     }
 
     /// The rows the install's record holds, after the queued writes landed.
-    fn recorded_refusals() -> Vec<plx_plex::plex::session::NativeAudioRefusal> {
-        plx_base::storage_worker::drain_for_test();
-        plx_plex::plex::session::peek().native_audio_refused().to_vec()
+    fn recorded_refusals() -> Vec<ott_plex::plex::session::NativeAudioRefusal> {
+        ott_base::storage_worker::drain_for_test();
+        ott_plex::plex::session::peek().native_audio_refused().to_vec()
     }
 
-    fn dts_row(proofs: u32) -> plx_plex::plex::session::NativeAudioRefusal {
-        let dts6 = plx_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
-        plx_plex::plex::session::NativeAudioRefusal::of_facet(&dts6, "fw", "B", Some(proofs)).expect("a counted row")
+    fn dts_row(proofs: u32) -> ott_plex::plex::session::NativeAudioRefusal {
+        let dts6 = ott_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
+        ott_plex::plex::session::NativeAudioRefusal::of_facet(&dts6, "fw", "B", Some(proofs)).expect("a counted row")
     }
 
     /// The reload accepts its first video AU through the real feeder, then receives the
@@ -4683,7 +4683,7 @@ mod flight_tests {
     #[test]
     fn a_dts_601_rescued_by_its_conversion_records_one_proof_not_applied() {
         let mut rig = dts_rig(Rig::new(60));
-        let _session = plx_plex::plex::session::TempSession::new("s2a-proof-one");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-proof-one");
         let _set = firmware_announcing_dts();
         dts_601_converts_in_one_flight(&mut rig);
         assert!(recorded_refusals().is_empty(), "the landing alone proves nothing: the picture does");
@@ -4694,15 +4694,15 @@ mod flight_tests {
         assert!(!recorded_refusals()[0].applies());
         // The count-1 row is stored and counted, not applied: the record hands the play start nothing,
         // so the next start is the boot value itself.
-        plx_plex::plex::session::save(&plx_plex::plex::session::peek());
+        ott_plex::plex::session::save(&ott_plex::plex::session::peek());
         assert!(
             std::sync::Arc::ptr_eq(
-                &plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals()),
-                &plx_platform::devcaps::caps()
+                &ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals()),
+                &ott_platform::devcaps::caps()
             ),
             "a once-proved row leaves the next start alone"
         );
-        assert!(plx_platform::devcaps::caps().audio_supports("dts", 6), "one proof changes no capability answer");
+        assert!(ott_platform::devcaps::caps().audio_supports("dts", 6), "one proof changes no capability answer");
     }
 
     /// A second rescued play persists the refusal; the next play's start value no longer announces
@@ -4710,7 +4710,7 @@ mod flight_tests {
     #[test]
     fn the_next_play_starts_without_a_twice_proved_dts_surround() {
         let mut rig = dts_rig(Rig::new(60));
-        let _session = plx_plex::plex::session::TempSession::new("s2a-proof-two");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-proof-two");
         let _set = firmware_announcing_dts();
         dts_601_converts_in_one_flight(&mut rig);
         first_picture(&mut rig);
@@ -4726,22 +4726,22 @@ mod flight_tests {
         rig.frames_until("the second conversion's landing", |_| !crate::route::flight_outstanding());
         first_picture(&mut rig);
         let rows = recorded_refusals();
-        assert_eq!(rows, [dts_row(plx_plex::plex::session::LEARNED_REFUSAL_PROOFS)]);
+        assert_eq!(rows, [dts_row(ott_plex::plex::session::LEARNED_REFUSAL_PROOFS)]);
         assert!(rows[0].applies());
 
-        plx_plex::plex::session::save(&plx_plex::plex::session::peek());
-        let dts6 = plx_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
-        let start = plx_platform::devcaps::start_caps(&plx_plex::plex::session::peek().applied_refusals());
+        ott_plex::plex::session::save(&ott_plex::plex::session::peek());
+        let dts6 = ott_platform::devcaps::Facet::Audio { codec: "dts".into(), channels: 6 };
+        let start = ott_platform::devcaps::start_caps(&ott_plex::plex::session::peek().applied_refusals());
         assert!(!start.audio_supports("dts", 6), "the next start bounds DTS: {:?}", start.audio_channels);
         assert_eq!(start.without(&dts6), *start, "nothing left to take out");
-        assert!(plx_platform::devcaps::caps().audio_supports("dts", 6), "the boot snapshot is untouched");
+        assert!(ott_platform::devcaps::caps().audio_supports("dts", 6), "the boot snapshot is untouched");
     }
 
     /// An HLS rescue (the both-facets rung) records nothing, however clean the verdicts.
     #[test]
     fn an_hls_rescued_play_records_nothing() {
         let mut rig = unopened_auto_original_rig(60);
-        let _session = plx_plex::plex::session::TempSession::new("s2a-hls");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-hls");
         let _set = firmware_announcing_dts();
         rig.flight.begin_attempt(&rig.ps);
         FlightRig::plan_on(&mut rig.ps, dts_announcing_start());
@@ -4764,7 +4764,7 @@ mod flight_tests {
     #[test]
     fn a_timeout_rescued_play_records_nothing() {
         let mut rig = unopened_auto_original_rig(60);
-        let _session = plx_plex::plex::session::TempSession::new("s2a-timeout");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-timeout");
         let _set = firmware_announcing_dts();
         rig.flight.begin_attempt(&rig.ps);
         declare_dts(&mut rig);
@@ -4787,7 +4787,7 @@ mod flight_tests {
     #[test]
     fn a_conversion_whose_video_was_transcoded_records_nothing() {
         let mut rig = dts_rig(Rig::new(60));
-        let _session = plx_plex::plex::session::TempSession::new("s2a-video");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-video");
         let _set = firmware_announcing_dts();
         rig.flight.answer_decisions_with(crate::route::flight_rig::DECISION_TRANSCODES_BOTH_LANES);
         dts_601_converts_in_one_flight(&mut rig);
@@ -4805,10 +4805,10 @@ mod flight_tests {
     #[test]
     fn a_named_opus_refusal_is_recorded_before_any_landing() {
         let mut rig = Rig::new(150);
-        let _session = plx_plex::plex::session::TempSession::new("s2a-named");
+        let _session = ott_plex::plex::session::TempSession::new("s2a-named");
         let _set = firmware_announcing_opus();
         rig.flight.begin_attempt(&rig.ps);
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::caps());
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::caps());
         FlightRig::declare_audio(&mut rig.ps, "opus", 6);
         rig.frame();
         let epoch = engine_epoch(&mut rig).expect("the rig's Engine");
@@ -4846,7 +4846,7 @@ mod flight_tests {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         while replacement_stops(&rig.flight) == 0 {
             {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 assert!(land_resume(&mut rig.ps).is_none(), "a dropped flight landed");
             }
             assert!(std::time::Instant::now() < deadline, "timed out waiting for the dropped flight's reap");
@@ -4865,7 +4865,7 @@ mod flight_tests {
         let mut rig = Rig::new(150);
         let _set = firmware_announcing_opus();
         rig.flight.begin_attempt(&rig.ps);
-        FlightRig::plan_on(&mut rig.ps, plx_platform::devcaps::caps());
+        FlightRig::plan_on(&mut rig.ps, ott_platform::devcaps::caps());
         FlightRig::declare_audio(&mut rig.ps, "opus", 6);
         rig.accept_first_video_au();
         SHARED.frames.store(1, Relaxed);
@@ -5021,7 +5021,7 @@ mod flight_tests {
     /// origin, and counts the attempt exactly once (the ordinal advances by one, not two).
     #[test]
     fn a_refusal_recovery_landing_notes_its_delivery_reason() {
-        use plx_telemetry::telemetry::consent::{self, Consent};
+        use ott_telemetry::telemetry::consent::{self, Consent};
         struct Restore(Option<Consent>);
         impl Drop for Restore {
             fn drop(&mut self) {
@@ -5053,11 +5053,11 @@ mod flight_tests {
     /// is not refused again, so the play reaches its picture.
     #[test]
     fn refuse601_publishes_once_per_request_after_the_load() {
-        plx_base::devtrig::with_private_triggers(|| {
-            std::fs::write(plx_base::devtrig::path("refuse601"), "").expect("arm the trigger");
+        ott_base::devtrig::with_private_triggers(|| {
+            std::fs::write(ott_base::devtrig::path("refuse601"), "").expect("arm the trigger");
             let mut rig = dts_rig(Rig::new(60));
             let refusals = |log: &str| log.matches("Load refused by the pipeline before any picture (type=18 num=601)").count();
-            let log = plx_base::eventlog::with_private_log(|| {
+            let log = ott_base::eventlog::with_private_log(|| {
                 let epoch = engine_epoch(&mut rig).expect("the rig's Engine");
                 rig.frame();
                 assert!(!SHARED.load_failed.load(Acquire), "nothing is published before the Load returned");
@@ -5073,7 +5073,7 @@ mod flight_tests {
                 for _ in 0..4 {
                     rig.frame();
                 }
-                std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+                std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
             });
             assert_eq!(refusals(&log), 1, "one refusal for the request, none for its converted reload:\n{log}");
             assert_eq!(rig.flight.decisions(), 1, "one conversion flight, never a second");
@@ -5084,9 +5084,9 @@ mod flight_tests {
     // ---- S4 enable: the app decodes what the pipeline refused --------------------------------------
 
     /// [`dts_announcing_start`] on a table that was read: the lossy policy admits DTS (it is measured).
-    fn measured_dts_start() -> std::sync::Arc<plx_platform::devcaps::Caps> {
-        std::sync::Arc::new(plx_platform::devcaps::Caps {
-            app_lossy: plx_platform::devcaps::AppLossy::Measured,
+    fn measured_dts_start() -> std::sync::Arc<ott_platform::devcaps::Caps> {
+        std::sync::Arc::new(ott_platform::devcaps::Caps {
+            app_lossy: ott_platform::devcaps::AppLossy::Measured,
             ..(*dts_announcing_start()).clone()
         })
     }
@@ -5122,12 +5122,12 @@ mod flight_tests {
     /// Drive a 601 on `rig` through the ladder until its flight (if any) has landed, returning the
     /// event log of the whole stretch. The Engine the rig started is `epoch`.
     fn refused_601_until_settled(rig: &mut Rig) -> String {
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             rig.frame();
             pipeline_refuses_601(rig);
             rig.frame();
             rig.frames_until("the ladder to settle", |_| !crate::route::flight_outstanding());
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         })
     }
 
@@ -5214,7 +5214,7 @@ mod flight_tests {
     /// stack that has none).
     #[test]
     fn the_app_decode_rungs_pcm_load_is_planned_its_stacks_lead() {
-        use plx_platform::devcaps::{audio_stack_on_this_thread_for_test, AudioStack};
+        use ott_platform::devcaps::{audio_stack_on_this_thread_for_test, AudioStack};
         for (stack, pending, lead_once_read) in
             [(AudioStack::Liblxa, true, 400_000_000), (AudioStack::Other, false, 0)]
         {
@@ -5316,12 +5316,12 @@ mod flight_tests {
         let reloaded = engine_epoch(&mut rig).expect("the reloaded Engine");
         pipeline_takes_the_load();
         assert!(SHARED.mark_native_load_returned(reloaded, None).is_some(), "the reload's Load returned");
-        let second = plx_base::eventlog::with_private_log(|| {
+        let second = ott_base::eventlog::with_private_log(|| {
             super::super::sf_on_event(reloaded, 18, 601, std::ptr::null());
             for _ in 0..4 {
                 rig.frame();
             }
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         let log = format!("{first}{second}");
         assert_eq!(crate::player::state(&rig.ps), crate::player::PlaybackState::Error, "{log}");
@@ -5340,12 +5340,12 @@ mod flight_tests {
         rig.flight.refuse_decisions(1);
         rig.frame();
         let epoch = engine_epoch(&mut rig);
-        let log = plx_base::eventlog::with_private_log(|| {
+        let log = ott_base::eventlog::with_private_log(|| {
             rig.frame();
             pipeline_refuses_601(&mut rig);
             rig.frame();
             rig.frames_until("the refusal's landing", |r| crate::player::state(&r.ps) == crate::player::PlaybackState::Error);
-            std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default()
+            std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default()
         });
         assert!(!log.contains("decoding dts in the app"), "{log}");
         assert!(log.contains("open recovery: no rung left"), "{log}");
@@ -5362,7 +5362,7 @@ mod flight_tests {
     #[test]
     fn a_refused_app_decoded_load_converted_by_the_server_proves_nothing() {
         let mut rig = Rig::direct(40);
-        let _session = plx_plex::plex::session::TempSession::new("s4-app-decoded-no-proof");
+        let _session = ott_plex::plex::session::TempSession::new("s4-app-decoded-no-proof");
         let _set = firmware_announcing_dts();
         rig.flight.begin_attempt(&rig.ps);
         FlightRig::plan_on(&mut rig.ps, std::sync::Arc::new((*dts_announcing_start()).clone().with_app_lossy()));
@@ -5399,7 +5399,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn external_hls_primes_and_holds_for_rebuffer_without_pausing_viewer_transport() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let ps = crate::route::external_hls_session_for_test(0);
         let mut rig = Rig::new(None);
         rig.ps = ps;
@@ -5456,7 +5456,7 @@ mod native_seek_pump_tests {
         }
 
         fn frame(&mut self) {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             self.now += 16;
             pump(&mut self.ps, &mut self.pa, &mut self.volume, self.now);
         }
@@ -5516,7 +5516,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_native_seek_lands_on_the_keyframe_without_a_flush_or_a_reload() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.arm(TARGET_NS);
         assert_eq!(SHARED.seek_to_ns.load(Relaxed), TARGET_NS, "the demux thread is told to av_seek");
@@ -5534,7 +5534,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_refused_seek_reloads_exactly_once_at_the_target_even_past_the_stuck_watchdog() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(Some(0));
         rig.arm(TARGET_NS);
         rig.land_keyframe(TARGET_NS);
@@ -5573,7 +5573,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn once_refused_the_same_playback_reloads_every_later_seek_without_calling_seek() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(Some(0));
         rig.arm(TARGET_NS);
         rig.land_keyframe(TARGET_NS);
@@ -5617,7 +5617,7 @@ mod native_seek_pump_tests {
     }
 
     fn viewer_paused_seek_lands_in_place(mode: SeekMode) {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         crate::player::set_seek_mode(mode);
         rig.viewer_pause();
@@ -5655,7 +5655,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn host_exact_empty_paused_seek_closes_preroll_without_advancing_or_fake_frame() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = ffi_host::manual_clock_for_test();
         let mut rig = Rig::new(None);
         let output = crate::player::sim_video::exact_seek_for_test();
@@ -5681,7 +5681,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn host_exact_tail_does_not_finish_from_requested_position_before_decoded_output() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = ffi_host::manual_clock_for_test();
         let mut rig = Rig::new(None);
         let _output = crate::player::sim_video::exact_seek_for_test();
@@ -5698,7 +5698,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn host_exact_short_tail_starts_from_published_picture_without_a_full_prime_window() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _clock = ffi_host::manual_clock_for_test();
         let mut rig = Rig::new(None);
         let output = crate::player::sim_video::exact_seek_for_test();
@@ -5721,7 +5721,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_bare_paused_request_seek_is_owned_by_the_dispatcher_not_the_mid_seek_branch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         SHARED.seek_target_ns.store(123_000_000_000, Relaxed); // a stale target from an earlier seek
@@ -5738,7 +5738,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_pause_pressed_mid_flight_takes_the_mid_seek_branch() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.arm(TARGET_NS);
         MID_SEEK_CLAIMS.store(0, Relaxed);
@@ -5749,7 +5749,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_gate_shut_under_an_armed_seek_is_reopened_and_the_watchdog_counts_from_the_reopen() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         rig.arm(TARGET_NS);
@@ -5771,7 +5771,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn the_pump_owned_preroll_dies_with_the_playback() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         rig.arm(TARGET_NS);
@@ -5787,7 +5787,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_preroll_a_caller_opened_stays_that_callers_to_close() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         assert!(TX.begin_paused_seek(), "the foreground restore opens its own");
@@ -5866,7 +5866,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_paused_scrub_in_reload_mode_holds_the_preroll_across_the_reload_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         crate::player::set_seek_mode(SeekMode::Reload);
         rig.viewer_pause();
@@ -5884,7 +5884,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn two_consecutive_paused_reload_mode_seeks_each_open_the_preroll_and_end_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         crate::player::set_seek_mode(SeekMode::Reload);
         rig.viewer_pause();
@@ -5905,7 +5905,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_paused_transcode_seek_landing_reloads_with_the_preroll_open() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         // The flight's landing as the drain runs it. The rig has no route, so `reload_transcode`
@@ -5923,7 +5923,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_transcode_seek_landing_the_claim_hold_paused_does_not_open_a_preroll() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         // The hold (not the viewer) paused a PLAYING stream and owes the Play back after the reload.
         assert!(crate::player::pause(&mut rig.pa));
@@ -5964,7 +5964,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_paused_non_seek_reload_primes_a_first_frame_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.frames.store(1, Relaxed);
         rig.viewer_pause();
@@ -5985,7 +5985,7 @@ mod native_seek_pump_tests {
     /// neither seek preroll covers it.
     #[test]
     fn a_paused_native_audio_track_switch_primes_a_first_frame_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.frames.store(1, Relaxed);
         rig.viewer_pause();
@@ -6014,7 +6014,7 @@ mod native_seek_pump_tests {
     /// preroll, and a later Play still plays.
     #[test]
     fn a_pause_after_the_prime_play_but_before_the_first_frame_opens_no_preroll_and_play_resumes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.frames.store(0, Relaxed);
         SHARED.reset_hls_clock_for_test();
@@ -6048,7 +6048,7 @@ mod native_seek_pump_tests {
     /// pictureless session must close after its one frame, whatever `playpos_ns` still says.
     #[test]
     fn a_paused_reload_landing_far_behind_the_old_playhead_ends_paused_after_one_frame() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.frames.store(1, Relaxed);
         rig.viewer_pause();
@@ -6082,7 +6082,7 @@ mod native_seek_pump_tests {
     /// cannot open: this grades the readout rule on its own.)
     #[test]
     fn a_paused_idle_session_with_no_picture_does_not_read_buffering() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.reset_hls_clock_for_test(); // Running: not a clock the preroll rule can take over
         TX.commit_paused(true);
@@ -6104,7 +6104,7 @@ mod native_seek_pump_tests {
     /// playback that started (`PlaybackStarted`).
     #[test]
     fn a_paused_idle_session_with_no_picture_reports_no_playback_started() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         super::super::report::reset_latches_for_test();
         SHARED.reset_hls_clock_for_test();
@@ -6120,7 +6120,7 @@ mod native_seek_pump_tests {
     /// ...and the same session with real work pending still reads Buffering: a seek preroll open.
     #[test]
     fn a_paused_session_with_a_preroll_open_still_reads_buffering() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         TX.commit_paused(true);
         assert!(TX.begin_paused_seek());
@@ -6130,7 +6130,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_pause_pressed_on_an_initial_hold_before_any_frame_primes_one_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         SHARED.reset_hls_clock_for_test();
         assert!(SHARED.arm_initial_clock_hold(false, false), "a fresh Engine is Held(Initial)");
@@ -6145,7 +6145,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_paused_scrub_whose_native_seek_is_refused_reloads_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(Some(0));
         rig.viewer_pause();
         rig.arm(TARGET_NS);
@@ -6164,7 +6164,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_refused_repause_is_retried_until_it_lands() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.viewer_pause();
         rig.arm(TARGET_NS);
@@ -6209,7 +6209,7 @@ mod native_seek_pump_tests {
     /// is given back only AFTER the accepted re-pause: the order is the whole fix.
     #[test]
     fn a_paused_preroll_mutes_before_its_play_and_restores_after_its_repause() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         paused_seek_playing_its_preroll(&mut rig);
         assert_eq!(ffi_host::host_volume_for_test(), 0, "sanity: muted while the preroll plays");
@@ -6224,7 +6224,7 @@ mod native_seek_pump_tests {
         assert!(at("play") < at("pause"), "{verbs:?}");
         // No getVolume is bound (it returns an int on 4.5, not the header's string), so the restore
         // is the pipeline default by construction, not a value read back.
-        let default = plx_platform::tv::sink::PIPELINE_DEFAULT_VOLUME;
+        let default = ott_platform::tv::sink::PIPELINE_DEFAULT_VOLUME;
         assert_eq!(default, 100, "libpf CustomPipeline::getVolume's default");
         assert!(at("pause") < at(&format!("volume:{default}")), "restored after the re-pause: {verbs:?}");
         assert_eq!(ffi_host::host_volume_for_test(), default);
@@ -6234,7 +6234,7 @@ mod native_seek_pump_tests {
     /// A normal (unpaused) seek prime is not a preroll: it never touches the volume.
     #[test]
     fn an_unpaused_seek_prime_never_sets_the_volume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         ffi_host::reset_volume_probe_for_test();
         rig.arm(TARGET_NS);
@@ -6252,7 +6252,7 @@ mod native_seek_pump_tests {
     /// than that Resume.
     #[test]
     fn resume_during_an_open_preroll_restores_the_volume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         paused_seek_playing_its_preroll(&mut rig);
         assert!(TX.seek_preroll_active() && TX.preroll_muted(), "sanity: muted preroll open");
@@ -6263,7 +6263,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn changing_volume_during_preroll_restores_the_latest_user_target() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         let desired = super::super::volume::DesiredVolume::new(38, false).unwrap();
         assert!(super::super::volume::set_volume(&mut rig.pa, &mut rig.volume, desired));
@@ -6284,7 +6284,7 @@ mod native_seek_pump_tests {
     /// volume back, on the pump's next tick.
     #[test]
     fn an_abandoned_preroll_restores_the_volume_on_the_next_tick() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         paused_seek_playing_its_preroll(&mut rig);
         assert_eq!(ffi_host::host_volume_for_test(), 0, "sanity: muted");
@@ -6299,7 +6299,7 @@ mod native_seek_pump_tests {
     /// no sink call on the dead one.
     #[test]
     fn a_stop_forgets_the_mute_with_its_pipeline() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         paused_seek_playing_its_preroll(&mut rig);
         assert!(TX.preroll_muted(), "sanity: muted");
@@ -6311,7 +6311,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_pause_pressed_mid_flight_of_a_playing_seek_still_lands_and_ends_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new(None);
         rig.arm(TARGET_NS); // playing: no preroll, nothing to hold
         assert!(!TX.seek_preroll_active());
@@ -6375,7 +6375,7 @@ mod native_seek_pump_tests {
     /// black until Resume.
     #[test]
     fn a_paused_acb_preroll_does_not_re_pause_before_the_plane_is_bound() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _acb = AcbGuard::arm();
         let mut rig = Rig::new(None);
         rig.unbound_acb_session();
@@ -6408,7 +6408,7 @@ mod native_seek_pump_tests {
     /// decoder having produced its first tick is enough (outside one the gate stays at two).
     #[test]
     fn an_open_acb_preroll_binds_at_the_first_tick() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _acb = AcbGuard::arm();
         let mut rig = Rig::new(None);
         rig.unbound_acb_session();
@@ -6428,7 +6428,7 @@ mod native_seek_pump_tests {
 
     #[test]
     fn a_normal_acb_start_still_waits_for_the_second_tick() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _acb = AcbGuard::arm();
         let mut rig = Rig::new(None);
         rig.unbound_acb_session();
@@ -6446,7 +6446,7 @@ mod native_seek_pump_tests {
     /// PLAYING under a paused pipeline.
     #[test]
     fn an_acb_start_under_a_paused_pipeline_is_followed_by_the_acb_pause() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _acb = AcbGuard::arm();
         let mut rig = Rig::new(None);
         rig.unbound_acb_session();
@@ -6542,7 +6542,7 @@ mod end_of_film_tests {
         fn step(&mut self) {
             ffi_host::advance_clock_for_test(TICK_MS);
             ffi_host::tick_for_test();
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             self.now += TICK_MS as u32;
             pump(&mut self.ps, &mut self.pa, &mut super::super::volume::VolumeState::new(), self.now);
         }
@@ -6592,7 +6592,7 @@ mod end_of_film_tests {
 
     #[test]
     fn a_film_whose_audio_outlasts_its_video_ends_on_the_host_sink() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
 
         // The picture plays out to the last video frame with the demuxer still producing: the
@@ -6649,9 +6649,9 @@ mod end_of_film_tests {
 
     /// The event-log lines the era-callback watch wrote while `run` drove the rig.
     fn era_lines(run: impl FnOnce()) -> usize {
-        plx_base::eventlog::with_private_log(|| {
+        ott_base::eventlog::with_private_log(|| {
             run();
-            std::fs::read_to_string(plx_base::eventlog::events_log())
+            std::fs::read_to_string(ott_base::eventlog::events_log())
                 .unwrap_or_default()
                 .lines()
                 .filter(|l| l.contains("era callbacks:"))
@@ -6664,7 +6664,7 @@ mod end_of_film_tests {
     /// numbering the app chose wrongly.
     #[test]
     fn a_played_session_without_the_displayed_counter_logs_one_line() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let lines = era_lines(|| {
             assert!(
@@ -6679,13 +6679,13 @@ mod end_of_film_tests {
 
     #[test]
     fn a_session_that_receives_the_displayed_counter_logs_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let lines = era_lines(|| {
             for _ in 0..80 {
                 rig.step();
                 let epoch = rig.eng().native_epoch;
-                let ty = crate::player::displayed_counter_type(plx_platform::tv::device::info().major);
+                let ty = crate::player::displayed_counter_type(ott_platform::tv::device::info().major);
                 crate::player::sf_on_event(epoch, ty, 5, std::ptr::null());
             }
         });
@@ -6696,11 +6696,11 @@ mod end_of_film_tests {
 
     #[test]
     fn a_session_that_has_not_played_logs_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut rig = Rig::new();
         let lines = era_lines(|| {
             for _ in 0..200 {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 rig.now += 16;
                 pump(&mut rig.ps, &mut rig.pa, &mut super::super::volume::VolumeState::new(), rig.now);
             }

@@ -1,11 +1,11 @@
 //! Application-owned data for the shared bar. Capture before stepping a frame; paint consumes
 //! borrowed strings and never opens the session file or polls the Browse vocabulary.
 
-use plx_ui::containers::tabs::StripMember;
-use plx_machine::machine::{FocusKey, Measure};
-use plx_ui::icons::Icon;
-use plx_ui::widgets::{self, ChromeRead, ProfileChipRead, TabFace, TabLabels, TopFocus};
-use plx_data::stores::browse::{DirectoryView, SecKind};
+use ott_ui::containers::tabs::StripMember;
+use ott_machine::machine::{FocusKey, Measure};
+use ott_ui::icons::Icon;
+use ott_ui::widgets::{self, ChromeRead, ProfileChipRead, TabFace, TabLabels, TopFocus};
+use ott_data::stores::browse::{DirectoryView, SecKind};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Pill {
@@ -64,7 +64,7 @@ fn pill_index(pill: Pill, keys: &[u32]) -> Option<usize> {
 pub(crate) struct ChromeSnapshot {
     tabs_generation: Option<u32>,
     profile_generation: Option<u32>,
-    session_watch: plx_plex::plex::session::VisibleSessionWatch,
+    session_watch: ott_plex::plex::session::VisibleSessionWatch,
     faces: Vec<TabFace>,
     pub(crate) keys: Vec<u32>,
     widths: Vec<f32>,
@@ -83,7 +83,7 @@ impl ChromeSnapshot {
     /// idle app wakes for it.
     pub(crate) fn pulse(&mut self, key: u32) {
         self.pulse = Some(key);
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
 
     /// The pending pulse as the strip index of its destination; `None` when nothing is pending or
@@ -103,28 +103,28 @@ impl ChromeSnapshot {
     }
 
     pub(crate) fn refresh_with_profile(&mut self, measure: &dyn Measure, directory: DirectoryView<'_>,
-        captured: Option<(&plx_plex::plex::session::CurrentProfile, &plx_plex::plex::session::Session)>) {
+        captured: Option<(&ott_plex::plex::session::CurrentProfile, &ott_plex::plex::session::Session)>) {
         let generation = directory.tabs_gen();
         if self.tabs_generation != Some(generation) {
             self.keys = strip_keys(directory);
             self.faces = self.keys.iter().map(|&key| match key {
-                widgets::TAB_KEY_HOME => TabFace::Label(plx_platform::i18n::msg::browse_chrome_home().into()),
-                widgets::TAB_KEY_MOVIES => TabFace::Label(plx_platform::i18n::msg::browse_kind_movies().into()),
-                widgets::TAB_KEY_SHOWS => TabFace::Label(plx_platform::i18n::msg::browse_kind_tv_shows().into()),
+                widgets::TAB_KEY_HOME => TabFace::Label(ott_platform::i18n::msg::browse_chrome_home().into()),
+                widgets::TAB_KEY_MOVIES => TabFace::Label(ott_platform::i18n::msg::browse_kind_movies().into()),
+                widgets::TAB_KEY_SHOWS => TabFace::Label(ott_platform::i18n::msg::browse_kind_tv_shows().into()),
                 widgets::TAB_KEY_WATCHLIST => TabFace::Icon(Icon::Bookmark),
                 _ => TabFace::Icon(Icon::Search),
             }).collect();
             self.widths = widgets::tab_widths(&self.faces, measure);
             self.tabs_generation = Some(generation);
         }
-        let generation = captured.map_or_else(plx_plex::plex::session::current_gen, |(profile, _)| profile.generation);
+        let generation = captured.map_or_else(ott_plex::plex::session::current_gen, |(profile, _)| profile.generation);
         let session_changed = captured.is_none() && self.session_watch.changed();
         if self.profile_generation != Some(generation) || session_changed {
-            let current = captured.map_or_else(plx_plex::plex::session::current, |(profile, _)| profile.user.clone());
+            let current = captured.map_or_else(ott_plex::plex::session::current, |(profile, _)| profile.user.clone());
             let account = if let Some((_, saved)) = captured { saved.account(current.as_ref()) }
-                else { plx_plex::plex::session::peek().account(current.as_ref()) };
+                else { ott_plex::plex::session::peek().account(current.as_ref()) };
             self.thumb = current.map(|user| user.thumb).unwrap_or_default();
-            let label = plx_screens::account_menu::chip_label(&account);
+            let label = ott_screens::account_menu::chip_label(&account);
             let initial = account.name.as_deref().and_then(|name| name.chars().next())
                 .map(|c| c.to_uppercase().to_string()).unwrap_or_default();
             (self.initial, self.name, self.name_w) =
@@ -146,7 +146,7 @@ impl ChromeSnapshot {
     pub(crate) fn profile(&self) -> ProfileChipRead<'_> {
         // The avatar is drawn against the BROWSED server, which is read where the chrome is
         // published: the library does not ask which server is current.
-        ProfileChipRead { src: plx_plex::plex::current_server().raw(), thumb: &self.thumb,
+        ProfileChipRead { src: ott_plex::plex::current_server().raw(), thumb: &self.thumb,
             initial: &self.initial, name: &self.name, name_w: self.name_w }
     }
 
@@ -178,7 +178,7 @@ impl ChromeSnapshot {
         self.faces = labels.iter()
             .map(|s| if s.is_empty() { TabFace::Icon(Icon::Search) } else { TabFace::Label((*s).to_owned()) })
             .collect();
-        self.keys = (0..self.faces.len()).map(|i| plx_ui::dispatch::STRIP_BASE + i as u32).collect();
+        self.keys = (0..self.faces.len()).map(|i| ott_ui::dispatch::STRIP_BASE + i as u32).collect();
         self.widths = widgets::tab_widths(&self.faces, measure);
         self.profile_generation = Some(1);
         self.thumb.clear();
@@ -190,12 +190,12 @@ impl ChromeSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::stores::browse::{DirectorySnapshot, SectionView, SrcRow};
-    use plx_machine::machine::EntryId;
+    use ott_data::stores::browse::{DirectorySnapshot, SectionView, SrcRow};
+    use ott_machine::machine::EntryId;
 
     fn directory(kinds: &[SecKind]) -> DirectorySnapshot {
         DirectorySnapshot::fixture(7, 0, kinds.iter().enumerate().map(|(i, &kind)| SectionView {
-            sid: Some(plx_plex::plex::ServerId::from_raw((i / 2) as u16)),
+            sid: Some(ott_plex::plex::ServerId::from_raw((i / 2) as u16)),
             key: i as i64 + 1,
             kind,
             row: SrcRow { section: i, title: format!("Library {i}"), pinned: true,
@@ -205,20 +205,20 @@ mod tests {
 
     #[test]
     fn session_refresh_rebuilds_the_profile_chip_without_a_profile_switch() {
-        let _serial = plx_base::testlock::serial();
-        let _session = plx_plex::plex::session::TempSession::new("chrome-session-refresh");
+        let _serial = ott_base::testlock::serial();
+        let _session = ott_plex::plex::session::TempSession::new("chrome-session-refresh");
         let mut snapshot = ChromeSnapshot::default();
         let directory = directory(&[]);
-        plx_plex::plex::session::install_transient_for_test(true);
-        snapshot.refresh(&plx_ui::fixture::FixtureMeasure, directory.view());
+        ott_plex::plex::session::install_transient_for_test(true);
+        snapshot.refresh(&ott_ui::fixture::FixtureMeasure, directory.view());
         assert_eq!(snapshot.name.to_str().unwrap(), "Sign in");
-        plx_plex::plex::session::save(&plx_plex::plex::session::Session {
+        ott_plex::plex::session::save(&ott_plex::plex::session::Session {
             client_id: "synthetic-client".into(), account_token: "synthetic-token".into(),
-            home_users: vec![plx_plex::plex::session::HomeUserRef {
+            home_users: vec![ott_plex::plex::session::HomeUserRef {
                 title: "Synthetic owner".into(), admin: true, ..Default::default()
             }], ..Default::default()
         });
-        snapshot.refresh(&plx_ui::fixture::FixtureMeasure, directory.view());
+        snapshot.refresh(&ott_ui::fixture::FixtureMeasure, directory.view());
         assert_eq!(snapshot.name.to_str().unwrap(), "Synthetic owner");
     }
 
@@ -241,9 +241,9 @@ mod tests {
     fn four_libraries_on_two_servers_publish_two_type_destinations() {
         let directory = directory(&[SecKind::Movie, SecKind::Show, SecKind::Movie, SecKind::Show]);
         let mut snapshot = ChromeSnapshot {
-            profile_generation: Some(plx_plex::plex::session::current_gen()), ..Default::default()
+            profile_generation: Some(ott_plex::plex::session::current_gen()), ..Default::default()
         };
-        snapshot.refresh(&plx_ui::fixture::FixtureMeasure, directory.view());
+        snapshot.refresh(&ott_ui::fixture::FixtureMeasure, directory.view());
         assert_eq!(snapshot.keys, vec![widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES,
             widgets::TAB_KEY_SHOWS, widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH]);
         let words: Vec<&str> = snapshot.faces.iter().filter_map(|face| match face {
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn every_projected_pill_round_trips_by_stable_section_identity() {
-        use plx_data::stores::browse::SecKind::{Movie, Show};
+        use ott_data::stores::browse::SecKind::{Movie, Show};
         let keys = [widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES, widgets::TAB_KEY_SHOWS,
             widgets::TAB_KEY_WATCHLIST, widgets::TAB_KEY_SEARCH];
         assert_eq!(pill_in(0, &keys), Pill::Home);
@@ -281,9 +281,9 @@ mod tests {
 
     #[test]
     fn an_icon_pill_before_search_does_not_shift_the_other_destinations() {
-        use plx_data::stores::browse::SecKind::{Movie, Show};
+        use ott_data::stores::browse::SecKind::{Movie, Show};
         // A further icon destination (a key none of the maps names) sits before Search.
-        let extra = plx_ui::dispatch::STRIP_BASE + 9;
+        let extra = ott_ui::dispatch::STRIP_BASE + 9;
         let keys = [widgets::TAB_KEY_HOME, widgets::TAB_KEY_MOVIES, widgets::TAB_KEY_SHOWS, extra,
             widgets::TAB_KEY_SEARCH];
         assert_eq!(pill_in(3, &keys), Pill::Home, "an unknown key is not Search and not a section");
@@ -309,7 +309,7 @@ mod tests {
     fn chrome_production_reads_only_its_retained_directory() {
         let src = include_str!("chrome.rs");
         let production = src.split("#[cfg(test)]").next().unwrap();
-        assert!(!production.contains("plx_data::browse::"),
+        assert!(!production.contains("ott_data::browse::"),
             "Chrome must read only its retained Browse directory");
     }
 
@@ -320,7 +320,7 @@ mod tests {
         ).expect("read widgets.rs");
         let live = src.lines().filter(|line| !line.trim_start().starts_with("//"))
             .collect::<Vec<_>>().join("\n");
-        for forbidden in ["plx_data::browse::", "plx_plex::plex::session::", "plx_screens::"] {
+        for forbidden in ["ott_data::browse::", "ott_plex::plex::session::", "ott_screens::"] {
             assert!(!live.contains(forbidden),
                 "shared widgets must consume captured app projections, found {forbidden}");
         }

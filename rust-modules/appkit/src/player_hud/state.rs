@@ -7,7 +7,7 @@
 //! path. Where a layout is needed to answer (a rect, a drawn width) the answer lives in
 //! [`super::classic`], which implements the geometry methods of these types; this file names no
 //! layout constant.
-use plx_ui::widgets::StatusKind;
+use ott_ui::widgets::StatusKind;
 use std::ffi::CString;
 use std::os::raw::c_int;
 
@@ -47,11 +47,11 @@ pub struct Controls {
 }
 impl Controls {
     pub const NONE: Self = Self { previous: false, next: false, restart: false };
-    pub fn now(ps: &plx_media::route::PlaybackSession) -> Self {
-        if plx_media::route::cur_kind(ps) != "episode" { return Self::NONE; }
-        let (previous, next) = plx_media::route::queue_neighbors(ps);
+    pub fn now(ps: &ott_media::route::PlaybackSession) -> Self {
+        if ott_media::route::cur_kind(ps) != "episode" { return Self::NONE; }
+        let (previous, next) = ott_media::route::queue_neighbors(ps);
         if !(previous || next) { return Self::NONE; }
-        let restart = plx_media::route::previous_restarts(plx_media::player::intended_pos_ns(ps));
+        let restart = ott_media::route::previous_restarts(ott_media::player::intended_pos_ns(ps));
         Self::for_item(true, previous, next, restart)
     }
     pub fn for_item(episode: bool, previous: bool, next: bool, restart: bool) -> Self {
@@ -83,8 +83,8 @@ impl Controls {
         if !self.enabled(i) { return None; }
         super::command::CLASSIC_COMMANDS.get(usize::try_from(i).ok()?).copied()
     }
-    pub fn icon(self, i: i32) -> plx_ui::icons::Icon {
-        use plx_ui::icons::Icon;
+    pub fn icon(self, i: i32) -> ott_ui::icons::Icon {
+        use ott_ui::icons::Icon;
         match i { BTN_PREVIOUS if self.restart => Icon::Restart, BTN_PREVIOUS => Icon::Previous,
             BTN_NEXT => Icon::Next, BTN_AUDIO => Icon::Audio, BTN_MORE => Icon::More, _ => Icon::Cc }
     }
@@ -104,7 +104,7 @@ pub enum ControlSlot {
     Skip(crate::skip_pill::Prompt),
     /// …and the show has another episode queued, which outranks skipping the credits. Carries the
     /// segment for the same reason `Skip` does — so the row has a stable IDENTITY.
-    UpNext(plx_data::metadata::Marker),
+    UpNext(ott_data::metadata::Marker),
 }
 
 impl ControlSlot {
@@ -147,7 +147,7 @@ impl ControlSlot {
     /// so a momentary drop out of Playing mid-segment reads as "no segment" and flips the slot to
     /// `Discs` and back. Keyed on the segment, that round trip is not a new offer; keyed on the
     /// slot, it was — and every flicker re-raised the HUD over an intro the user was just watching.
-    pub fn offer(self) -> Option<(plx_data::metadata::MarkerKind, i64)> {
+    pub fn offer(self) -> Option<(ott_data::metadata::MarkerKind, i64)> {
         match self {
             ControlSlot::Discs(_) => None,
             ControlSlot::Skip(pr) => Some((pr.marker.kind, pr.marker.start_ms)),
@@ -167,14 +167,14 @@ impl ControlSlot {
 /// The Next episode preference only changes the offer for that final-credits-with-a-successor
 /// case: `AfterCredits` and `Off` offer nothing there (the discs stay), because the successor is
 /// not announced until the stream ends, if then. The last episode and films keep Skip Credits.
-pub fn slot_for(marker: Option<plx_data::metadata::Marker>, has_next: bool, mode: plx_media::route::NextEpisodeMode) -> ControlSlot {
+pub fn slot_for(marker: Option<ott_data::metadata::Marker>, has_next: bool, mode: ott_media::route::NextEpisodeMode) -> ControlSlot {
     match marker {
         Some(m) => {
             let pr = crate::skip_pill::prompt_for(m);
-            if has_next && m.kind == plx_data::metadata::MarkerKind::Credits && m.final_seg {
+            if has_next && m.kind == ott_data::metadata::MarkerKind::Credits && m.final_seg {
                 match mode {
-                    plx_media::route::NextEpisodeMode::Countdown => ControlSlot::UpNext(m),
-                    plx_media::route::NextEpisodeMode::AfterCredits | plx_media::route::NextEpisodeMode::Off => ControlSlot::Discs(Controls::NONE),
+                    ott_media::route::NextEpisodeMode::Countdown => ControlSlot::UpNext(m),
+                    ott_media::route::NextEpisodeMode::AfterCredits | ott_media::route::NextEpisodeMode::Off => ControlSlot::Discs(Controls::NONE),
                 }
             } else {
                 ControlSlot::Skip(pr)
@@ -188,20 +188,20 @@ pub fn slot_for(marker: Option<plx_data::metadata::Marker>, has_next: bool, mode
 /// around: `playpos_ns` is written by LG's media thread and `player::pump` runs between the input
 /// handlers and the draw, so re-deriving per call site let a keypress dispatch to a control that
 /// the same frame then declined to draw.
-pub fn slot(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>) -> ControlSlot {
-    let has_next = plx_media::route::up_next(ps).is_some();
-    let mode = plx_media::route::next_episode_mode();
+pub fn slot(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>) -> ControlSlot {
+    let has_next = ott_media::route::up_next(ps).is_some();
+    let mode = ott_media::route::next_episode_mode();
     // The data layer does not read the player: the playhead is sampled here, once, and handed in.
-    let head = plx_data::metadata::Playhead {
-        playing: plx_media::player::is_playing(ps),
-        pos_ns: plx_media::player::playpos_ns(),
-        dur_ns: plx_media::player::duration_ns(),
+    let head = ott_data::metadata::Playhead {
+        playing: ott_media::player::is_playing(ps),
+        pos_ns: ott_media::player::playpos_ns(),
+        dur_ns: ott_media::player::duration_ns(),
     };
     // Server marker first; the synthesized tail only exists where credits DETECTION does not
     // (a Plex Pass server feature) — see `metadata::synthesized_tail_marker` — and only to feed
     // the Up Next countdown, so it is not even computed in the other modes.
     let m = meta.active_marker(head).or_else(|| {
-        (mode == plx_media::route::NextEpisodeMode::Countdown)
+        (mode == ott_media::route::NextEpisodeMode::Countdown)
             .then(|| meta.synthesized_tail_marker(head, has_next))
             .flatten()
     });
@@ -261,25 +261,25 @@ pub enum Busy {
 /// it is both the cold-start tail AND the 1-3 frame tail of every seek (between prime→Play, where
 /// `engine` clears `seeking`, and the first presented frame). Keyed on the state alone, one of
 /// those two flashes the wrong surface every time.
-pub fn busy_surface(ps: &plx_media::route::PlaybackSession, st: plx_media::player::PlaybackState, seen_frame: bool) -> Busy {
-    busy_surface_with(ps, st, seen_frame, plx_media::player::audio_switching())
+pub fn busy_surface(ps: &ott_media::route::PlaybackSession, st: ott_media::player::PlaybackState, seen_frame: bool) -> Busy {
+    busy_surface_with(ps, st, seen_frame, ott_media::player::audio_switching())
 }
 
 /// [`busy_surface`] with the audio-switch fact given: while the rebuild loading is the one the
 /// viewer's audio-track pick asked for, the read-out says "Switching audio…" instead of
 /// "Buffering…" (`player::busy_caption_with`). Any other rebuild keeps the plain caption.
 pub fn busy_surface_with(
-    ps: &plx_media::route::PlaybackSession,
-    st: plx_media::player::PlaybackState,
+    ps: &ott_media::route::PlaybackSession,
+    st: ott_media::player::PlaybackState,
     seen_frame: bool,
     audio_switch: bool,
 ) -> Busy {
-    use plx_media::player::PlaybackState;
+    use ott_media::player::PlaybackState;
     match st {
         // not `st.caption()`: the Error caption is shaped by WHY (an audio-only stream names the
         // server; see `player::error_shape`), which a method on the bare state cannot know.
-        PlaybackState::Error => Busy::Readout(StatusKind::Failed, plx_media::player::error_caption(ps)),
-        s if s.is_busy() && !seen_frame => Busy::Readout(StatusKind::Working, plx_media::player::busy_caption_with(st, audio_switch)),
+        PlaybackState::Error => Busy::Readout(StatusKind::Failed, ott_media::player::error_caption(ps)),
+        s if s.is_busy() && !seen_frame => Busy::Readout(StatusKind::Working, ott_media::player::busy_caption_with(st, audio_switch)),
         s if s.is_busy() => Busy::Transport,
         _ => Busy::None,
     }
@@ -305,7 +305,7 @@ pub fn readout_owns_frame(_busy: Busy) -> bool { false }
 ///
 /// It resamples [`busy`] rather than taking one, because the event loop runs before the frame's
 /// single resolve exists; both reads are of the same main-thread state within one iteration.
-pub fn transport_hidden(ps: &plx_media::route::PlaybackSession) -> bool {
+pub fn transport_hidden(ps: &ott_media::route::PlaybackSession) -> bool {
     // A compact notice does not own the frame, but a dead source still has
     // no play/pause or seek transport. Source-bound catalogue recovery is
     // admitted separately by the player screen.
@@ -316,16 +316,16 @@ pub fn transport_hidden(ps: &plx_media::route::PlaybackSession) -> bool {
 /// to both [`draw_hud`] and [`draw_readout`] — the same discipline [`slot`] keeps, and for the same
 /// reason: two independent derivations of one three-way choice is how the two indicators drifted
 /// apart in the first place.
-pub fn busy(ps: &plx_media::route::PlaybackSession) -> Busy {
+pub fn busy(ps: &ott_media::route::PlaybackSession) -> Busy {
     // dev: `/tmp/plxnative-failtest` forces the failure read-out — the other half of
     // `player::failtest_arm`, which shapes WHICH failure. It is forced HERE, on the one impure
     // sampler, rather than in `player::state()`: the pump acts on that state, and a dev switch
     // that made the engine believe it had failed would be testing a different thing than the
     // screen. `busy_surface` stays pure and ungated, so what draws is still the real rule.
-    if plx_base::devtrig::flag("failtest") {
-        return Busy::Readout(StatusKind::Failed, plx_media::player::error_caption(ps));
+    if ott_base::devtrig::flag("failtest") {
+        return Busy::Readout(StatusKind::Failed, ott_media::player::error_caption(ps));
     }
-    busy_surface(ps, plx_media::player::state(ps), plx_media::player::seen_frame())
+    busy_surface(ps, ott_media::player::state(ps), ott_media::player::seen_frame())
 }
 
 // ---- the transport STATE READ-OUT (the glyph slot just past the elapsed clock) ---------------
@@ -454,18 +454,18 @@ const PLEX_PASS: &str = "Plex Pass";
 /// pointer stops and the key ladder all build it the same way, so the row a click lands on is the
 /// row that was drawn.
 pub struct FailureReadout {
-    pub(super) glyph: plx_ui::icons::Icon,
+    pub(super) glyph: ott_ui::icons::Icon,
     pub(super) reason: CString,
     pub(super) note: Option<CString>,
-    pub(super) actions: Vec<plx_media::player::FailureAction>,
+    pub(super) actions: Vec<ott_media::player::FailureAction>,
     pub(super) footer: CString,
 }
 
 /// A control's label. Sentence case, as every `StatusOverlay` row is (the sign-in read-out's *Try
 /// again*): these are capsule buttons, not the ALL-CAPS clickable TEXT marks.
-pub fn failure_action_label(a: plx_media::player::FailureAction) -> &'static std::ffi::CStr {
-    use plx_platform::i18n::msg;
-    use plx_media::player::FailureAction as A;
+pub fn failure_action_label(a: ott_media::player::FailureAction) -> &'static std::ffi::CStr {
+    use ott_platform::i18n::msg;
+    use ott_media::player::FailureAction as A;
     match a {
         A::PlayAutomatically => msg::widgets_failure_play_auto_c(),
         A::TryAgain => msg::browse_action_retry_c(),
@@ -477,9 +477,9 @@ pub fn failure_action_label(a: plx_media::player::FailureAction) -> &'static std
 
 /// The glyph above the verdict, by cause — read off the same `FailureKind` the words come from, so
 /// the two cannot disagree (the rule `StatusOverlay::page` states for its callers).
-fn failure_glyph(kind: plx_media::player::FailureKind) -> plx_ui::icons::Icon {
-    use plx_media::player::FailureKind as K;
-    use plx_ui::icons::Icon;
+fn failure_glyph(kind: ott_media::player::FailureKind) -> ott_ui::icons::Icon {
+    use ott_media::player::FailureKind as K;
+    use ott_ui::icons::Icon;
     match kind {
         K::DecisionRefused | K::NoVideoTranscodeTarget => Icon::ServerBadgeXmark,
         K::JailMissingRtkmem => Icon::LockBadgeAlert,
@@ -490,28 +490,28 @@ fn failure_glyph(kind: plx_media::player::FailureKind) -> plx_ui::icons::Icon {
 
 impl FailureReadout {
     /// The read-out for the failure on screen now (main thread).
-    pub fn now(ps: &plx_media::route::PlaybackSession) -> Self {
-        let mut e = plx_media::player::error_now(ps);
-        if e.kind == plx_media::player::FailureKind::JailMissingRtkmem {
-            use plx_platform::tv::sandbox::State;
+    pub fn now(ps: &ott_media::route::PlaybackSession) -> Self {
+        let mut e = ott_media::player::error_now(ps);
+        if e.kind == ott_media::player::FailureKind::JailMissingRtkmem {
+            use ott_platform::tv::sandbox::State;
             match ps.repair_status {
                 State::Idle => {}
                 State::Running => {
-                    e.readout = plx_platform::i18n::msg::widgets_repair_running();
-                    e.detail = plx_platform::i18n::msg::widgets_repair_wait().into();
+                    e.readout = ott_platform::i18n::msg::widgets_repair_running();
+                    e.detail = ott_platform::i18n::msg::widgets_repair_wait().into();
                 }
                 State::Repaired => {
-                    e.readout = plx_platform::i18n::msg::widgets_repair_completed();
-                    e.detail = plx_platform::i18n::msg::widgets_repair_reopen().into();
+                    e.readout = ott_platform::i18n::msg::widgets_repair_completed();
+                    e.detail = ott_platform::i18n::msg::widgets_repair_reopen().into();
                 }
                 State::Failed(reason) => {
-                    e.readout = plx_platform::i18n::msg::widgets_repair_failed();
+                    e.readout = ott_platform::i18n::msg::widgets_repair_failed();
                     e.detail = repair_failure_message(reason).into();
                 }
             }
         }
-        let actions = plx_media::player::failure_actions(e.kind, plx_media::player::failure_context(ps));
-        Self::of(&e, actions, plx_media::player::support_line(e.kind))
+        let actions = ott_media::player::failure_actions(e.kind, ott_media::player::failure_context(ps));
+        Self::of(&e, actions, ott_media::player::support_line(e.kind))
     }
 
     /// PURE: the read-out for one failure shape.
@@ -524,15 +524,15 @@ impl FailureReadout {
     /// the sandbox's remedy, a repair's progress) — unless it is the Force verdict already said as
     /// the reason. The support facts are always the footer.
     pub fn of(
-        e: &plx_media::player::ErrorShape,
-        actions: Vec<plx_media::player::FailureAction>,
+        e: &ott_media::player::ErrorShape,
+        actions: Vec<ott_media::player::FailureAction>,
         support: String,
     ) -> Self {
-        use plx_media::player::FailureKind;
+        use ott_media::player::FailureKind;
         let policy = e.kind == FailureKind::PlaybackPolicy && !e.detail.is_empty();
         let reason: &str = if policy { &e.detail } else { e.readout };
         let note: Option<String> = if e.no_pass {
-            Some(plx_platform::i18n::msg::widgets_failure_no_pass(PLEX_PASS))
+            Some(ott_platform::i18n::msg::widgets_failure_no_pass(PLEX_PASS))
         } else if policy || e.detail.is_empty() {
             None
         } else {
@@ -548,7 +548,7 @@ impl FailureReadout {
     }
 
     /// The row, in draw order.
-    pub fn actions(&self) -> &[plx_media::player::FailureAction] {
+    pub fn actions(&self) -> &[ott_media::player::FailureAction] {
         &self.actions
     }
 
@@ -606,11 +606,11 @@ pub fn row_index(elem: u32) -> Option<i32> {
     (ELEM_CONTROL_BASE..ELEM_CHAPTER_BASE).contains(&elem).then(|| (elem - ELEM_CONTROL_BASE) as i32)
 }
 /// `+ 0..actions().len()` — the failure read-out's row, one element per
-/// [`plx_media::player::FailureAction`] in [`FailureReadout::actions`] order: the only controls a
+/// [`ott_media::player::FailureAction`] in [`FailureReadout::actions`] order: the only controls a
 /// FAILED playback draws.
 pub const ELEM_FAILURE_BASE: u32 = 30;
 /// One past the failure row's last possible element.
-pub const ELEM_FAILURE_END: u32 = ELEM_FAILURE_BASE + plx_ui::widgets::STATUS_ROW_MAX as u32;
+pub const ELEM_FAILURE_END: u32 = ELEM_FAILURE_BASE + ott_ui::widgets::STATUS_ROW_MAX as u32;
 
 /// Does playback currently offer failure actions? The screen independently
 /// bounds the notice lifetime and registers stops only while it is visible.
@@ -619,16 +619,16 @@ pub fn failure_row_drawn(busy: Busy) -> bool {
 }
 
 /// Product copy is resolved here; the worker's technical error identity stays unchanged.
-fn repair_failure_message(reason: plx_platform::tv::sandbox::Failure) -> &'static str {
-    use plx_platform::tv::sandbox::Failure;
+fn repair_failure_message(reason: ott_platform::tv::sandbox::Failure) -> &'static str {
+    use ott_platform::tv::sandbox::Failure;
     match reason {
-        Failure::StartFailed => plx_platform::i18n::msg::widgets_repair_start_failed(),
-        Failure::HbcUnavailable => plx_platform::i18n::msg::widgets_repair_hbc_unavailable(),
-        Failure::NotRoot => plx_platform::i18n::msg::widgets_repair_not_root(),
-        Failure::CommandFailed => plx_platform::i18n::msg::widgets_repair_command_failed(),
-        Failure::Timeout => plx_platform::i18n::msg::widgets_repair_timeout(),
-        Failure::Unreadable => plx_platform::i18n::msg::widgets_repair_unreadable(),
-        Failure::Unsupported => plx_platform::i18n::msg::widgets_repair_unsupported(),
+        Failure::StartFailed => ott_platform::i18n::msg::widgets_repair_start_failed(),
+        Failure::HbcUnavailable => ott_platform::i18n::msg::widgets_repair_hbc_unavailable(),
+        Failure::NotRoot => ott_platform::i18n::msg::widgets_repair_not_root(),
+        Failure::CommandFailed => ott_platform::i18n::msg::widgets_repair_command_failed(),
+        Failure::Timeout => ott_platform::i18n::msg::widgets_repair_timeout(),
+        Failure::Unreadable => ott_platform::i18n::msg::widgets_repair_unreadable(),
+        Failure::Unsupported => ott_platform::i18n::msg::widgets_repair_unsupported(),
     }
 }
 
@@ -653,7 +653,7 @@ pub const LINGER_MS: u32 = 4500;
 /// What one fresh press hops: the Skip interval preference (10 s unless Settings changed it),
 /// read per press so a pick takes effect in a film already playing.
 pub fn scrub_step_ns() -> i64 {
-    plx_media::route::skip_interval().ns()
+    ott_media::route::skip_interval().ns()
 }
 /// Playback-seconds per real-second at the start of a hold, and the speed it doubles from.
 pub const SCRUB_BASE: f32 = 60.0;
@@ -690,19 +690,19 @@ pub const SCRUB_REPEAT_RESTART_MS: u32 = 700;
 /// Sets the Skip interval for one test and puts the prior value back on drop. The caller holds
 /// `testlock::serial()`: the live value is a process global, like every preference.
 #[cfg(any(test, feature = "test-support"))]
-pub struct SkipIntervalGuard(plx_media::route::SkipInterval);
+pub struct SkipIntervalGuard(ott_media::route::SkipInterval);
 #[cfg(any(test, feature = "test-support"))]
 impl SkipIntervalGuard {
-    pub fn set(interval: plx_media::route::SkipInterval) -> Self {
-        let prior = plx_media::route::skip_interval();
-        plx_media::route::restore_skip_interval(interval);
+    pub fn set(interval: ott_media::route::SkipInterval) -> Self {
+        let prior = ott_media::route::skip_interval();
+        ott_media::route::restore_skip_interval(interval);
         Self(prior)
     }
 }
 #[cfg(any(test, feature = "test-support"))]
 impl Drop for SkipIntervalGuard {
     fn drop(&mut self) {
-        plx_media::route::restore_skip_interval(self.0);
+        ott_media::route::restore_skip_interval(self.0);
     }
 }
 

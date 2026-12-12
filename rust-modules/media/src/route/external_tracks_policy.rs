@@ -4,7 +4,7 @@ use super::{TrackAvailability, TrackUnavailable};
 use crate::ff::inspect::{InspectedTrack, TrackKind};
 use crate::player::text_ass::TextDialect;
 use crate::route::{CarriedAudio, DirectPlayMode};
-use plx_platform::devcaps::{self, Caps};
+use ott_platform::devcaps::{self, Caps};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExternalTrackTransport {

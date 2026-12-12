@@ -9,7 +9,7 @@ fn step(app: &mut App, now_ms: u64) {
 
 #[test]
 fn timer_enters_existing_standby_and_retires_source_jobs_without_waking_it_again() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     app.ott.as_mut().unwrap().saved.settings.insert("sleepTimeout".into(), json!(1));
     step(&mut app, 1_000);
@@ -28,7 +28,7 @@ fn timer_enters_existing_standby_and_retires_source_jobs_without_waking_it_again
 
 #[test]
 fn pending_save_uncertainty_and_user_activity_win_over_due_timer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     app.ott.as_mut().unwrap().saved.settings.insert("sleepTimeout".into(), json!(1));
     step(&mut app, 0);
@@ -49,7 +49,7 @@ fn pending_save_uncertainty_and_user_activity_win_over_due_timer() {
 
 #[test]
 fn kiosk_armed_locked_and_invalid_policy_disable_sleep_timer() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for strict in [false, true] {
         for target in ["armed", "item", "invalid"] {
             let mut app = ready_app_fixture();
@@ -73,7 +73,7 @@ fn kiosk_armed_locked_and_invalid_policy_disable_sleep_timer() {
 
 #[test]
 fn wake_before_next_timer_frame_gets_a_fresh_interval() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     app.ott.as_mut().unwrap().saved.settings.insert("sleepTimeout".into(), json!(1));
     step(&mut app, 0);
@@ -88,7 +88,7 @@ fn wake_before_next_timer_frame_gets_a_fresh_interval() {
 
 #[test]
 fn selector_cancel_preserves_saved_state_and_retired_choice_is_rejected() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let mut app = ready_app_fixture();
     let mut runtime = app.ott.take().unwrap();
     runtime.page = "settings";

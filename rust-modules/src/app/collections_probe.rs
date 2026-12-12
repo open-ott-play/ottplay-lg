@@ -1,6 +1,6 @@
 //! The Collections count the library header shows beside "Collections" (`LibraryLike::collections_count`).
 //!
-//! One `type=18` `Size=0` probe per library section (`plx_plex` `Client::collections_count`), run
+//! One `type=18` `Size=0` probe per library section (`ott_plex` `Client::collections_count`), run
 //! off the frame thread so the frame never waits on the server, and kept for the session: a refusal
 //! (HTTP 401/403) is final for the credential it was asked under, a count is re-read after
 //! [`REFRESH_MS`], and a probe that learned nothing (transport failure, 404) is retried after
@@ -22,9 +22,9 @@
 //! so the header would differ between a recording and its replay. Its control stays off the row
 //! (nothing is known), as it does while a probe has learned nothing. A unit test never probes
 //! either: it reads only the answers its rig seeded ([`seed_for_test`]).
-use plx_plex::plex::collections::CollectionsCount;
-use plx_plex::plex::{Client, ServerId};
-use plx_screens::registry::Forbidden;
+use ott_plex::plex::collections::CollectionsCount;
+use ott_plex::plex::{Client, ServerId};
+use ott_screens::registry::Forbidden;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
@@ -105,7 +105,7 @@ fn land(key: Key, learned: CollectionsCount) {
             entry.probing = false;
         }
     }
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// The cache's answer for `key`, and whether the schedule says the caller now OWNS a probe of it
@@ -148,13 +148,13 @@ fn probe(client: &Client, key: Key) {
 /// server as well as the key), starting its probe the first time it is asked for. `now` is the
 /// frame clock in milliseconds. `None` while it is not known.
 pub(crate) fn count(
-    directory: plx_data::stores::browse::DirectoryView<'_>,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
     section: usize,
     now: u32,
 ) -> Option<Result<u32, Forbidden>> {
     // A controlled run (replay, record) never reaches the network: the probe would be a request the
     // run's own script did not make, and its landing time is not on the tape.
-    if plx_data::stores::tape::active() { return None; }
+    if ott_data::stores::tape::active() { return None; }
     let section = directory.sections().get(section)?;
     let sid = section.sid?;
     // A unit test never reaches it either, and its rig has no server to ask: it reads what the rig
@@ -205,7 +205,7 @@ type Landing = (u32, u32, usize, u32);
 
 /// The sections a landed directory asks about: each distinct `(server, section key)` once, in
 /// table order. A section with no server (a fixture's) has nothing to ask.
-fn targets(directory: plx_data::stores::browse::DirectoryView<'_>) -> Vec<Target> {
+fn targets(directory: ott_data::stores::browse::DirectoryView<'_>) -> Vec<Target> {
     let mut seen: Vec<Target> = Vec::new();
     for section in directory.sections() {
         if let Some(sid) = section.sid {
@@ -219,7 +219,7 @@ fn targets(directory: plx_data::stores::browse::DirectoryView<'_>) -> Vec<Target
 /// when `directory` is a landing `warmed` has not seen (at server roster generation `roster`), ask
 /// `each` for every target once and remember the landing. The same landing again asks nothing.
 fn warm_with(
-    directory: plx_data::stores::browse::DirectoryView<'_>,
+    directory: ott_data::stores::browse::DirectoryView<'_>,
     roster: u32,
     warmed: &mut Option<Landing>,
     mut each: impl FnMut(ServerId, i64),
@@ -238,7 +238,7 @@ static WARMED: Mutex<Option<Landing>> = Mutex::new(None);
 /// not change? A landing is a browse publication, but a server re-pointed at a new client moves
 /// only the roster, so that is read too (one atomic).
 pub(crate) fn warm_due(browse_changed: bool) -> bool {
-    due(browse_changed, *WARMED.lock().unwrap_or_else(|e| e.into_inner()), plx_plex::plex::server_roster_gen())
+    due(browse_changed, *WARMED.lock().unwrap_or_else(|e| e.into_inner()), ott_plex::plex::server_roster_gen())
 }
 
 /// [`warm_due`] with the last landing and the roster generation passed in.
@@ -249,14 +249,14 @@ fn due(browse_changed: bool, warmed: Option<Landing>, roster: u32) -> bool {
 /// Warm the probe for every section of `directory`, once per landing (see the module doc). The
 /// bridge calls it on a frame [`warm_due`] names; a call that is not a new landing costs a
 /// comparison.
-pub(crate) fn warm(directory: plx_data::stores::browse::DirectoryView<'_>, now: u32) {
-    if cfg!(test) || plx_data::stores::tape::active() { return; }
+pub(crate) fn warm(directory: ott_data::stores::browse::DirectoryView<'_>, now: u32) {
+    if cfg!(test) || ott_data::stores::tape::active() { return; }
     let mut asked = Vec::new();
     {
         let mut warmed = WARMED.lock().unwrap_or_else(|e| e.into_inner());
-        warm_with(directory, plx_plex::plex::server_roster_gen(), &mut warmed, |sid, key| asked.push((sid, key)));
+        warm_with(directory, ott_plex::plex::server_roster_gen(), &mut warmed, |sid, key| asked.push((sid, key)));
     }
-    walk(&WALK, asked, now, |job| plx_base::task::spawn_small("collections-warm", job), warm_one);
+    walk(&WALK, asked, now, |job| ott_base::task::spawn_small("collections-warm", job), warm_one);
 }
 
 /// **The warm pass's sections still to ask, walked by ONE worker**: a directory of many servers'
@@ -333,7 +333,7 @@ fn walk<F>(
 /// the header (or an earlier landing) already asked is taken and passes; a server with no client
 /// yet is asked when the header first names it.
 fn warm_one((sid, section): Target, now: u32) {
-    let Some(client) = plx_plex::plex::client_for(sid) else { return };
+    let Some(client) = ott_plex::plex::client_for(sid) else { return };
     let key = key_of(sid, client, section);
     if claim(key, now).1 { probe(client, key); }
 }
@@ -341,10 +341,10 @@ fn warm_one((sid, section): Target, now: u32) {
 /// The on-demand answer for `(sid, section)` from the cache, starting its probe AT ONCE (a thread of
 /// its own, never behind the warm walk) when the schedule says so.
 fn ask(sid: ServerId, section: i64, now: u32) -> Option<Result<u32, Forbidden>> {
-    let client = plx_plex::plex::client_for(sid)?;
+    let client = ott_plex::plex::client_for(sid)?;
     let key = key_of(sid, client, section);
     let (answer, launch) = claim(key, now);
-    if launch && !plx_base::task::spawn_small("collections-count", move || probe(client, key)) {
+    if launch && !ott_base::task::spawn_small("collections-count", move || probe(client, key)) {
         give_up(key);
     }
     shown(answer)
@@ -378,12 +378,12 @@ mod tests {
         assert!(!wants_probe(&Entry { answer: None, ..ahead }, now), "and so is an empty answer");
     }
 
-    fn table(sections: &[(Option<u16>, i64)]) -> plx_data::stores::browse::DirectorySnapshot {
-        use plx_data::stores::browse::{DirectorySnapshot, SectionView, SrcRow};
+    fn table(sections: &[(Option<u16>, i64)]) -> ott_data::stores::browse::DirectorySnapshot {
+        use ott_data::stores::browse::{DirectorySnapshot, SectionView, SrcRow};
         DirectorySnapshot::fixture(3, 0, sections.iter().enumerate().map(|(i, &(sid, key))| SectionView {
-            sid: sid.map(plx_plex::plex::ServerId::from_raw),
+            sid: sid.map(ott_plex::plex::ServerId::from_raw),
             key,
-            kind: plx_data::browse::SecKind::Movie,
+            kind: ott_data::browse::SecKind::Movie,
             row: SrcRow { section: i, title: format!("Library {i}"), pinned: true, ..Default::default() },
         }).collect())
     }
@@ -407,7 +407,7 @@ mod tests {
         warm_with(later.view(), 1, &mut warmed, |sid, key| again.push((sid.raw(), key)));
         assert_eq!(again, [(1, 5), (1, 6), (2, 5), (2, 7)], "a table of another size is a new landing");
         let mut none = Vec::new();
-        warm_with(plx_data::stores::browse::DirectoryView::empty_for_test(), 1, &mut warmed, |sid, key| none.push((sid.raw(), key)));
+        warm_with(ott_data::stores::browse::DirectoryView::empty_for_test(), 1, &mut warmed, |sid, key| none.push((sid.raw(), key)));
         assert!(none.is_empty(), "no directory yet, nothing to ask");
     }
 
@@ -526,10 +526,10 @@ mod tests {
     /// again; a live token refreshed in place is the same identity and keeps its answers.
     #[test]
     fn the_cache_is_keyed_on_the_identity_the_answer_was_asked_for() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("probe-key", "127.0.0.1", 9, "tok-a", "fixture");
-        let client = plx_plex::plex::client_for(sid).unwrap();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("probe-key", "127.0.0.1", 9, "tok-a", "fixture");
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let first = key_of(sid, client, 5);
         client.set_token("tok-a2");
         assert_eq!(key_of(sid, client, 5), first, "a live token replaced by another live one is the same identity");
@@ -537,16 +537,16 @@ mod tests {
         client.set_token("tok-b");
         assert_ne!(key_of(sid, client, 5), first, "a revocation then another admission is a new identity");
         let admitted = key_of(sid, client, 5);
-        let again = plx_plex::plex::register_for_test("probe-key", "127.0.0.1", 10, "tok-b", "fixture");
-        let replaced = plx_plex::plex::client_for(again).unwrap();
+        let again = ott_plex::plex::register_for_test("probe-key", "127.0.0.1", 10, "tok-b", "fixture");
+        let replaced = ott_plex::plex::client_for(again).unwrap();
         assert_ne!(key_of(again, replaced, 5), admitted, "a new client for the server starts from nothing");
-        plx_plex::plex::reset_servers_for_test();
+        ott_plex::plex::reset_servers_for_test();
     }
 
     /// What a unit test's rig seeds is what the header reads, and nothing else is known.
     #[test]
     fn a_rig_reads_only_what_it_seeded() {
-        let _guard = plx_base::testlock::serial();
+        let _guard = ott_base::testlock::serial();
         clear_seeds_for_test();
         let snapshot = table(&[(Some(u16::MAX), 5), (Some(u16::MAX), 6), (Some(u16::MAX), 7), (None, 8)]);
         let sid = ServerId::from_raw(u16::MAX);
@@ -569,9 +569,9 @@ mod tests {
     fn a_landed_answer_wakes_a_frame() {
         let key: Key = (u16::MAX, u32::MAX, -7);
         lock().push((key, Entry { answer: None, at: None, settled: false, probing: true }));
-        let _ = plx_machine::idle::take_local_damage();
+        let _ = ott_machine::idle::take_local_damage();
         land(key, CollectionsCount::Count(4));
-        assert!(plx_machine::idle::take_local_damage() > 0, "the landing must request a frame");
+        assert!(ott_machine::idle::take_local_damage() > 0, "the landing must request a frame");
         let mut cache = lock();
         let at = cache.iter().position(|(k, _)| *k == key).unwrap();
         let entry = cache.remove(at).1;

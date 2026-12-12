@@ -25,7 +25,7 @@ struct Payload {
     gen: u32,
     seq: u32,
     #[serde(with = "server_id")]
-    sid: plx_plex::plex::ServerId,
+    sid: ott_plex::plex::ServerId,
     #[serde(deserialize_with = "required_option")]
     client: Option<u32>,
     token_gen: u32,
@@ -53,7 +53,7 @@ pub fn validate_binding(value: Value, instance: u32) -> Result<u32, &'static str
 /// Preserve the request's token generation verbatim so stale-token refusal still runs on delivery.
 pub fn decode(
     value: Value,
-    mut client: impl FnMut(u32) -> Option<&'static plx_plex::plex::Client>,
+    mut client: impl FnMut(u32) -> Option<&'static ott_plex::plex::Client>,
 ) -> Result<Landing, &'static str> {
     let p: Payload = serde_json::from_value(value).map_err(|_| "invalid hubs result")?;
     if p.kind != "hubs" || p.version != 1 { return Err("unsupported hubs result"); }
@@ -71,14 +71,14 @@ pub fn decode(
 
 pub(super) mod server_id {
     use super::*;
-    pub fn serialize<S: serde::Serializer>(id: &plx_plex::plex::ServerId, s: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: serde::Serializer>(id: &ott_plex::plex::ServerId, s: S) -> Result<S::Ok, S::Error> {
         id.raw().serialize(s)
     }
-    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<plx_plex::plex::ServerId, D::Error> {
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(d: D) -> Result<ott_plex::plex::ServerId, D::Error> {
         let n = u16::deserialize(d)?;
         // No range check: the registry issues every `u16` except the reserved UNSET, which is
         // itself a valid recorded value (`ServerId::UNSET` round-trips as `u16::MAX`).
-        Ok(plx_plex::plex::ServerId::from_raw(n))
+        Ok(ott_plex::plex::ServerId::from_raw(n))
     }
 }
 
@@ -104,7 +104,7 @@ mod tests {
         // Exhaustive on purpose: adding a row field owes a codec/shape review, not an implicit
         // default in the only test claiming complete row preservation.
         let m = PmsMovie {
-            sid: plx_plex::plex::ServerId::from_raw(3), sec: 8, title: "Episode".into(), year: 2026,
+            sid: ott_plex::plex::ServerId::from_raw(3), sec: 8, title: "Episode".into(), year: 2026,
             rating: "TV-14".into(), dur_ns: i64::MAX, part: "/part".into(), thumb: "/poster".into(),
             still: "/still".into(), art: "/art".into(), summary: "Summary".into(), rk: "17".into(),
             vcodec: "hevc".into(), acodec: "aac".into(),
@@ -119,7 +119,7 @@ mod tests {
             sort_info: Some(crate::pms::SortInfo { rating: Some(9.1), user_rating: Some(8.0),
                 view_count: Some(7), bitrate_kbps: Some(8000), media_count: 2, ..Default::default() }),
             versions: vec![crate::pms::MediaVersion {
-                id: plx_plex::plex::MediaId(3082), kbps: 25_200, resolution: "4k".into(),
+                id: ott_plex::plex::MediaId(3082), kbps: 25_200, resolution: "4k".into(),
                 vcodec: "hevc".into(), size: i64::MAX, hdr: true, ..Default::default()
             }],
         };
@@ -188,7 +188,7 @@ mod tests {
         // Slot 40 is a server the registry issues once a household has signed out enough times;
         // a recorded landing for it must decode, not be refused as an invalid slot.
         let mut l = landing();
-        l.sid = plx_plex::plex::ServerId::from_raw(40);
+        l.sid = ott_plex::plex::ServerId::from_raw(40);
         l.build = None;
         let encoded = encode(&l);
         assert_eq!(encoded["sid"], json!(40));
@@ -199,10 +199,10 @@ mod tests {
 
     #[test]
     fn decoding_requires_the_exact_client_mapping_and_preserves_stale_token_tags() {
-        let _guard = plx_base::testlock::serial();
-        plx_plex::plex::reset_servers_for_test();
-        let sid = plx_plex::plex::register_for_test("codec-machine", "codec.invalid", 32400, "secret-codec-token", "private-device");
-        let old = plx_plex::plex::client_for(sid).unwrap();
+        let _guard = ott_base::testlock::serial();
+        ott_plex::plex::reset_servers_for_test();
+        let sid = ott_plex::plex::register_for_test("codec-machine", "codec.invalid", 32400, "secret-codec-token", "private-device");
+        let old = ott_plex::plex::client_for(sid).unwrap();
         let l = Landing { gen: 1, seq: 2, sid, client: Some(LandingClient::live(old)), token_gen: old.token_gen(), build: None };
         old.set_token("replacement-secret");
         let encoded = encode(&l);
@@ -215,9 +215,9 @@ mod tests {
         assert!(std::ptr::eq(restored.client.unwrap().resource, old));
         assert_eq!(restored.token_gen, l.token_gen);
         assert_ne!(restored.token_gen, old.token_gen(), "do not upgrade a stale request while decoding");
-        assert_eq!(plx_plex::plex::register_for_test("codec-machine", "repointed.invalid", 32400,
+        assert_eq!(ott_plex::plex::register_for_test("codec-machine", "repointed.invalid", 32400,
             "repointed-secret", "private-device"), sid);
-        let current = plx_plex::plex::client_for(sid).unwrap();
+        let current = ott_plex::plex::client_for(sid).unwrap();
         assert_ne!(current.instance_gen(), old.instance_gen());
         let stale = decode(encoded.clone(), |id| (id == old.instance_gen()).then_some(old)).unwrap();
         assert!(!std::ptr::eq(stale.client.unwrap().resource, current), "do not rebind a late arrival to the live slot");
@@ -225,8 +225,8 @@ mod tests {
         // Re-encoding that binding must retain the recorded identity, not its new allocation id.
         let remapped = decode(encoded.clone(), |_| Some(current)).unwrap();
         assert_eq!(encode(&remapped), encoded);
-        let other_sid = plx_plex::plex::register_for_test("codec-other", "other.invalid", 32400, "other-secret", "private-device");
-        assert!(decode(encoded, |_| plx_plex::plex::client_for(other_sid)).is_err());
-        plx_plex::plex::reset_servers_for_test();
+        let other_sid = ott_plex::plex::register_for_test("codec-other", "other.invalid", 32400, "other-secret", "private-device");
+        assert!(decode(encoded, |_| ott_plex::plex::client_for(other_sid)).is_err());
+        ott_plex::plex::reset_servers_for_test();
     }
 }

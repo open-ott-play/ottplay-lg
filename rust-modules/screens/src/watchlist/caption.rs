@@ -17,12 +17,12 @@
 //! "Server offline". The sentences are catalog strings (`watchlist.state.*`) and the date comes from
 //! the locale's own month-and-day tables (`LocaleContext::month_day`, W3), medium width, in the one
 //! phrase every page uses for it ("Coming 12 Mar", `fmt::coming_on`).
-use plx_data::watchlist::model::{Kind, TileState, WatchRow};
-use plx_platform::i18n::{msg, MonthWidth};
-use plx_plex::plex::ListingFacts;
-use plx_ui::caption_policy::{CaptionFacts, CaptionPolicy};
-use plx_ui::cards::TileLabel;
-use plx_ui::fmt;
+use ott_data::watchlist::model::{Kind, TileState, WatchRow};
+use ott_platform::i18n::{msg, MonthWidth};
+use ott_plex::plex::ListingFacts;
+use ott_ui::caption_policy::{CaptionFacts, CaptionPolicy};
+use ott_ui::cards::TileLabel;
+use ott_ui::fmt;
 
 /// The release phrase of an upcoming title ("Coming 12 Mar", the one phrase [`fmt::coming_on`]
 /// tells on every page), or "Coming soon" when the service sent no usable date.

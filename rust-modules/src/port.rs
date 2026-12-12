@@ -1,36 +1,36 @@
 //! The webOS port: the one table that fills the `tv` interfaces, and the C entry that installs it.
 //!
-//! Everything outside this module reaches the television through `plx_platform::tv`; this is the only
+//! Everything outside this module reaches the television through `ott_platform::tv`; this is the only
 //! place that names `webos`, `keymanager`, `system` and `player::ffi` together. Its functions keep
 //! their own `cfg(any(hostsim, test))` arms, so the simulator installs this same table and behaves
 //! as it always did.
 use std::os::raw::{c_char, c_int};
 
 #[cfg(all(not(feature = "hostsim"), not(test)))]
-const SINK: &dyn plx_platform::tv::sink::VideoSink = &plx_media::player::ffi::StarfishSink;
+const SINK: &dyn ott_platform::tv::sink::VideoSink = &ott_media::player::ffi::StarfishSink;
 #[cfg(feature = "hostsim")]
-const SINK: &dyn plx_platform::tv::sink::VideoSink = &plx_media::player::ffi_host::HostSink;
+const SINK: &dyn ott_platform::tv::sink::VideoSink = &ott_media::player::ffi_host::HostSink;
 #[cfg(all(not(feature = "hostsim"), test))]
-const SINK: &dyn plx_platform::tv::sink::VideoSink = &plx_platform::tv::sink::NoSink;
+const SINK: &dyn ott_platform::tv::sink::VideoSink = &ott_platform::tv::sink::NoSink;
 
-static PORT: plx_platform::tv::Port = plx_platform::tv::Port {
+static PORT: ott_platform::tv::Port = ott_platform::tv::Port {
     removable_identities,
     removable_snapshot,
-    probe_device: plx_platform::webos::probe,
-    start_capability_probe: plx_platform::webos::caps::start_probe,
-    repair_sandbox: || Err(plx_platform::tv::sandbox::Failure::Unsupported),
-    seal: plx_platform::keymanager::seal,
-    open: plx_platform::keymanager::open,
-    remove: plx_platform::keymanager::remove,
+    probe_device: ott_platform::webos::probe,
+    start_capability_probe: ott_platform::webos::caps::start_probe,
+    repair_sandbox: || Err(ott_platform::tv::sandbox::Failure::Unsupported),
+    seal: ott_platform::keymanager::seal,
+    open: ott_platform::keymanager::open,
+    remove: ott_platform::keymanager::remove,
     seal_named,
     open_named,
-    system_locale: plx_platform::webos::system_locale,
-    sound_output: plx_platform::webos::sound_output,
-    go_home: plx_platform::webos::go_home,
-    poll_home: plx_platform::webos::poll_home,
-    open_home_integration: plx_platform::webos::launch_ott_home,
-    deliver_toast: plx_platform::webos::toast::deliver,
-    bind_window: plx_platform::webos::bind_window,
+    system_locale: ott_platform::webos::system_locale,
+    sound_output: ott_platform::webos::sound_output,
+    go_home: ott_platform::webos::go_home,
+    poll_home: ott_platform::webos::poll_home,
+    open_home_integration: ott_platform::webos::launch_ott_home,
+    deliver_toast: ott_platform::webos::toast::deliver,
+    bind_window: ott_platform::webos::bind_window,
     grab_surface: crate::system::sys_grab_wayland,
     release_surface: crate::system::sys_release_wayland,
     arm_opaque_region: crate::system::opaque_region_init,
@@ -50,9 +50,9 @@ static PORT: plx_platform::tv::Port = plx_platform::tv::Port {
 /// hand over to `app::run_application`.
 #[no_mangle]
 pub extern "C" fn plex_run(pms_host: *const c_char, pms_port: c_int) -> c_int {
-    let _ = plx_platform::tv::install(&PORT);
+    let _ = ott_platform::tv::install(&PORT);
     #[cfg(target_os = "linux")]
-    let _ = plx_platform::storage::client::install_activator(plx_platform::webos::activate_storage_helper);
+    let _ = ott_platform::storage::client::install_activator(ott_platform::webos::activate_storage_helper);
     if let Some(code) = run_explicit_diagnostic() {
         return code;
     }
@@ -127,16 +127,16 @@ fn select_storage_probe_launch(payloads: &[String]) -> StorageProbeLaunch {
 
 fn run_explicit_storage_probe() -> Option<c_int> {
     // This runs before SDL/normal application startup, so a warm launch cannot enter this path.
-    let payloads = plx_platform::tv::launch::take_all();
+    let payloads = ott_platform::tv::launch::take_all();
     let request = match select_storage_probe_launch(&payloads) {
         StorageProbeLaunch::Ordinary => {
             for payload in payloads {
-                plx_platform::tv::launch::offer(&payload);
+                ott_platform::tv::launch::offer(&payload);
             }
             return None;
         }
         StorageProbeLaunch::Rejected => {
-            plx_base::eventlog::log("storage-canary request=rejected rpc=not_sent cleanup=not_started");
+            ott_base::eventlog::log("storage-canary request=rejected rpc=not_sent cleanup=not_started");
             return Some(2);
         }
         StorageProbeLaunch::Requested(request) => request,
@@ -145,14 +145,14 @@ fn run_explicit_storage_probe() -> Option<c_int> {
     let started = std::time::Instant::now();
     // No activation, normal Hello, retry, or application bootstrap: the helper must already
     // be available. The client authenticates its peer and private descriptor nonce itself.
-    let result = plx_platform::storage::client::probe_keymanager();
+    let result = ott_platform::storage::client::probe_keymanager();
     // Cold diagnostic exits immediately: publish the closed result synchronously,
     // without starting the normal diagnostics worker or changing probe/exit policy.
     #[cfg(all(feature = "devtriggers", target_os = "linux", target_arch = "arm", not(feature = "hostsim")))]
-    if plx_platform::storage::diagnostics::canary_result(
+    if ott_platform::storage::diagnostics::canary_result(
         env!("PLX_VERSION"), &request, started.elapsed().as_millis(), &result,
     ).is_err() {
-        plx_base::eventlog::log(&format!(
+        ott_base::eventlog::log(&format!(
             "storage-canary request_id={request} pid={pid} shared_export=unavailable"
         ));
     }
@@ -160,12 +160,12 @@ fn run_explicit_storage_probe() -> Option<c_int> {
         Ok(result) => {
             let complete = result.complete();
             match serde_json::to_string(&result) {
-                Ok(evidence) => plx_base::eventlog::log(&format!(
+                Ok(evidence) => ott_base::eventlog::log(&format!(
                     "storage-canary request_id={request} pid={pid} elapsed_ms={} result={evidence}",
                     started.elapsed().as_millis(),
                 )),
                 Err(_) => {
-                    plx_base::eventlog::log(&format!(
+                    ott_base::eventlog::log(&format!(
                         "storage-canary request_id={request} pid={pid} evidence=unavailable cleanup=unconfirmed"
                     ));
                     return Some(2);
@@ -175,7 +175,7 @@ fn run_explicit_storage_probe() -> Option<c_int> {
         }
         Err(error) => {
             // ClientError is a closed enum; never log the response or rendezvous descriptor.
-            plx_base::eventlog::log(&format!(
+            ott_base::eventlog::log(&format!(
                 "storage-canary request_id={request} pid={pid} elapsed_ms={} transport={error:?} cleanup=unconfirmed",
                 started.elapsed().as_millis(),
             ));
@@ -234,54 +234,54 @@ mod storage_probe_launch_tests {
 /// # Safety
 /// `json` is NULL or a NUL-terminated string that outlives the call.
 #[no_mangle]
-pub unsafe extern "C" fn plx_launch_args(json: *const c_char) {
+pub unsafe extern "C" fn ott_launch_args(json: *const c_char) {
     if json.is_null() {
         return;
     }
     let raw = unsafe { std::ffi::CStr::from_ptr(json) }.to_string_lossy();
     #[cfg(feature = "devtriggers")]
     crate::dev::capture_cold_launch_diagnostics(&raw);
-    plx_platform::tv::launch::offer(&raw);
+    ott_platform::tv::launch::offer(&raw);
 }
 
 // Only the explicit development simulator can substitute named OTT protection.
 // Inactive calls and every TV build retain the existing keymanager path.
-fn seal_named(namespace: plx_platform::tv::secure::Namespace, plain: &[u8])
-    -> Result<plx_platform::tv::secure::Sealed, plx_platform::storage::wire::KeymanagerFailure>
+fn seal_named(namespace: ott_platform::tv::secure::Namespace, plain: &[u8])
+    -> Result<ott_platform::tv::secure::Sealed, ott_platform::storage::wire::KeymanagerFailure>
 {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if plx_platform::tv::secure::fixture::active() {
-        return plx_platform::tv::secure::fixture::seal(namespace, plain)
-            .ok_or_else(plx_platform::tv::secure::protection_unavailable);
+    if ott_platform::tv::secure::fixture::active() {
+        return ott_platform::tv::secure::fixture::seal(namespace, plain)
+            .ok_or_else(ott_platform::tv::secure::protection_unavailable);
     }
-    plx_platform::keymanager::seal_named_detailed(namespace, plain)
+    ott_platform::keymanager::seal_named_detailed(namespace, plain)
 }
-fn open_named(namespace: plx_platform::tv::secure::Namespace, sealed: &plx_platform::tv::secure::Sealed)
+fn open_named(namespace: ott_platform::tv::secure::Namespace, sealed: &ott_platform::tv::secure::Sealed)
     -> Option<Vec<u8>>
 {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if plx_platform::tv::secure::fixture::active() {
-        return plx_platform::tv::secure::fixture::open(namespace, sealed);
+    if ott_platform::tv::secure::fixture::active() {
+        return ott_platform::tv::secure::fixture::open(namespace, sealed);
     }
-    plx_platform::keymanager::open_named(namespace, sealed)
+    ott_platform::keymanager::open_named(namespace, sealed)
 }
 
 #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
 pub fn activate_fixture(args: &[String]) -> Result<Option<Vec<String>>, &'static str> {
-    plx_platform::tv::secure::fixture::activate_from_args(args)
+    ott_platform::tv::secure::fixture::activate_from_args(args)
 }
 
-fn removable_snapshot(off: &plx_base::task::OffFrame, check: &mut dyn FnMut() -> bool)
-    -> Result<Vec<plx_platform::tv::removable::MountCandidate>, plx_platform::tv::removable::ReadError>
+fn removable_snapshot(off: &ott_base::task::OffFrame, check: &mut dyn FnMut() -> bool)
+    -> Result<Vec<ott_platform::tv::removable::MountCandidate>, ott_platform::tv::removable::ReadError>
 {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if let Some(result) = plx_platform::tv::secure::fixture::local_mounts(off, check) { return result; }
-    plx_platform::webos::removable::observe(off, check)
+    if let Some(result) = ott_platform::tv::secure::fixture::local_mounts(off, check) { return result; }
+    ott_platform::webos::removable::observe(off, check)
 }
-fn removable_identities(off: &plx_base::task::OffFrame, mounts: &[plx_platform::tv::removable::MountCandidate], check: &mut dyn FnMut() -> bool)
-    -> Result<Vec<plx_platform::tv::removable::identity::IdentityObservation>, plx_platform::tv::removable::identity::IdentityError>
+fn removable_identities(off: &ott_base::task::OffFrame, mounts: &[ott_platform::tv::removable::MountCandidate], check: &mut dyn FnMut() -> bool)
+    -> Result<Vec<ott_platform::tv::removable::identity::IdentityObservation>, ott_platform::tv::removable::identity::IdentityError>
 {
     #[cfg(all(feature = "hostsim", feature = "devtriggers", any(target_os = "macos", target_os = "linux")))]
-    if let Some(result) = plx_platform::tv::secure::fixture::local_identities(off, mounts, check) { return result; }
-    plx_platform::webos::removable_identity::identity_snapshot(off, mounts, check)
+    if let Some(result) = ott_platform::tv::secure::fixture::local_identities(off, mounts, check) { return result; }
+    ott_platform::webos::removable_identity::identity_snapshot(off, mounts, check)
 }

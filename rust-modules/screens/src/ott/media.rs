@@ -2,10 +2,10 @@
 //! projections never fetch, copy or re-order the runtime's catalogue.
 use super::{OttAction, OttMediaKind, OttPoster, OttView};
 use std::collections::{HashMap, HashSet};
-use plx_machine::machine::{Cx, FocusKey, GroupId};
-use plx_ui::cards::{self, CardSource, GridSpec, Kind, SectionSpec, Stack, StackPage, TileLabel};
-use plx_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
-use plx_ui::widgets::Art;
+use ott_machine::machine::{Cx, FocusKey, GroupId};
+use ott_ui::cards::{self, CardSource, GridSpec, Kind, SectionSpec, Stack, StackPage, TileLabel};
+use ott_ui::screen::{At, Dir, DrawFrame, Focusable, GroupSpec, Part, Placed, Step};
+use ott_ui::widgets::Art;
 use crate::registry::{AppLike, PageMemory};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,7 +149,7 @@ fn valid_shelves(snapshot: &OttView) -> bool {
     if snapshot.shelves.is_empty() || snapshot.shelf_context.is_none()
         || snapshot.page_id.split(':').next() != Some("channels")
         || snapshot.search.as_ref().is_some_and(|search| !search.query.is_empty()) { return false; }
-    let limit = plx_data::ott::MAX_CATALOG_ENTRIES;
+    let limit = ott_data::ott::MAX_CATALOG_ENTRIES;
     if snapshot.rows.len() > limit || snapshot.shelves.len() > limit { return false; }
     let Some(occurrences) = snapshot.shelves.iter().try_fold(0usize,
         |total, shelf| total.checked_add(shelf.rows.len()).filter(|total| *total <= limit)) else { return false; };
@@ -279,23 +279,23 @@ impl<H: AppLike<Memory = PageMemory>> CardSource<H> for Cards<'_> {
         (progress.duration_ms > 0 && progress.position_ms > 0 && progress.position_ms < progress.duration_ms)
             .then(|| progress.position_ms as f32 / progress.duration_ms as f32)
     }
-    fn overlay(&self, painter: plx_ui::Painter, i: usize, tile: &cards::Tile,
-        measure: &dyn plx_machine::machine::Measure) {
+    fn overlay(&self, painter: ott_ui::Painter, i: usize, tile: &cards::Tile,
+        measure: &dyn ott_machine::machine::Measure) {
         let row = self.row(i);
         if row.poster.is_some() && contained(row) {
-            plx_ui::widgets::card_contained(painter, tile.rect, poster_art(row, (640, 360)), tile.radius);
+            ott_ui::widgets::card_contained(painter, tile.rect, poster_art(row, (640, 360)), tile.radius);
         }
         if row.poster.is_none() {
             // An absent image cannot identify the tile. Keep its canonical name
             // on the empty face even when the focused caption is elsewhere.
-            plx_ui::widgets::still_line(painter, tile.rect, plx_ui::widgets::PosterMark::None,
+            ott_ui::widgets::still_line(painter, tile.rect, ott_ui::widgets::PosterMark::None,
                 card_title(row), "", false, <Self as CardSource<H>>::progress(self, i).is_some(), measure);
         }
         if row.favorite {
             // The same corner treatment as watched/watchlist marks; follows the
             // drawn tile through focus/press scaling and stays visible at rest.
-            plx_ui::widgets::corner_mark(painter, tile.rect, tile.radius,
-                plx_ui::icons::Icon::BookmarkFill);
+            ott_ui::widgets::corner_mark(painter, tile.rect, tile.radius,
+                ott_ui::icons::Icon::BookmarkFill);
         }
     }
     fn revision(&self) -> Option<u64> { Some(self.snapshot.revision) }
@@ -319,9 +319,9 @@ impl<H: AppLike<Memory = PageMemory>> StackPage<H> for Page<'_> {
             for shelf in self.shelves {
                 out.push(SectionSpec::new(Section::Shelf(shelf.group.0), Kind::Shelf {
                     style: shelf_style(shelf.landscape), heading: HEADING_HEIGHT,
-                }, shelf.group).seated(plx_ui::screen::Seat::RememberedFirst)
-                    .edges([plx_ui::screen::EdgeRule::Geometric, plx_ui::screen::EdgeRule::Geometric,
-                        plx_ui::screen::EdgeRule::Stop, plx_ui::screen::EdgeRule::Stop]));
+                }, shelf.group).seated(ott_ui::screen::Seat::RememberedFirst)
+                    .edges([ott_ui::screen::EdgeRule::Geometric, ott_ui::screen::EdgeRule::Geometric,
+                        ott_ui::screen::EdgeRule::Stop, ott_ui::screen::EdgeRule::Stop]));
             }
         }
     }
@@ -346,26 +346,26 @@ impl<H: AppLike<Memory = PageMemory>> StackPage<H> for Page<'_> {
         }
     }
     fn card_has_menu(&self, _cx: &Cx<'_, H>, _section: Section, _elem: &u32) -> bool { false }
-    fn caption_policy(&self, section: Section) -> Option<plx_ui::caption_policy::CaptionPolicy> {
+    fn caption_policy(&self, section: Section) -> Option<ott_ui::caption_policy::CaptionPolicy> {
         let landscape = match section {
             Section::Shelf(group) => self.shelf(group)?.landscape,
             _ => self.presentation?,
         };
         (!landscape).then(crate::registry::captions::policy)
     }
-    fn draw_heading(&self, section: Section, frame: &mut DrawFrame<'_, '_, H>, rect: plx_ui::Rect, lift: f32) {
+    fn draw_heading(&self, section: Section, frame: &mut DrawFrame<'_, '_, H>, rect: ott_ui::Rect, lift: f32) {
         let Section::Shelf(group) = section else { return; };
         let Some(shelf) = self.shelf(group) else { return; };
         let content = super::navigation::route().content;
         cards::draw_heading(frame.painter.alpha(frame.page_alpha),
             &self.snapshot.shelves[shelf.snapshot_index].title, "", content.x,
-            rect.y + plx_ui::theme::space::MD - lift, content.w, frame.measure);
+            rect.y + ott_ui::theme::space::MD - lift, content.w, frame.measure);
     }
     fn reveal_margin(&self, _section: Section) -> f32 { super::navigation::route().content.y }
-    fn shelf_foot(&self, _cx: &Cx<'_, H>, _section: Section) -> f32 { plx_ui::consts::UNDER_LABEL_AIR }
+    fn shelf_foot(&self, _cx: &Cx<'_, H>, _section: Section) -> f32 { ott_ui::consts::UNDER_LABEL_AIR }
 }
 
-const HEADING_HEIGHT: f32 = plx_ui::theme::size::HEADLINE as f32 + 2.0 * plx_ui::theme::space::MD;
+const HEADING_HEIGHT: f32 = ott_ui::theme::size::HEADLINE as f32 + 2.0 * ott_ui::theme::space::MD;
 
 fn shelf_style(landscape: bool) -> &'static cards::RowStyle {
     static PORTRAIT: std::sync::OnceLock<cards::RowStyle> = std::sync::OnceLock::new();
@@ -404,9 +404,9 @@ impl<H: AppLike<Memory = PageMemory>> Focusable<H> for View<'_> {
     }
 }
 impl<H: AppLike<Memory = PageMemory>> Part<H> for View<'_> {
-    fn prepare(&mut self, _b: &mut plx_ui::frame::Budget, _cx: &Cx<'_, H>) {}
-    fn draw(&mut self, frame: &mut DrawFrame<'_, '_, H>, rect: plx_ui::Rect) {
-        let _clip = plx_ui::screen::ClipScope::open_in(frame.painter, rect);
+    fn prepare(&mut self, _b: &mut ott_ui::frame::Budget, _cx: &Cx<'_, H>) {}
+    fn draw(&mut self, frame: &mut DrawFrame<'_, '_, H>, rect: ott_ui::Rect) {
+        let _clip = ott_ui::screen::ClipScope::open_in(frame.painter, rect);
         Part::<H>::draw(&mut self.stack.view(&self.page), frame, rect);
     }
 }
@@ -432,7 +432,7 @@ fn card_title(row: &super::OttRow) -> &str {
     } else { &row.title }
 }
 
-fn label(row: &super::OttRow, landscape: bool, policy: &plx_ui::caption_policy::CaptionPolicy) -> TileLabel {
+fn label(row: &super::OttRow, landscape: bool, policy: &ott_ui::caption_policy::CaptionPolicy) -> TileLabel {
     // Favorite list ordinals are navigation labels, not part of Modern card titles.
     let title = card_title(row);
     if landscape {
@@ -441,15 +441,15 @@ fn label(row: &super::OttRow, landscape: bool, policy: &plx_ui::caption_policy::
             .or_else(|| row.current_programme.as_ref().map(|programme| programme.title.as_str()));
         let programme = programme.filter(|title| !title.trim().is_empty());
         let fact = match (programme, row.records_available) {
-            (Some(programme), true) => format!("{programme} · {}", plx_platform::i18n::msg::ott_records()),
+            (Some(programme), true) => format!("{programme} · {}", ott_platform::i18n::msg::ott_records()),
             (Some(programme), false) => programme.to_owned(),
-            (None, true) => plx_platform::i18n::msg::ott_records().to_owned(),
+            (None, true) => ott_platform::i18n::msg::ott_records().to_owned(),
             (None, false) => detail(row),
         };
         return crate::registry::captions::still_block(title, &fact).within_tile();
     }
     let kind = row.media.as_ref().map(|media| media.kind);
-    let facts = plx_ui::caption_policy::CaptionFacts {
+    let facts = ott_ui::caption_policy::CaptionFacts {
         title: Some(title.to_owned()),
         is_movie: kind == Some(OttMediaKind::Movie), is_show: kind == Some(OttMediaKind::Series),
         duration_min: row.media.as_ref().and_then(|media| media.duration_ms)
@@ -472,7 +472,7 @@ pub(super) fn detail(row: &super::OttRow) -> String {
 
 pub(super) fn status(view: &OttView) -> String {
     // placeholder-exempt: copy builder only; note_status accounts at each visible status paint.
-    use plx_platform::i18n::msg;
+    use ott_platform::i18n::msg;
     let Some(progress) = view.catalog_progress else { return view.status.clone(); };
     if progress.complete && !progress.loading { return view.status.clone(); }
     let loaded = i64::try_from(progress.loaded).unwrap_or(i64::MAX);
@@ -488,7 +488,7 @@ pub(super) fn status(view: &OttView) -> String {
 #[cfg(test)]
 mod label_tests {
     use super::*;
-    use plx_ui::caption_policy::{CaptionPolicy, DetailsKind};
+    use ott_ui::caption_policy::{CaptionPolicy, DetailsKind};
     fn file() -> super::super::OttRow {
         super::super::OttRow {
             current_programme: None, id: "file-1".into(), title: "7 Fixture One.mp4".into(), content_title: Some("Fixture One.mp4".into()),
@@ -546,7 +546,7 @@ mod label_tests {
 
     #[test]
     fn local_card_keeps_file_name_in_the_only_enabled_caption_line() {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         for kind in [OttMediaKind::LocalVideo, OttMediaKind::Video] {
             let mut row = file(); row.media.as_mut().unwrap().kind = kind;
             for details in [DetailsKind::YearLength, DetailsKind::Genre, DetailsKind::Video, DetailsKind::AgeRatingScore] {
@@ -570,13 +570,13 @@ mod label_tests {
 
     #[test]
     fn live_landscape_cards_show_the_current_epg_title_and_archive_capability() {
-        let _locale = plx_platform::i18n::language_on_this_thread_for_test(plx_platform::i18n::Preference::En);
+        let _locale = ott_platform::i18n::language_on_this_thread_for_test(ott_platform::i18n::Preference::En);
         let mut row = file();
         row.media.as_mut().unwrap().kind = OttMediaKind::LiveChannel;
         row.guide_available = true;
         row.guide = Some(super::super::OttNowNext {
             now_s: 15,
-            current: Some(plx_data::metadata::OttGuideProgramme {
+            current: Some(ott_data::metadata::OttGuideProgramme {
                 title: "Current bulletin".into(), description: "Details".into(), start_s: 10, end_s: 20,
             }),
             next: None,
@@ -586,7 +586,7 @@ mod label_tests {
             vec!["7 Fixture One.mp4", "Current bulletin · Records"]);
         row.guide = None;
         assert_eq!(text(&label(&row, true, &CaptionPolicy { title: true, details: DetailsKind::None })),
-            vec!["7 Fixture One.mp4", plx_platform::i18n::msg::ott_records()]);
+            vec!["7 Fixture One.mp4", ott_platform::i18n::msg::ott_records()]);
     }
 
     #[test]
@@ -648,7 +648,7 @@ mod label_tests {
     }
 
     struct OverlayHost;
-    impl plx_machine::machine::Host for OverlayHost {
+    impl ott_machine::machine::Host for OverlayHost {
         type Arg = crate::registry::AppArg;
         type Fx = crate::registry::AppFx;
         type Msg = crate::registry::AppMsg;
@@ -669,21 +669,21 @@ mod label_tests {
         let cards = Cards { landscape, snapshot: &view, keys: &[1], index: &index, rows: None };
         let style = style(landscape);
         let scale = if focused { style.focus_scale } else { 1.0 };
-        let tile = cards::Tile { rect: plx_ui::Rect::new(100.0, 100.0, style.w, style.h).scaled(scale),
+        let tile = cards::Tile { rect: ott_ui::Rect::new(100.0, 100.0, style.w, style.h).scaled(scale),
             radius: style.radius * scale, scale, focused };
         read(&cards, &tile);
     }
-    fn overlay_runs(row: super::super::OttRow, focused: bool) -> Vec<plx_ui::draw_census::Run> {
+    fn overlay_runs(row: super::super::OttRow, focused: bool) -> Vec<ott_ui::draw_census::Run> {
         let mut runs = Vec::new();
         overlay_fixture(row, focused, |cards, tile| {
-            runs = plx_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
-                cards, plx_ui::Painter::recording(), 0, tile, &plx_ui::fixture::FixtureMeasure));
+            runs = ott_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
+                cards, ott_ui::Painter::recording(), 0, tile, &ott_ui::fixture::FixtureMeasure));
         });
         runs
     }
     #[test]
     fn no_art_card_title_is_drawn_inside_focused_and_unfocused_tiles() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         for kind in [OttMediaKind::LiveChannel, OttMediaKind::Episode, OttMediaKind::LocalVideo,
             OttMediaKind::Video, OttMediaKind::Movie, OttMediaKind::Series] {
             for focused in [false, true] {
@@ -691,14 +691,14 @@ mod label_tests {
                 row.title = "37 Film".into();
                 row.media.as_mut().unwrap().kind = kind;
                 overlay_fixture(row, focused, |cards, tile| {
-                    let runs = plx_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
-                        cards, plx_ui::Painter::recording(), 0, tile, &plx_ui::fixture::FixtureMeasure));
+                    let runs = ott_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
+                        cards, ott_ui::Painter::recording(), 0, tile, &ott_ui::fixture::FixtureMeasure));
                     assert_eq!(runs.len(), 1, "kind={kind:?}, focused={focused}: {runs:?}");
                     assert_eq!(runs[0].text, "37 Film", "use the authoritative numbered title");
                     assert!(runs[0].at.x >= tile.rect.x && runs[0].at.x + runs[0].at.w <= tile.rect.x + tile.rect.w);
                     assert!(runs[0].at.y >= tile.rect.y && runs[0].at.y < tile.rect.y + tile.rect.h);
                     assert!(runs[0].bold);
-                    assert_eq!(runs[0].size, plx_ui::theme::size::LABEL);
+                    assert_eq!(runs[0].size, ott_ui::theme::size::LABEL);
                     assert!(runs[0].fade.is_none() && runs[0].lead.is_none(), "static text, no focus-dependent marquee");
                 });
             }
@@ -706,10 +706,10 @@ mod label_tests {
     }
     #[test]
     fn no_art_card_fallback_never_overlays_declared_poster_art() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         for poster in [OttPoster::Plex { server: 1, key: "/fixture/poster".into() },
             OttPoster::Http { url: "https://example.invalid/poster.jpg".into() },
-            OttPoster::Local { key: plx_machine::machine::PosterKey(1) }] {
+            OttPoster::Local { key: ott_machine::machine::PosterKey(1) }] {
             for focused in [false, true] {
                 let mut row = file();
                 row.poster = Some(poster.clone());
@@ -719,7 +719,7 @@ mod label_tests {
     }
     #[test]
     fn no_art_card_fallback_elides_and_preserves_favorite_progress_and_caption_policy() {
-        let _lock = plx_base::testlock::serial();
+        let _lock = ott_base::testlock::serial();
         let mut row = file();
         row.title = "3450 A deliberately long movie title that cannot fit inside one narrow poster tile".into();
         row.favorite = true;
@@ -728,17 +728,17 @@ mod label_tests {
         assert!(text(&label(&row, false, &CaptionPolicy { title: false, details: DetailsKind::None })).is_empty(),
             "Under posters remains a separate policy; fallback labels the empty tile itself");
         overlay_fixture(row, false, |cards, tile| {
-            let runs = plx_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
-                cards, plx_ui::Painter::recording(), 0, tile, &plx_ui::fixture::FixtureMeasure));
+            let runs = ott_ui::draw_census::capture_runs(|| CardSource::<OverlayHost>::overlay(
+                cards, ott_ui::Painter::recording(), 0, tile, &ott_ui::fixture::FixtureMeasure));
             assert_eq!(runs.len(), 1);
             assert!(runs[0].text.starts_with("3450 "));
             assert_ne!(runs[0].text, cards.snapshot.rows[0].title);
             assert!(runs[0].at.x + runs[0].at.w <= tile.rect.x + tile.rect.w);
             assert_eq!(CardSource::<OverlayHost>::progress(cards, 0), Some(0.25));
-            let icons = plx_ui::draw_census::capture_icons(|| CardSource::<OverlayHost>::overlay(
-                cards, plx_ui::Painter::recording(), 0, tile, &plx_ui::fixture::FixtureMeasure));
+            let icons = ott_ui::draw_census::capture_icons(|| CardSource::<OverlayHost>::overlay(
+                cards, ott_ui::Painter::recording(), 0, tile, &ott_ui::fixture::FixtureMeasure));
             assert_eq!(icons.len(), 1, "no new play/watched marker");
-            assert_eq!(icons[0].0, plx_ui::icons::Icon::BookmarkFill);
+            assert_eq!(icons[0].0, ott_ui::icons::Icon::BookmarkFill);
             assert!(icons[0].1.y < tile.rect.y + tile.rect.h * 0.3);
         });
     }
@@ -747,8 +747,8 @@ mod label_tests {
 
 /// Account only the status paint, never snapshot construction or source work.
 /// The stable key intentionally excludes user/provider text from diagnostics.
-pub(super) fn note_status(p: plx_ui::Painter, status: &str, working: bool) {
+pub(super) fn note_status(p: ott_ui::Painter, status: &str, working: bool) {
     if working && !status.trim().is_empty() {
-        plx_ui::placeholder::note(p, plx_ui::placeholder::Reason::WorkingReadout, "ott-status");
+        ott_ui::placeholder::note(p, ott_ui::placeholder::Reason::WorkingReadout, "ott-status");
     }
 }

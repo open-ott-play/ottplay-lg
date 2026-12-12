@@ -39,7 +39,7 @@ impl Rig {
     }
 
     fn begin_at(&mut self, resume_ns: i64) -> ResumeStart {
-        let _frame = plx_base::task::FrameScope::enter();
+        let _frame = ott_base::task::FrameScope::enter();
         begin_resume(&mut self.ps, resume_ns)
     }
 
@@ -48,7 +48,7 @@ impl Rig {
         let deadline = std::time::Instant::now() + Duration::from_secs(5);
         loop {
             {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 if let Some(outcome) = land_resume(&mut self.ps) {
                     return outcome;
                 }
@@ -66,7 +66,7 @@ impl Rig {
         while self.replacement_stops() == 0 {
             assert!(std::time::Instant::now() < deadline, "timed out waiting for the replacement's stop");
             {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 assert!(land_resume(&mut self.ps).is_none(), "a stale flight landed");
             }
             std::thread::sleep(Duration::from_millis(2));

@@ -1,6 +1,6 @@
 //! Pure completed/pending worker fixtures; no actual resolver or storage IO.
 use super::*;
-use plx_net::control_discovery::{ControlServer, Error};
+use ott_net::control_discovery::{ControlServer, Error};
 fn home() -> ControlServer { ControlServer { id:"home._ottplay-ctrl._tcp.lan.example.".into(),
     domain:"lan.example".into(),address:"https://control.example/ott-control".into() } }
 fn start(remote: &mut Remote) {

@@ -36,15 +36,15 @@
 //! `app.scenarios`. The oscillator continuations invoked from `update()` (`nav_osc_tick`,
 //! `hero_osc_tick`, `search_osc_tick`, …) and the replay-after-EOS check in `playback_tick` moved
 //! the same way; see `dev::scenarios`'s own module doc for the full inventory.
-use plx_screens::player::input::HudStart;
+use ott_screens::player::input::HudStart;
 use super::*;
-use plx_appkit::player_hud::geometry::{GROUP_ROW, GROUP_TABS};
+use ott_appkit::player_hud::geometry::{GROUP_ROW, GROUP_TABS};
 
 /// One lazy product frame-tail hash path for recording and replay grading alike.
 pub(super) fn recorder_end_frame(
     rec: &mut super::recorder::Recplay,
     bridge: &super::bridge::Bridge,
-    press: &plx_ui::press::Press,
+    press: &ott_ui::press::Press,
     route: &str,
     overlay: &str,
     focus: &str,
@@ -62,7 +62,7 @@ pub(super) fn recorder_end_frame(
 /// (`Frame::begin`); every field is written by exactly one phase and read by the ones after it.
 pub(crate) struct Frame {
     /// The HUD's control slot for this frame, sampled once before input is read.
-    pub(crate) ctrl: plx_appkit::player_hud::ControlSlot,
+    pub(crate) ctrl: ott_appkit::player_hud::ControlSlot,
     /// `clock::now()` at the ingest boundary — THE frame time every phase after it uses.
     pub(crate) now: u32,
     /// Seconds since the previous frame's `now`, clamped to 50 ms (the animation timestep).
@@ -84,9 +84,9 @@ pub(crate) struct Frame {
 }
 
 impl Frame {
-    fn begin(ps: &plx_media::route::PlaybackSession, meta: plx_data::metadata::MetadataView<'_>) -> Frame {
+    fn begin(ps: &ott_media::route::PlaybackSession, meta: ott_data::metadata::MetadataView<'_>) -> Frame {
         Frame {
-            ctrl: plx_appkit::player_hud::slot(ps, meta),
+            ctrl: ott_appkit::player_hud::slot(ps, meta),
             now: 0,
             dt: 0.0,
             underlay_moving: false,
@@ -106,13 +106,13 @@ impl Frame {
 /// `app.adapters.player.mt()`. Threading a second `&MainThread` beside `&mut App` would have
 /// needed a second token, and minting one is the hole `MainThread::assume` documents.
 pub(crate) unsafe fn run(app: &mut App) {
-    let watchdog = plx_base::task::watchdog::LoopWatch::start();
+    let watchdog = ott_base::task::watchdog::LoopWatch::start();
     let mut clock_notice = super::clock_notice::ClockNotice::new();
     let mut hint_taught = super::hint_taught::HintTaught::new();
     while app.running {
         watchdog.advance();
-        plx_telemetry::telemetry::session::tick(matches!(app.route(), AppArg::Player));
-        let _frame_scope = plx_base::task::FrameScope::enter();
+        ott_telemetry::telemetry::session::tick(matches!(app.route(), AppArg::Player));
+        let _frame_scope = ott_base::task::FrameScope::enter();
         #[cfg(all(feature = "hostsim", target_os = "linux"))]
         let wslg_frame_budget = app.wslg_frame_pacing.then(super::window_activity::WslgFrameBudget::begin);
         // Resolve the control row ONCE per iteration, before the event pump, and pass this
@@ -127,15 +127,15 @@ pub(crate) unsafe fn run(app: &mut App) {
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
         let first_controlled_frame = app.boot_initial.is_some() && app.prev == 0;
         let fr = &mut fr;
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Top); // also starts the visit's hang interval
-        // The frame index the LANDING SCHEDULE stamps against (§3.3 step 3, `plx_machine::landgate`),
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Top); // also starts the visit's hang interval
+        // The frame index the LANDING SCHEDULE stamps against (§3.3 step 3, `ott_machine::landgate`),
         // published at the TOP because a landing site is reachable from the dev scenarios below
         // as well as from `land_results` and the dispatcher's own frame. One relaxed atomic load
         // unless `plxnative-rec` or `plxnative-recplay` is armed.
         app.rec.begin_frame(app.bridge.landgate());
         // No modal dim has been drawn yet this frame, on any route (the player and a bound preview never
         // reach `popover::host::begin_frame`, which used to be the only place this was cleared).
-        plx_ui::popover::host::clear_dims();
+        ott_ui::popover::host::clear_dims();
         // REPLAY (`plxnative-recplay`): this frame runs on the recorded tick — set BEFORE
         // ingest, whose key arms stamp `last_input` from the clock — and the frame's recorded
         // inputs are re-injected through the same synthesis the remote FIFO uses, so the poll
@@ -152,18 +152,18 @@ pub(crate) unsafe fn run(app: &mut App) {
         if crate::dev::framedump::requested() {
             crate::dev::framedump::iteration_begin(app);
         }
-        plx_platform::tv::window::pump_bus();
-        plx_platform::tv::home::poll();
+        ott_platform::tv::window::pump_bus();
+        ott_platform::tv::home::poll();
         // The one toast key mode owes the viewer (`net::keypin`'s facts), on every route.
         clock_notice.poll();
         // What the hold hint has taught since last frame, written once to the install's session.
         hint_taught.poll(app.boot_initial.is_some());
         ingest(app, fr);
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Ingest); // ingest
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Ingest); // ingest
 
         fr.now = clock::now();
         // Share the actual/replay frame timestamp, before spring dt is clamped.
-        plx_ui::card_motion::begin_frame(fr.now);
+        ott_ui::card_motion::begin_frame(fr.now);
         // **The Player machine's tick** (spec §4.1): set ONCE per iteration, from the same
         // `fr.now` every other phase of this frame reads. `PlaybackSession::auto_last_switch` — the
         // adaptive controller's "how long since the last visible rung change" — is stamped from
@@ -183,7 +183,7 @@ pub(crate) unsafe fn run(app: &mut App) {
         // The `results` phase is four steps (scenarios, playback pump, clock/press, result
         // landing); three of them carry their own FRAMEDROP spans (`scen`, `pump`, `land`), so a
         // slow `results=` names which held the frame.
-        let scenarios_ok = plx_base::diag::spans::span("scen", || {
+        let scenarios_ok = ott_base::diag::spans::span("scen", || {
             if app.boot_initial.is_some() {
                 crate::dev::scenarios::controlled_each_frame(app, fr)
             } else {
@@ -193,14 +193,14 @@ pub(crate) unsafe fn run(app: &mut App) {
         if !scenarios_ok {
             // This early tail presents nothing. Drain its spans now, and publish only
             // marked legs: phases this iteration never reached remain unavailable.
-            let spans = plx_base::diag::spans::drain();
+            let spans = ott_base::diag::spans::drain();
             app.instr.complete_iteration(false, &spans.numeric);
             continue;
         }
-        plx_base::diag::spans::span("pump", || unsafe { playback_tick(app, fr) });
+        ott_base::diag::spans::span("pump", || unsafe { playback_tick(app, fr) });
         clock_and_press(app, fr);
-        plx_base::diag::spans::span("land", || unsafe { land_results(app, fr) });
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Results); // results
+        ott_base::diag::spans::span("land", || unsafe { land_results(app, fr) });
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Results); // results
         // **Was the player the page on top going INTO this frame?** The container's own commit
         // may take it off during `bridge::frame_with_tap` below, and the detail page it uncovers
         // has to be told to reveal the episode that played. This used to be a disagreement between
@@ -216,13 +216,13 @@ pub(crate) unsafe fn run(app: &mut App) {
         let supplied = match app.rec.replay_results(|id| app.bridge.recorded_client(id)) {
             Ok(results) => results,
             Err(reason) => {
-                plx_base::eventlog::log(&format!("replay: REFUSED — {reason}"));
+                ott_base::eventlog::log(&format!("replay: REFUSED — {reason}"));
                 app.running = false;
                 break;
             }
         };
-        let tick = plx_machine::machine::Tick { ms: fr.now, dt_us: (fr.dt * 1_000_000.0) as u32 };
-        if first_controlled_frame { plx_base::eventlog::log(&format!("bootstrap: pre-dispatch dt={} transition={:?} alpha={} flight={}",
+        let tick = ott_machine::machine::Tick { ms: fr.now, dt_us: (fr.dt * 1_000_000.0) as u32 };
+        if first_controlled_frame { ott_base::eventlog::log(&format!("bootstrap: pre-dispatch dt={} transition={:?} alpha={} flight={}",
             tick.dt_us, app.pages.nav.tabs.stack.transition.commit_point(),
             app.pages.nav.tabs.stack.transition.page_alpha(), app.pages.nav.tabs.stack.transition.in_flight())); }
         super::ott_runtime::managed_input_fence(app);
@@ -230,12 +230,12 @@ pub(crate) unsafe fn run(app: &mut App) {
         let (_word, tree_report) = if let Some(results) = supplied {
             let mut stores = std::collections::BTreeSet::new();
             for (address, _) in &results {
-                if let plx_machine::machine::MachineId::Store(ord) = address.to {
+                if let ott_machine::machine::MachineId::Store(ord) = address.to {
                     stores.insert(ord.0);
                 }
             }
             for ord in stores {
-                app.bridge.landgate().landed(plx_machine::machine::StoreOrd(ord));
+                app.bridge.landgate().landed(ott_machine::machine::StoreOrd(ord));
             }
             super::bridge::frame_with_results(&mut app.pages, &mut app.bridge, tick,
                 std::mem::take(&mut app.inputs), || {
@@ -246,18 +246,18 @@ pub(crate) unsafe fn run(app: &mut App) {
         } else { super::bridge::frame_with_tap(
             &mut app.pages,
             &mut app.bridge,
-            plx_machine::machine::Tick {
+            ott_machine::machine::Tick {
                 ms: fr.now,
                 dt_us: (fr.dt * 1_000_000.0) as u32,
             },
             std::mem::take(&mut app.inputs),
             &mut app.rec,
         ) };
-        if first_controlled_frame { plx_base::eventlog::log(&format!("bootstrap: post-dispatch alpha={} flight={}",
+        if first_controlled_frame { ott_base::eventlog::log(&format!("bootstrap: post-dispatch alpha={} flight={}",
             app.pages.nav.tabs.stack.transition.page_alpha(), app.pages.nav.tabs.stack.transition.in_flight())); }
         app.rec.resource_requests(app.bridge.take_resource_requests());
         if let Some(reason) = app.rec.failure().or_else(|| app.bridge.controlled_failure()) {
-            plx_base::eventlog::log(&format!("replay: REFUSED — {reason}"));
+            ott_base::eventlog::log(&format!("replay: REFUSED — {reason}"));
             app.running = false;
             break;
         }
@@ -280,17 +280,17 @@ pub(crate) unsafe fn run(app: &mut App) {
         content_requests(app, fr);
         crate::dev::scenarios::advance_content_boot(app, fr);
         loop_requests(app);
-        app.instr.mark(plx_base::diag::heartbeat::Phase::NavCommit); // navcommit
+        app.instr.mark(ott_base::diag::heartbeat::Phase::NavCommit); // navcommit
         update(app, fr);
         super::player_viewport::sync(app);
         super::player_geometry::sync(app);
         app.rec.content_results();
-        app.instr.mark(plx_base::diag::heartbeat::Phase::TickDrain); // tick_drain
-        plx_platform::tv::window::frame_probe_prepare_begin();
+        app.instr.mark(ott_base::diag::heartbeat::Phase::TickDrain); // tick_drain
+        ott_platform::tv::window::frame_probe_prepare_begin();
         #[cfg(all(feature = "devtriggers", target_os = "linux", target_arch = "arm", not(feature = "hostsim")))]
         super::ui_snapshot::tick(app, fr.now);
         prepare_window(app, fr);
-        plx_platform::tv::window::frame_probe_prepare_end();
+        ott_platform::tv::window::frame_probe_prepare_end();
         present_and_swap(
             app,
             fr,
@@ -309,19 +309,19 @@ pub(super) fn publish_playback_frame(app: &mut App, was_player: bool) {
     // and the draw that follows it, so every owned screen in one frame reads one consistent
     // picture. Only while something that reads it is mounted — see `Bridge::publish_playback`.
     if app.adapters.player.poll_repair(&mut app.player.repair) {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
     // A timed-out native Load parked by teardown is released here, on the main thread, the
     // first frame after its media thread returns (`player::engine::AbandonedLoad`).
-    plx_media::player::engine::reap_abandoned_load(&mut app.adapters.player);
+    ott_media::player::engine::reap_abandoned_load(&mut app.adapters.player);
     // …and a real stop's off-frame `Unload` gets its main-thread tail (gate, epoch, ACB,
     // D1) the first frame after it returns (`player::engine::PendingRelease`).
     if app.adapters.player.release_has_queued_start()
         && !super::ott_runtime::foreign_native_start_allowed(app)
     {
-        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
     }
-    plx_media::player::engine::poll_release_frame(&mut app.player.session, &mut app.adapters.player);
+    ott_media::player::engine::poll_release_frame(&mut app.player.session, &mut app.adapters.player);
     app.player.session.repair_status = app.player.repair.state();
     super::player_viewport::sync(app);
     super::player_geometry::sync(app);
@@ -337,12 +337,12 @@ pub(super) fn publish_playback_frame(app: &mut App, was_player: bool) {
 
 /// Resolving an admitted replacement does not inherit the outgoing decoder's error.
 /// This is a display projection; media failure flags and source authority remain unchanged.
-fn player_feedback(app: &App) -> plx_appkit::player_hud::Busy {
+fn player_feedback(app: &App) -> ott_appkit::player_hud::Busy {
     if super::ott_runtime::player_startup_pending(app) {
-        plx_appkit::player_hud::Busy::Readout(plx_ui::widgets::StatusKind::Working,
-            plx_media::player::PlaybackState::Resolving.caption())
+        ott_appkit::player_hud::Busy::Readout(ott_ui::widgets::StatusKind::Working,
+            ott_media::player::PlaybackState::Resolving.caption())
     } else {
-        plx_appkit::player_hud::busy(&app.player.session)
+        ott_appkit::player_hud::busy(&app.player.session)
     }
 }
 
@@ -350,24 +350,24 @@ fn player_feedback(app: &App) -> plx_appkit::player_hud::Busy {
 /// domain; neither recording nor replay may acquire unrecorded live UTC here.
 fn info_presentation_delivery(
     recorder_off: bool, controlled_replay: bool,
-    recipient: plx_machine::machine::InstanceId,
-    sample: plx_appkit::info_panel::InfoPresentation,
-) -> Option<plx_machine::machine::Fx<super::bridge::AppHost>> {
+    recipient: ott_machine::machine::InstanceId,
+    sample: ott_appkit::info_panel::InfoPresentation,
+) -> Option<ott_machine::machine::Fx<super::bridge::AppHost>> {
     if !recorder_off || controlled_replay { return None; }
-    use plx_machine::machine::{Delivery, Fx, MachineId};
+    use ott_machine::machine::{Delivery, Fx, MachineId};
     Some(Fx::Deliver(MachineId::Instance(recipient), Delivery::Screen(
-        plx_ui::screen::ScreenEvent::App(plx_screens::registry::AppMsg::PlayerInfoPresentation(sample)))))
+        ott_ui::screen::ScreenEvent::App(ott_screens::registry::AppMsg::PlayerInfoPresentation(sample)))))
 }
 
 fn publish_info_presentation(app: &mut App) {
-    use plx_machine::machine::{InputOwner, MachineId, UiMode};
+    use ott_machine::machine::{InputOwner, MachineId, UiMode};
     if app.bridge.ui_mode() != UiMode::Classic { return; }
     let Some(InputOwner::Entry(entry_id)) = app.pages.nav.input_owner() else { return; };
     let Some(entry) = app.pages.nav.entry(entry_id) else { return; };
     if !matches!(&entry.arg, AppArg::PlayerOverlay(arg)
-        if arg.kind == plx_screens::player::overlay::OverlayKind::Info) { return; }
+        if arg.kind == ott_screens::player::overlay::OverlayKind::Info) { return; }
     let Some(recipient) = entry.inst.as_ref().map(|instance| instance.id) else { return; };
-    let sample = plx_appkit::info_panel::InfoPresentation {
+    let sample = ott_appkit::info_panel::InfoPresentation {
         opacity: app.ott.as_deref().map(super::ott_runtime::Runtime::osd_preferences)
             .unwrap_or_default().0,
         wall_now_s: app.ott.as_deref().and_then(super::ott_runtime::Runtime::wall_now_s),
@@ -384,13 +384,13 @@ fn publish_info_presentation(app: &mut App) {
 #[cfg(test)]
 mod info_presentation_publication_tests {
     use super::info_presentation_delivery;
-    use plx_machine::machine::{Delivery, Fx, InstanceId, MachineId};
-    use plx_screens::registry::AppMsg;
-    use plx_ui::screen::ScreenEvent;
+    use ott_machine::machine::{Delivery, Fx, InstanceId, MachineId};
+    use ott_screens::registry::AppMsg;
+    use ott_ui::screen::ScreenEvent;
 
     #[test]
     fn recording_and_both_replay_guards_emit_no_live_clock_message() {
-        let sample = plx_appkit::info_panel::InfoPresentation::default();
+        let sample = ott_appkit::info_panel::InfoPresentation::default();
         for (recorder_off, controlled_replay) in [(false, false), (false, true), (true, true)] {
             assert!(info_presentation_delivery(recorder_off, controlled_replay, InstanceId(7), sample).is_none());
         }
@@ -398,7 +398,7 @@ mod info_presentation_publication_tests {
 
     #[test]
     fn live_sample_is_addressed_to_the_exact_overlay_instance() {
-        let sample = plx_appkit::info_panel::InfoPresentation {
+        let sample = ott_appkit::info_panel::InfoPresentation {
             opacity: Default::default(), wall_now_s: Some(220),
         };
         match info_presentation_delivery(true, false, InstanceId(17), sample) {
@@ -412,13 +412,13 @@ mod info_presentation_publication_tests {
 /// **The frame's clock and the click's spring** (spec §3.3 step 3's head).
 ///
 /// `dt` is clamped at 50 ms: a frame that took longer than that is a stall, and integrating one
-/// as if it were real time teleports every spring. It is stamped into `plx_machine::idle::frame_begin`
+/// as if it were real time teleports every spring. It is stamped into `ott_machine::idle::frame_begin`
 /// BEFORE the update phase re-steps anything, so the motion flag the gate reads at the bottom
 /// describes THIS frame and a spring's velocity can be judged as travel-this-frame rather than as
 /// a bare units-per-second.
 fn clock_and_press(app: &mut App, fr: &mut Frame) {
     if app.boot_initial.is_some() && app.prev == 0 {
-        plx_base::eventlog::log(&format!("bootstrap: first-loop tree={:016x} now={}", app.pages.state_hash(), fr.now));
+        ott_base::eventlog::log(&format!("bootstrap: first-loop tree={:016x} now={}", app.pages.state_hash(), fr.now));
     }
     fr.dt = {
         let mut d = if app.prev != 0 {
@@ -433,7 +433,7 @@ fn clock_and_press(app: &mut App, fr: &mut Frame) {
     };
     app.prev = fr.now;
     app.rec.tick(fr.now, fr.dt);
-    // Whole-frame present gate (`plx_machine::idle`): forget last frame's motion BEFORE the update
+    // Whole-frame present gate (`ott_machine::idle`): forget last frame's motion BEFORE the update
     // phase below re-steps every spring, so the flag it leaves describes THIS frame, and
     // stamp `dt` so a spring's velocity can be judged as travel-this-frame rather than as
     // a bare units-per-second. The decision itself is taken just above `glViewport`.
@@ -443,22 +443,22 @@ fn clock_and_press(app: &mut App, fr: &mut Frame) {
     let rest_dt = if crate::dev::framedump::active() { crate::dev::framedump::idle_dt(fr.dt) } else { fr.dt };
     #[cfg(not(all(feature = "hostsim", feature = "devtriggers")))]
     let rest_dt = fr.dt;
-    plx_machine::idle::frame_begin_judging_rest_with(fr.dt, rest_dt);
+    ott_machine::idle::frame_begin_judging_rest_with(fr.dt, rest_dt);
     // Is a page capture still in flight on the GPU, and is recorded text still warming? Latched
     // once, before the springs step, so the held appear spring and the present gate below read
     // the same answer — and, being the machine's speed rather than the inputs, recorded or
     // supplied by the recorder like any other environmental observation.
-    let text = plx_gfx::text::prewarm_pending();
-    plx_gfx::gfx::snapshot_frame_begin(|snapshot| {
-        let seen = app.rec.capture_readiness(plx_ui::rec::Readiness { snapshot, text });
-        plx_gfx::text::latch_surface_text_pending(seen.text);
+    let text = ott_gfx::text::prewarm_pending();
+    ott_gfx::gfx::snapshot_frame_begin(|snapshot| {
+        let seen = app.rec.capture_readiness(ott_ui::rec::Readiness { snapshot, text });
+        ott_gfx::text::latch_surface_text_pending(seen.text);
         seen.snapshot
     });
     // ui::press (tvOS click) — advance the dip/spring every frame; when a deferred activation
     // commits (the spring-back bounce has played), run it for whichever CARD view armed the
     // press. A long-press does NOT commit (`press::tick` clears `want_commit` at `LONG_MS`):
     // on Home it opens the item menu below, and anywhere else it just springs back.
-    let (_, press_moving) = plx_machine::idle::scoped_motion(|| {
+    let (_, press_moving) = ott_machine::idle::scoped_motion(|| {
         app.input.press.tick(fr.now, fr.dt);
     });
     // The motion of whatever page is UNDER a popover — Home, the Library or Search, since
@@ -480,7 +480,7 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
     // tick drain, so on a cold-open frame (~62 ms) every upload was over the ceiling and
     // only the forward-progress escape let ONE through. A quota of three that was really a
     // quota of one, on exactly the frames with the most textures waiting.
-    app.pages.budget.begin_frame(plx_base::diag::heartbeat::now_us());
+    app.pages.budget.begin_frame(ott_base::diag::heartbeat::now_us());
     // The poster adapter's frame (spec §3.3 step 3's tail): a new frame for the slot LRU and
     // every decoded image handed to the render cache as owned pixels. No GL here — the
     // upload is below, on the presenting side of the decision.
@@ -532,18 +532,18 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
             .map(|p| p.clock_fingerprint_in_mode(&app.player.session, fr.now, app.bridge.ui_mode(), app.bridge.metadata_view().now_playing()));
         if let Some(fp) = fp {
             if app.player.note_clock(fp) {
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             }
         }
     }
     // Notifications are passive clock-driven overlays on both skins and the player.
     if super::ott_runtime::notifications_need_frame(app) {
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
     }
-    // ---- whole-frame present gate (`plx_machine::idle`) --------------------------------------
+    // ---- whole-frame present gate (`ott_machine::idle`) --------------------------------------
     // A screen with nothing moving on it does not need to be re-sent to the panel. This
     // skips `glViewport`…`SDL_GL_SwapWindow` WHOLESALE — it is not dirty-RECTANGLE
-    // tracking, which `plx_ui`'s `lib.rs` renderer doc rejects: when this says yes, the frame
+    // tracking, which `ott_ui`'s `lib.rs` renderer doc rejects: when this says yes, the frame
     // below is byte-for-byte the immediate-mode frame it always was, clear and all.
     //
     // Measured cost of not doing this (2026-07-31): a still Home grid burns 16.0% of one
@@ -574,7 +574,7 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
     // settled screen. It was inert before phase 11: nothing in the product ever published a
     // queue to the budget, so `has_queued_work()` was permanently false and the upload had to
     // run BEFORE the decision (and invalidate) to happen at all.
-    plx_ui::tex::note_queued(&mut app.pages.budget);
+    ott_ui::tex::note_queued(&mut app.pages.budget);
     // Lifecycle is a hard outer gate: even noidle, a bound plane or queued uploads must
     // not reach EGL/Mali while SDL's window is backgrounded.
     //
@@ -585,16 +585,16 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
     // asked-for quiet, invalidate so the NEXT present is the settled frame and `maybe_capture`
     // takes it. Before the decision below, so that invalidate selects this very frame.
     #[cfg(feature = "hostsim")]
-    crate::shot::tick(fr.now, app.pages.budget.has_queued_work() || plx_gfx::gfx::snapshot_pending()
+    crate::shot::tick(fr.now, app.pages.budget.has_queued_work() || ott_gfx::gfx::snapshot_pending()
         || app.scenarios.shots.pending());
-    fr.present = !plx_gfx::gfx::snapshot_pending()
+    fr.present = !ott_gfx::gfx::snapshot_pending()
         && app.window_activity.allow_present(
-            plx_machine::idle::should_present(fr.now) || app.pages.budget.has_queued_work(),
+            ott_machine::idle::should_present(fr.now) || app.pages.budget.has_queued_work(),
         );
     // Read-only: was the fence the only thing standing between this iteration and a present? An
     // inactive window would not have presented either way. (`should_present` is deliberately not
     // asked: it takes-and-clears the damage the deferred frame still needs.)
-    fr.deferred = !fr.present && plx_gfx::gfx::snapshot_pending() && app.window_activity.allow_present(true);
+    fr.deferred = !fr.present && ott_gfx::gfx::snapshot_pending() && app.window_activity.allow_present(true);
     // A dump draws every iteration: a held repeat and a written frame alike are a draw.
     #[cfg(all(feature = "hostsim", feature = "devtriggers"))]
     if crate::dev::framedump::active() {
@@ -621,12 +621,12 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
         // A Tracks/More page's text, recorded in `update` or, on the mount frame, in the overlay's
         // `prepare` (`PanelMotion::prewarm_text`), and uploaded here: `fr.present` already carries the window-activity gate, so a frame that
         // does not present, or one while the window is backgrounded, uploads nothing.
-        plx_ui::panel_motion::PanelMotion::drain_queued_text(plx_base::diag::heartbeat::now_us);
-        let mut ph = plx_machine::machine::PresentHandle::of(&mut app.present);
+        ott_ui::panel_motion::PanelMotion::drain_queued_text(ott_base::diag::heartbeat::now_us);
+        let mut ph = ott_machine::machine::PresentHandle::of(&mut app.present);
         super::adapters::poster::prepare(
             &mut app.pages.budget,
             &mut ph,
-            plx_base::diag::heartbeat::now_us,
+            ott_base::diag::heartbeat::now_us,
         );
     }
     // EXPERIMENT (`/tmp/plxnative-opaque`): one `static` read and a return when the trigger
@@ -637,8 +637,8 @@ unsafe fn prepare_window(app: &mut App, fr: &mut Frame) {
     // there is nothing else in the loop that would carry it: a `return` above, or a term that
     // only ran on player frames, would leave the compositor believing our surface is still
     // opaque with an ordinary UI on it.
-    plx_platform::tv::window::opaque_route(app.player.video_plane_bound);
-    app.instr.mark(plx_base::diag::heartbeat::Phase::Prepare); // prepare
+    ott_platform::tv::window::opaque_route(app.player.video_plane_bound);
+    app.instr.mark(ott_base::diag::heartbeat::Phase::Prepare); // prepare
     // `worstprep=`: the prepare phase is timed on EVERY iteration, presented or not — a
     // settled screen must never run untimed work at the loop rate (spec §8.3).
     app.instr.note_prepare();
@@ -670,34 +670,34 @@ pub(super) fn publish_pending_channel_display(app: &mut App) {
 /// media-thread publication. App-side by construction: the app crate is where globals are read, the
 /// screen and the draw receive the value (`prepare_window` is the one caller).
 fn hud_model(
-    ps: &plx_media::route::PlaybackSession,
-    meta: plx_data::metadata::MetadataView<'_>,
+    ps: &ott_media::route::PlaybackSession,
+    meta: ott_data::metadata::MetadataView<'_>,
     wall_now_s: Option<i64>,
-) -> plx_appkit::player_hud::model::HudModel {
-    let playpos_ns = plx_media::player::playpos_ns();
-    plx_appkit::player_hud::model::HudModel {
+) -> ott_appkit::player_hud::model::HudModel {
+    let playpos_ns = ott_media::player::playpos_ns();
+    ott_appkit::player_hud::model::HudModel {
         wall_now_s,
-        video_raster: plx_media::player::video_raster(),
-        measured_media_bps: plx_media::player::measured_media_bps(),
+        video_raster: ott_media::player::video_raster(),
+        measured_media_bps: ott_media::player::measured_media_bps(),
         osd_opacity: Default::default(),
         permanent_clock: Default::default(),
-        paused: plx_media::player::TX.paused.load(Relaxed),
-        scrub_ns: plx_media::player::TX.scrub_ns.load(Relaxed),
+        paused: ott_media::player::TX.paused.load(Relaxed),
+        scrub_ns: ott_media::player::TX.scrub_ns.load(Relaxed),
         playpos_ns,
-        seek_display_ns: plx_media::player::seek_display_ns(),
-        duration_ns: plx_media::player::duration_ns(),
-        loading: plx_media::player::loading(ps),
-        sub_size: plx_media::route::subtitle_size(),
-        sub_position: plx_media::route::subtitle_position(),
-        sub_tone: plx_media::player::subtitle_tone(),
-        sub_sel: plx_media::player::desired_sub_idx(),
-        controls: plx_appkit::player_hud::Controls::now(ps),
-        chapters: plx_appkit::chapters_panel::has_chapters(meta),
-        detail: plx_appkit::info_panel::detail_rk(meta).is_some(),
-        bitmap_key: plx_media::player::active_bitmap_key(playpos_ns),
-        bitmap_by_key: plx_media::player::bitmap_by_key,
-        video_presentation: plx_media::player::video_presentation(
-            plx_ui::consts::SCR_W as i32, plx_ui::consts::SCR_H as i32),
+        seek_display_ns: ott_media::player::seek_display_ns(),
+        duration_ns: ott_media::player::duration_ns(),
+        loading: ott_media::player::loading(ps),
+        sub_size: ott_media::route::subtitle_size(),
+        sub_position: ott_media::route::subtitle_position(),
+        sub_tone: ott_media::player::subtitle_tone(),
+        sub_sel: ott_media::player::desired_sub_idx(),
+        controls: ott_appkit::player_hud::Controls::now(ps),
+        chapters: ott_appkit::chapters_panel::has_chapters(meta),
+        detail: ott_appkit::info_panel::detail_rk(meta).is_some(),
+        bitmap_key: ott_media::player::active_bitmap_key(playpos_ns),
+        bitmap_by_key: ott_media::player::bitmap_by_key,
+        video_presentation: ott_media::player::video_presentation(
+            ott_ui::consts::SCR_W as i32, ott_ui::consts::SCR_H as i32),
     }
 }
 
@@ -706,21 +706,21 @@ fn hud_model(
 /// syntactic unit, and that `impl Rig<AppHost> for Bridge` block carries two dozen other methods
 /// beside these three — so this is the "or just its three privileged methods" half of the D4
 /// move. `Bridge::opaque_route`/`Bridge::clear_opaque_region` call these instead of
-/// `plx_platform::tv::window::` directly, which is what keeps the OS-facing text — the thing the `frame`
+/// `ott_platform::tv::window::` directly, which is what keeps the OS-facing text — the thing the `frame`
 /// gate greps for — in this ONE file rather than split across the loop and the bridge. Each is a
-/// pure pass-through: the loop's own per-frame call above (`plx_platform::tv::window::opaque_route`, from
+/// pure pass-through: the loop's own per-frame call above (`ott_platform::tv::window::opaque_route`, from
 /// `fr`) and the dispatcher's `Rig` hook (from `Bridge`'s own copy of the same bit) are two
 /// independent callers of one primitive, not two implementations of it. `ls2_pump` needs no
 /// twin here — `Bridge::ls2_pump` is or stays a no-op, since the dispatcher does not yet run a
 /// phase this early in the frame.
 pub(crate) fn rig_opaque_route(video_plane_bound: bool) {
-    plx_platform::tv::window::opaque_route(video_plane_bound);
+    ott_platform::tv::window::opaque_route(video_plane_bound);
 }
 
 /// See [`rig_opaque_route`]. The `if self.video_plane` guard stays on `Bridge`'s side — this is
-/// the OS call alone, exactly what `plx_platform::tv::window::clear_opaque_region` was before the move.
+/// the OS call alone, exactly what `ott_platform::tv::window::clear_opaque_region` was before the move.
 pub(crate) fn rig_clear_opaque_region() {
-    plx_platform::tv::window::clear_opaque_region();
+    ott_platform::tv::window::clear_opaque_region();
 }
 
 /// One idle iteration's font-warming slice: a key pressed during it waits at most this long more
@@ -742,12 +742,12 @@ unsafe fn present_and_swap(
             crate::dev::framedump::pre_draw(app);
         }
         // the glyph cache's frame serial (phase 11, text.rs's hot window): a drawn frame
-        plx_gfx::text::begin_frame();
+        ott_gfx::text::begin_frame();
         // A finished underlay-field reduction is read HERE, before framebuffer 0 holds anything
         // of this frame — a read between the page and the surfaces splits its render pass.
-        plx_gfx::gfx::field_frame_begin();
+        ott_gfx::gfx::field_frame_begin();
         let (_vx, _vy, _vw, _vh) = draw(app, fr);
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Draw); // draw
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Draw); // draw
         #[cfg(all(feature = "devtriggers", target_os = "linux", target_arch = "arm", not(feature = "hostsim")))]
         super::ui_snapshot::after_draw(app, fr.now, super::ui_snapshot_capture::Viewport {
             x: _vx, y: _vy, width: _vw, height: _vh,
@@ -762,12 +762,12 @@ unsafe fn present_and_swap(
         if !app.player.video_plane_bound {
             crate::capture::tick(fr.now);
         }
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Capture); // capture
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Capture); // capture
         // `plxnative-simvideo`: the decoded picture goes UNDER the finished UI, as the television's
         // compositor puts its video plane under ours — before the capture, so shots include it.
         #[cfg(feature = "hostsim")]
         if fr.player || super::player_viewport::composite(app) {
-            plx_media::player::sim_video::composite_under();
+            ott_media::player::sim_video::composite_under();
         }
         // Before the swap, never after: the back buffer is undefined once presented.
         // A dump decides here whether this frame is written (`dev::framedump`); otherwise the
@@ -790,18 +790,18 @@ unsafe fn present_and_swap(
         }
         {
             #[cfg(feature = "threadcheck")]
-            let _present_scope = plx_base::task::watchdog::present_scope();
+            let _present_scope = ott_base::task::watchdog::present_scope();
             #[cfg(feature = "hostsim")]
             {
                 // `present_supersampled` disables the scissor test itself (a clip left armed would
                 // crop the window copy) - below gfx's `LIVE_SCISSOR`, which it cannot name. Clearing
                 // the clip through gfx first leaves the two in step for the next frame.
-                plx_gfx::gfx::clip_clear();
-                plx_base::surface::present_supersampled();
+                ott_gfx::gfx::clip_clear();
+                ott_base::surface::present_supersampled();
             }
             // dev (`/tmp/plxnative-framecb`): this frame's compositor callback, requested before
             // the swap that commits it. One latched bool unarmed.
-            plx_platform::tv::window::frame_probe_request();
+            ott_platform::tv::window::frame_probe_request();
             SDL_GL_SwapWindow(app.win);
         }
         app.window_activity.presented(fr.player);
@@ -809,37 +809,37 @@ unsafe fn present_and_swap(
         // the back buffer's AGE after real presents have happened (the boot reading is 0 by
         // construction). One null-handle branch per present when unarmed; armed, its one query
         // blocks that present's swap 13-16 ms on the T820 (2026-10-24). See `egl.rs`.
-        plx_gfx::egl::late_probe();
+        ott_gfx::egl::late_probe();
         #[cfg(feature = "devtools")]
         {
             app.buffer_flip_count = (app.buffer_flip_count + 1) % 60;
         }
-        app.instr.mark(plx_base::diag::heartbeat::Phase::Swap); // swap
+        app.instr.mark(ott_base::diag::heartbeat::Phase::Swap); // swap
         // Inside the gate: `frame_end` is the end of a DRAWN frame. Counting frames the
         // idle gate skipped would pace the profiler's once-per-N-frames log off frames
         // that ran no phases at all.
-        plx_ui::profile::frame_end();
-        plx_gfx::overdraw::frame_end();
+        ott_ui::profile::frame_end();
+        ott_gfx::overdraw::frame_end();
         // Same reason, same gate: the blur's region accounting is per DRAWN frame. It rolls
         // "what every glass surface asked for this frame" into the region the next frame's
         // first snapshot is taken at. Once that union is known, several surfaces share one
         // capture; a first discovery frame may still need a second non-contained grab.
-        plx_gfx::gfx::blur_frame_end();
+        ott_gfx::gfx::blur_frame_end();
         app.glass.sources.borrow_mut().finish();
         // …and a queued underlay-field reduction has had one more drawn frame to finish in.
-        plx_gfx::gfx::field_frame_end();
+        ott_gfx::gfx::field_frame_end();
         // …and a frame that captured the page leaves a fence the next frames wait on.
-        plx_gfx::gfx::snapshot_frame_end();
+        ott_gfx::gfx::snapshot_frame_end();
         // …and a ground probe's queued copy is read back here, between frames, if it is done.
-        plx_gfx::gfx::ground_probes_frame_end();
-        plx_machine::idle::note_present(fr.now);
+        ott_gfx::gfx::ground_probes_frame_end();
+        ott_machine::idle::note_present(fr.now);
         // The swap has returned: this frame's interval, for the visit's slow and frozen counts.
         app.instr.frame_presented();
         // The poster-gate scenes' frame counter, at the same post-swap seam as the present count
-        // above. It was called from inside `note_present`; `plx_machine::idle` is the machine layer and
+        // above. It was called from inside `note_present`; `ott_machine::idle` is the machine layer and
         // no longer names `ui`'s metrics.
         #[cfg(feature = "devtriggers")]
-        plx_ui::card_motion_metrics::presented(fr.now);
+        ott_ui::card_motion_metrics::presented(fr.now);
         #[cfg(all(feature = "hostsim", target_os = "linux"))]
         if let Some(budget) = wslg_frame_budget {
             budget.finish();
@@ -856,11 +856,11 @@ unsafe fn present_and_swap(
         // The one stretch of main-thread time nothing is waiting on: spend a bounded slice of it
         // opening the theme faces and loading their glyph metrics (`text::warm_fonts_idle`), so
         // a page's first layout does not pay for them inside a transition. A no-op once warm.
-        plx_gfx::text::warm_fonts_idle(FONT_WARM_SLICE_US, plx_base::diag::heartbeat::now_us);
+        ott_gfx::text::warm_fonts_idle(FONT_WARM_SLICE_US, ott_base::diag::heartbeat::now_us);
         // Device and macOS presented frames block in swap; WSLg/X11 presented frames use the
         // software budget above. A skipped frame reaches neither path, so sleep here to keep a
         // settled screen from becoming a CPU spinner.
-        SDL_Delay(plx_machine::idle::IDLE_POLL_MS);
+        SDL_Delay(ott_machine::idle::IDLE_POLL_MS);
     }
 }
 
@@ -912,7 +912,7 @@ unsafe fn ingress_token(app: &mut App, fr: &mut Frame, token: &str) -> bool {
     if super::bridge::text_owns_input(&app.pages) {
         if let Some(text) = token.strip_prefix("txt:") {
             ingest_text(app, &text.replace('+', " "), crate::textinput::available(),
-                plx_machine::machine::Source::RemoteFifo);
+                ott_machine::machine::Source::RemoteFifo);
             return true;
         }
     }
@@ -944,30 +944,30 @@ pub(crate) fn pin_headless_hud(app: &mut App, now: u32, tab: Option<i32>) {
     }
 }
 
-fn ingest_text(app: &mut App, text: &str, panel: bool, source: plx_machine::machine::Source) {
+fn ingest_text(app: &mut App, text: &str, panel: bool, source: ott_machine::machine::Source) {
     if text.is_empty() || super::ott_runtime::home_boot_pending(app) { return; }
-    let at = plx_machine::machine::Tick { ms: clock::now(), dt_us: 0 };
+    let at = ott_machine::machine::Tick { ms: clock::now(), dt_us: 0 };
     if !super::bridge::ott_visible(&app.pages) {
         app.rec.input(super::recorder::enc_text(text, panel, at, source));
     }
     app.inputs.extend(text_inputs(text, panel, at, source));
     app.last_input = at.ms;
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// Revoke the borrowed SDL window handles on background. `release` answers whether a surface was
 /// held; only a real release is a crash-report step, since WILL and DID background both arrive.
 fn release_borrowed_window(release: impl FnOnce() -> bool) {
     if release() {
-        window_step(plx_telemetry::telemetry::window::Stage::WaylandReleased, None);
+        window_step(ott_telemetry::telemetry::window::Stage::WaylandReleased, None);
     }
 }
 
 /// One closed lifecycle step on a native crash event (`window::Stage`): consent-gated and a no-op
 /// while the crash backend is off. `playing` is the same flag the WILL/DID edges carry.
-fn window_step(stage: plx_telemetry::telemetry::window::Stage, playing: Option<bool>) {
-    plx_telemetry::telemetry::window::record(
-        plx_telemetry::telemetry::window::Observation::step(stage, playing),
+fn window_step(stage: ott_telemetry::telemetry::window::Stage, playing: Option<bool>) {
+    ott_telemetry::telemetry::window::record(
+        ott_telemetry::telemetry::window::Observation::step(stage, playing),
     );
 }
 
@@ -975,12 +975,12 @@ fn window_step(stage: plx_telemetry::telemetry::window::Stage, playing: Option<b
 /// Kept as one boundary so input already queued for this frame cannot race it.
 pub(super) fn network_continuity_changed(app: &mut App) {
     app.bridge.login_origin_network_changed();
-    plx_plex::plex::grant::network_changed();
+    ott_plex::plex::grant::network_changed();
 }
 
 /// One polled event. Shared by ordinary polling and ordered FIFO/replay ingestion.
 unsafe fn ingest_sdl_event(app: &mut App, fr: &mut Frame) {
-    ingest_sdl_event_with_window(app, fr, plx_platform::tv::window::grab);
+    ingest_sdl_event_with_window(app, fr, ott_platform::tv::window::grab);
 }
 
 /// The window reacquisition is a platform operation, supplied separately so the
@@ -1007,12 +1007,12 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         return;
     }
     let playing = matches!(app.route(), AppArg::Player);
-    plx_telemetry::telemetry::window::lifecycle(et, playing);
+    ott_telemetry::telemetry::window::lifecycle(et, playing);
     // Release health: the foreground edge begins a session (the background edge ends it further
     // down, after the player's park), and a key or pointer event is the activity that keeps one
     // open (`telemetry::session`; consent-gated inside, a no-op while crash reports are off).
-    if et == 0x106 { plx_telemetry::telemetry::session::lifecycle(et); }
-    if is_input_event(et) { plx_telemetry::telemetry::session::input(); }
+    if et == 0x106 { ott_telemetry::telemetry::session::lifecycle(et); }
+    if is_input_event(et) { ott_telemetry::telemetry::session::input(); }
     if controlled_replay(app) {
         // The tape owns logical ingress; real SDL startup notifications must not be
         // counted a second time. The real compositor still owns window safety.
@@ -1032,15 +1032,15 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
     // APP's and may change the page under the panel (backgrounding drops Search's
     // editing layout), so its damage stays the page's and the snapshot is retaken.
     let _own_input = if is_input_event(et) {
-        plx_ui::popover::host::input_scope()
+        ott_ui::popover::host::input_scope()
     } else {
         None
     };
-    // ANY event is a reason to repaint (`plx_machine::idle`): a key changes focus or a label,
+    // ANY event is a reason to repaint (`ott_machine::idle`): a key changes focus or a label,
     // a lifecycle event changes the whole screen. Marked here — once, for every event
     // kind — rather than in each of the ~30 arms below, where the next one added would
     // silently draw nothing.
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     if !super::bridge::ott_visible(&app.pages) && (et == SDL_KEYDOWN
         || et == SDL_KEYUP
         || et == SDL_TEXTINPUT
@@ -1094,7 +1094,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         ));
         // A freeze is only reported in the foreground (`watchdog::FREEZE_THRESHOLD_MS`): a parked
         // app may idle or wait on the system for as long as the system keeps it there.
-        plx_base::task::watchdog::set_foreground(false);
+        ott_base::task::watchdog::set_foreground(false);
         // **The TELEVISION'S KEYBOARD goes with the panel, and it is not ours to keep.**
         // The compositor tears its own IME down when it takes the screen away, and it
         // tells the app nothing — so a field left `editing` comes back to the
@@ -1114,9 +1114,9 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         // there is no legacy fallback left to dispatch to.
         // Keep dismissal after earlier text/keys in this input batch. The dispatcher
         // releases both system ownership and the native start latch at delivery.
-        app.inputs.push(plx_machine::machine::InputEvent {
-            at: plx_machine::machine::Tick { ms: fr.now, dt_us: 0 }, source: plx_machine::machine::Source::Sdl,
-            kind: plx_machine::machine::InputKind::SystemKeyboard(false),
+        app.inputs.push(ott_machine::machine::InputEvent {
+            at: ott_machine::machine::Tick { ms: fr.now, dt_us: 0 }, source: ott_machine::machine::Source::Sdl,
+            kind: ott_machine::machine::InputKind::SystemKeyboard(false),
         });
         // **The TREE hears it too** (spec §9, §12.1) — phase 9. `ScreenEvent::Suspend` down every
         // mounted body at this frame's NAV COMMIT, and `Navigation.suspended` set. The vocabulary
@@ -1133,7 +1133,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         app.bridge.notify_suspend();
         // Revoke our borrowed SDL proxies before another frame can use them while backgrounded.
         // SDL owns their lifetime; foreground must query its current window again.
-        release_borrowed_window(plx_platform::tv::window::release);
+        release_borrowed_window(ott_platform::tv::window::release);
         // A trailer preview is not parked: the OS taking the screen ends it, like any other way
         // off its page (`content::halt_preview_off_its_page`). A Load that has not returned is
         // left Abandoning, and a preview session is never parked for the foreground reload —
@@ -1149,14 +1149,14 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             &mut app.player.session,
             &mut app.adapters.player,
         ) {
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
         }
         // Playback owns its resolve and Engine before the queued Player page mounts. Page
         // presence only governs the screen-local cleanup below, never resource suspension.
-        if !plx_media::route::preview_request(&app.player.session)
-            && (plx_media::route::play_pending()
+        if !ott_media::route::preview_request(&app.player.session)
+            && (ott_media::route::play_pending()
                 || app.adapters.player.is_live()
-                || plx_media::route::has_url(&app.player.session))
+                || ott_media::route::has_url(&app.player.session))
             && !app.player.lifecycle.awaiting_load()
         {
             park_playback(app);
@@ -1176,11 +1176,11 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         }
         // The session ends only after the park above: a crash inside the buffer-feed suspend
         // leaves it open, to be reported crashed or abnormal on the next boot.
-        plx_telemetry::telemetry::session::lifecycle(et);
+        ott_telemetry::telemetry::session::lifecycle(et);
         // The DID edge finished its work (the WILL edge is only the notice): a crash after this
         // crumb is not inside the background arm.
         if et == 0x104 {
-            window_step(plx_telemetry::telemetry::window::Stage::BackgroundDone, Some(playing));
+            window_step(ott_telemetry::telemetry::window::Stage::BackgroundDone, Some(playing));
         }
     } else if et == 0x105 || et == 0x106 {
         // WILL/DID ENTER FOREGROUND
@@ -1189,7 +1189,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             "LIFECYCLE: foreground (wasPlaying={})",
             app.player.lifecycle.awaiting_load() as i32
         ));
-        plx_base::task::watchdog::set_foreground(true);
+        ott_base::task::watchdog::set_foreground(true);
         // The other half of the park (§12.1): `ScreenEvent::Resume` down the tree and
         // `Navigation.suspended` cleared. On BOTH edges, matching the suspend above — webOS sends
         // `will` and `did` and the app is told nothing about which of the two it will get first;
@@ -1212,7 +1212,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             app.reread.resume();
             // Reacquire only on DID foreground, before playback restoration and rendering.
             restore_window(app.win);
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             // A decoder-release park is claimed by this edge like any other park.
             app.decoder_parked = false;
             let activation = did_foreground_with_link(app);
@@ -1221,15 +1221,15 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             } else if app.player.lifecycle.claimable_clock().is_some() {
                 // The Load was refused: on a plaintext-granted server the grant `network_changed`
                 // just withdrew is re-proven a moment later, after this claim. Claim again then.
-                app.foreground_retry = Some((plx_plex::plex::grant::revision(), FOREGROUND_RETRIES));
+                app.foreground_retry = Some((ott_plex::plex::grant::revision(), FOREGROUND_RETRIES));
             }
-            window_step(plx_telemetry::telemetry::window::Stage::ForegroundDone, Some(playing));
+            window_step(ott_telemetry::telemetry::window::Stage::ForegroundDone, Some(playing));
         }
     } else if et == SDL_KEYDOWN || et == SDL_KEYUP {
         let (state, wcode, sym) = decode_key(&app.ev);
         let key_source = super::events::key_source(&app.ev);
         if !cfg!(feature = "hostsim") {
-            let playback = plx_media::route::playback_identity(&app.player.session);
+            let playback = ott_media::route::playback_identity(&app.player.session);
             if let Some(runtime) = app.ott.as_mut() {
                 runtime.note_native_input(state, wcode, sym, clock::now(), key_source, playback.as_ref());
             }
@@ -1256,7 +1256,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         if desktop_release { return; }
         if app.boot_initial.is_some() {
             let event = super::bridge::key_input(sym, wcode, state,
-                plx_machine::machine::Tick { ms: clock::now(), dt_us: 0 }, key_source);
+                ott_machine::machine::Tick { ms: clock::now(), dt_us: 0 }, key_source);
             controlled_key_input(app, event);
             return;
         }
@@ -1281,7 +1281,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         // ladder below reaches for the clock to fill `app.last_input`. `dt_us` is 0
         // because an event's `at` is a stamp, not a timestep: every machine the
         // dispatcher steps is driven by the FRAME's tick, which `bridge::frame` supplies.
-        let tree_tick = plx_machine::machine::Tick {
+        let tree_tick = ott_machine::machine::Tick {
             ms: clock::now(),
             dt_us: 0,
         };
@@ -1603,7 +1603,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             && !app.pages.surface_up()
             && super::bridge::owns_input(&app.pages)
         {
-            let at = plx_machine::machine::Tick { ms: app.last_input, dt_us: 0 };
+            let at = ott_machine::machine::Tick { ms: app.last_input, dt_us: 0 };
             app.inputs.push(if app.ptr.button_down {
                 super::bridge::drag_input(mx, my, at)
             } else {
@@ -1636,7 +1636,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             app.inputs.push(super::bridge::pointer_input(
                 mx,
                 my,
-                plx_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
+                ott_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
             ));
             return;
         }
@@ -1707,7 +1707,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             app.inputs.push(super::bridge::click_input(
                 cx,
                 cy,
-                plx_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
+                ott_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
             ));
             return;
         }
@@ -1756,7 +1756,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         // else). Unconditional on ownership for `press.release`'s reason above — a
         // release with nothing armed is a no-op, and asking `owns_input` would drop the
         // release of a press armed on the frame a surface began to close.
-        app.inputs.push(super::bridge::release_input(plx_machine::machine::Tick {
+        app.inputs.push(super::bridge::release_input(ott_machine::machine::Tick {
             ms: app.last_input,
             dt_us: 0,
         }));
@@ -1803,10 +1803,10 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             return;
         }
         if super::bridge::search_owns_input(&app.pages) {
-            app.inputs.push(plx_machine::machine::InputEvent {
-                at: plx_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
-                source: plx_machine::machine::Source::Sdl,
-                kind: plx_machine::machine::InputKind::Wheel { dy: dy as f32 },
+            app.inputs.push(ott_machine::machine::InputEvent {
+                at: ott_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
+                source: ott_machine::machine::Source::Sdl,
+                kind: ott_machine::machine::InputKind::Wheel { dy: dy as f32 },
             });
         } else if super::bridge::owns_input(&app.pages) {
             // A tick becomes the DIRECTION KEY it stands for (`bridge::wheel_input`),
@@ -1817,7 +1817,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
             // repeat, so sharing it would let a held key mute a scroll and vice versa.
             app.inputs.extend(super::bridge::wheel_input(
                 dy,
-                plx_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
+                ott_machine::machine::Tick { ms: app.last_input, dt_us: 0 },
             ));
         }
         // `Route::Search` is deliberately absent here: `search_owns_input()` above
@@ -1838,7 +1838,7 @@ pub(super) unsafe fn ingest_sdl_event_with_window(app: &mut App, fr: &mut Frame,
         // own edit state, because the route changes at the fade floor.
         if super::bridge::text_owns_input(&app.pages) {
             let text = crate::textinput::decode(&app.ev);
-            ingest_text(app, &text, crate::textinput::available(), plx_machine::machine::Source::Sdl);
+            ingest_text(app, &text, crate::textinput::available(), ott_machine::machine::Source::Sdl);
         } else {
             crate::textinput::on_event(&app.ev);
         }
@@ -1870,10 +1870,10 @@ pub(super) fn park_playback(app: &mut App) {
         player.transport_reset(true);
     }
     close_player_overlays(&mut app.pages);
-    plx_media::player::suspend_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+    ott_media::player::suspend_bufferfeed(&mut app.player.session, &mut app.adapters.player);
     // Also retire the resolve generation: its worker may finish after backgrounding,
     // including before the accepted start's Player page has ever mounted.
-    plx_media::route::cancel_play(&mut app.player.session);
+    ott_media::route::cancel_play(&mut app.player.session);
 }
 
 /// **The pipeline took the video decoder back** (`player::take_decoder_revoked`): park the session
@@ -1884,10 +1884,10 @@ pub(super) fn park_playback(app: &mut App) {
 /// rebuilt at once: whatever took the decoder (the screensaver) may still hold it, and a Load it
 /// refuses ends on the failure read-out.
 fn park_on_decoder_release(app: &mut App) {
-    if !plx_media::player::take_decoder_revoked() {
+    if !ott_media::player::take_decoder_revoked() {
         return;
     }
-    if plx_media::route::preview_request(&app.player.session) {
+    if ott_media::route::preview_request(&app.player.session) {
         // A trailer is never parked (an app switch ends it too): restoring it would bring the
         // trailer back as ordinary playback.
         super::content::halt_preview_now(&mut app.player.session, &mut app.adapters.player);
@@ -1899,7 +1899,7 @@ fn park_on_decoder_release(app: &mut App) {
     log("player: decoder released by the pipeline — parked until the next press");
     park_playback(app);
     app.decoder_parked = true;
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
 }
 
 /// What the press that wakes a decoder-release park asks of the transport, as far as the restore
@@ -1985,7 +1985,7 @@ pub(super) fn claim_parked_foreground(app: &mut App, input: ForegroundInput) -> 
     if launched {
         finish_foreground_launch(app);
     }
-    plx_machine::idle::invalidate();
+    ott_machine::idle::invalidate();
     launched
 }
 
@@ -2009,7 +2009,7 @@ fn retry_refused_foreground(app: &mut App) {
         app.foreground_retry = None;
         return;
     }
-    let now = plx_plex::plex::grant::revision();
+    let now = ott_plex::plex::grant::revision();
     if now == seen || app.pages.surface_up() {
         return;
     }
@@ -2059,7 +2059,7 @@ fn link_session_stands(app: &App) -> bool {
         super::bridge::player(&app.pages).is_some(),
         app.player.lifecycle.awaiting_load(),
         app.adapters.player.is_live(),
-        plx_media::route::is_preview(&app.player.session),
+        ott_media::route::is_preview(&app.player.session),
     )
 }
 
@@ -2093,7 +2093,7 @@ fn playback_may_run(app: &App) -> bool {
 /// Watchlist, Search) are the container strip's members, `elem >= STRIP_BASE` whatever entry the
 /// bar registers them under (the page's own), and the bar has stops only while it is drawn.
 fn pointer_on_bar(app: &App, x: f32, y: f32) -> bool {
-    app.pages.input.hit.top_at(x, y).is_some_and(|stop| stop.key.elem >= plx_ui::dispatch::STRIP_BASE)
+    app.pages.input.hit.top_at(x, y).is_some_and(|stop| stop.key.elem >= ott_ui::dispatch::STRIP_BASE)
 }
 
 pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
@@ -2101,11 +2101,11 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         park_on_decoder_release(app);
         if playback_may_run(app) {
             if is_started() {
-                plx_media::player::pump(&mut app.player.session, &mut app.adapters.player, &mut app.player.volume, fr.now);
+                ott_media::player::pump(&mut app.player.session, &mut app.adapters.player, &mut app.player.volume, fr.now);
             }
             // Outside `is_started`: a refused preview landing or a stale machine has no engine,
             // and is exactly what must still be settled back to Idle.
-            plx_media::player::preview::after_pump(
+            ott_media::player::preview::after_pump(
                 &mut app.player.session,
                 &mut app.adapters.player,
                 fr.now,
@@ -2119,19 +2119,19 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         //
         // Everything downstream READS `app.player.video_plane_bound`; nothing recomputes it, and
         // nothing keys the plane's consequences on the route any more.
-        if let Some(bound) = plx_media::player::observe_video_plane(&mut app.player, &mut app.adapters.player) {
+        if let Some(bound) = ott_media::player::observe_video_plane(&mut app.player, &mut app.adapters.player) {
             // One edge, three gates. `set_video_plane_bound` has already told the LIVE one
-            // (`plx_machine::idle`); these are the two §4.4 machines — the one `App` owns and the
+            // (`ott_machine::idle`); these are the two §4.4 machines — the one `App` owns and the
             // dispatcher's, which is what answers `Rig::opaque_route` at step 9 — plus the rig's
             // own copy for the draw-entry call. `PresentEvent::VideoPlane` has no other source.
-            app.present.note(plx_machine::present::PresentEvent::VideoPlane(bound));
-            app.pages.present.note(plx_machine::present::PresentEvent::VideoPlane(bound));
+            app.present.note(ott_machine::present::PresentEvent::VideoPlane(bound));
+            app.pages.present.note(ott_machine::present::PresentEvent::VideoPlane(bound));
             app.bridge.publish_video_plane(bound);
         }
         // A late landing of a flight nobody waits on any more (a Back, a suspend, a newer request
         // ended it while its worker ran) is reaped here, every frame: a flight with no Engine has no
         // pump to do it, and the landing's replacement encoder runs on the server until it is.
-        plx_media::route::discard_stale_flight_landing();
+        ott_media::route::discard_stale_flight_landing();
         if app.window_activity.allow_present(true) && app.player.lifecycle.flight_pending()
             && super::ott_runtime::foreign_native_start_allowed(app) {
             // The foreground restore waits on a flight (its resume's rebuild or an Original
@@ -2145,15 +2145,15 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
                     repause_at: &mut app.repause_at,
                 },
             );
-            plx_machine::idle::invalidate();
+            ott_machine::idle::invalidate();
             if matches!(activation, ForegroundActivation::Launched) {
                 finish_foreground_launch(app);
             }
-        } else if playback_may_run(app) && plx_media::route::engineless_flight_outstanding()
+        } else if playback_may_run(app) && ott_media::route::engineless_flight_outstanding()
             && super::ott_runtime::foreign_native_start_allowed(app) {
             // An Original rollback no foreground machine owns (`start_original_trial_reload`'s
             // Load failed before an Engine existed): its landing reloads onto the restored HLS.
-            plx_media::player::drain_engineless_rollback(&mut app.player.session, &mut app.adapters.player);
+            ott_media::player::drain_engineless_rollback(&mut app.player.session, &mut app.adapters.player);
         }
         if playback_may_run(app) && app.player.lifecycle.pending_load_attempt().is_some()
             && super::ott_runtime::foreign_native_start_allowed(app) {
@@ -2172,12 +2172,12 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         // so gating this on a started engine would silently miss the earliest and most certain
         // failure there is. It observes the value the HUD renders and reports only transitions,
         // so the steady-state cost is one atomic load.
-        plx_media::player::report::tick(&mut app.player.session);
+        ott_media::player::report::tick(&mut app.player.session);
         // end-of-stream: the pipeline drained at the credits → hand off to Up Next when the
         // show has another episode queued and the Next episode preference is not Off, else leave
         // the player (back to the detail page or home, whichever is behind), instead of freezing
         // on the last frame.
-        if playback_may_run(app) && super::bridge::player(&app.pages).is_some() && plx_media::player::ended() {
+        if playback_may_run(app) && super::bridge::player(&app.pages).is_some() && ott_media::player::ended() {
             let handed_off_to_up_next = if super::ott_runtime::finish_catalog_playback(app) {true} else {finish_playback(app)};
             // dev: REPLAY AFTER COMPLETION (#46) — `crate::dev::scenarios::maybe_replay_after_eos`.
             // `finish_playback`'s return, not `app.route()`: `exit_player`'s `PopTo` only PARKS
@@ -2185,17 +2185,17 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
             // even on a real exit — the return value is the only live signal for it this frame.
             crate::dev::scenarios::maybe_replay_after_eos(app, handed_off_to_up_next);
         } else if playback_may_run(app)
-            && plx_media::player::ended()
+            && ott_media::player::ended()
             && super::content::off_route_orphan(
                 app.adapters.player.is_live(),
-                plx_media::route::is_preview(&app.player.session),
+                ott_media::route::is_preview(&app.player.session),
                 super::bridge::player(&app.pages).is_some(),
             )
         {
             // The same end with no player page to leave: nothing else would ever stop this
             // engine, and its reporter would keep posting the final position forever.
             log("EOS: stopping an off-route engine nothing owns");
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
         }
         // Up Next countdown elapsed → start the queued episode on its own. Beside the EOS
         // handoff so the whole auto-advance chain reads in one place.
@@ -2223,18 +2223,18 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         // is worker-only; the landing logs the resulting item count when it actually commits.
         if app.refresh_hubs
             && (!matches!(app.route(), AppArg::Player) || app.pages.nav.tabs.stack.transition.floor_held())
-            && plx_media::route::timeline_stop_landed()
+            && ott_media::route::timeline_stop_landed()
         {
             app.refresh_hubs = false;
             app.return_hold.refetch_issued();
             super::bridge::execute_endpoint_outcomes(
                 &mut app.pages,
-                app.bridge.hubs_run(plx_data::stores::hubs::HubsCmd::RefetchHubs).endpoints,
+                app.bridge.hubs_run(ott_data::stores::hubs::HubsCmd::RefetchHubs).endpoints,
             );
             // …and every library's OWN shelves, for the same reason and at the same moment:
             // a finished playback moves Continue Watching and watch state, so invalidate each
             // Bridge-owned Browse store through `Bridge::browse_run`.
-            app.bridge.browse_run(plx_data::stores::browse::BrowseCmd::HubsInvalidateAll);
+            app.bridge.browse_run(ott_data::stores::browse::BrowseCmd::HubsInvalidateAll);
             log("home: hubs refresh queued after playback");
         }
         // The return hold ends when the refetch it waits for has SETTLED for the played item's
@@ -2298,10 +2298,10 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
             let mut parked = false;
             if let Some(player) = super::bridge::player_mut(&mut app.pages) {
                 if player.up_next.armed() {
-                    if plx_appkit::up_next::countdown_may_run(
+                    if ott_appkit::up_next::countdown_may_run(
                         bare,
                         player.hud.nav.focus == GROUP_ROW,
-                        player.hud.nav.btn == plx_appkit::up_next::BTN_NEXT,
+                        player.hud.nav.btn == ott_appkit::up_next::BTN_NEXT,
                     ) {
                         player.hud.dismissed = false;
                         player.hud.extend_default(fr.now);
@@ -2334,18 +2334,18 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
             let on_bar = app.ptr.edge.at().is_some_and(|(x, y)| pointer_on_bar(app, x, y));
             if let Some(dy) = app.ptr.edge.step(on_bar, fr.now) {
                 // a fractional wheel: the pages that scroll freely glide by it
-                app.inputs.push(plx_machine::machine::InputEvent {
-                    at: plx_machine::machine::Tick { ms: fr.now, dt_us: 0 },
-                    source: plx_machine::machine::Source::Sdl,
-                    kind: plx_machine::machine::InputKind::Wheel { dy },
+                app.inputs.push(ott_machine::machine::InputEvent {
+                    at: ott_machine::machine::Tick { ms: fr.now, dt_us: 0 },
+                    source: ott_machine::machine::Source::Sdl,
+                    kind: ott_machine::machine::InputKind::Wheel { dy },
                 });
             }
             // and at a side edge, the row under the pointer glides sideways
             if let (Some(dx), Some((x, y))) = (app.ptr.edge.pan(on_bar, fr.now), app.ptr.edge.at()) {
-                app.inputs.push(plx_machine::machine::InputEvent {
-                    at: plx_machine::machine::Tick { ms: fr.now, dt_us: 0 },
-                    source: plx_machine::machine::Source::Sdl,
-                    kind: plx_machine::machine::InputKind::Pan { dx, x, y },
+                app.inputs.push(ott_machine::machine::InputEvent {
+                    at: ott_machine::machine::Tick { ms: fr.now, dt_us: 0 },
+                    source: ott_machine::machine::Source::Sdl,
+                    kind: ott_machine::machine::InputKind::Pan { dx, x, y },
                 });
             }
         } else {
@@ -2368,12 +2368,12 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
         // (a paused load must briefly Play to decode the frame; buffer-feed has no preroll).
         if resume_pend()
             && matches!(app.route(), AppArg::Player)
-            && plx_media::player::seek_preroll_active()
+            && ott_media::player::seek_preroll_active()
             && seek_pending() < 0
             && frames() >= 1
             && playpos() + 15 * 1_000_000_000 >= app.repause_at
         {
-            plx_media::player::finish_paused_seek(&mut app.adapters.player);
+            ott_media::player::finish_paused_seek(&mut app.adapters.player);
         }
 }
 
@@ -2381,7 +2381,7 @@ pub(crate) unsafe fn playback_tick(app: &mut App, fr: &mut Frame) {
 /// person / detail open requests, the login and profiles landings (`install_pms`), the glass
 /// load, and the nav oscillator.
 pub(crate) unsafe fn land_results(app: &mut App, fr: &mut Frame) {
-    if let Ok(sample)=plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt()) {
+    if let Ok(sample)=ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt()) {
         super::ott_runtime::tick(app,sample);
     }
         if app.ok_armed {
@@ -2469,7 +2469,7 @@ pub(crate) unsafe fn land_results(app: &mut App, fr: &mut Frame) {
                     AppArg::Player
                         if matches!(
                             super::bridge::player_overlay_kind(&app.pages),
-                            Some(plx_screens::player::overlay::OverlayKind::Info)
+                            Some(ott_screens::player::overlay::OverlayKind::Info)
                         ) =>
                     {
                         super::playback::ViewerTransport::from_seek(commit_info_press(&mut app.player,
@@ -2524,7 +2524,7 @@ pub(crate) unsafe fn land_results(app: &mut App, fr: &mut Frame) {
         // the route directly (rather than through `nav_to`) is deliberate: the question is what
         // the PANEL costs, and a page transition on the step boundary would put a cross-fade in
         // the middle of the leg being measured.
-        if plx_ui::glassload::armed() {
+        if ott_ui::glassload::armed() {
             let want = app.glass.wants_account();
             if want && app.route() == AppArg::Home {
                 super::bridge::open_account_menu(&mut app.pages);
@@ -2572,7 +2572,7 @@ pub(crate) unsafe fn land_results(app: &mut App, fr: &mut Frame) {
 /// the four things a Settings-family screen can decide that outlive the surface it decided them in.
 pub(super) fn request_local_erasure(rec: &mut super::recorder::Recplay,
     bridge: &mut super::bridge::Bridge,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) -> bool {
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) -> bool {
     if matches!(rec, super::recorder::Recplay::Replaying(_)) || bridge.is_controlled_replay() {
         rec.refuse("replay cannot authorize local erasure");
         return false;
@@ -2584,23 +2584,23 @@ pub(super) fn request_local_erasure(rec: &mut super::recorder::Recplay,
 }
 
 pub(super) fn finish_local_erasure(bridge: &super::bridge::Bridge,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>) {
     if delete_outcome(bridge.auth_read().0.delete_leftovers).to_sign_in {
         super::bridge::nav_root(pages, AppArg::Login);
     }
     super::bridge::dismiss_surfaces_now(pages);
-    plx_ui::popover::host::blur_invalidate();
+    ott_ui::popover::host::blur_invalidate();
 }
 
 /// The request-to-performer boundary for root navigation. The live loop and owned-screen
 /// tests consume the same emitted enum here, without constructing a native App or a route oracle.
-pub(super) fn reduce_navigation_request(request: plx_screens::registry::LoopReq,
-    pages: &mut plx_ui::dispatch::Dispatcher<super::bridge::AppHost>)
-    -> Result<(), plx_screens::registry::LoopReq> {
+pub(super) fn reduce_navigation_request(request: ott_screens::registry::LoopReq,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>)
+    -> Result<(), ott_screens::registry::LoopReq> {
     match request {
         // Root BACK belongs to platform Home; first-run Onboard BACK has an in-app destination.
-        plx_screens::registry::LoopReq::BackAtRoot => back_at_root(),
-        plx_screens::registry::LoopReq::OnboardBack => enter_profiles_from_onboard(pages),
+        ott_screens::registry::LoopReq::BackAtRoot => back_at_root(),
+        ott_screens::registry::LoopReq::OnboardBack => enter_profiles_from_onboard(pages),
         other => return Err(other),
     }
     Ok(())
@@ -2616,8 +2616,8 @@ pub(super) fn loop_requests(app: &mut App) {
             // BACK at a root the platform owns. The FIRST consent stage is the fourth such root
             // and the one the 2026-09-03 rule could not reach until this phase — see the key
             // ladder's dispatcher arm for why a `Popover` could not tell the two BACKs apart.
-            plx_screens::registry::LoopReq::BackAtRoot |
-            plx_screens::registry::LoopReq::OnboardBack => unreachable!("root request reduced above"),
+            ott_screens::registry::LoopReq::BackAtRoot |
+            ott_screens::registry::LoopReq::OnboardBack => unreachable!("root request reduced above"),
             // Privacy & data → Delete all local data, confirmed. The sweep signs the account out,
             // so the surface goes with the screen under it: there is no host left for its
             // dismissal fade to run over, which is what `settings::hide()` used to say by hand.
@@ -2638,14 +2638,14 @@ pub(super) fn loop_requests(app: &mut App) {
             // site and for the same reason (`consent.rs::close_delete_and_menu`'s comment): it
             // forces a recapture, so the alert's exit shows whatever is actually on screen now —
             // the incoming sign-in page — rather than a ghost of the screen the sweep just erased.
-            plx_screens::registry::LoopReq::DeleteAllLocalData => {
+            ott_screens::registry::LoopReq::DeleteAllLocalData => {
                 if request_local_erasure(&mut app.rec, &mut app.bridge, &mut app.pages) {
                     let context = super::ott_runtime::retire_for_erasure(app);
                     app.bridge.stage_ott_erasure(context);
                     app.boot_initial = None;
                 }
             }
-            plx_screens::registry::LoopReq::LocalDataErased => {
+            ott_screens::registry::LoopReq::LocalDataErased => {
                 let success = app.bridge.auth_read().0.delete_leftovers == 0;
                 if app.bridge.finish_ott_erasure(success) && success {
                     app.ott = Some(super::ott_runtime::Runtime::new());
@@ -2654,7 +2654,7 @@ pub(super) fn loop_requests(app: &mut App) {
             }
             // First-run Favourites finished (Start watching, or the retry that found nothing to
             // pin): Home, with the trail reset so BACK from it is the root press.
-            plx_screens::registry::LoopReq::OnboardDone => {
+            ott_screens::registry::LoopReq::OnboardDone => {
                 enter_home_from_onboard(&mut app.pages);
             }
             // Phase 10, the profile menu's five rows. The surface has already asked the container
@@ -2663,23 +2663,23 @@ pub(super) fn loop_requests(app: &mut App) {
             // No `enter()` on any of the three route flips (phase 6): naming the route is the
             // whole of mounting the owned screen it lands on — see
             // `enter_profiles_from_onboard`'s doc.
-            plx_screens::registry::LoopReq::AccountChangeProfile => {
+            ott_screens::registry::LoopReq::AccountChangeProfile => {
                 super::bridge::execute_session_command(&mut app.pages,
-                    plx_session::auth::SessionCmd::StartSwitch(plx_session::auth::Picker::ChangeProfile));
+                    ott_session::auth::SessionCmd::StartSwitch(ott_session::auth::Picker::ChangeProfile));
                 // **`switch_profile`, not a bare `Root(Profiles)`.** Every page of the outgoing
                 // profile is dropped with its `ReturnState` and its body — see
                 // `switching_profile_leaves_the_container_holding_nothing_of_the_previous_profile`.
                 super::bridge::switch_profile(&mut app.pages);
             }
-            plx_screens::registry::LoopReq::OttSignIn { origin } => {
+            ott_screens::registry::LoopReq::OttSignIn { origin } => {
                 super::ott_runtime::auth_return::start(app, origin);
             }
-            plx_screens::registry::LoopReq::AccountSignIn => {
-                super::bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::StartLogin);
+            ott_screens::registry::LoopReq::AccountSignIn => {
+                super::bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::StartLogin);
                 super::bridge::nav_root(&mut app.pages, AppArg::Login);
             }
-            plx_screens::registry::LoopReq::AccountSignOut => {
-                super::bridge::execute_session_command(&mut app.pages, plx_session::auth::SessionCmd::SignOut);
+            ott_screens::registry::LoopReq::AccountSignOut => {
+                super::bridge::execute_session_command(&mut app.pages, ott_session::auth::SessionCmd::SignOut);
                 super::bridge::nav_root(&mut app.pages, AppArg::Login);
             }
             // The host route does NOT move: Settings is a surface presented over the same page,
@@ -2689,15 +2689,15 @@ pub(super) fn loop_requests(app: &mut App) {
             // `(Frozen, Cached)` and never returns the page to `HostRender::Live` — the snapshot
             // survives the handover, which is what
             // `account_to_settings_never_unfreezes_the_host` pins.
-            plx_screens::registry::LoopReq::AccountOtt => {
+            ott_screens::registry::LoopReq::AccountOtt => {
                 super::bridge::nav_push(&mut app.pages, AppArg::Ott);
             }
-            plx_screens::registry::LoopReq::AccountSettings => {
+            ott_screens::registry::LoopReq::AccountSettings => {
                 super::bridge::open_settings(&mut app.pages);
             }
             // `ps` is threaded rather than read from a global (lane D's lab gate: `player::diag`
             // has taken a `&PlaybackSession` since phase 9, and `lab::request_upload` with it).
-            plx_screens::registry::LoopReq::AccountSendDiagnostics => {
+            ott_screens::registry::LoopReq::AccountSendDiagnostics => {
                 crate::lab::request_upload("menu", &app.player.session);
             }
         }
@@ -2707,7 +2707,7 @@ pub(super) fn loop_requests(app: &mut App) {
 /// Focus follows the control row's OCCUPANT, on both edges. Driven by slot identity
 /// rather than a "was something shown" bool, because the two edges have different jobs
 /// and the previous bool implemented neither of the ones its comment promised.
-fn follow_control_row(app: &mut App, ctrl: plx_appkit::player_hud::ControlSlot, now: u32) {
+fn follow_control_row(app: &mut App, ctrl: ott_appkit::player_hud::ControlSlot, now: u32) {
     let mut reseat = false;
     if let Some(player) = super::bridge::player_mut(&mut app.pages) {
         // Keyed on the SEGMENT, not the slot, and `last_offer` is only ever advanced to
@@ -2735,7 +2735,7 @@ fn follow_control_row(app: &mut App, ctrl: plx_appkit::player_hud::ControlSlot, 
             // It moved the ring (when it was on the scrubber) with no effect to say so: the engine
             // has to follow, or OK on the offered pill would toggle play/pause.
             reseat = true;
-        } else if plx_appkit::player_hud::standin_left_the_ring(
+        } else if ott_appkit::player_hud::standin_left_the_ring(
             player.hud.was_standin,
             ctrl,
             player.hud.nav.focus == GROUP_ROW,
@@ -2810,7 +2810,7 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
             // Player/Detail frames was pure waste on the A53. Scoped, because the page can be the
             // one UNDER the account popover and its glass backdrop is refreshed off the
             // underlay's motion.
-            let (_, moving) = plx_machine::idle::scoped_motion(|| {
+            let (_, moving) = ott_machine::idle::scoped_motion(|| {
                 app.bridge.update_home_chrome(&mut app.pages, &mut app.glass, fr.dt);
             });
             fr.underlay_moving |= moving;
@@ -2865,7 +2865,7 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
         // …and the lab upload's toast, which expires on a clock rather than a spring.
         crate::lab::update(fr.now);
         #[cfg(feature = "threadcheck")]
-        plx_ui::runtime_warning::update(app.boot_initial.is_some());
+        ott_ui::runtime_warning::update(app.boot_initial.is_some());
         // The Up Next countdown and the control row's focus pop are the PLAYER INSTANCE's and
         // are stepped from its own `Tick` for the reason `HudMotion::step` gives — the row is
         // not drawn on every frame of the route, so a spring advanced in the draw would run at a
@@ -2883,7 +2883,7 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
         // Tell the machine at this transaction boundary (`Superseded(Playback)`): it retires the
         // parked owner and leaves a pending Load to its own settlement. A same-session Prepared
         // retry does not set play_pending and remains owned by drive_foreground.
-        if app.window_activity.allow_present(true) && plx_media::route::play_pending() {
+        if app.window_activity.allow_present(true) && ott_media::route::play_pending() {
             let _ = drive_foreground(
                 &mut app.player.lifecycle,
                 &mut app.player.session,
@@ -2902,37 +2902,37 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
                 }
                 // A cold resume's rebuild landed (`player::land_resume`): the Load the pending play
                 // was holding for starts now.
-                if let Some(outcome) = plx_media::player::land_resume(&mut app.player.session) {
-                    plx_machine::idle::invalidate();
-                    finish_landed_play(app, matches!(outcome, plx_media::player::ResumeOutcome::Prepared));
+                if let Some(outcome) = ott_media::player::land_resume(&mut app.player.session) {
+                    ott_machine::idle::invalidate();
+                    finish_landed_play(app, matches!(outcome, ott_media::player::ResumeOutcome::Prepared));
                 }
-                if let Some(r) = plx_media::route::pump_play(&mut app.player.session, app.bridge.metadata_mut()) {
-                    plx_machine::idle::invalidate();
+                if let Some(r) = ott_media::route::pump_play(&mut app.player.session, app.bridge.metadata_mut()) {
+                    ott_machine::idle::invalidate();
                     // A preview landing nobody is waiting for any more (the page halted it while
                     // the resolve was in flight) must not start an engine: nothing would track
                     // it, so nothing would stop it at its end or hand the engine to a later Play.
-                    if plx_media::route::is_preview(&app.player.session)
-                        && !plx_media::player::preview::expects_landing()
+                    if ott_media::route::is_preview(&app.player.session)
+                        && !ott_media::player::preview::expects_landing()
                     {
-                        if let Some(transaction) = plx_media::route::pending_route_start() {
-                            let _ = plx_media::route::reject_route_start_preparation(transaction);
+                        if let Some(transaction) = ott_media::route::pending_route_start() {
+                            let _ = ott_media::route::reject_route_start_preparation(transaction);
                         }
-                        plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-                        plx_media::route::clear_preview(&mut app.player.session);
+                        ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+                        ott_media::route::clear_preview(&mut app.player.session);
                         return;
                     }
                     // A transcode with a saved position rebuilds at that offset on a worker (`begin_resume`):
                     // the play stays pending, the spinner stays up, and the drain at the top of this landing
                     // starts the Load when the flight lands.
                     match if r <= 0 {
-                        plx_media::player::ResumeStart::Settled(plx_media::player::ResumeOutcome::Prepared)
+                        ott_media::player::ResumeStart::Settled(ott_media::player::ResumeOutcome::Prepared)
                     } else {
-                        plx_media::player::begin_resume(&mut app.player.session, r)
+                        ott_media::player::begin_resume(&mut app.player.session, r)
                     } {
-                        plx_media::player::ResumeStart::Pending => {}
-                        plx_media::player::ResumeStart::Settled(outcome) => finish_landed_play(
+                        ott_media::player::ResumeStart::Pending => {}
+                        ott_media::player::ResumeStart::Settled(outcome) => finish_landed_play(
                             app,
-                            matches!(outcome, plx_media::player::ResumeOutcome::Prepared),
+                            matches!(outcome, ott_media::player::ResumeOutcome::Prepared),
                         ),
                     }
                 }
@@ -2940,13 +2940,13 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
             // `pump_play` can install a refused `/decision` after the earlier report
             // observation but before this frame draws the Error screen. Observe again at that
             // exact publication boundary; latches make a healthy/no-change frame idempotent.
-            |app| plx_media::player::report::tick(&app.player.session),
+            |app| ott_media::player::report::tick(&app.player.session),
         );
         // Async detail load: install the worker's item into CURRENT. Route-unconditional for
         // the same reason as pump_play — play_item_now requests a detail from Home and flips
         // straight to the player, so a Detail-gated pump would never land it.
         if app.bridge.metadata_pump_detail() {
-            plx_machine::idle::invalidate(); // a detail landing rewrites the page under us
+            ott_machine::idle::invalidate(); // a detail landing rewrites the page under us
         }
         // Async season load: install the worker's episode list into CURRENT. Route-unconditional
         // for the same reason as pump_detail above; see `stores/metadata.rs`'s module doc for why
@@ -2956,7 +2956,7 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
         // Pumping season first could apply a stale season landing to CURRENT in the one frame
         // before pump_detail() replaces it.
         if app.bridge.metadata_pump_season() {
-            plx_machine::idle::invalidate(); // a season landing rewrites the episode row under us
+            ott_machine::idle::invalidate(); // a season landing rewrites the episode row under us
         }
         // D7: the continuation half of `activate_card`'s show/season Play — see
         // `App::menu_play_await`/`input::menu_play_tick`'s own doc. Right beside the pump above
@@ -3000,11 +3000,11 @@ pub(crate) unsafe fn update(app: &mut App, fr: &mut Frame) {
         // The PMS notification feed (on, for owned servers only: opens nothing until one is described) and
         // the reads its hints owe the pages on the stack, visible and covered. Route-unconditional
         // like its neighbours; it never touches the stop queue or the playback Offset.
-        let content: Vec<plx_screens::registry::ContentArg> = app.pages.nav.tabs.stack.entries.iter()
+        let content: Vec<ott_screens::registry::ContentArg> = app.pages.nav.tabs.stack.entries.iter()
             .filter_map(|e| match &e.arg { AppArg::Content(c) => Some(c.clone()), _ => None })
             .collect();
         let shown = app.pages.nav.tabs.stack.entries.iter().fold(
-            plx_data::stores::notify_map::Shown::default(), |mut shown, e| {
+            ott_data::stores::notify_map::Shown::default(), |mut shown, e| {
                 match e.arg {
                     AppArg::Home => shown.home = true,
                     ref arg if arg.is_library_family() => shown.library = true,
@@ -3053,8 +3053,8 @@ pub(crate) fn finish_landed_play_for_test(app: &mut App) { finish_landed_play(ap
 
 fn finish_landed_play(app: &mut App, resume_prepared: bool) {
     if !resume_prepared {
-        if let Some(transaction) = plx_media::route::pending_route_start() {
-            let _ = plx_media::route::reject_route_start_preparation(transaction);
+        if let Some(transaction) = ott_media::route::pending_route_start() {
+            let _ = ott_media::route::reject_route_start_preparation(transaction);
         }
     }
     // A live engine with the route anywhere but Player is unrecoverable BY THE USER —
@@ -3065,22 +3065,22 @@ fn finish_landed_play(app: &mut App, resume_prepared: bool) {
     // engine is the feature, not a violation.
     if resume_prepared {
         if !super::ott_runtime::foreign_native_start_allowed(app) {
-            if let Some(transaction) = plx_media::route::pending_route_start() {
-                let _ = plx_media::route::reject_route_start_preparation(transaction);
+            if let Some(transaction) = ott_media::route::pending_route_start() {
+                let _ = ott_media::route::reject_route_start_preparation(transaction);
             }
             let newer_selection = super::ott_runtime::newer_native_selection_pending(app);
-            plx_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
-            if !newer_selection { plx_media::route::cancel_play(&mut app.player.session); }
+            ott_media::player::stop_bufferfeed(&mut app.player.session, &mut app.adapters.player);
+            if !newer_selection { ott_media::route::cancel_play(&mut app.player.session); }
             return;
         }
-        let outcome = plx_media::player::start_bufferfeed_tracked(
+        let outcome = ott_media::player::start_bufferfeed_tracked(
             &mut app.player.session,
             &mut app.adapters.player,
         );
         let started = app.player.session.jail_load_blocked || outcome.accepted();
         // Queued behind the previous object's `Unload`: not started yet, so not admitted yet.
-        let deferred = outcome == plx_media::player::BufferfeedStartOutcome::Deferred;
-        let preview = plx_media::route::is_preview(&app.player.session);
+        let deferred = outcome == ott_media::player::BufferfeedStartOutcome::Deferred;
+        let preview = ott_media::route::is_preview(&app.player.session);
         if started && !matches!(app.route(), AppArg::Player) && !preview {
             log("pump_play: engine started off-route → restoring AppArg::Player");
             // The page is being taken off screen by a LANDING, not by a navigation. It
@@ -3095,20 +3095,20 @@ fn finish_landed_play(app: &mut App, resume_prepared: bool) {
             // A host Load of 0 with the clock sink off is "no video path", not an
             // admitted slot. Counting it spends the cycle and the later failure
             // opens the breaker, so every later title is skipped.
-            let seam_absent = cfg!(feature = "hostsim") && !plx_base::devtrig::flag("clocksink");
+            let seam_absent = cfg!(feature = "hostsim") && !ott_base::devtrig::flag("clocksink");
             if deferred {
                 // Admission is taken when the queued start launches (or refused if the deadline
                 // refuses it), by the runner that starts it.
                 app.adapters.player.admit_preview_at_launch(!seam_absent);
             } else if started && !seam_absent {
-                plx_media::player::preview::note_admitted();
-            } else if plx_media::route::url(&app.player.session).is_empty() {
-                plx_media::player::preview::note_refused_direct(
-                    plx_media::route::cur_sid(&app.player.session),
-                    &plx_media::route::cur_rk(&app.player.session),
+                ott_media::player::preview::note_admitted();
+            } else if ott_media::route::url(&app.player.session).is_empty() {
+                ott_media::player::preview::note_refused_direct(
+                    ott_media::route::cur_sid(&app.player.session),
+                    &ott_media::route::cur_rk(&app.player.session),
                 );
             } else {
-                plx_media::player::preview::note_admission_refused();
+                ott_media::player::preview::note_admission_refused();
             }
         }
     }
@@ -3119,11 +3119,11 @@ fn finish_landed_play(app: &mut App, resume_prepared: bool) {
 /// instruments. Returns the viewport for the host-side screenshot that follows the draw.
 pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32) {
     #[cfg(feature = "threadcheck")]
-    let _draw_scope = plx_base::task::watchdog::draw_scope();
+    let _draw_scope = ott_base::task::watchdog::draw_scope();
             // EXPERIMENT (`/tmp/plxnative-egldamage`), no-op without the trigger. FIRST, before
             // any GL command of this frame: `EGL_KHR_partial_update` only permits a damage
             // region to be declared before rendering begins. See `egl.rs`.
-            plx_gfx::egl::frame_damage();
+            ott_gfx::egl::frame_damage();
             // dev: the backdrop-glass LOAD DIAL and the blurred-transition prototype
             // (`/tmp/plxnative-glassload`, `/tmp/plxnative-navblur`). Both are no-ops when
             // their trigger is absent. HERE and not below the gate, because the dial's cadence
@@ -3137,7 +3137,7 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
             // drawable size. At 1:1 unless a webOS 1-3 owner picks a smaller Interface resolution (or the debug drawable trigger asks for one); on any 16:9 surface a
             // plain scale with zero letterbox (1080p->4K is exactly 2x); and on an unexpected
             // aspect, letterboxed rather than stretched or stuffed into a corner. See `surface`.
-            let (vx, vy, vw, vh) = plx_base::surface::viewport();
+            let (vx, vy, vw, vh) = ott_base::surface::viewport();
             glViewport(vx, vy, vw, vh);
             // EVERY screen draws inside ONE panic barrier. `plex_run` is `extern "C"` (main.c calls
             // it), so a panic unwinding out of a screen's draw is UB the toolchain turns into
@@ -3153,41 +3153,41 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
             // read of loop state, so the closure only borrows; nothing is moved out of the loop.
             // An empty selected phase provides the profiler floor for this build; it
             // deliberately issues no GL commands between its two boundaries.
-            plx_ui::profile::phase("profile.empty", || {});
-            plx_ui::profile::phase("frame.ui", || {
-                plx_ui::guard(|| {
+            ott_ui::profile::phase("profile.empty", || {});
+            ott_ui::profile::phase("frame.ui", || {
+                ott_ui::guard(|| {
                     if app.ott_standby {
-                        plx_gfx::gfx::frame_clear(0.0,0.0,0.0);
-                        plx_screens::ott::draw_standby(plx_ui::Painter::root());
+                        ott_gfx::gfx::frame_clear(0.0,0.0,0.0);
+                        ott_screens::ott::draw_standby(ott_ui::Painter::root());
                         return;
                     }
                     if super::ott_runtime::home_boot_pending(app) {
-                        use plx_ui::View;
-                        let ground = plx_ui::theme::SURFACE_APP;
-                        plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
-                        plx_ui::placeholder::note(plx_ui::Painter::root(),
-                            plx_ui::placeholder::Reason::WorkingReadout,
-                            plx_platform::i18n::msg::browse_library_loading());
-                        plx_ui::widgets::Spinner::ott_playback().phase(fr.now)
-                            .draw(&plx_ui::Env::inert(), plx_ui::Painter::root());
+                        use ott_ui::View;
+                        let ground = ott_ui::theme::SURFACE_APP;
+                        ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                        ott_ui::placeholder::note(ott_ui::Painter::root(),
+                            ott_ui::placeholder::Reason::WorkingReadout,
+                            ott_platform::i18n::msg::browse_library_loading());
+                        ott_ui::widgets::Spinner::ott_playback().phase(fr.now)
+                            .draw(&ott_ui::Env::inert(), ott_ui::Painter::root());
                         return;
                     }
                     if fr.player {
-                        // `plx_platform::tv::window::clear_opaque_region()` used to be called here. It is
+                        // `ott_platform::tv::window::clear_opaque_region()` used to be called here. It is
                         // §3.3 step 10's privileged call and belongs at the container library's
                         // OWN draw entry, which `app.pages.draw` below reaches in this same frame:
                         // `Bridge::clear_opaque_region` performs it, keyed on the plane's bit
                         // rather than on this route test. Calling it in both places would send the
                         // same wayland request twice per frame for the whole of a playback.
                         let local_multiview = super::ott_runtime::local_multiview_active(app);
-                        plx_gfx::gfx::set_clear_color(0.0, 0.0, 0.0, if local_multiview { 1.0 } else { 0.0 });
+                        ott_gfx::gfx::set_clear_color(0.0, 0.0, 0.0, if local_multiview { 1.0 } else { 0.0 });
                         // The frame's first framebuffer-0 command, where this driver parks the
                         // wait for a free back buffer: spanned like every other route's `clear`.
                         // dev (`/tmp/plxnative-framecb`): the frame thread's cost over the wait
                         // and, from the acquired buffer to the swap, over the commit phase.
-                        plx_platform::tv::window::frame_probe_waiting();
-                        plx_base::diag::spans::span("clear", || glClear(GL_COLOR_BUFFER_BIT));
-                        plx_platform::tv::window::frame_probe_acquired();
+                        ott_platform::tv::window::frame_probe_waiting();
+                        ott_base::diag::spans::span("clear", || glClear(GL_COLOR_BUFFER_BIT));
+                        ott_platform::tv::window::frame_probe_acquired();
                         // ONE resolve of which surface owns the "pipeline is working" signal,
                         // handed to both the transport and the read-out, so the centred read-out
                         // and the transport's inline spinner can never both light in the same
@@ -3199,11 +3199,11 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // itself: the transport's MIDDLE is hidden behind an open Info card or
                         // Chapters strip, and which panel is up is the container's answer.
                         if local_multiview { super::ott_runtime::local_multiview_draw(app); }
-                        let busy = if local_multiview { plx_appkit::player_hud::Busy::None } else { player_feedback(app) };
+                        let busy = if local_multiview { ott_appkit::player_hud::Busy::None } else { player_feedback(app) };
                         let bare_middle = !matches!(
                             super::bridge::player_overlay_kind(&app.pages),
-                            Some(plx_screens::player::overlay::OverlayKind::Info)
-                                | Some(plx_screens::player::overlay::OverlayKind::Chapters)
+                            Some(ott_screens::player::overlay::OverlayKind::Info)
+                                | Some(ott_screens::player::overlay::OverlayKind::Chapters)
                         );
                         // Both subtitle paths lift clear of the transport for the same reason and
                         // by the same test — an open track menu counts, since that is exactly when
@@ -3230,8 +3230,8 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // draws under the viewer's HDR overlay brightness (`ui::output_gain`: RGB
                         // only, alpha untouched). 1.0 for SDR, a re-encode, or the 100% default.
                         let source_hdr = app.bridge.metadata_view().playing().is_some_and(|p| p.hdr);
-                        let gain = plx_media::route::overlay_gain(&app.player.session, source_hdr);
-                        plx_ui::output_gain(gain, || app.pages.draw(&mut app.bridge, true));
+                        let gain = ott_media::route::overlay_gain(&app.player.session, source_hdr);
+                        ott_ui::output_gain(gain, || app.pages.draw(&mut app.bridge, true));
                         // Skipped rather than drawn while one of the player's own panels is
                         // up — `More` carries this very panel's own toggle, and the panel's
                         // content routinely spans wide enough to reach any of their bottom-right
@@ -3242,7 +3242,7 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                     } else {
                         // dev (`/tmp/plxnative-framecb`): the page's first clear is this route's
                         // first framebuffer command, so `gfx` brackets the back-buffer wait there.
-                        plx_gfx::gfx::arm_clear_probe();
+                        ott_gfx::gfx::arm_clear_probe();
                         // Open the shared popover frame FIRST: it takes this frame's page damage
                         // and decides whether the frozen-host snapshot still describes the page. Route-agnostic by construction —
                         // see `ui::popover::host::begin_frame`.
@@ -3250,11 +3250,11 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // is no framebuffer to snapshot. Skip the door instead of tripping the
                         // debug assertion. A popover from this page halts the preview first, so
                         // this frame only skips while the picture is the intended ground.
-                        if !(app.player.video_plane_bound && plx_media::route::is_preview(&app.player.session)) {
-                            plx_base::diag::spans::span("host", || plx_ui::popover::host::begin_frame(fr.underlay_moving));
+                        if !(app.player.video_plane_bound && ott_media::route::is_preview(&app.player.session)) {
+                            ott_base::diag::spans::span("host", || ott_ui::popover::host::begin_frame(fr.underlay_moving));
                         }
-                        use plx_ui::frame::backdrop::Z;
-                        let layers = app.pages.backdrop_layers(plx_ui::nav::page_alpha());
+                        use ott_ui::frame::backdrop::Z;
+                        let layers = app.pages.backdrop_layers(ott_ui::nav::page_alpha());
                         app.glass.sources.borrow_mut().begin(layers);
                         let sources = app.glass.sources.clone();
                         let _visible_walk = app.glass.walk(Z::ALL);
@@ -3264,21 +3264,21 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // One dispatcher walk supplies declarations, strict source prefixes and
                         // the visible frame. Only the visible walk advances the host cache.
                         let mut page = |ceiling: Z| {
-                            let _host = (!plx_ui::frame::backdrop::discovering() &&
-                                (ceiling == Z::ALL || plx_ui::popover::host::held_ceiling().is_some_and(|z| z < ceiling)))
-                                .then(plx_ui::popover::host::page_pass);
+                            let _host = (!ott_ui::frame::backdrop::discovering() &&
+                                (ceiling == Z::ALL || ott_ui::popover::host::held_ceiling().is_some_and(|z| z < ceiling)))
+                                .then(ott_ui::popover::host::page_pass);
                             if page_owned {
                                 app.pages.draw_with_glass_below(&mut app.bridge, &mut app.glass, true, ceiling);
                             } else {
                                 {
-                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                plx_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
+                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                ott_gfx::gfx::frame_clear(ground[0], ground[1], ground[2]);
             }
                             }
                         };
                         {
-                            let _declarations = plx_ui::frame::backdrop::discover(sources.clone());
-                            plx_base::diag::spans::span("disc", || page(Z::ALL));
+                            let _declarations = ott_ui::frame::backdrop::discover(sources.clone());
+                            ott_base::diag::spans::span("disc", || page(Z::ALL));
                         }
                         sources.borrow_mut().resolve();
                         // `plxnative-framedrop` armed: which recorded draw invalidated a source.
@@ -3290,19 +3290,19 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // Independent bands replay only the strict prefix below their ceiling.
                         // A band intersecting lower glass captures that composite in visible order.
                         for (ceiling, rect) in jobs {
-                            let _source_walk = plx_ui::frame::backdrop::enter(sources.clone(), ceiling);
-                            let reg = plx_gfx::gfx::blur_region_for(plx_ui::frame::backdrop::rises(ceiling), rect.x, rect.y, rect.w, rect.h);
+                            let _source_walk = ott_ui::frame::backdrop::enter(sources.clone(), ceiling);
+                            let reg = ott_gfx::gfx::blur_region_for(ott_ui::frame::backdrop::rises(ceiling), rect.x, rect.y, rect.w, rect.h);
                             // `src`: one blur source job, its replay of the page prefix included.
-                            plx_base::diag::spans::span("src", || {
-                                let ground = plx_ui::palette::color(plx_ui::palette::Role::Background, plx_ui::theme::SURFACE_APP);
-                                if plx_gfx::gfx::blur_snapshot_direct(reg, [ground[0], ground[1], ground[2]], &mut || page(ceiling)) {
-                                    plx_gfx::gfx::retain_backdrop(ceiling);
+                            ott_base::diag::spans::span("src", || {
+                                let ground = ott_ui::palette::color(ott_ui::palette::Role::Background, ott_ui::theme::SURFACE_APP);
+                                if ott_gfx::gfx::blur_snapshot_direct(reg, [ground[0], ground[1], ground[2]], &mut || page(ceiling)) {
+                                    ott_gfx::gfx::retain_backdrop(ceiling);
                                 }
                             });
                         }
                         // An opaque route ground replaces the page entirely.
                         if plan != super::bridge::PagePlan::SurfacesOnly {
-                            plx_ui::profile::phase("main.ui", || page(Z::ALL));
+                            ott_ui::profile::phase("main.ui", || page(Z::ALL));
                         }
                         // The diagnostics read-out, off the player. It drew ONLY inside the branch
                         // above until 2026-08-29, which is why its module doc had to warn that a
@@ -3347,13 +3347,13 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         // A supersampled simulator render (`surface::render_scale`) exists to be
                         // captured, so it leaves the diagnostic digits out of the picture.
                         #[cfg(feature = "devtools")]
-                        if plx_base::surface::render_scale() == 1 {
+                        if ott_base::surface::render_scale() == 1 {
                             let fps_col = if app.buffer_flip_count < 30 {
-                                plx_ui::theme::DIAG_FLIP_A
+                                ott_ui::theme::DIAG_FLIP_A
                             } else {
-                                plx_ui::theme::DIAG_FLIP_B
+                                ott_ui::theme::DIAG_FLIP_B
                             };
-                            plx_gfx::gfx::draw_number(
+                            ott_gfx::gfx::draw_number(
                                 app.fps_shown,
                                 SCR_W as f32 - 70.0,
                                 64.0,
@@ -3363,12 +3363,12 @@ pub(crate) unsafe fn draw(app: &mut App, fr: &mut Frame) -> (i32, i32, i32, i32)
                         }
                     }
                     super::ott_runtime::draw_notifications(app);
-                    plx_ui::anim::draw_overlay(); // dev diagnostic overlay (all routes)
+                    ott_ui::anim::draw_overlay(); // dev diagnostic overlay (all routes)
                                                      // The lab upload read-out, over everything, on every route — including the
                                                      // player, where the two branches above diverge and this one must not.
                     crate::lab::draw(app.diagnostics.frame_if_shown());
                     #[cfg(feature = "threadcheck")]
-                    plx_ui::runtime_warning::draw(app.boot_initial.is_some());
+                    ott_ui::runtime_warning::draw(app.boot_initial.is_some());
                 });
             });
     (vx, vy, vw, vh)
@@ -3394,7 +3394,7 @@ pub(crate) fn end_route_visit(app: &mut App, transition: bool) {
     if app.last_route_reported.is_empty() {
         return;
     }
-    plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::RouteLeft {
+    ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::RouteLeft {
         screen: app.last_route_reported,
         slow_frames: health.slow_frames,
         frozen_frames: health.frozen_frames,
@@ -3412,7 +3412,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
         crate::dev::scenarios::bench_frame_tick(app, fr.present, fr.deferred, fr.now);
         fr.rn = super::words::route_word(&app.route());
     let rn = fr.rn;
-    if plx_gfx::text::take_measure_fault() && !app.measure_fault_logged {
+    if ott_gfx::text::take_measure_fault() && !app.measure_fault_logged {
         // once per process: the layout that was built on estimates is the thing to go and look at
         app.measure_fault_logged = true;
         log("text: a width was measured with NO FONT loaded — layout is on average-advance estimates");
@@ -3425,7 +3425,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
             // The visit that just ended reports first, so the stream reads left-then-entered.
             end_route_visit(app, true);
             app.last_route_reported = fr.rn;
-            plx_telemetry::diag::event(plx_telemetry::diag::schema::DiagEvent::RouteEntered { screen: fr.rn });
+            ott_telemetry::diag::event(ott_telemetry::diag::schema::DiagEvent::RouteEntered { screen: fr.rn });
         }
         // The lab envelope's `route` field, from the SAME name the heartbeat and the focus
         // fingerprint print — a snapshot that disagreed with the log about which screen the
@@ -3441,7 +3441,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
         // been handled and the screen already drawn, so what it samples is the state a press
         // MOVED rather than the state it was about to act on; and this point is outside the
         // idle gate's `present` block, so a settled screen — which stops presenting but keeps
-        // looping — is still observed. The probe reports nothing to `plx_machine::idle` in return: a
+        // looping — is still observed. The probe reports nothing to `ott_machine::idle` in return: a
         // frame gate that a diagnostic could hold open would stop being measurable.
         //
         // `rn` is passed rather than re-derived so the fingerprint's `route=` is the same
@@ -3475,7 +3475,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
                 // difference in this line's values across phase 5b (`focusprobe::Screen`).
                 AppArg::Onboard => {
                     let (list, row) = match app.pages.focus_record() {
-                        Some((_, elem, _)) if elem < plx_screens::registry::BAND => {
+                        Some((_, elem, _)) if elem < ott_screens::registry::BAND => {
                             (true, elem as i32)
                         }
                         _ => (false, -1),
@@ -3489,13 +3489,13 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
                 // already names as `route=`, and the panel's own fields ride on `content` like
                 // every other surface's — `bridge::content_probe`.)
                 AppArg::Library | AppArg::LibraryCollections { .. } | AppArg::LibraryRecommended { .. } => crate::focusprobe::Screen::Library,
-                AppArg::Content(plx_screens::registry::ContentArg::Detail { .. }) =>
+                AppArg::Content(ott_screens::registry::ContentArg::Detail { .. }) =>
                     crate::focusprobe::Screen::Detail,
-                AppArg::Content(plx_screens::registry::ContentArg::Person { .. }
-                    | plx_screens::registry::ContentArg::Filmography { .. }) => crate::focusprobe::Screen::Person,
-                AppArg::Content(plx_screens::registry::ContentArg::Collection(_)) =>
+                AppArg::Content(ott_screens::registry::ContentArg::Person { .. }
+                    | ott_screens::registry::ContentArg::Filmography { .. }) => crate::focusprobe::Screen::Person,
+                AppArg::Content(ott_screens::registry::ContentArg::Collection(_)) =>
                     crate::focusprobe::Screen::Collection,
-                AppArg::Content(plx_screens::registry::ContentArg::Catalog { .. }) =>
+                AppArg::Content(ott_screens::registry::ContentArg::Catalog { .. }) =>
                     crate::focusprobe::Screen::Catalog,
                 AppArg::Search => crate::focusprobe::Screen::Search,
                 AppArg::Watchlist => crate::focusprobe::Screen::Watchlist,
@@ -3570,7 +3570,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
         }
         // `plxnative-focusx`: the card read-out belongs to the frame just sampled.
         #[cfg(feature = "devtriggers")]
-        plx_ui::card_probe::clear();
+        ott_ui::card_probe::clear();
         // `coldopen screen=<name> ms=<n> prepared=<bool>` — one line per screen MOUNT, on every
         // build, no trigger (spec §8.4). The dispatcher owns both ends of the measurement (the
         // mount at nav commit, the first prepared+drawn frame); this drains what it closed.
@@ -3588,7 +3588,7 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
         // fast frame — it is an absent one, and `fps=` on the heartbeat is where it shows up.
         // A single drain binds both views to this completed iteration. Unpresented work is
         // visible numerically, with absent draw legs, but never becomes a FRAMEDROP/FPS sample.
-        let spans = plx_base::diag::spans::drain();
+        let spans = ott_base::diag::spans::drain();
         app.instr.complete_iteration(fr.present, &spans.numeric);
         if fr.present {
             // **The four upload/card counters are drained HERE, on every presented frame** — not
@@ -3598,8 +3598,8 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
             // Two atomic swaps a frame is what "per frame" costs; the comment here claimed it
             // was already being paid.
             let (uploads, upload_px) = super::adapters::poster::take_upload_stats();
-            let (cards, cards_off) = plx_gfx::gfx::take_card_stats();
-            app.instr.note_frame_counters(plx_base::diag::heartbeat::FrameCounters {
+            let (cards, cards_off) = ott_gfx::gfx::take_card_stats();
+            app.instr.note_frame_counters(ott_base::diag::heartbeat::FrameCounters {
                 uploads,
                 upload_px,
                 cards,
@@ -3611,10 +3611,10 @@ pub(crate) unsafe fn report(app: &mut App, fr: &mut Frame) {
                 format!(
                     "route={rn} dip={} load={} snapt={:.2} snap={:.3} {spans}{}",
                     app.pages.dip_word(),
-                    plx_ui::glassload::step_index(),
+                    ott_ui::glassload::step_index(),
                     app.bridge.home_snap_target(&app.pages),
                     app.bridge.home_snap_pos(&app.pages),
-                    plx_platform::tv::window::frame_probe_fields()
+                    ott_platform::tv::window::frame_probe_fields()
                 )
             }) {
                 log(&line);
@@ -3666,7 +3666,7 @@ pub(crate) unsafe fn heartbeat(app: &mut App, fr: &mut Frame) {
                                     // things a reader wants to see. Inventing a "that must be a seek" threshold would
                                     // be a constant nobody can derive, and the analysis side (`tests/run.py`'s
                                     // `playback_rate`) already splits legs on the discontinuity itself.
-            let playing = plx_media::player::is_playing(&app.player.session) && pos_ns > 0;
+            let playing = ott_media::player::is_playing(&app.player.session) && pos_ns > 0;
             let mut pos = String::new();
             if playing {
                 pos = format!(" pos={}s", pos_ns / 1_000_000_000);
@@ -3691,20 +3691,20 @@ pub(crate) unsafe fn heartbeat(app: &mut App, fr: &mut Frame) {
             // that has stopped, and a steady 5 / 201 under a stutter report is the pipeline
             // saying the fault is not in anything this process can reach. Drained here, so it
             // must be taken every heartbeat while playing or the worst gap accumulates.
-            let vp = if plx_media::player::is_playing(&app.player.session) {
-                let (vtick, vgap) = plx_media::player::vplane_take();
+            let vp = if ott_media::player::is_playing(&app.player.session) {
+                let (vtick, vgap) = ott_media::player::vplane_take();
                 format!(" vtick={vtick} vgap={vgap}ms")
             } else {
                 String::new()
             };
-            // `fps=<n>` — frames actually SWAPPED this second, which is what `plx_machine::idle` moves,
+            // `fps=<n>` — frames actually SWAPPED this second, which is what `ott_machine::idle` moves,
             // and the only field here that is a frame rate. `loop=` counts LOOP iterations: it
             // is the app's liveness signal and `pos=` is anchored to it, so it must not read 0
             // on a screen that is merely idle. The pair is the diagnostic — `loop=62 fps=0` is
             // a settled screen doing its job, `loop=0` is an app in trouble, and `fps=0` on its
             // own is not a fault at all. The dev on-screen counter draws this same drained
             // value, cached below; it never reads a second presentation counter.
-            let pres = plx_machine::idle::take_presents();
+            let pres = ott_machine::idle::take_presents();
             #[cfg(feature = "devtools")]
             {
                 app.fps_shown = pres.min(i32::MAX as u32) as i32;
@@ -3715,11 +3715,11 @@ pub(crate) unsafe fn heartbeat(app: &mut App, fr: &mut Frame) {
             // `worstframe=` so both harness regexes are untouched. `snap=` is the one
             // thing a cadence claim cannot be trusted without: it is the rate that RAN,
             // not the rate that was requested.
-            let ld = if plx_ui::glassload::armed() {
+            let ld = if ott_ui::glassload::armed() {
                 format!(
                     " load={} snap={}",
-                    plx_ui::glassload::step_index(),
-                    plx_gfx::gfx::take_blur_snapshots()
+                    ott_ui::glassload::step_index(),
+                    ott_gfx::gfx::take_blur_snapshots()
                 )
             } else {
                 String::new()
@@ -3740,13 +3740,13 @@ pub(crate) unsafe fn heartbeat(app: &mut App, fr: &mut Frame) {
             let budget = app.pages.budget.take_frame_stats();
             let (carried, dropped) = app.pages.take_heartbeat_counters();
             let tail = app.instr.heartbeat_tail(
-                plx_base::diag::heartbeat::HeartbeatFields {
+                ott_base::diag::heartbeat::HeartbeatFields {
                     carried,
                     dropped,
                     admitted: budget.admitted,
                     refused: budget.refused,
                     solo: budget.solo.map(|c| c.name()),
-                    evicted_hot: plx_gfx::text::take_evicted_hot(),
+                    evicted_hot: ott_gfx::text::take_evicted_hot(),
                 },
                 app.rec.take_spent_us(),
             );
@@ -3758,13 +3758,13 @@ pub(crate) unsafe fn heartbeat(app: &mut App, fr: &mut Frame) {
 }
 
 /// Whether [`shutdown`] quits SDL before the process ends. EVERY exit ends the process with `_exit`
-/// (`plx_base::process::exit_now`), never by returning into libc's `exit` (#1115); this is the one decision
+/// (`ott_base::process::exit_now`), never by returning into libc's `exit` (#1115); this is the one decision
 /// left in the teardown.
-pub(crate) fn quits_sdl(native_exit: plx_media::player::engine::NativeExit) -> bool {
+pub(crate) fn quits_sdl(native_exit: ott_media::player::engine::NativeExit) -> bool {
     match native_exit {
-        plx_media::player::engine::NativeExit::Clean => true,
+        ott_media::player::engine::NativeExit::Clean => true,
         // A native worker is still inside firmware: the display must not be torn down under it.
-        plx_media::player::engine::NativeExit::WorkerInFirmware => false,
+        ott_media::player::engine::NativeExit::WorkerInFirmware => false,
     }
 }
 
@@ -3772,29 +3772,29 @@ pub(crate) fn quits_sdl(native_exit: plx_media::player::engine::NativeExit) -> b
 /// scrobble, close the capture stream and the poster workers, quit SDL (unless a worker is still
 /// in firmware). The caller (`app::run_and_shutdown`) then ends the process with `_exit`.
 pub(crate) unsafe fn shutdown(
-    ps: &mut plx_media::route::PlaybackSession,
-    pa: &mut plx_media::player::adapter::PlayerAdapter,
+    ps: &mut ott_media::route::PlaybackSession,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
 ) {
-    plx_media::player::report::abandon_pending(ps);
+    ott_media::player::report::abandon_pending(ps);
     if is_started() {
-        plx_media::player::stop_bufferfeed(ps, pa);
+        ott_media::player::stop_bufferfeed(ps, pa);
     }
     // The stop's `Unload` runs off-frame; the process must not exit inside it, nor with the
     // object it is releasing left undestroyed. The wait is bounded, and a worker still inside
     // firmware (an overdue `Unload`, or a timed-out Load's media thread) means the display must not
     // be torn down under it, and nothing may run the firmware libraries' destructors either: the
     // caller (`app::run_and_shutdown`) ends the process with `_exit`.
-    let native_exit = plx_media::player::engine::exit_native(pa);
+    let native_exit = ott_media::player::engine::exit_native(pa);
     // The stop scrobble is posted off-thread now, and this process is about to die with any
     // worker still running — so THIS is the one place its result has to be waited for, or the
     // resume point the user just earned is silently dropped. Same cost the old inline call
     // paid, except now it is paid once at exit instead of on every BACK out of a movie.
-    plx_media::route::drain_scrobble();
+    ott_media::route::drain_scrobble();
     crate::capture::shutdown();
     crate::app::adapters::poster::shutdown();
     // A clean exit ends the release-health session as `exited`, after the native teardown: a death
     // anywhere above leaves its state for the next boot to classify as crashed or abnormal.
-    plx_telemetry::telemetry::session::shutdown();
+    ott_telemetry::telemetry::session::shutdown();
     if quits_sdl(native_exit) {
         SDL_Quit();
     } else {
@@ -3818,14 +3818,14 @@ unsafe fn replay_inject(app: &mut App, fr: &mut Frame, v: &serde_json::Value) {
                 // player restoration kept behind actual SDL lifecycle ingress.
                 if code == 0x106 { app.bridge.login_origin_network_changed(); }
                 if !app.ott_standby { super::bridge::foreground(&mut app.pages); }
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
                 return;
             }
             Err(reason) => { app.rec.refuse(reason); return; }
             Ok(None) => {}
         }
         match super::recorder::decode_input(v) {
-            Ok(input) if input.source == plx_machine::machine::Source::Script => {
+            Ok(input) if input.source == ott_machine::machine::Source::Script => {
                 // The typed initial scenario regenerates this internal step at its recorded
                 // clock. Dispatch still observes and grades it once; it is not external ingress.
             }
@@ -3844,7 +3844,7 @@ unsafe fn replay_inject(app: &mut App, fr: &mut Frame, v: &serde_json::Value) {
                 log("replay: text has no owned Search recipient");
             } else if let Some(events) = super::recorder::dec_text(v) {
                 app.inputs.extend(events);
-                plx_machine::idle::invalidate();
+                ott_machine::idle::invalidate();
             } else { log("replay: malformed text input"); }
         }
         "key" => {
@@ -3872,19 +3872,19 @@ pub(super) fn controlled_replay(app: &App) -> bool {
 
 /// The same bounded physical-key bookkeeping for controlled recording and supplied replay.
 /// The original source and event timestamp survive; replay does not synthesize a new SDL time.
-unsafe fn controlled_key_input(app: &mut App, event: plx_machine::machine::InputEvent<u32>) {
-    use plx_machine::machine::{InputKind, Key, Edge};
+unsafe fn controlled_key_input(app: &mut App, event: ott_machine::machine::InputEvent<u32>) {
+    use ott_machine::machine::{InputKind, Key, Edge};
     if matches!(event.kind, InputKind::Pointer{..}|InputKind::Click{..}|InputKind::Drag{..}) {
         app.last_input=event.at.ms;
         app.ptr.last_motion=event.at.ms;
         app.ptr.cur_hidden=false;
         if matches!(event.kind,InputKind::Click{..}) { app.ptr.button_down=true; }
-        plx_machine::idle::invalidate();
+        ott_machine::idle::invalidate();
         app.inputs.push(event);
         return;
     }
     if matches!(event.kind,InputKind::Key { key:Key::Ok,sym:0,wcode:0,edge:Edge::Up,at_edge:false })
-        && event.source==plx_machine::machine::Source::Sdl {
+        && event.source==ott_machine::machine::Source::Sdl {
         app.last_input=event.at.ms;
         app.input.press.release(event.at.ms);
         app.ptr.button_down=false;
@@ -3922,7 +3922,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn shutdown_quits_sdl_only_when_no_worker_is_in_firmware() {
-        use plx_media::player::engine::NativeExit;
+        use ott_media::player::engine::NativeExit;
         assert!(!quits_sdl(NativeExit::WorkerInFirmware));
         assert!(quits_sdl(NativeExit::Clean));
     }
@@ -3967,7 +3967,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     // No boot, renderer or device: the real App/event/frame phases with Bridge's host rig.
     pub(crate) fn app() -> App {
-        plx_media::player::SHARED.reset_session();
+        ott_media::player::SHARED.reset_session();
         let app = App {
             language_apply: Default::default(),
             player_viewport: Default::default(),
@@ -3990,10 +3990,10 @@ pub(crate) mod lifecycle_regression_tests {
             desktop_quit_held: false,
             modal_repeat: RepeatGate::IDLE,
             diagnostics: Default::default(),
-            player: plx_media::player::machine::Player::new(),
+            player: ott_media::player::machine::Player::new(),
             adapters: Adapters {
-                player: plx_media::player::adapter::PlayerAdapter::new(unsafe {
-                    plx_base::task::MainThread::assume()
+                player: ott_media::player::adapter::PlayerAdapter::new(unsafe {
+                    ott_base::task::MainThread::assume()
                 }),
             },
             repause_at: -1,
@@ -4015,7 +4015,7 @@ pub(crate) mod lifecycle_regression_tests {
             #[cfg(target_os = "linux")]
             wslg_frame_pacing: false,
             t0: Default::default(),
-            instr: plx_base::diag::heartbeat::Instruments::new(false, 22.0),
+            instr: ott_base::diag::heartbeat::Instruments::new(false, 22.0),
             scenarios: crate::dev::scenarios::Scenarios {
             #[cfg(feature = "devtriggers")]
             poster_gate: Default::default(),
@@ -4102,18 +4102,18 @@ pub(crate) mod lifecycle_regression_tests {
                     nobudget: Default::default(),
                 },
             },
-            input: plx_ui::input::Input::new(),
+            input: ott_ui::input::Input::new(),
             measure_fault_logged: Default::default(),
             rec: super::super::recorder::Recplay::Off,
             boot_initial: Default::default(),
             telemetry_guard: Default::default(),
-            present: plx_machine::present::Present::new(),
+            present: ott_machine::present::Present::new(),
             glass: Default::default(),
-            pages: plx_ui::dispatch::Dispatcher::new(),
+            pages: ott_ui::dispatch::Dispatcher::new(),
             inputs: Default::default(),
             bridge: super::super::bridge::Bridge::for_test(|| 0),
         };
-        plx_media::route::reset_player_control_for_test(&app.player.session);
+        ott_media::route::reset_player_control_for_test(&app.player.session);
         app
     }
 
@@ -4121,7 +4121,7 @@ pub(crate) mod lifecycle_regression_tests {
         super::super::bridge::frame(
             &mut app.pages,
             &mut app.bridge,
-            plx_machine::machine::Tick {
+            ott_machine::machine::Tick {
                 ms: now,
                 dt_us: 16_000,
             },
@@ -4139,25 +4139,25 @@ pub(crate) mod lifecycle_regression_tests {
 
     /// Crash-report consent for the test's duration, so `window::record` reaches its test capture;
     /// the previous answer comes back on drop.
-    struct CrashReports(Option<plx_telemetry::telemetry::consent::Consent>);
+    struct CrashReports(Option<ott_telemetry::telemetry::consent::Consent>);
 
     impl CrashReports {
         fn granted() -> Self {
-            use plx_telemetry::telemetry::consent::{self, Consent};
+            use ott_telemetry::telemetry::consent::{self, Consent};
             let previous = consent::current();
             let mut granted = Consent::default();
             granted.errors = true;
             granted.asked_version = consent::POLICY_VERSION;
             consent::install(granted);
-            plx_telemetry::telemetry::window::take_recorded_for_test();
+            ott_telemetry::telemetry::window::take_recorded_for_test();
             Self(previous)
         }
     }
 
     impl Drop for CrashReports {
         fn drop(&mut self) {
-            plx_telemetry::telemetry::consent::install(self.0.take().unwrap_or_default());
-            plx_telemetry::telemetry::window::take_recorded_for_test();
+            ott_telemetry::telemetry::consent::install(self.0.take().unwrap_or_default());
+            ott_telemetry::telemetry::window::take_recorded_for_test();
         }
     }
 
@@ -4166,7 +4166,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the rig holds no Wayland surface, so no `wayland_released` appears.
     #[test]
     fn background_cycle_records_closed_steps_in_order() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _consent = CrashReports::granted();
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
@@ -4174,7 +4174,7 @@ pub(crate) mod lifecycle_regression_tests {
             event(&mut app, &mut fr, et);
         }
         assert_eq!(
-            plx_telemetry::telemetry::window::take_recorded_for_test(),
+            ott_telemetry::telemetry::window::take_recorded_for_test(),
             [
                 "will_background",
                 "did_background",
@@ -4190,21 +4190,21 @@ pub(crate) mod lifecycle_regression_tests {
     /// of WILL + DID background finds none), so a reader can tell "released" from "nothing held".
     #[test]
     fn wayland_release_is_a_step_only_when_a_surface_was_held() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _consent = CrashReports::granted();
         release_borrowed_window(|| true);
         release_borrowed_window(|| false);
-        assert_eq!(plx_telemetry::telemetry::window::take_recorded_for_test(), ["wayland_released"]);
+        assert_eq!(ott_telemetry::telemetry::window::take_recorded_for_test(), ["wayland_released"]);
     }
 
     /// The Watchlist page's `OpenCatalog` request reaches `content::watchlist_requests` and pushes
     /// the catalog page of the tile's id; a guid the service does not form pushes nothing.
     #[test]
     fn a_watchlist_open_catalog_request_pushes_the_catalog_page() {
-        use plx_machine::machine::MachineId;
-        use plx_screens::registry::{ContentArg, HomeTab};
-        use plx_screens::watchlist::page::WatchlistOut;
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::MachineId;
+        use ott_screens::registry::{ContentArg, HomeTab};
+        use ott_screens::watchlist::page::WatchlistOut;
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
         frame(&mut app, 0);
@@ -4239,9 +4239,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// die in the page, so the route stayed `watchlist` whatever was pressed but BACK.
     #[test]
     fn the_strip_leaves_the_watchlist_it_opened() {
-        use plx_machine::machine::{InputEvent, Key, Tick};
-        use plx_ui::widgets::{TAB_KEY_HOME, TAB_KEY_WATCHLIST};
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{InputEvent, Key, Tick};
+        use ott_ui::widgets::{TAB_KEY_HOME, TAB_KEY_WATCHLIST};
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
         let mut t = 0u32;
@@ -4264,7 +4264,7 @@ pub(crate) mod lifecycle_regression_tests {
         // Walk the strip to `want`: UP onto it, then RIGHT from its left end.
         let walk_to = |app: &mut App, want: u32, t: &mut u32| {
             for _ in 0..4 {
-                if focus(app).is_some_and(|e| e >= plx_ui::dispatch::STRIP_BASE) { break; }
+                if focus(app).is_some_and(|e| e >= ott_ui::dispatch::STRIP_BASE) { break; }
                 press(app, Key::Up, t);
             }
             for _ in 0..app.pages.nav.tabs.strip.len() { press(app, Key::Left, t); }
@@ -4290,9 +4290,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// Search (its field) and the Library (its content) seat in the page; so must the Watchlist.
     #[test]
     fn a_strip_tab_arrival_seats_in_the_page_it_opened() {
-        use plx_machine::machine::{InputEvent, Key, Tick};
-        use plx_ui::widgets::{TAB_KEY_SEARCH, TAB_KEY_WATCHLIST};
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{InputEvent, Key, Tick};
+        use ott_ui::widgets::{TAB_KEY_SEARCH, TAB_KEY_WATCHLIST};
+        let _serial = ott_base::testlock::serial();
         for (tab, route) in [(TAB_KEY_SEARCH, "search"), (TAB_KEY_WATCHLIST, "watchlist")] {
             let mut app = app();
             super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
@@ -4315,7 +4315,7 @@ pub(crate) mod lifecycle_regression_tests {
             let focus = |app: &App| app.pages.focus().map(|k| k.elem);
             step(&mut app, vec![], &mut t);
             for _ in 0..4 {
-                if focus(&app).is_some_and(|e| e >= plx_ui::dispatch::STRIP_BASE) { break; }
+                if focus(&app).is_some_and(|e| e >= ott_ui::dispatch::STRIP_BASE) { break; }
                 press(&mut app, Key::Up, &mut t);
             }
             for _ in 0..app.pages.nav.tabs.strip.len() { press(&mut app, Key::Left, &mut t); }
@@ -4328,17 +4328,17 @@ pub(crate) mod lifecycle_regression_tests {
             assert_eq!(super::super::words::route_word(&app.route()), route);
             let page = app.pages.nav.top_page().map(|e| e.id);
             let seat = app.pages.focus();
-            assert!(seat.is_some_and(|k| Some(k.entry) == page && k.elem < plx_ui::dispatch::STRIP_BASE),
+            assert!(seat.is_some_and(|k| Some(k.entry) == page && k.elem < ott_ui::dispatch::STRIP_BASE),
                 "{route}: the arrival seats in the page, not on the strip: {seat:?}");
         }
     }
 
     #[test]
     fn consecutive_magic_wheel_events_keep_the_users_cadence() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::show_page(&mut app.pages,
-            AppArg::Settings(plx_screens::family::SettingsPage::Root));
+            AppArg::Settings(ott_screens::family::SettingsPage::Root));
         frame(&mut app, 0);
         assert!(super::super::bridge::owns_input(&app.pages));
         app.inputs.clear();
@@ -4353,10 +4353,10 @@ pub(crate) mod lifecycle_regression_tests {
         unsafe { ingest_sdl_event_with_window(&mut app, &mut fr, |_| {}); }
         assert_eq!(app.inputs.len(), 4);
         for pair in app.inputs.chunks_exact(2) {
-            assert!(matches!(pair[0].kind, plx_machine::machine::InputKind::Key {
-                key: plx_machine::machine::Key::Down, edge: plx_machine::machine::Edge::Down, .. }));
-            assert!(matches!(pair[1].kind, plx_machine::machine::InputKind::Key {
-                key: plx_machine::machine::Key::Down, edge: plx_machine::machine::Edge::Up, .. }));
+            assert!(matches!(pair[0].kind, ott_machine::machine::InputKind::Key {
+                key: ott_machine::machine::Key::Down, edge: ott_machine::machine::Edge::Down, .. }));
+            assert!(matches!(pair[1].kind, ott_machine::machine::InputKind::Key {
+                key: ott_machine::machine::Key::Down, edge: ott_machine::machine::Edge::Up, .. }));
         }
         assert!(!app.ptr.button_down && !app.ptr.ok_from_click,
             "scrolling cannot arm a pointer click");
@@ -4364,8 +4364,8 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn controlled_content_boot_waits_for_the_queued_home_root() {
-        use plx_machine::machine::{Fx, MachineId, NavOp};
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{Fx, MachineId, NavOp};
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let encoded = super::super::synthetic_home_initial(1, 32517, Some("flow12".into())).unwrap();
         app.boot_initial = Some(serde_json::from_str(&encoded).unwrap());
@@ -4381,15 +4381,15 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(app.scenarios.content_boot.is_some());
         frame(&mut app, fr.now + 16);
         assert!(matches!(app.pages.top_arg(), Some(AppArg::Content(
-            plx_screens::registry::ContentArg::Detail { rk, .. })) if rk == "1001"));
+            ott_screens::registry::ContentArg::Detail { rk, .. })) if rk == "1001"));
     }
 
     #[cfg(feature = "devtriggers")]
     #[test]
     fn a_recorded_raw_hang_probe_replays_without_missing_input() {
         use super::super::{bootstrap::{Initial, Preflight}, recorder::{Recplay, ReplayMode, state_fp}};
-        use plx_ui::{dispatch::Tap, rec::{Header, MemSink, Recording}};
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::{dispatch::Tap, rec::{Header, MemSink, Recording}};
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
         let initial = Initial::synthetic_home(1, 32517, None).unwrap();
@@ -4399,11 +4399,11 @@ pub(crate) mod lifecycle_regression_tests {
         app.rec = Recplay::recording_with_sink(&initial, Box::new(sink)).unwrap();
         app.rec.tick(initial.clock_start, 0.0);
         {
-            let _frame = plx_base::task::FrameScope::enter();
+            let _frame = ott_base::task::FrameScope::enter();
             assert!(unsafe { ingress_token(&mut app, &mut fr, "hang-raw:1") });
         }
         app.rec.end_frame(&|| 7);
-        std::mem::replace(&mut app.rec, Recplay::Off).finish(plx_machine::landgate::fixture_gate());
+        std::mem::replace(&mut app.rec, Recplay::Off).finish(ott_machine::landgate::fixture_gate());
         let recording = Recording::parse(&manifest,
             &segments.borrow().iter().map(Vec::as_slice).collect::<Vec<_>>(), state_fp()).unwrap();
         assert_eq!(recording.frames[0].inputs[0]["tok"], "hang-raw:1");
@@ -4414,7 +4414,7 @@ pub(crate) mod lifecycle_regression_tests {
             app.rec = Recplay::controlled(Preflight::Replay {
                 initial: initial.clone(), recording, mode: ReplayMode::Resolve }, &initial).unwrap();
             for value in app.rec.replay_inputs() {
-                let _frame = plx_base::task::FrameScope::enter();
+                let _frame = ott_base::task::FrameScope::enter();
                 unsafe { replay_inject(&mut app, &mut fr, &value); }
             }
             Tap::focus(&mut app.rec, 0, None);
@@ -4426,25 +4426,25 @@ pub(crate) mod lifecycle_regression_tests {
     #[test]
     fn controlled_foreground_replays_once_without_platform_authority() {
         use super::super::{bootstrap::{Initial, Preflight}, recorder::{Recplay, ReplayMode, state_fp}};
-        use plx_ui::{dispatch::Tap, rec::{Header, Recording}};
-        use plx_machine::{machine::Tick};
-        let _serial = plx_base::testlock::serial();
+        use ott_ui::{dispatch::Tap, rec::{Header, Recording}};
+        use ott_machine::{machine::Tick};
+        let _serial = ott_base::testlock::serial();
         for origin_state in 0..3 {
         for mode in [ReplayMode::Targets, ReplayMode::Resolve] {
             let mut app = app();
             let returned = if origin_state != 0 {
-                let reply = plx_session::auth::owner::ReplyTo { instance: 7, correlation: 11 };
+                let reply = ott_session::auth::owner::ReplyTo { instance: 7, correlation: 11 };
                 super::super::bridge::execute_session_command(&mut app.pages,
-                    plx_session::auth::SessionCmd::StartLoginFrom { origin: 41, reply });
+                    ott_session::auth::SessionCmd::StartLoginFrom { origin: 41, reply });
                 frame(&mut app, 0);
                 let origin = app.bridge.auth_read().0.origin_cancel.expect("active origin before replay");
                 if origin_state == 2 {
                     super::super::bridge::execute_session_command(&mut app.pages,
-                        plx_session::auth::SessionCmd::CancelLoginFrom { origin, reply });
+                        ott_session::auth::SessionCmd::CancelLoginFrom { origin, reply });
                     frame(&mut app, 1);
                     app.bridge.take_login_origin_replies().into_iter().find_map(|reply| match reply {
                         super::super::bridge::LoginOriginReply::Cancelled {
-                            disposition: plx_session::auth::owner::LoginCancelDisposition::Returned { epoch, scope }, ..
+                            disposition: ott_session::auth::owner::LoginCancelDisposition::Returned { epoch, scope }, ..
                         } => Some((origin, epoch, scope)),
                         _ => None,
                     }).map(Some).expect("returned marker before replay")
@@ -4457,9 +4457,9 @@ pub(crate) mod lifecycle_regression_tests {
             let recording = Recording {
                 header: Header::new(state_fp(), &initial),
                 frames: vec![
-                    plx_ui::rec::Frame { f: 0, tick: Some(Tick { ms: 0, dt_us: 0 }),
+                    ott_ui::rec::Frame { f: 0, tick: Some(Tick { ms: 0, dt_us: 0 }),
                         st: Some(7), focus: Some(None), ..Default::default() },
-                    plx_ui::rec::Frame { f: 1, tick: Some(Tick { ms: 16, dt_us: 16_000 }),
+                    ott_ui::rec::Frame { f: 1, tick: Some(Tick { ms: 16, dt_us: 16_000 }),
                         present: Some(true), st: Some(7), focus: Some(None),
                         inputs: vec![serde_json::json!({"f":1,"t":"in","kind":"lifecycle","code":0x105}),
                             serde_json::json!({"f":1,"t":"in","kind":"lifecycle","code":0x106})],
@@ -4474,7 +4474,7 @@ pub(crate) mod lifecycle_regression_tests {
 
             app.pages.suspend();
             app.window_activity.event(0x104);
-            let revision = plx_plex::plex::grant::revision();
+            let revision = ott_plex::plex::grant::revision();
             let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
             for value in app.rec.replay_inputs() {
                 unsafe { replay_inject(&mut app, &mut fr, &value); }
@@ -4488,7 +4488,7 @@ pub(crate) mod lifecycle_regression_tests {
             }
             assert!(!app.window_activity.allow_present(true),
                 "a recording cannot authorize EGL presentation while the real window is backgrounded");
-            assert_eq!(plx_plex::plex::grant::revision(), revision,
+            assert_eq!(ott_plex::plex::grant::revision(), revision,
                 "recorded foreground has no network-grant authority");
 
             // The actual compositor's startup pair may arrive at another frame. It
@@ -4501,7 +4501,7 @@ pub(crate) mod lifecycle_regression_tests {
             assert_eq!(restored_windows, 1, "only the real DID foreground restores native handles");
             assert!(app.window_activity.allow_present(true));
             assert!(app.inputs.is_empty(), "ambient keys cannot enter the recorded scenario");
-            assert_eq!(plx_plex::plex::grant::revision(), revision);
+            assert_eq!(ott_plex::plex::grant::revision(), revision);
             app.rec.present(true);
             Tap::focus(&mut app.rec, 1, None);
             assert!(app.rec.end_frame(&|| 7));
@@ -4520,27 +4520,27 @@ pub(crate) mod lifecycle_regression_tests {
     #[test]
     #[should_panic(expected = "main-thread block: dev hang probe")]
     fn hang_probe_dispatch_uses_frame_guard() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
-        let _scope = plx_base::task::FrameScope::enter();
+        let _scope = ott_base::task::FrameScope::enter();
         unsafe { ingress_token(&mut app, &mut fr, "hang:1"); }
     }
 
     #[cfg(feature = "devtriggers")]
     #[test]
     fn hang_probe_dispatch_raw_bypasses_frame_guard() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
-        let _scope = plx_base::task::FrameScope::enter();
+        let _scope = ott_base::task::FrameScope::enter();
         assert!(unsafe { ingress_token(&mut app, &mut fr, "hang-raw:1") });
     }
 
     #[cfg(feature = "devtriggers")]
     #[test]
     fn hang_probe_dispatch_preserves_key_order() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         // Only SDL's event subsystem: no window, renderer, boot or device.
         assert_eq!(unsafe { SDL_Init(0x4000) }, 0);
         struct Events;
@@ -4551,7 +4551,7 @@ pub(crate) mod lifecycle_regression_tests {
         for fifo in [true, false] {
             let mut app = app();
             super::super::bridge::show_page(&mut app.pages,
-                AppArg::Settings(plx_screens::family::SettingsPage::Root));
+                AppArg::Settings(ott_screens::family::SettingsPage::Root));
             frame(&mut app, 0);
             let mut fr = Frame::begin(&app.player.session, app.bridge.metadata_view());
             if fifo {
@@ -4560,7 +4560,7 @@ pub(crate) mod lifecycle_regression_tests {
             // The labelled probe's guard panic is the observation boundary BEFORE sleeping.
             // No final drain can make an incorrectly ordered dispatch pass this assertion.
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                let _scope = plx_base::task::FrameScope::enter();
+                let _scope = ott_base::task::FrameScope::enter();
                 unsafe {
                     if fifo {
                         ingest(&mut app, &mut fr);
@@ -4584,8 +4584,8 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn remote_fifo_exposes_independent_pointer_edges() {
-        use plx_machine::machine::{Edge, InputKind, Key};
-        let _serial = plx_base::testlock::serial();
+        use ott_machine::machine::{Edge, InputKind, Key};
+        let _serial = ott_base::testlock::serial();
         // SDL's event subsystem only: no window, renderer, native playback or device.
         assert_eq!(unsafe { SDL_Init(0x4000) }, 0);
         struct Events;
@@ -4613,9 +4613,9 @@ pub(crate) mod lifecycle_regression_tests {
         // Deliver the same collected edges through the dispatcher and the real player, one
         // frame per edge. Screen tests separately grade these coordinates against record_stops;
         // this map isolates the FIFO -> SDL -> app -> dispatcher -> scrub ownership boundary.
-        use plx_ui::screen::{Activate, At, Focusable, Hover, Stop};
-        use plx_machine::{machine::{FocusKey, Tick}};
-        use plx_screens::registry::PlayerReq;
+        use ott_ui::screen::{Activate, At, Focusable, Hover, Stop};
+        use ott_machine::{machine::{FocusKey, Tick}};
+        use ott_screens::registry::PlayerReq;
         let _globals = SeekGlobals::set(0, 100_000_000_000);
         // The real prepare_window samples this model after dispatch and before presentation.
         // This no-render fixture supplies that prior presented frame before its next input;
@@ -4623,13 +4623,13 @@ pub(crate) mod lifecycle_regression_tests {
         let model = hud_model(&app.player.session, app.bridge.metadata_view(), None);
         assert_eq!(model.duration_ns, 100_000_000_000);
         super::super::bridge::player_mut(&mut app.pages).unwrap().model = model;
-        let key = FocusKey { elem: plx_appkit::player_hud::ELEM_SCRUB,
+        let key = FocusKey { elem: ott_appkit::player_hud::ELEM_SCRUB,
             ..app.pages.focus().expect("the player has a scrub seat") };
         let placed = {
             // Bridge::for_test uses this same measure at its default 100% scale.
             assert_eq!(app.bridge.ui_font_scale_percent(), 100);
             let cx = app.pages.page_cx(Tick::default(), key.entry, app.bridge.views(),
-                &plx_ui::fixture::FixtureMeasure);
+                &ott_ui::fixture::FixtureMeasure);
             Focusable::<super::super::bridge::AppHost>::place(
                 super::super::bridge::player(&app.pages).unwrap(), &key.elem, &cx, At::Drawn).unwrap()
         };
@@ -4642,7 +4642,7 @@ pub(crate) mod lifecycle_regression_tests {
             hover: Hover::Ignore, activate: Activate::Direct }]);
         app.pages.input.hit.swap();
         // Horizontal fractions are shared across modes; only the vertical layout changes.
-        let geometry = plx_appkit::player_hud::classic::frame_geometry();
+        let geometry = ott_appkit::player_hud::classic::frame_geometry();
         for (index, input) in std::mem::take(&mut app.inputs).into_iter().enumerate() {
             super::super::bridge::frame(&mut app.pages, &mut app.bridge,
                 Tick { ms: 1_000 + index as u32 * 500, dt_us: 16_000 }, vec![input]);
@@ -4672,7 +4672,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// clock moves.
     #[test]
     fn a_pointer_resting_at_the_top_edge_sends_the_page_a_glide_through_the_real_loop() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let mut app=app();
         super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
         frame(&mut app,0);
@@ -4690,7 +4690,7 @@ pub(crate) mod lifecycle_regression_tests {
             assert_eq!(fr.dt,0.0, "premise: the loop has not worked out the frame's dt yet");
             unsafe { playback_tick(&mut app,&mut fr); }
             for e in app.inputs.drain(..) {
-                if let plx_machine::machine::InputKind::Wheel { dy } = e.kind { wheels.push(dy); }
+                if let ott_machine::machine::InputKind::Wheel { dy } = e.kind { wheels.push(dy); }
             }
         }
         assert!(wheels.len() > 40 && wheels.iter().all(|&dy| dy > 0.0),
@@ -4701,7 +4701,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// real loop**, frame after frame (`InputKind::Pan`, + at the right edge), at the pointer's place.
     #[test]
     fn a_pointer_resting_at_the_right_edge_sends_a_sideways_glide_through_the_real_loop() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let mut app=app();
         super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
         frame(&mut app,0);
@@ -4710,7 +4710,7 @@ pub(crate) mod lifecycle_regression_tests {
         app.ev[20..24].copy_from_slice(&1910i32.to_ne_bytes());
         app.ev[24..28].copy_from_slice(&600i32.to_ne_bytes());
         event(&mut app,&mut fr,SDL_MOUSEMOTION);
-        assert!(app.inputs.iter().any(|e| matches!(e.kind, plx_machine::machine::InputKind::Pointer { .. })),
+        assert!(app.inputs.iter().any(|e| matches!(e.kind, ott_machine::machine::InputKind::Pointer { .. })),
             "a sideways glide does not hold the pointer's hover");
         app.inputs.clear();
         let mut pans=Vec::new();
@@ -4719,8 +4719,8 @@ pub(crate) mod lifecycle_regression_tests {
             fr.now=1_000+i*16;
             unsafe { playback_tick(&mut app,&mut fr); }
             for e in app.inputs.drain(..) {
-                if let plx_machine::machine::InputKind::Pan { dx, x, y } = e.kind { pans.push((dx, x, y)); }
-                assert!(!matches!(e.kind, plx_machine::machine::InputKind::Wheel { .. }), "no vertical glide mid-height");
+                if let ott_machine::machine::InputKind::Pan { dx, x, y } = e.kind { pans.push((dx, x, y)); }
+                assert!(!matches!(e.kind, ott_machine::machine::InputKind::Wheel { .. }), "no vertical glide mid-height");
             }
         }
         assert!(pans.len() > 40 && pans.iter().all(|&(dx, x, y)| dx > 0.0 && x == 1910.0 && y == 600.0),
@@ -4732,14 +4732,14 @@ pub(crate) mod lifecycle_regression_tests {
     /// on a tab sends no glide, and moved off it, still at the edge, the page glides again.
     #[test]
     fn the_edge_glide_stops_on_a_bar_button_and_goes_on_off_it_through_the_real_loop() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let mut app=app();
         super::super::bridge::nav_root(&mut app.pages, AppArg::Home);
         frame(&mut app,0);
         app.pages.present_bar_stops(&app.bridge);
         let band=super::super::input::EDGE_BAND;
         let tab=app.pages.input.hit.front().iter()
-            .find(|stop| stop.key.elem >= plx_ui::dispatch::STRIP_BASE && stop.rect.y < band - 10.0)
+            .find(|stop| stop.key.elem >= ott_ui::dispatch::STRIP_BASE && stop.rect.y < band - 10.0)
             .map(|stop| stop.rect).expect("premise: the bar has a button reaching into the top band");
         // a height inside both the band and the button
         let row=(tab.y.max(0.0) + band) / 2.0;
@@ -4752,14 +4752,14 @@ pub(crate) mod lifecycle_regression_tests {
             app.ev[24..28].copy_from_slice(&(y as i32).to_ne_bytes());
             let mut fr=Frame::begin(&app.player.session, app.bridge.metadata_view());
             event(app,&mut fr,SDL_MOUSEMOTION);
-            app.inputs.retain(|e| matches!(e.kind, plx_machine::machine::InputKind::Wheel { .. }));
+            app.inputs.retain(|e| matches!(e.kind, ott_machine::machine::InputKind::Wheel { .. }));
             let mut wheels=0;
             for _ in 0..60 {
                 t+=16;
                 let mut fr=Frame::begin(&app.player.session, app.bridge.metadata_view());
                 fr.now=t;
                 unsafe { playback_tick(app,&mut fr); }
-                wheels+=app.inputs.drain(..).filter(|e| matches!(e.kind, plx_machine::machine::InputKind::Wheel { .. })).count();
+                wheels+=app.inputs.drain(..).filter(|e| matches!(e.kind, ott_machine::machine::InputKind::Wheel { .. })).count();
             }
             wheels
         };
@@ -4774,17 +4774,17 @@ pub(crate) mod lifecycle_regression_tests {
     #[test]
     fn the_hud_model_samples_each_global_the_draw_used_to_read() {
         use std::sync::atomic::Ordering::Relaxed;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let app = app();
-        use plx_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
+        use ott_plex::plex::session::{SubtitlePosition, SubtitleSize, SubtitleTone};
         let _paused = TransportPaused::set(true);
         let (size, position, tone) =
-            (plx_media::route::subtitle_size(), plx_media::route::subtitle_position(), plx_media::player::subtitle_tone());
-        let state = plx_media::player::swap_state_for_test(plx_media::player::PlaybackState::Buffering);
-        plx_media::route::restore_subtitle_size(SubtitleSize::Large);
-        plx_media::route::restore_subtitle_position(SubtitlePosition::High);
-        plx_media::player::restore_subtitle_tone(SubtitleTone::Charcoal);
-        let (tx, shared) = (&plx_media::player::TX, &plx_media::player::SHARED);
+            (ott_media::route::subtitle_size(), ott_media::route::subtitle_position(), ott_media::player::subtitle_tone());
+        let state = ott_media::player::swap_state_for_test(ott_media::player::PlaybackState::Buffering);
+        ott_media::route::restore_subtitle_size(SubtitleSize::Large);
+        ott_media::route::restore_subtitle_position(SubtitlePosition::High);
+        ott_media::player::restore_subtitle_tone(SubtitleTone::Charcoal);
+        let (tx, shared) = (&ott_media::player::TX, &ott_media::player::SHARED);
         let before = (
             tx.scrub_ns.load(Relaxed),
             shared.playpos_ns.load(Relaxed),
@@ -4800,10 +4800,10 @@ pub(crate) mod lifecycle_regression_tests {
         let model = hud_model(&app.player.session, app.bridge.metadata_view(),
             Some(1_700_000_123));
         // restore before grading: a failed assertion must not leak a scrub target into the next test
-        plx_media::player::restore_state_for_test(state);
-        plx_media::route::restore_subtitle_size(size);
-        plx_media::route::restore_subtitle_position(position);
-        plx_media::player::restore_subtitle_tone(tone);
+        ott_media::player::restore_state_for_test(state);
+        ott_media::route::restore_subtitle_size(size);
+        ott_media::route::restore_subtitle_position(position);
+        ott_media::player::restore_subtitle_tone(tone);
         tx.scrub_ns.store(before.0, Relaxed);
         shared.playpos_ns.store(before.1, Relaxed);
         shared.seek_display_ns.store(before.2, Relaxed);
@@ -4830,8 +4830,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// play/pause on a HUD that shows the ring on a tab.
     #[test]
     fn pinning_the_headless_hud_on_a_tab_seats_the_engine_there_too() {
-        use plx_appkit::player_hud::{geometry::GROUP_TABS, ELEM_SCRUB, ELEM_TAB_BASE};
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::{geometry::GROUP_TABS, ELEM_SCRUB, ELEM_TAB_BASE};
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
         frame(&mut app, 16);
@@ -4849,9 +4849,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// Offer `standin` on a mounted player, let the offer seat the engine, retire it for `discs`,
     /// then press OK on the ring with the HUD up. Returns (nav focus, engine element, what OK asked).
     fn depart_and_press_ok(
-        standin: plx_appkit::player_hud::ControlSlot,
-        discs: plx_appkit::player_hud::ControlSlot,
-    ) -> (plx_machine::machine::GroupId, Option<u32>, Vec<plx_screens::registry::PlayerReq>) {
+        standin: ott_appkit::player_hud::ControlSlot,
+        discs: ott_appkit::player_hud::ControlSlot,
+    ) -> (ott_machine::machine::GroupId, Option<u32>, Vec<ott_screens::registry::PlayerReq>) {
         let mut app = app();
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
         frame(&mut app, 16);
@@ -4865,7 +4865,7 @@ pub(crate) mod lifecycle_regression_tests {
         }
         assert_eq!(
             app.pages.focus().map(|k| k.elem),
-            Some(plx_appkit::player_hud::ELEM_CONTROL_BASE + standin.primary_btn() as u32),
+            Some(ott_appkit::player_hud::ELEM_CONTROL_BASE + standin.primary_btn() as u32),
             "the offer seats the engine on the stand-in's primary item"
         );
         set_slot(&mut app, discs);
@@ -4881,29 +4881,29 @@ pub(crate) mod lifecycle_regression_tests {
         super::super::bridge::frame(
             &mut app.pages,
             &mut app.bridge,
-            plx_machine::machine::Tick { ms: 280, dt_us: 16_000 },
-            super::super::bridge::script_key(plx_machine::machine::Key::Ok, plx_machine::machine::Tick { ms: 280, dt_us: 16_000 }),
+            ott_machine::machine::Tick { ms: 280, dt_us: 16_000 },
+            super::super::bridge::script_key(ott_machine::machine::Key::Ok, ott_machine::machine::Tick { ms: 280, dt_us: 16_000 }),
         );
         (focus, engine, app.bridge.take_player_reqs())
     }
 
     /// **A stand-in that leaves the row sends the ring back to the SCRUBBER**
-    /// ([`plx_appkit::player_hud::standin_left_the_ring`]'s own contract), for the engine as much as
+    /// ([`ott_appkit::player_hud::standin_left_the_ring`]'s own contract), for the engine as much as
     /// for `nav`, so the next OK toggles play/pause. On a MOVIE, `main` got this wrong for a Skip
     /// that was pressed: the engine kept item 0, reconcile moved it to Subtitles and mirrored that
     /// into `nav`, so OK opened the Subtitles menu. This is the one deliberate difference from it.
     #[test]
     fn a_skip_pill_that_retires_on_a_movie_sends_the_ring_to_the_scrubber() {
-        use plx_appkit::player_hud::{geometry::GROUP_SCRUB, ControlSlot, Controls, ELEM_SCRUB};
-        use plx_appkit::skip_pill::{Prompt, SkipAction};
-        use plx_data::metadata::{Marker, MarkerKind};
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::{geometry::GROUP_SCRUB, ControlSlot, Controls, ELEM_SCRUB};
+        use ott_appkit::skip_pill::{Prompt, SkipAction};
+        use ott_data::metadata::{Marker, MarkerKind};
+        let _serial = ott_base::testlock::serial();
         let marker = Marker { kind: MarkerKind::Intro, start_ms: 0, end_ms: 60_000, final_seg: false };
         let skip = ControlSlot::Skip(Prompt { marker, kind: MarkerKind::Intro, action: SkipAction::Seek(60_000_000_000) });
         let (focus, engine, reqs) = depart_and_press_ok(skip, ControlSlot::Discs(Controls::NONE));
         assert_eq!(focus, GROUP_SCRUB, "nav");
         assert_eq!(engine, Some(ELEM_SCRUB), "the engine");
-        assert_eq!(reqs, vec![plx_screens::registry::PlayerReq::Transport(None)], "OK toggles play");
+        assert_eq!(reqs, vec![ott_screens::registry::PlayerReq::Transport(None)], "OK toggles play");
     }
 
     /// The same on an EPISODE, where the first disc (Previous / Restart) IS enabled, so the engine's
@@ -4911,16 +4911,16 @@ pub(crate) mod lifecycle_regression_tests {
     /// "scrubber" while the engine held that disc, and OK restarted the episode.
     #[test]
     fn an_up_next_stand_in_that_leaves_an_episode_sends_the_ring_to_the_scrubber() {
-        use plx_appkit::player_hud::{geometry::GROUP_SCRUB, ControlSlot, Controls, ELEM_SCRUB};
-        use plx_data::metadata::{Marker, MarkerKind};
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::{geometry::GROUP_SCRUB, ControlSlot, Controls, ELEM_SCRUB};
+        use ott_data::metadata::{Marker, MarkerKind};
+        let _serial = ott_base::testlock::serial();
         let credits = Marker { kind: MarkerKind::Credits, start_ms: 0, end_ms: 60_000, final_seg: true };
         let discs = ControlSlot::Discs(Controls::for_item(true, true, true, true));
-        assert!(discs.enabled(plx_appkit::player_hud::BTN_PREVIOUS), "the fixture: the first disc is live");
+        assert!(discs.enabled(ott_appkit::player_hud::BTN_PREVIOUS), "the fixture: the first disc is live");
         let (focus, engine, reqs) = depart_and_press_ok(ControlSlot::UpNext(credits), discs);
         assert_eq!(focus, GROUP_SCRUB, "nav");
         assert_eq!(engine, Some(ELEM_SCRUB), "the engine");
-        assert_eq!(reqs, vec![plx_screens::registry::PlayerReq::Transport(None)], "OK toggles play, it does not restart");
+        assert_eq!(reqs, vec![ott_screens::registry::PlayerReq::Transport(None)], "OK toggles play, it does not restart");
     }
 
     /// **The one performer, one row per command.** Every classic control's command goes through
@@ -4930,10 +4930,10 @@ pub(crate) mod lifecycle_regression_tests {
     /// as it was; every other command keeps the transport up and extends its linger.
     #[test]
     fn the_one_performer_sends_each_classic_command_where_its_press_always_went() {
-        use plx_appkit::more_menu::MorePage as Page;
-        use plx_appkit::player_hud::command::{HudCommand, MorePage, TrackTab};
-        use plx_screens::player::overlay::OverlayKind;
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::more_menu::MorePage as Page;
+        use ott_appkit::player_hud::command::{HudCommand, MorePage, TrackTab};
+        use ott_screens::player::overlay::OverlayKind;
+        let _serial = ott_base::testlock::serial();
         let perform = |app: &mut App, command, now| {
             super::playback::perform_hud_command(
                 command,
@@ -4962,7 +4962,7 @@ pub(crate) mod lifecycle_regression_tests {
             perform(&mut app, command, 100);
             assert_eq!(super::super::bridge::player_overlay_kind(&app.pages), Some(want), "{command:?}");
             let player = super::super::bridge::player(&app.pages).expect("the player page is mounted");
-            assert!(player.hud.until >= 100 + plx_screens::player::input::InfoTimeout::DEFAULT.milliseconds(), "{command:?} keeps the transport up");
+            assert!(player.hud.until >= 100 + ott_screens::player::input::InfoTimeout::DEFAULT.milliseconds(), "{command:?} keeps the transport up");
         }
         for command in [HudCommand::Previous, HudCommand::Next] {
             let mut app = app();
@@ -4984,7 +4984,7 @@ pub(crate) mod lifecycle_regression_tests {
     impl SeekGlobals {
         fn set(playpos_ns: i64, duration_ns: i64) -> Self {
             use std::sync::atomic::Ordering::Relaxed;
-            let (shared, tx) = (&plx_media::player::SHARED, &plx_media::player::TX);
+            let (shared, tx) = (&ott_media::player::SHARED, &ott_media::player::TX);
             let saved = [
                 shared.playpos_ns.swap(playpos_ns, Relaxed),
                 shared.duration_ns.swap(duration_ns, Relaxed),
@@ -4995,13 +4995,13 @@ pub(crate) mod lifecycle_regression_tests {
             Self { saved }
         }
         fn seek_to(&self) -> i64 {
-            plx_media::player::TX.seek_to_ns.load(std::sync::atomic::Ordering::Relaxed)
+            ott_media::player::TX.seek_to_ns.load(std::sync::atomic::Ordering::Relaxed)
         }
     }
     impl Drop for SeekGlobals {
         fn drop(&mut self) {
             use std::sync::atomic::Ordering::Relaxed;
-            let (shared, tx) = (&plx_media::player::SHARED, &plx_media::player::TX);
+            let (shared, tx) = (&ott_media::player::SHARED, &ott_media::player::TX);
             shared.playpos_ns.store(self.saved[0], Relaxed);
             shared.duration_ns.store(self.saved[1], Relaxed);
             shared.seek_display_ns.store(self.saved[2], Relaxed);
@@ -5010,7 +5010,7 @@ pub(crate) mod lifecycle_regression_tests {
         }
     }
 
-    fn perform_on_a_mounted_player(app: &mut App, command: plx_appkit::player_hud::command::HudCommand, now: u32) {
+    fn perform_on_a_mounted_player(app: &mut App, command: ott_appkit::player_hud::command::HudCommand, now: u32) {
         super::playback::perform_hud_command(
             command,
             &mut app.player,
@@ -5028,8 +5028,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// Next, with no queue behind it, asks for no seek at all. A swap of the two steps fails both ways.
     #[test]
     fn previous_steps_the_queue_back_and_next_steps_it_forward() {
-        use plx_appkit::player_hud::command::HudCommand;
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::command::HudCommand;
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let globals = SeekGlobals::set(40_000_000_000, 100_000_000_000);
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
@@ -5044,8 +5044,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// as `SeekTo` (a seek, and the target is spent) where a bare transport toggle would leave it.
     #[test]
     fn the_toggle_play_command_takes_a_pending_scrub_target_as_the_play_keys_do() {
-        use plx_appkit::player_hud::command::HudCommand;
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::command::HudCommand;
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let globals = SeekGlobals::set(40_000_000_000, 100_000_000_000);
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
@@ -5061,9 +5061,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// hidden-HUD jump key hides it), and a second press inside the burst continues from the first target.
     #[test]
     fn a_seek_command_keeps_the_hud_up_and_accumulates_inside_one_burst() {
-        use plx_appkit::player_hud::command::{HudCommand, SeekBy};
+        use ott_appkit::player_hud::command::{HudCommand, SeekBy};
         use std::num::NonZeroI32;
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         let globals = SeekGlobals::set(40_000_000_000, 100_000_000_000);
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
@@ -5073,7 +5073,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(globals.seek_to(), 50_000_000_000);
         let player = super::super::bridge::player(&app.pages).expect("mounted");
         assert!(!player.hud.dismissed, "a control press does not hide the transport it was pressed on");
-        assert!(player.hud.until >= 100 + plx_screens::player::input::InfoTimeout::DEFAULT.milliseconds(), "and extends its linger");
+        assert!(player.hud.until >= 100 + ott_screens::player::input::InfoTimeout::DEFAULT.milliseconds(), "and extends its linger");
         perform_on_a_mounted_player(&mut app, seek, 300);
         assert_eq!(globals.seek_to(), 60_000_000_000, "the second press accumulates");
     }
@@ -5082,9 +5082,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// panel is already up, the way the Info card's own tab does.
     #[test]
     fn toggle_section_opens_its_panel_and_a_second_press_closes_it() {
-        use plx_appkit::player_hud::command::{HudCommand, Section};
-        use plx_screens::player::overlay::OverlayKind;
-        let _serial = plx_base::testlock::serial();
+        use ott_appkit::player_hud::command::{HudCommand, Section};
+        use ott_screens::player::overlay::OverlayKind;
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
         frame(&mut app, 16);
@@ -5114,7 +5114,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// before it can reach the OK arm for the player route, which is why that arm is gone.
     #[test]
     fn a_mounted_player_page_owns_input_so_the_ladder_never_sees_ok() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut app = app();
         super::super::bridge::nav_push(&mut app.pages, AppArg::Player);
         frame(&mut app, 16);
@@ -5123,12 +5123,12 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn controlled_sdl_pointer_gestures_match_ordinary_ingress() {
-        let _serial=plx_base::testlock::serial();
+        let _serial=ott_base::testlock::serial();
         let mut observed=Vec::new();
         for controlled in [false,true] {
             let mut app=app();
             super::super::bridge::show_page(&mut app.pages,
-                AppArg::Settings(plx_screens::family::SettingsPage::Root));
+                AppArg::Settings(ott_screens::family::SettingsPage::Root));
             frame(&mut app,0);
             if controlled {
                 app.boot_initial=Some(super::super::bootstrap::Initial::synthetic_home(1,32517,Some("root".into())).unwrap());
@@ -5145,7 +5145,7 @@ pub(crate) mod lifecycle_regression_tests {
                     app.ptr.button_down,app.ptr.prev_mx.to_bits(),app.ptr.mot_accum.to_bits()));
                 app.inputs.clear();
             }
-            app.ev=encode_key(plx_ui::consts::SDLK_DOWN,0,true);
+            app.ev=encode_key(ott_ui::consts::SDLK_DOWN,0,true);
             event(&mut app,&mut fr,SDL_KEYDOWN);
             assert!(app.ptr.dpad_mode);
             assert_eq!(app.ptr.mot_accum,0.0);
@@ -5168,11 +5168,11 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn controlled_sdl_records_one_owned_event_after_hitmap_for_each_pointer_edge() {
-        use plx_ui::{rec::{MemSink,Header,Recording}, screen::{Stop,Hover,Activate}, Rect};
-        use plx_machine::{machine::Tick};
-        let _serial=plx_base::testlock::serial();
+        use ott_ui::{rec::{MemSink,Header,Recording}, screen::{Stop,Hover,Activate}, Rect};
+        use ott_machine::{machine::Tick};
+        let _serial=ott_base::testlock::serial();
         let mut app=app();
-        super::super::bridge::show_page(&mut app.pages,AppArg::Settings(plx_screens::family::SettingsPage::Root));
+        super::super::bridge::show_page(&mut app.pages,AppArg::Settings(ott_screens::family::SettingsPage::Root));
         frame(&mut app,0);
         let key=app.pages.focus().unwrap();
         app.pages.input.hit.fill(vec![Stop {key,rect:Rect::FULL,rest_rect:Rect::FULL,clip:Rect::FULL,
@@ -5209,7 +5209,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(inputs[1]["body"]["kind"],"pointer");
         for v in &inputs[..2] { assert_eq!(v["body"]["hit"],key.elem); }
         assert_eq!(inputs[2]["body"]["edge"],"Up");
-        plx_machine::landgate::disarm();
+        ott_machine::landgate::disarm();
     }
 
     /// The fixture's original answers, verbatim: `/decision` direct-plays, anything else is the
@@ -5246,7 +5246,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     struct Rig {
         app: App,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         release: mpsc::Sender<()>,
         entered: mpsc::Receiver<()>,
         requests: Arc<Mutex<Vec<String>>>,
@@ -5255,7 +5255,7 @@ pub(crate) mod lifecycle_regression_tests {
     }
 
     impl Rig {
-        /// `None` means `plx_base::task::spawn_small_keeping` was refused by the OS (Finding 4: the
+        /// `None` means `ott_base::task::spawn_small_keeping` was refused by the OS (Finding 4: the
         /// rig must honour `task.rs`'s "a refused spawn is a return value, not a panic" contract
         /// instead of `.expect`-ing it into a panic that reads as a product regression). Nothing
         /// past the spawn point has been armed yet at that moment — `register_for_test` and
@@ -5265,7 +5265,7 @@ pub(crate) mod lifecycle_regression_tests {
         /// function returns `None`.
         ///
         /// **RED observed for this contract, SIMULATED (not a real OS refusal):** temporarily
-        /// change the `match plx_base::task::spawn_small_keeping(...)` below to unconditionally
+        /// change the `match ott_base::task::spawn_small_keeping(...)` below to unconditionally
         /// evaluate to `None` (discarding the real handle), leaving the closure and everything
         /// else untouched, then run the five tests in this module. Before this fix that
         /// substitution panicked every one of them — at the old `.expect("spawn lifecycle
@@ -5288,8 +5288,8 @@ pub(crate) mod lifecycle_regression_tests {
         /// [`Self::serving`] with the server's answers chosen by `respond(request line)`. The first
         /// request still parks until [`Self::resolve`] releases it.
         fn serving_with(respond: impl Fn(&str) -> String + Send + 'static) -> Option<Rig> {
-            plx_plex::plex::reset_servers_for_test();
-            plx_media::route::retire_pending_stops(); // the stop mailbox is process-global
+            ott_plex::plex::reset_servers_for_test();
+            ott_media::route::retire_pending_stops(); // the stop mailbox is process-global
             let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
             listener.set_nonblocking(true).unwrap();
             let port = listener.local_addr().unwrap().port();
@@ -5299,10 +5299,10 @@ pub(crate) mod lifecycle_regression_tests {
             let log = requests.clone();
             let stop = Arc::new(AtomicBool::new(false));
             let stopping = stop.clone();
-            let worker = match plx_base::task::spawn_small_keeping("lifecycle-fixture", move || {
+            let worker = match ott_base::task::spawn_small_keeping("lifecycle-fixture", move || {
                 let mut first = true;
                 while !stopping.load(Ordering::Acquire) {
-                    let (mut socket, _) = match plx_base::testnet::accept(&listener) {
+                    let (mut socket, _) = match ott_base::testnet::accept(&listener) {
                         Ok(v) => v,
                         Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                             std::thread::sleep(Duration::from_millis(1));
@@ -5350,11 +5350,11 @@ pub(crate) mod lifecycle_regression_tests {
                 None => {
                     // See the doc comment above: nothing past this point has run yet, so undoing
                     // the initial reset is the whole cleanup owed.
-                    plx_plex::plex::reset_servers_for_test();
+                    ott_plex::plex::reset_servers_for_test();
                     return None;
                 }
             };
-            let sid = plx_plex::plex::register_for_test(
+            let sid = ott_plex::plex::register_for_test(
                 "lifecycle-fixture",
                 "127.0.0.1",
                 port as i32,
@@ -5377,10 +5377,10 @@ pub(crate) mod lifecycle_regression_tests {
         }
 
         fn request(&mut self) {
-            assert!(plx_media::route::request_play(
+            assert!(ott_media::route::request_play(
                 &mut self.app.player.session,
                 self.app.bridge.metadata_mut(),
-                plx_platform::devcaps::caps(),
+                ott_platform::devcaps::caps(),
                 self.sid,
                 "1",
                 "/library/parts/1/file.mkv",
@@ -5409,10 +5409,10 @@ pub(crate) mod lifecycle_regression_tests {
         fn resolve(&mut self) {
             self.release.send(()).unwrap();
             poll_until("fixture plan did not land", || {
-                plx_media::route::pump_play(&mut self.app.player.session, self.app.bridge.metadata_mut()).is_some()
+                ott_media::route::pump_play(&mut self.app.player.session, self.app.bridge.metadata_mut()).is_some()
             });
             assert_eq!(
-                plx_media::route::up_next(&self.app.player.session).unwrap().rk,
+                ott_media::route::up_next(&self.app.player.session).unwrap().rk,
                 "2"
             );
         }
@@ -5437,8 +5437,8 @@ pub(crate) mod lifecycle_regression_tests {
         fn expire_countdown_on_mounted_player(&mut self) -> Frame {
             let player = super::super::bridge::player_mut(&mut self.app.pages).unwrap();
             player.up_next.tick(
-                plx_appkit::player_hud::ControlSlot::UpNext(plx_data::metadata::Marker {
-                    kind: plx_data::metadata::MarkerKind::Credits,
+                ott_appkit::player_hud::ControlSlot::UpNext(ott_data::metadata::Marker {
+                    kind: ott_data::metadata::MarkerKind::Credits,
                     start_ms: 0,
                     end_ms: 60_000,
                     final_seg: true,
@@ -5446,7 +5446,7 @@ pub(crate) mod lifecycle_regression_tests {
                 20,
             );
             let mut fr = Frame::begin(&self.app.player.session, self.app.bridge.metadata_view());
-            fr.now = 20 + plx_appkit::up_next::COUNTDOWN_MS;
+            fr.now = 20 + ott_appkit::up_next::COUNTDOWN_MS;
             assert!(player.up_next.expired(fr.now));
             fr
         }
@@ -5455,7 +5455,7 @@ pub(crate) mod lifecycle_regression_tests {
     impl Drop for Rig {
         fn drop(&mut self) {
             let _ = self.release.send(());
-            plx_media::route::cancel_play(&mut self.app.player.session);
+            ott_media::route::cancel_play(&mut self.app.player.session);
             // `cancel_play` withdraws the landing but leaves the detached resolve worker running,
             // and that worker finishes by sending a `stop?closeResourceSession=1` for its
             // abandoned plan to the server its ServerId names. `ServerId`s repeat from test to
@@ -5464,28 +5464,28 @@ pub(crate) mod lifecycle_regression_tests {
             // `did_background_cancels_accepted_resolve_before_player_mount` then read as a
             // resolve that had cleaned up early. The fixture is still serving here (it is stopped
             // below) and `release` is already sent, so the worker can finish.
-            let _ = plx_media::route::wait_resolve_workers_for_test(Duration::from_secs(10));
-            plx_media::player::stop_bufferfeed(
+            let _ = ott_media::route::wait_resolve_workers_for_test(Duration::from_secs(10));
+            ott_media::player::stop_bufferfeed(
                 &mut self.app.player.session,
                 &mut self.app.adapters.player,
             );
-            plx_media::route::drain_scrobble();
+            ott_media::route::drain_scrobble();
             self.stop.store(true, Ordering::Release);
             // Finding `lifecycle-rig-drop-still-unwraps-join`: a panicking fixture worker must
             // not re-panic here. `.join().unwrap()` used to propagate the worker's `Err` into
             // this destructor, and a panic inside a destructor while another panic is already
             // unwinding is a Rust abort (SIGABRT) that takes down the whole test binary — every
-            // other module's result in that `make check` run along with it. `plx_base::task::join`
+            // other module's result in that `make check` run along with it. `ott_base::task::join`
             // (task.rs's own documented contract: a bare `.join()` outside that module is a
             // stall nobody can see) logs a panicked worker instead of re-panicking, and the
             // `if let` tolerates an absent handle on the refused-spawn path this rig can no
             // longer actually reach (`Rig` is only ever constructed with `worker: Some(..)`).
             if let Some(h) = self.worker.take() {
-                plx_base::task::join("lifecycle-fixture", h);
+                ott_base::task::join("lifecycle-fixture", h);
             }
-            plx_media::player::SHARED.reset_session();
-            plx_media::route::reset_player_control_for_test(&self.app.player.session);
-            plx_plex::plex::reset_servers_for_test();
+            ott_media::player::SHARED.reset_session();
+            ott_media::route::reset_player_control_for_test(&self.app.player.session);
+            ott_plex::plex::reset_servers_for_test();
         }
     }
 
@@ -5601,11 +5601,11 @@ pub(crate) mod lifecycle_regression_tests {
 
     /// Sign the fixture in as the account owner and give track memory a mirror seeded for that
     /// account, empty: the state of a stored-session boot (the harness's seated cases).
-    fn seated_with_empty_memory(tag: &str) -> plx_plex::plex::session::TempSession {
-        let session = plx_plex::plex::session::TempSession::new(tag);
+    fn seated_with_empty_memory(tag: &str) -> ott_plex::plex::session::TempSession {
+        let session = ott_plex::plex::session::TempSession::new(tag);
         session.seated("", "acct");
-        plx_media::route::seed_memory_for_test::<plx_plex::plex::session::prefs::TrackMemoryEntry>(
-            &plx_plex::plex::session::Session {
+        ott_media::route::seed_memory_for_test::<ott_plex::plex::session::prefs::TrackMemoryEntry>(
+            &ott_plex::plex::session::Session {
                 client_id: "cid-1".into(),
                 account_token: "acct".into(),
                 ..Default::default()
@@ -5617,10 +5617,10 @@ pub(crate) mod lifecycle_regression_tests {
     impl Rig {
         /// Play E1 of [`show_fixture`] and wait for its plan to land.
         fn play_show_episode_one(&mut self) {
-            assert!(plx_media::route::request_play(
+            assert!(ott_media::route::request_play(
                 &mut self.app.player.session,
                 self.app.bridge.metadata_mut(),
-                plx_platform::devcaps::caps(),
+                ott_platform::devcaps::caps(),
                 self.sid,
                 "1",
                 "/library/parts/1/file.mkv",
@@ -5640,8 +5640,8 @@ pub(crate) mod lifecycle_regression_tests {
             let meta = self.app.bridge.metadata_view();
             let playing = meta.playing().expect("the item is installed");
             let index = playing.subs.iter().position(|s| s.id == id).unwrap_or_else(|| panic!("no subtitle {id}"));
-            let mut menu = plx_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 1, Vec::new());
-            let plx_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.commit_sub_track(index, meta) else {
+            let mut menu = ott_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 1, Vec::new());
+            let ott_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.commit_sub_track(index, meta) else {
                 panic!("the menu committed nothing for subtitle {id}");
             };
             super::super::playback::commit_track(&mut self.app.player.session, commit);
@@ -5651,9 +5651,9 @@ pub(crate) mod lifecycle_regression_tests {
         /// the commit the way the loop does.
         fn pick_forced_only(&mut self) {
             let meta = self.app.bridge.metadata_view();
-            let mut menu = plx_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 1, Vec::new());
-            assert!(menu.focus_id(plx_appkit::track_menu::TrackRow::SubForcedOnly), "the Forced only row is on the page");
-            let plx_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.on_ok(meta) else {
+            let mut menu = ott_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 1, Vec::new());
+            assert!(menu.focus_id(ott_appkit::track_menu::TrackRow::SubForcedOnly), "the Forced only row is on the page");
+            let ott_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.on_ok(meta) else {
                 panic!("the menu committed nothing for Forced only");
             };
             super::super::playback::commit_track(&mut self.app.player.session, commit);
@@ -5664,9 +5664,9 @@ pub(crate) mod lifecycle_regression_tests {
             let meta = self.app.bridge.metadata_view();
             let playing = meta.playing().expect("the item is installed");
             let index = playing.audio.iter().position(|s| s.id == id).unwrap_or_else(|| panic!("no audio {id}"));
-            let mut menu = plx_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 0, Vec::new());
-            assert!(menu.focus_id(plx_appkit::track_menu::TrackRow::Audio(index)), "the audio row is on the page");
-            let plx_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.on_ok(meta) else {
+            let mut menu = ott_appkit::track_menu::TrackMenuState::new(&self.app.player.session, meta, 0, Vec::new());
+            assert!(menu.focus_id(ott_appkit::track_menu::TrackRow::Audio(index)), "the audio row is on the page");
+            let ott_appkit::track_menu::TrackOk::Commit { commit, .. } = menu.on_ok(meta) else {
                 panic!("the menu committed nothing for audio {id}");
             };
             super::super::playback::commit_track(&mut self.app.player.session, commit);
@@ -5679,11 +5679,11 @@ pub(crate) mod lifecycle_regression_tests {
             unsafe {
                 playback_tick(&mut self.app, &mut fr);
             }
-            assert!(plx_media::route::play_pending(), "the countdown requested the successor");
+            assert!(ott_media::route::play_pending(), "the countdown requested the successor");
             poll_until("E2's plan did not land", || {
-                plx_media::route::pump_play(&mut self.app.player.session, self.app.bridge.metadata_mut()).is_some()
+                ott_media::route::pump_play(&mut self.app.player.session, self.app.bridge.metadata_mut()).is_some()
             });
-            assert_eq!(plx_media::route::cur_rk(&self.app.player.session), "2");
+            assert_eq!(ott_media::route::cur_rk(&self.app.player.session), "2");
         }
     }
 
@@ -5694,7 +5694,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the server's Spanish and English.
     #[test]
     fn a_pick_on_one_episode_is_what_the_next_episode_plays() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving_with(show_fixture) else {
             eprintln!("SKIPPED a_pick_on_one_episode_is_what_the_next_episode_plays: no fixture worker thread");
             return;
@@ -5703,17 +5703,17 @@ pub(crate) mod lifecycle_regression_tests {
 
         rig.play_show_episode_one();
         let ps = &rig.app.player.session;
-        assert_eq!(plx_media::route::cur_sub_sid(ps), 1014, "E1 starts on the server's Spanish subtitle");
-        assert_eq!(plx_media::route::cur_audio_sid(ps), 1012, "and its first audio, English");
+        assert_eq!(ott_media::route::cur_sub_sid(ps), 1014, "E1 starts on the server's Spanish subtitle");
+        assert_eq!(ott_media::route::cur_audio_sid(ps), 1012, "and its first audio, English");
         rig.pick_subtitle(1015);
         rig.pick_audio(1013);
         let ps = &rig.app.player.session;
-        assert_eq!((plx_media::route::cur_sub_sid(ps), plx_media::route::cur_audio_sid(ps)), (1015, 1013), "the picks stood");
+        assert_eq!((ott_media::route::cur_sub_sid(ps), ott_media::route::cur_audio_sid(ps)), (1015, 1013), "the picks stood");
 
         rig.advance_to_next_episode();
         let ps = &rig.app.player.session;
         assert_eq!(
-            (plx_media::route::cur_sub_sid(ps), plx_media::route::cur_audio_sid(ps)),
+            (ott_media::route::cur_sub_sid(ps), ott_media::route::cur_audio_sid(ps)),
             (2014, 2013),
             "E2 shows the English subtitle and plays the Japanese audio the viewer chose on E1 \
              (the server's own selection there is Spanish, English)"
@@ -5727,7 +5727,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// forced track, which a remembered TRACK would not do.
     #[test]
     fn forced_only_on_one_episode_draws_the_next_episodes_forced_track() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving_with(forced_show_fixture) else {
             eprintln!("SKIPPED forced_only_on_one_episode_draws_the_next_episodes_forced_track: no fixture worker thread");
             return;
@@ -5737,31 +5737,31 @@ pub(crate) mod lifecycle_regression_tests {
         rig.play_show_episode_one();
         let ps = &rig.app.player.session;
         assert_eq!(
-            (plx_media::route::cur_sub_sid(ps), plx_media::route::cur_audio_sid(ps)),
+            (ott_media::route::cur_sub_sid(ps), ott_media::route::cur_audio_sid(ps)),
             (0, 1012),
             "E1 starts with no subtitle (the server selected none) and its first audio"
         );
         rig.pick_forced_only();
         let ps = &rig.app.player.session;
         assert_eq!(
-            (plx_media::route::cur_sub_sid(ps), plx_media::route::cur_sub_mode(ps)),
-            (1015, plx_media::route::SubMode::ForcedOnly),
+            (ott_media::route::cur_sub_sid(ps), ott_media::route::cur_sub_mode(ps)),
+            (1015, ott_media::route::SubMode::ForcedOnly),
             "Forced only drew E1's English forced track"
         );
 
         rig.advance_to_next_episode();
         let ps = &rig.app.player.session;
         assert_eq!(
-            (plx_media::route::cur_sub_sid(ps), plx_media::route::cur_sub_mode(ps)),
-            (2015, plx_media::route::SubMode::ForcedOnly),
+            (ott_media::route::cur_sub_sid(ps), ott_media::route::cur_sub_mode(ps)),
+            (2015, ott_media::route::SubMode::ForcedOnly),
             "E2 draws ITS English forced track (not the Japanese one listed first, not the full track)"
         );
-        assert_eq!(plx_media::route::cur_audio_sid(ps), 2012, "under the English audio it plays");
+        assert_eq!(ott_media::route::cur_audio_sid(ps), 2012, "under the English audio it plays");
 
         rig.pick_audio(2013);
         let ps = &rig.app.player.session;
         assert_eq!(
-            (plx_media::route::cur_audio_sid(ps), plx_media::route::cur_sub_sid(ps)),
+            (ott_media::route::cur_audio_sid(ps), ott_media::route::cur_sub_sid(ps)),
             (2013, 2014),
             "the Japanese audio re-points Forced only at the Japanese forced track"
         );
@@ -5781,7 +5781,7 @@ pub(crate) mod lifecycle_regression_tests {
         let was_player = super::super::bridge::player(&app.pages).is_some();
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
+            ott_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
         if was_player && super::super::bridge::player(&app.pages).is_none() {
             restore_played_entry(app);
         }
@@ -5810,20 +5810,20 @@ pub(crate) mod lifecycle_regression_tests {
     /// captures), all of which sit under `if fr.present` or in `frame_end` calls that do.
     #[test]
     fn no_texture_work_between_background_and_did_foreground() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED no_texture_work_between_background_and_did_foreground: \
                  lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let before_probe = plx_gfx::gfx::tex_ledger::mutations();
-        plx_gfx::gfx::delete_tex(0xfeed);
-        assert_eq!(plx_gfx::gfx::tex_ledger::mutations(), before_probe + 1, "the meter is live");
+        let before_probe = ott_gfx::gfx::tex_ledger::mutations();
+        ott_gfx::gfx::delete_tex(0xfeed);
+        assert_eq!(ott_gfx::gfx::tex_ledger::mutations(), before_probe + 1, "the meter is live");
 
         let mut fr = rig.due_up_next();
         assert!(super::super::bridge::player(&rig.app.pages).is_some(), "the player page is mounted");
         let mut t = fr.now;
-        let start = plx_gfx::gfx::tex_ledger::mutations();
+        let start = ott_gfx::gfx::tex_ledger::mutations();
         event(&mut rig.app, &mut fr, 0x103);
         event(&mut rig.app, &mut fr, 0x104);
         for i in 0..30 {
@@ -5831,7 +5831,7 @@ pub(crate) mod lifecycle_regression_tests {
             assert!(!presented, "iteration {i} presented while backgrounded");
         }
         assert_eq!(
-            plx_gfx::gfx::tex_ledger::mutations(), start,
+            ott_gfx::gfx::tex_ledger::mutations(), start,
             "texture work between background and DID foreground"
         );
         event(&mut rig.app, &mut fr, 0x105);
@@ -5844,8 +5844,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// foreground: the page stays where it was and no request leaves, then the link lands.
     #[test]
     fn a_link_waits_for_the_foreground() {
-        use plx_screens::registry::ContentArg;
-        let _serial = plx_base::testlock::serial();
+        use ott_screens::registry::ContentArg;
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving_with(|request: &str| {
             if request.starts_with("GET /library/metadata/777") {
                 return r#"{"MediaContainer":{"size":1,"Metadata":[
@@ -5858,7 +5858,7 @@ pub(crate) mod lifecycle_regression_tests {
         };
         // The fixture parks its first answer until released; release it ahead of time.
         rig.release.send(()).unwrap();
-        let _ = plx_platform::tv::launch::take_all();
+        let _ = ott_platform::tv::launch::take_all();
         let sid = rig.sid;
         let top = |app: &App| app.pages.nav.tabs.stack.entries.last().map(|e| e.arg.clone());
         let linked = AppArg::Content(ContentArg::Detail { sid, rk: "777".into() });
@@ -5871,7 +5871,7 @@ pub(crate) mod lifecycle_regression_tests {
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         event(&mut rig.app, &mut fr, 0x103);
         event(&mut rig.app, &mut fr, 0x104);
-        plx_platform::tv::launch::offer(
+        ott_platform::tv::launch::offer(
             r#"{"event":"launch","parameters":{"plex":{"ratingKey":"777","action":"open"}}}"#);
         for i in 0..30 {
             assert!(!backgrounded_iteration(&mut rig.app, &mut t), "iteration {i} presented while backgrounded");
@@ -5914,14 +5914,14 @@ pub(crate) mod lifecycle_regression_tests {
         rig.resolve();
         rig.accept_start();
         frame(&mut rig.app, 16);
-        let _ = plx_platform::tv::launch::take_all();
+        let _ = ott_platform::tv::launch::take_all();
     }
 
     const LINK_777: &str = r#"{"event":"launch","parameters":{"plex":{"ratingKey":"777","action":"open"}}}"#;
 
     /// Frame the app until the link's detail page is on top (or the budget runs out).
     fn run_until_linked(rig: &mut Rig, t: &mut u32) -> bool {
-        use plx_screens::registry::ContentArg;
+        use ott_screens::registry::ContentArg;
         let linked = AppArg::Content(ContentArg::Detail { sid: rig.sid, rk: "777".into() });
         for _ in 0..1500 {
             // A test build parks a detail fetch until the test runs it, off the frame.
@@ -5937,12 +5937,12 @@ pub(crate) mod lifecycle_regression_tests {
     /// is released and the foreground lifecycle is Idle, not just the player page popped.
     #[test]
     fn a_link_over_the_player_stops_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = linked_rig("a_link_over_the_player_stops_it") else { return };
         start_film(&mut rig);
         assert!(super::super::bridge::player(&rig.app.pages).is_some() && rig.app.adapters.player.is_live(),
             "premise: the film is playing");
-        plx_platform::tv::launch::offer(LINK_777);
+        ott_platform::tv::launch::offer(LINK_777);
         let mut t = 16;
         assert!(run_until_linked(&mut rig, &mut t), "the link lands over the film");
         settle(&mut rig.app, &mut t);
@@ -5955,13 +5955,13 @@ pub(crate) mod lifecycle_regression_tests {
     /// the film back behind the page the link opened.
     #[test]
     fn a_link_over_a_parked_film_does_not_bring_it_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = linked_rig("a_link_over_a_parked_film_does_not_bring_it_back") else { return };
         start_film(&mut rig);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         event(&mut rig.app, &mut fr, 0x103);
         event(&mut rig.app, &mut fr, 0x104);
-        plx_platform::tv::launch::offer(LINK_777);
+        ott_platform::tv::launch::offer(LINK_777);
         let mut t = 16;
         for _ in 0..5 { backgrounded_iteration(&mut rig.app, &mut t); }
         event(&mut rig.app, &mut fr, 0x105);
@@ -5978,15 +5978,15 @@ pub(crate) mod lifecycle_regression_tests {
     /// session instead of racing a restore.
     #[test]
     fn a_warm_link_at_did_restores_nothing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = linked_rig("a_warm_link_at_did_restores_nothing") else { return };
         start_film(&mut rig);
-        assert_eq!(plx_plex::plex::current_server(), rig.sid, "premise: a server-less link resolves");
+        assert_eq!(ott_plex::plex::current_server(), rig.sid, "premise: a server-less link resolves");
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         event(&mut rig.app, &mut fr, 0x103);
         event(&mut rig.app, &mut fr, 0x104);
         assert!(rig.app.player.lifecycle.awaiting_load(), "premise: the film is parked");
-        plx_platform::tv::launch::offer(LINK_777);
+        ott_platform::tv::launch::offer(LINK_777);
         event(&mut rig.app, &mut fr, 0x105);
         event(&mut rig.app, &mut fr, 0x106);
         assert!(matches!(rig.app.player.lifecycle.state(), ForegroundState::Suspended { .. }),
@@ -6009,13 +6009,13 @@ pub(crate) mod lifecycle_regression_tests {
     /// film just to be stopped. The Exit and the superseding DID happen together at the DID.
     #[test]
     fn a_link_arriving_in_the_background_ends_playback_only_at_the_did() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = linked_rig("a_link_arriving_in_the_background_ends_playback_only_at_the_did") else { return };
         start_film(&mut rig);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         event(&mut rig.app, &mut fr, 0x103);
         event(&mut rig.app, &mut fr, 0x104);
-        plx_platform::tv::launch::offer(LINK_777);
+        ott_platform::tv::launch::offer(LINK_777);
         let mut t = 16;
         backgrounded_iteration(&mut rig.app, &mut t);
         assert!(!rig.app.deeplink.is_leaving(), "the link started leaving while the window was hidden");
@@ -6030,7 +6030,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn did_background_cancels_accepted_resolve_before_player_mount() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED did_background_cancels_accepted_resolve_before_player_mount: \
@@ -6041,12 +6041,12 @@ pub(crate) mod lifecycle_regression_tests {
         rig.request();
         rig.accept_start();
         assert!(super::super::bridge::player(&rig.app.pages).is_none());
-        assert!(plx_media::route::play_pending());
+        assert!(ott_media::route::play_pending());
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         fr.now = 16;
         event(&mut rig.app, &mut fr, 0x104);
         assert!(
-            !plx_media::route::play_pending(),
+            !ott_media::route::play_pending(),
             "DID must cancel the pre-mount resolve"
         );
         assert!(
@@ -6083,7 +6083,7 @@ pub(crate) mod lifecycle_regression_tests {
                 .iter()
                 .any(|r| r.contains("closeResourceSession=1"))
         });
-        assert!(!plx_media::route::has_url(&rig.app.player.session));
+        assert!(!ott_media::route::has_url(&rig.app.player.session));
         let requests = rig.requests.lock().unwrap();
         let cleanup = requests
             .iter()
@@ -6099,7 +6099,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn did_background_suspends_created_engine_before_player_mount() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED did_background_suspends_created_engine_before_player_mount: \
@@ -6123,7 +6123,7 @@ pub(crate) mod lifecycle_regression_tests {
         );
         assert!(rig.app.player.lifecycle.awaiting_load());
         assert!(
-            plx_media::route::has_url(&rig.app.player.session),
+            ott_media::route::has_url(&rig.app.player.session),
             "suspension preserves the session"
         );
         let suspended = rig.app.player.lifecycle.state();
@@ -6144,7 +6144,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// resume frame. PLAY, PLAYPAUSE and a click are pinned by their own tests below.
     #[test]
     fn a_decoder_released_by_the_pipeline_parks_until_the_next_press_restores_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _paused = TransportPaused::keep();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
@@ -6161,16 +6161,16 @@ pub(crate) mod lifecycle_regression_tests {
         set_paused(true);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
-        plx_media::player::note_decoder_revoked_for_test();
+        ott_media::player::note_decoder_revoked_for_test();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(!rig.app.adapters.player.is_live(), "the dead pipeline is dropped");
         assert!(rig.app.player.lifecycle.awaiting_load(), "…and the session parked for a restore");
-        assert!(plx_media::route::has_url(&rig.app.player.session), "the park keeps the session");
+        assert!(ott_media::route::has_url(&rig.app.player.session), "the park keeps the session");
         let parked = rig.app.player.lifecycle.state();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert_eq!(rig.app.player.lifecycle.state(), parked, "nothing rebuilds it before a press");
 
-        rig.app.ev = encode_key(plx_ui::consts::SDLK_DOWN, 0, true);
+        rig.app.ev = encode_key(ott_ui::consts::SDLK_DOWN, 0, true);
         event(&mut rig.app, &mut fr, SDL_KEYDOWN);
         assert!(!rig.app.player.lifecycle.awaiting_load(), "the press claimed the restore");
         assert!(rig.app.inputs.is_empty(), "…and was spent on it, not handed to the page");
@@ -6183,7 +6183,7 @@ pub(crate) mod lifecycle_regression_tests {
             rig.app.player.lifecycle.state()
         );
         assert!(
-            plx_media::player::seek_preroll_active(),
+            ott_media::player::seek_preroll_active(),
             "…and rebuilds through the paused-seek preroll"
         );
         assert!(
@@ -6217,7 +6217,7 @@ pub(crate) mod lifecycle_regression_tests {
         set_paused(paused);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
-        plx_media::player::note_decoder_revoked_for_test();
+        ott_media::player::note_decoder_revoked_for_test();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(rig.app.player.lifecycle.awaiting_load(), "{press:?}: the session parked");
 
@@ -6230,10 +6230,10 @@ pub(crate) mod lifecycle_regression_tests {
                 if matches!(press, WakeWith::ClickOnControl) {
                     // The stop `top_at` finds, registered the way the scrub test above does,
                     // over the whole screen so no coordinate mapping can miss it.
-                    use plx_ui::{screen::{Activate, Hover, Stop}, Rect};
-                    use plx_machine::machine::{EntryId, FocusKey};
+                    use ott_ui::{screen::{Activate, Hover, Stop}, Rect};
+                    use ott_machine::machine::{EntryId, FocusKey};
                     // `top_at` reads only the rect, so any entry will do.
-                    let key = FocusKey { entry: EntryId(0), elem: plx_appkit::player_hud::ELEM_SCRUB };
+                    let key = FocusKey { entry: EntryId(0), elem: ott_appkit::player_hud::ELEM_SCRUB };
                     let rect = Rect::FULL;
                     rig.app.pages.input.hit.fill(vec![Stop {
                         key, rect, rest_rect: rect, clip: Rect::FULL,
@@ -6260,10 +6260,10 @@ pub(crate) mod lifecycle_regression_tests {
             .lifecycle
             .pending_load_attempt()
             .expect("the wake press launched a tracked Load");
-        assert!(plx_media::route::settle_route_start(
+        assert!(ott_media::route::settle_route_start(
             &mut rig.app.player.session,
             attempt,
-            plx_media::route::RouteStartResult::Started,
+            ott_media::route::RouteStartResult::Started,
         ));
         unsafe { playback_tick(&mut rig.app, fr); }
     }
@@ -6280,10 +6280,10 @@ pub(crate) mod lifecycle_regression_tests {
     /// later `PlayClock`. `clock_user_held_for_test` is that fence.
     #[test]
     fn a_press_that_asks_to_play_wakes_a_paused_decoder_park_playing() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for press in [
-            WakeWith::Key { sym: 0, wcode: plx_ui::consts::WCODE_PLAY },
-            WakeWith::Key { sym: 0, wcode: plx_ui::consts::WCODE_PLAYPAUSE },
+            WakeWith::Key { sym: 0, wcode: ott_ui::consts::WCODE_PLAY },
+            WakeWith::Key { sym: 0, wcode: ott_ui::consts::WCODE_PLAYPAUSE },
             WakeWith::Click,
         ] {
             let Some((_paused, mut rig, mut fr)) = wake_a_decoder_park(true, press) else {
@@ -6303,18 +6303,18 @@ pub(crate) mod lifecycle_regression_tests {
             );
             assert!(!paused(), "{press:?}: the viewer's resume is published before the Load");
             assert!(
-                !plx_media::player::clock_user_held_for_test(),
+                !ott_media::player::clock_user_held_for_test(),
                 "{press:?}: the Load's first Play must not be fenced behind the viewer's pause"
             );
             assert!(
-                !plx_media::player::seek_preroll_active(),
+                !ott_media::player::seek_preroll_active(),
                 "{press:?}: a Playing restore must not open the paused-seek preroll"
             );
 
             land_the_wake_load(&mut rig, &mut fr);
             assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle, "{press:?}");
             assert!(!paused(), "{press:?}: the started restore plays");
-            assert!(!plx_media::player::seek_preroll_active(), "{press:?}: and shows no preroll");
+            assert!(!ott_media::player::seek_preroll_active(), "{press:?}: and shows no preroll");
             assert!(
                 !claim_press_after_decoder_release(&mut rig.app, WakePress::Wake),
                 "{press:?}: the next press is ordinary"
@@ -6329,8 +6329,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// (`input::click_is_ok`), the click is re-sent as this same key.
     #[test]
     fn an_ok_press_wakes_a_paused_decoder_park_paused() {
-        let _serial = plx_base::testlock::serial();
-        let ok = WakeWith::Key { sym: plx_ui::consts::SDLK_RETURN, wcode: 0 };
+        let _serial = ott_base::testlock::serial();
+        let ok = WakeWith::Key { sym: ott_ui::consts::SDLK_RETURN, wcode: 0 };
         let Some((_paused, rig, _fr)) = wake_a_decoder_park(true, ok) else {
             eprintln!(
                 "SKIPPED an_ok_press_wakes_a_paused_decoder_park_paused: \
@@ -6347,7 +6347,7 @@ pub(crate) mod lifecycle_regression_tests {
             rig.app.player.lifecycle.state()
         );
         assert!(paused(), "the viewer's pause stands");
-        assert!(plx_media::player::seek_preroll_active(), "…and the resume frame shows through the preroll");
+        assert!(ott_media::player::seek_preroll_active(), "…and the resume frame shows through the preroll");
     }
 
     /// **A toggle that wakes a PLAYING decoder-release park is spent as a wake.** PLAYPAUSE (or
@@ -6357,8 +6357,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// `claim_press_after_decoder_release`'s doc stays what the code does.
     #[test]
     fn a_toggle_on_a_playing_decoder_park_restores_it_playing() {
-        let _serial = plx_base::testlock::serial();
-        for press in [WakeWith::Key { sym: 0, wcode: plx_ui::consts::WCODE_PLAYPAUSE }, WakeWith::Click] {
+        let _serial = ott_base::testlock::serial();
+        for press in [WakeWith::Key { sym: 0, wcode: ott_ui::consts::WCODE_PLAYPAUSE }, WakeWith::Click] {
             let Some((_paused, mut rig, mut fr)) = wake_a_decoder_park(false, press) else {
                 eprintln!(
                     "SKIPPED a_toggle_on_a_playing_decoder_park_restores_it_playing: \
@@ -6387,7 +6387,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the saved pause, like OK.
     #[test]
     fn a_click_on_a_control_wakes_a_paused_decoder_park_paused() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some((_paused, rig, _fr)) = wake_a_decoder_park(true, WakeWith::ClickOnControl) else {
             eprintln!(
                 "SKIPPED a_click_on_a_control_wakes_a_paused_decoder_park_paused: \
@@ -6404,7 +6404,7 @@ pub(crate) mod lifecycle_regression_tests {
             rig.app.player.lifecycle.state()
         );
         assert!(paused(), "the viewer's pause stands");
-        assert!(plx_media::player::seek_preroll_active(), "…and the resume frame shows through the preroll");
+        assert!(ott_media::player::seek_preroll_active(), "…and the resume frame shows through the preroll");
         assert!(!rig.app.ptr.ok_from_click, "the click was not re-sent as OK, so this is the wake path");
     }
 
@@ -6414,26 +6414,26 @@ pub(crate) mod lifecycle_regression_tests {
     struct RefusedLoad;
 
     impl ForegroundActuator for RefusedLoad {
-        type Attempt = plx_media::route::RouteStartAttempt;
+        type Attempt = ott_media::route::RouteStartAttempt;
 
         fn prepare_resume(
             &mut self,
-            _ps: &mut plx_media::route::PlaybackSession,
+            _ps: &mut ott_media::route::PlaybackSession,
             _resume_ns: i64,
-        ) -> plx_media::player::ResumeStart {
-            plx_media::player::ResumeStart::Settled(plx_media::player::ResumeOutcome::Prepared)
+        ) -> ott_media::player::ResumeStart {
+            ott_media::player::ResumeStart::Settled(ott_media::player::ResumeOutcome::Prepared)
         }
 
         fn land_prepare(
             &mut self,
-            _ps: &mut plx_media::route::PlaybackSession,
-        ) -> FlightLanding<plx_media::player::ResumeOutcome> {
+            _ps: &mut ott_media::route::PlaybackSession,
+        ) -> FlightLanding<ott_media::player::ResumeOutcome> {
             unreachable!("RefusedLoad prepares on the spot")
         }
 
         fn land_recovery(
             &mut self,
-            _ps: &mut plx_media::route::PlaybackSession,
+            _ps: &mut ott_media::route::PlaybackSession,
         ) -> FlightLanding<ForegroundLoadStart<Self::Attempt>> {
             unreachable!("RefusedLoad starts no rollback")
         }
@@ -6442,7 +6442,7 @@ pub(crate) mod lifecycle_regression_tests {
 
         fn start_load(
             &mut self,
-            _ps: &mut plx_media::route::PlaybackSession,
+            _ps: &mut ott_media::route::PlaybackSession,
         ) -> ForegroundLoadStart<Self::Attempt> {
             ForegroundLoadStart::Failed
         }
@@ -6453,7 +6453,7 @@ pub(crate) mod lifecycle_regression_tests {
 
         fn after_load(
             &mut self,
-            _ps: &mut plx_media::route::PlaybackSession,
+            _ps: &mut ott_media::route::PlaybackSession,
             _attempt: Option<Self::Attempt>,
             _clock: ForegroundClock,
             _started: bool,
@@ -6472,7 +6472,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// resume it for real, which it only does while `TX.paused` still reads Paused.
     #[test]
     fn a_playing_load_over_a_live_engine_does_not_publish_the_viewers_resume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _paused = TransportPaused::keep();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
@@ -6488,7 +6488,7 @@ pub(crate) mod lifecycle_regression_tests {
         // The viewer pauses the live Engine through the real transport, so it owns a user hold
         // that only a real resume releases.
         assert!(
-            plx_media::player::transport::set_transport_paused(&mut rig.app.adapters.player, true),
+            ott_media::player::transport::set_transport_paused(&mut rig.app.adapters.player, true),
             "the fixture's pause is accepted"
         );
         assert!(paused(), "the Engine is under the viewer's pause");
@@ -6534,12 +6534,12 @@ pub(crate) mod lifecycle_regression_tests {
     /// so a guard that drops first has its restore overwritten.
     #[test]
     fn the_transport_guard_restores_after_the_rig_stops() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let _outer = TransportPaused::set(true);
         {
             let Some((_guard, _rig, _fr)) = wake_a_decoder_park(
                 true,
-                WakeWith::Key { sym: plx_ui::consts::SDLK_DOWN, wcode: 0 },
+                WakeWith::Key { sym: ott_ui::consts::SDLK_DOWN, wcode: 0 },
             ) else {
                 eprintln!(
                     "SKIPPED the_transport_guard_restores_after_the_rig_stops: \
@@ -6558,7 +6558,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// and the restore must stay pending rather than being spent on a press the surface never got.
     #[test]
     fn a_surface_open_over_a_parked_decoder_release_keeps_its_own_press() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED a_surface_open_over_a_parked_decoder_release_keeps_its_own_press: \
@@ -6572,7 +6572,7 @@ pub(crate) mod lifecycle_regression_tests {
         frame(&mut rig.app, 0); // settle the pending Player page mount before opening a surface
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
 
-        plx_media::player::note_decoder_revoked_for_test();
+        ott_media::player::note_decoder_revoked_for_test();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(rig.app.player.lifecycle.awaiting_load(), "the session is parked for a restore");
 
@@ -6580,7 +6580,7 @@ pub(crate) mod lifecycle_regression_tests {
         frame(&mut rig.app, fr.now);
         assert!(rig.app.pages.surface_up(), "Settings must mount as a ModalStack surface");
 
-        rig.app.ev = encode_key(plx_ui::consts::SDLK_DOWN, 0, true);
+        rig.app.ev = encode_key(ott_ui::consts::SDLK_DOWN, 0, true);
         event(&mut rig.app, &mut fr, SDL_KEYDOWN);
         assert!(!rig.app.inputs.is_empty(), "the open surface must get this press");
         assert!(rig.app.player.lifecycle.awaiting_load(), "…and the restore must stay pending");
@@ -6588,7 +6588,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     #[test]
     fn did_background_prevents_due_up_next_from_launching_while_suspended() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED did_background_prevents_due_up_next_from_launching_while_suspended: \
@@ -6602,7 +6602,7 @@ pub(crate) mod lifecycle_regression_tests {
         event(&mut rig.app, &mut fr, 0x104);
         assert!(rig.app.player.lifecycle.awaiting_load());
         let suspended = rig.app.player.lifecycle.state();
-        let url = plx_media::route::url(&rig.app.player.session);
+        let url = ott_media::route::url(&rig.app.player.session);
         assert!(super::super::bridge::player(&rig.app.pages)
             .unwrap()
             .up_next
@@ -6611,14 +6611,14 @@ pub(crate) mod lifecycle_regression_tests {
             playback_tick(&mut rig.app, &mut fr);
         }
         assert!(
-            !plx_media::route::play_pending(),
+            !ott_media::route::play_pending(),
             "due Up Next must not request its successor in background"
         );
         assert!(!rig.app.adapters.player.is_live());
-        assert_eq!(plx_media::route::cur_rk(&rig.app.player.session), "1");
-        assert_eq!(plx_media::route::url(&rig.app.player.session), url);
+        assert_eq!(ott_media::route::cur_rk(&rig.app.player.session), "1");
+        assert_eq!(ott_media::route::url(&rig.app.player.session), url);
         assert_eq!(
-            plx_media::route::up_next(&rig.app.player.session).unwrap().rk,
+            ott_media::route::up_next(&rig.app.player.session).unwrap().rk,
             "2"
         );
         assert_eq!(rig.app.player.lifecycle.state(), suspended);
@@ -6628,14 +6628,14 @@ pub(crate) mod lifecycle_regression_tests {
             playback_tick(&mut rig.app, &mut fr);
         }
         assert!(
-            !plx_media::route::play_pending(),
+            !ott_media::route::play_pending(),
             "WILL foreground does not grant playback permission"
         );
     }
 
     #[test]
     fn foreground_due_up_next_still_requests_its_successor() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED foreground_due_up_next_still_requests_its_successor: \
@@ -6648,16 +6648,16 @@ pub(crate) mod lifecycle_regression_tests {
             playback_tick(&mut rig.app, &mut fr);
         }
         assert!(
-            plx_media::route::play_pending(),
+            ott_media::route::play_pending(),
             "foreground auto-advance must remain enabled"
         );
-        assert!(plx_media::route::up_next(&rig.app.player.session).is_none());
+        assert!(ott_media::route::up_next(&rig.app.player.session).is_none());
     }
 
     /// The first half of every foreground restore below: playback, an OS background and a DID
     /// foreground whose Load is launched and tracked (`LoadPending`) with its Engine standing.
     /// Returns the frame the rest of the test keeps driving and the exact Load attempt.
-    fn launch_restore(rig: &mut Rig) -> (Frame, plx_media::route::RouteStartAttempt) {
+    fn launch_restore(rig: &mut Rig) -> (Frame, ott_media::route::RouteStartAttempt) {
         rig.request();
         rig.resolve();
         rig.accept_start();
@@ -6698,10 +6698,10 @@ pub(crate) mod lifecycle_regression_tests {
     /// with no live engine. Returns the frame the rest of the test keeps driving.
     fn refuse_restore(rig: &mut Rig) -> Frame {
         let (mut fr, failed_attempt) = launch_restore(rig);
-        assert!(plx_media::route::settle_route_start(
+        assert!(ott_media::route::settle_route_start(
             &mut rig.app.player.session,
             failed_attempt,
-            plx_media::route::RouteStartResult::StartFailed,
+            ott_media::route::RouteStartResult::StartFailed,
         ));
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(matches!(
@@ -6715,10 +6715,10 @@ pub(crate) mod lifecycle_regression_tests {
     /// The two halves of `playback_tick` that decide a pending foreground Load's fate, run apart so
     /// a test can read the state between them: the engine pump (which reads `load_failed`), then the
     /// foreground machine's poll of the Load's own result. This is `playback_tick`'s order.
-    fn pump_then_poll(rig: &mut Rig, now: u32) -> (plx_media::player::PlaybackState, ForegroundState) {
-        plx_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
+    fn pump_then_poll(rig: &mut Rig, now: u32) -> (ott_media::player::PlaybackState, ForegroundState) {
+        ott_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
         let between = (
-            plx_media::player::state(&rig.app.player.session),
+            ott_media::player::state(&rig.app.player.session),
             rig.app.player.lifecycle.state(),
         );
         let _ = poll_foreground_load(
@@ -6749,27 +6749,27 @@ pub(crate) mod lifecycle_regression_tests {
     /// test read "today ... is failed by the pump" and expected the read-out at once.
     #[test]
     fn an_async_refusal_of_a_foreground_resume_load_is_the_pumps_which_flies_the_both_facets_encode_then_reads_out() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED: lifecycle fixture worker thread could not be spawned");
             return;
         };
         let (_fr, attempt) = launch_restore(&mut rig);
-        assert!(plx_media::route::settle_route_start(
+        assert!(ott_media::route::settle_route_start(
             &mut rig.app.player.session,
             attempt,
-            plx_media::route::RouteStartResult::Started,
+            ott_media::route::RouteStartResult::Started,
         ));
         // `type=18` after the Load call returned, before any picture.
-        plx_media::player::SHARED.load_failed.store(true, std::sync::atomic::Ordering::Release);
+        ott_media::player::SHARED.load_failed.store(true, std::sync::atomic::Ordering::Release);
 
         let (state_after_pump, life_after_pump) = pump_then_poll(&mut rig, 48);
         assert_eq!(
             state_after_pump,
-            plx_media::player::PlaybackState::Connecting,
+            ott_media::player::PlaybackState::Connecting,
             "the pump's failed-open ladder flew the both-facets encode: the viewer keeps the spinner"
         );
-        assert!(plx_media::route::flight_outstanding(), "the encode is a recovery flight");
+        assert!(ott_media::route::flight_outstanding(), "the encode is a recovery flight");
         assert!(
             matches!(life_after_pump, ForegroundState::LoadPending { .. }),
             "the lifecycle had not yet read the Load's result when the pump acted: {life_after_pump:?}"
@@ -6785,23 +6785,23 @@ pub(crate) mod lifecycle_regression_tests {
         let mut now = 64;
         // A bounded count of 5 ms naps (the `wall` gate keeps clock reads out of `app/`): 10 s.
         for _ in 0..2000 {
-            if plx_media::player::state(&rig.app.player.session) == plx_media::player::PlaybackState::Error {
+            if ott_media::player::state(&rig.app.player.session) == ott_media::player::PlaybackState::Error {
                 break;
             }
             now += 16;
-            plx_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
+            ott_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(
-            plx_media::player::state(&rig.app.player.session),
-            plx_media::player::PlaybackState::Error,
+            ott_media::player::state(&rig.app.player.session),
+            ott_media::player::PlaybackState::Error,
             "a refused both-facets flight ends in the read-out"
         );
         for _ in 0..3 {
             now += 16;
-            plx_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
+            ott_media::player::pump(&mut rig.app.player.session, &mut rig.app.adapters.player, &mut rig.app.player.volume, now);
         }
-        assert!(!plx_media::route::flight_outstanding(), "no second flight");
+        assert!(!ott_media::route::flight_outstanding(), "no second flight");
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle, "the lifecycle never re-engaged");
         assert!(
             rig.app.adapters.player.is_live(),
@@ -6820,23 +6820,23 @@ pub(crate) mod lifecycle_regression_tests {
     /// refusal.)
     #[test]
     fn a_sync_refusal_of_a_foreground_resume_load_is_settled_by_the_lifecycle_alone() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED: lifecycle fixture worker thread could not be spawned");
             return;
         };
         let (_fr, attempt) = launch_restore(&mut rig);
-        assert!(plx_media::route::settle_route_start(
+        assert!(ott_media::route::settle_route_start(
             &mut rig.app.player.session,
             attempt,
-            plx_media::route::RouteStartResult::StartFailed,
+            ott_media::route::RouteStartResult::StartFailed,
         ));
-        plx_media::player::SHARED.load_failed.store(true, std::sync::atomic::Ordering::Release);
+        ott_media::player::SHARED.load_failed.store(true, std::sync::atomic::Ordering::Release);
 
         let (state_after_pump, life_after_pump) = pump_then_poll(&mut rig, 48);
         assert_ne!(
             state_after_pump,
-            plx_media::player::PlaybackState::Error,
+            ott_media::player::PlaybackState::Error,
             "the pump leaves the Load call's own refusal to the lifecycle: no failed-open ladder, no read-out"
         );
         assert!(matches!(life_after_pump, ForegroundState::LoadPending { .. }), "{life_after_pump:?}");
@@ -6847,8 +6847,8 @@ pub(crate) mod lifecycle_regression_tests {
         );
         assert!(!rig.app.adapters.player.is_live(), "the lifecycle's AfterLoad retired the Engine");
         assert_ne!(
-            plx_media::player::state(&rig.app.player.session),
-            plx_media::player::PlaybackState::Error,
+            ott_media::player::state(&rig.app.player.session),
+            ott_media::player::PlaybackState::Error,
             "…and nothing raised the read-out after it either"
         );
     }
@@ -6857,7 +6857,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// it standing, so `playback_may_run` stayed false until the next play released it.
     #[test]
     fn exit_over_a_refused_restore_retires_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED exit_over_a_refused_restore_retires_it: \
@@ -6871,7 +6871,7 @@ pub(crate) mod lifecycle_regression_tests {
             &mut rig.app.player,
             &mut rig.app.adapters.player,
             &mut rig.app.repause_at,
-            vec![plx_screens::registry::PlayerReq::Exit],
+            vec![ott_screens::registry::PlayerReq::Exit],
             fr.now,
             &mut rig.app.refresh_hubs,
             &mut rig.app.pages,
@@ -6890,7 +6890,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// `replace_with_new_playback` by `Superseded(Playback)` must keep.
     #[test]
     fn a_retry_from_a_refused_restore_still_runs() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED a_retry_from_a_refused_restore_still_runs: \
@@ -6904,7 +6904,7 @@ pub(crate) mod lifecycle_regression_tests {
             &mut rig.app.player,
             &mut rig.app.adapters.player,
             &mut rig.app.repause_at,
-            vec![plx_screens::registry::PlayerReq::RetryPlayback],
+            vec![ott_screens::registry::PlayerReq::RetryPlayback],
             fr.now,
             &mut rig.app.refresh_hubs,
             &mut rig.app.pages,
@@ -6912,7 +6912,7 @@ pub(crate) mod lifecycle_regression_tests {
             &mut rig.app.ok_armed,
             &mut rig.app.input.press,
         );
-        assert!(plx_media::route::play_pending());
+        assert!(ott_media::route::play_pending());
         rig.accept_start();
         poll_until("the retry did not land past the refused restore", || {
             unsafe {
@@ -6921,14 +6921,14 @@ pub(crate) mod lifecycle_regression_tests {
             }
             rig.app.adapters.player.is_live()
         });
-        assert!(!plx_media::route::play_pending());
+        assert!(!ott_media::route::play_pending());
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle);
         assert!(playback_may_run(&rig.app));
     }
 
     #[test]
     fn replacement_play_retires_failed_foreground_owner_and_lands() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!(
                 "SKIPPED replacement_play_retires_failed_foreground_owner_and_lands: \
@@ -6968,10 +6968,10 @@ pub(crate) mod lifecycle_regression_tests {
             .lifecycle
             .pending_load_attempt()
             .expect("DID foreground must launch the tracked Load");
-        assert!(plx_media::route::settle_route_start(
+        assert!(ott_media::route::settle_route_start(
             &mut rig.app.player.session,
             failed_attempt,
-            plx_media::route::RouteStartResult::StartFailed,
+            ott_media::route::RouteStartResult::StartFailed,
         ));
         unsafe { playback_tick(&mut rig.app, &mut fr); }
         assert!(matches!(
@@ -6984,7 +6984,7 @@ pub(crate) mod lifecycle_regression_tests {
             &mut rig.app.player,
             &mut rig.app.adapters.player,
             &mut rig.app.repause_at,
-            vec![plx_screens::registry::PlayerReq::Exit],
+            vec![ott_screens::registry::PlayerReq::Exit],
             fr.now,
             &mut rig.app.refresh_hubs,
             &mut rig.app.pages,
@@ -6996,10 +6996,10 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(super::super::bridge::player(&rig.app.pages).is_none());
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle);
 
-        assert!(plx_media::route::request_play(
+        assert!(ott_media::route::request_play(
             &mut rig.app.player.session,
             rig.app.bridge.metadata_mut(),
-            plx_platform::devcaps::caps(),
+            ott_platform::devcaps::caps(),
             rig.sid,
             "replacement",
             "/library/parts/2/file.mkv",
@@ -7010,7 +7010,7 @@ pub(crate) mod lifecycle_regression_tests {
             None,
         ));
         rig.accept_start();
-        assert!(plx_media::route::play_pending());
+        assert!(ott_media::route::play_pending());
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle);
         poll_until("replacement landing remained blocked by the old lifecycle", || {
             unsafe {
@@ -7019,17 +7019,17 @@ pub(crate) mod lifecycle_regression_tests {
             }
             rig.app.adapters.player.is_live()
         });
-        assert!(!plx_media::route::play_pending());
+        assert!(!ott_media::route::play_pending());
         assert_eq!(rig.app.player.lifecycle.state(), ForegroundState::Idle);
-        assert!(plx_media::route::has_url(&rig.app.player.session));
+        assert!(ott_media::route::has_url(&rig.app.player.session));
     }
 
     /// One loop iteration's navigation-bearing phases, in `run`'s order: the playback tick (EOS),
     /// the container's frame, the post-player restore, the drained requests and `update` (where a
     /// resolved plan lands).
-    use plx_ui::screen::ScreenArg;
+    use ott_ui::screen::ScreenArg;
 
-    fn step(app: &mut App, t: &mut u32, inputs: Vec<plx_machine::machine::InputEvent<u32>>) {
+    fn step(app: &mut App, t: &mut u32, inputs: Vec<ott_machine::machine::InputEvent<u32>>) {
         // Nothing may sit in a store's job outbox between frames, and no pump may have had to start
         // one late (`late_store_jobs`): a sender that went around `Bridge::metadata_run` is red here
         // even though `update()`'s detail pump below would have started its job.
@@ -7042,7 +7042,7 @@ pub(crate) mod lifecycle_regression_tests {
         let was_player = super::super::bridge::player(&app.pages).is_some();
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
+            ott_machine::machine::Tick { ms: *t, dt_us: 16_000 }, std::mem::take(&mut app.inputs));
         if was_player && super::super::bridge::player(&app.pages).is_none() {
             restore_played_entry(app);
         }
@@ -7065,7 +7065,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// which is the whole window the tests below are about. Returns the frame clock's start.
     fn product_transition(app: &mut App) -> u32 {
         app.pages.nav.tabs.stack.transition =
-            Box::new(plx_ui::containers::transition::PageDip::new());
+            Box::new(ott_ui::containers::transition::PageDip::new());
         0
     }
 
@@ -7086,10 +7086,10 @@ pub(crate) mod lifecycle_regression_tests {
     fn end_the_stream(app: &mut App, t: &mut u32) {
         poll_until("the rig engine's failed-open recovery never settled", || {
             step(app, t, vec![]);
-            !plx_media::route::recovery_flight_outstanding()
-                && plx_media::player::state(&app.player.session) == plx_media::player::PlaybackState::Error
+            !ott_media::route::recovery_flight_outstanding()
+                && ott_media::player::state(&app.player.session) == ott_media::player::PlaybackState::Error
         });
-        plx_media::player::SHARED.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::SHARED.ended.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// `settle` for the frames after BACK from the player to Home: the page dip may wait dark at its
@@ -7120,15 +7120,15 @@ pub(crate) mod lifecycle_regression_tests {
         settle(&mut app, &mut t);
         let entry = app.pages.nav.top_page().unwrap().id;
         let instance = app.pages.nav.instance_of(entry).unwrap();
-        app.pages.emit(plx_machine::machine::MachineId::Nav, plx_machine::machine::Fx::Deliver(
-            plx_machine::machine::MachineId::Instance(instance),
-            plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-                plx_screens::registry::AppMsg::Home(plx_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
+        app.pages.emit(ott_machine::machine::MachineId::Nav, ott_machine::machine::Fx::Deliver(
+            ott_machine::machine::MachineId::Instance(instance),
+            ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+                ott_screens::registry::AppMsg::Home(ott_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
         for _ in 0..40 { step(&mut app, &mut t, vec![]); }
         assert!(!super::super::bridge::item_menu_up(&app.pages), "premise: no menu yet");
 
         // OK goes down and STAYS down: a hold, never a release.
-        let down = plx_ui::fixture::key(plx_machine::machine::Key::Ok, plx_machine::machine::Tick { ms: t + 16, dt_us: 16_000 });
+        let down = ott_ui::fixture::key(ott_machine::machine::Key::Ok, ott_machine::machine::Tick { ms: t + 16, dt_us: 16_000 });
         step(&mut app, &mut t, vec![down]);
         for _ in 0..6 { step(&mut app, &mut t, vec![]); }
         assert!(app.pages.input.press.is_live() && app.pages.input.press.scale() < 0.99,
@@ -7152,7 +7152,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// rests, never moving more than a fraction of the dip per frame.
     #[test]
     fn a_real_card_hold_that_opens_the_item_menu_springs_the_card_up_to_its_pop() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (active, scale, mut app, mut t) = hold_a_home_card(false);
         assert!(active, "the press is still springing the frame the menu is asked for");
         assert!(scale < 0.93, "…from the dip (not already at rest): {scale}");
@@ -7183,7 +7183,7 @@ pub(crate) mod lifecycle_regression_tests {
 
     /// One frame of the press bench exactly as the loop runs it: the tick, then the frame.
     fn bench_step(app: &mut App, t: &mut u32, seen: &mut BenchInputs) {
-        use plx_machine::machine::{Edge, InputKind, Key};
+        use ott_machine::machine::{Edge, InputKind, Key};
         let before = app.inputs.len();
         let menu_up = super::super::bridge::item_menu_up(&app.pages);
         crate::dev::scenarios::hold_bench_tick(app, *t + 16);
@@ -7212,10 +7212,10 @@ pub(crate) mod lifecycle_regression_tests {
         settle(&mut app, &mut t);
         let entry = app.pages.nav.top_page().unwrap().id;
         let instance = app.pages.nav.instance_of(entry).unwrap();
-        app.pages.emit(plx_machine::machine::MachineId::Nav, plx_machine::machine::Fx::Deliver(
-            plx_machine::machine::MachineId::Instance(instance),
-            plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-                plx_screens::registry::AppMsg::Home(plx_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
+        app.pages.emit(ott_machine::machine::MachineId::Nav, ott_machine::machine::Fx::Deliver(
+            ott_machine::machine::MachineId::Instance(instance),
+            ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+                ott_screens::registry::AppMsg::Home(ott_screens::registry::HomeCmd::FocusGrid { row: 0, col: 0 })))));
         for _ in 0..40 { step(&mut app, &mut t, vec![]); }
         assert!(app.bridge.home_grid_focused(&app.pages), "premise: a grid card is focused");
         use crate::dev::scenarios::bench;
@@ -7234,7 +7234,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// through to `done`.
     #[test]
     fn the_hold_bench_opens_the_item_menu_from_a_real_hold_and_dismisses_it_with_back_only() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut app, mut t) = home_press_bench(3, crate::dev::scenarios::bench::PressKind::Hold);
         let (mut seen, mut menu_frames, mut menu_cycles, mut was_up) = (BenchInputs::default(), 0u32, 0u32, false);
         for _ in 0..1500 {
@@ -7260,7 +7260,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// press is abandoned (the real cancel path) without activating a card or opening a menu.
     #[test]
     fn the_tap_bench_cancels_the_press_without_activating_or_opening_a_menu() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut app, mut t) = home_press_bench(4, crate::dev::scenarios::bench::PressKind::Tap);
         let (mut seen, mut menu_seen) = (BenchInputs::default(), false);
         for _ in 0..1500 {
@@ -7281,7 +7281,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// abandons the press and it springs back, then comes to rest.
     #[test]
     fn a_real_card_hold_the_app_declines_springs_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (active, scale, mut app, mut t) = hold_a_home_card(true);
         assert!(active && scale < 0.99, "the declined hold springs back: active={active} scale={scale}");
         for _ in 0..4 { step(&mut app, &mut t, vec![]); }
@@ -7297,11 +7297,11 @@ pub(crate) mod lifecycle_regression_tests {
     /// origin seed; and when the plan then lands, the committed route still names the page under
     /// the dip, so `update`'s landing arm asks for the player a second time (`pump_play: engine
     /// started off-route`). Returns the entry the session was launched from.
-    fn play_with_a_landing_inside_the_dip(rig: &mut Rig, t: &mut u32) -> plx_machine::machine::EntryId {
+    fn play_with_a_landing_inside_the_dip(rig: &mut Rig, t: &mut u32) -> ott_machine::machine::EntryId {
         let origin = rig.app.pages.nav.top_page().expect("a page is on top").id;
         rig.request();
         rig.accept_start();
-        assert!(plx_media::route::play_pending(), "the plan is still resolving");
+        assert!(ott_media::route::play_pending(), "the plan is still resolving");
         step(&mut rig.app, t, vec![]);
         assert!(super::super::bridge::player(&rig.app.pages).is_none(), "the push has not committed");
         assert!(
@@ -7322,23 +7322,23 @@ pub(crate) mod lifecycle_regression_tests {
 
     /// BACK as the remote spells it (ESC — the dev remote's own spelling of BACK in the field
     /// report): the player classifies `sym`/`wcode`, not the fixture's `Key`.
-    fn back_key(ms: u32) -> plx_machine::machine::InputEvent<u32> {
-        let mut event = plx_ui::fixture::key(plx_machine::machine::Key::Back, plx_ui::fixture::tick(ms));
-        if let plx_machine::machine::InputKind::Key { sym, .. } = &mut event.kind {
-            *sym = plx_ui::consts::SDLK_ESCAPE;
+    fn back_key(ms: u32) -> ott_machine::machine::InputEvent<u32> {
+        let mut event = ott_ui::fixture::key(ott_machine::machine::Key::Back, ott_ui::fixture::tick(ms));
+        if let ott_machine::machine::InputKind::Key { sym, .. } = &mut event.kind {
+            *sym = ott_ui::consts::SDLK_ESCAPE;
         }
         event
     }
 
-    fn detail_arg(sid: plx_plex::plex::ServerId) -> AppArg {
-        AppArg::Content(plx_screens::registry::ContentArg::Detail { sid, rk: "1".into() })
+    fn detail_arg(sid: ott_plex::plex::ServerId) -> AppArg {
+        AppArg::Content(ott_screens::registry::ContentArg::Detail { sid, rk: "1".into() })
     }
 
     /// Field report: Home → a detail page → Play → BACK landed on HOME. BACK must land on the
     /// detail page the film was started from — the same entry, not a fresh copy of it.
     #[test]
     fn back_from_the_player_returns_to_the_detail_page_it_was_started_from() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving(false) else {
             eprintln!("SKIPPED back_from_the_player_returns_to_the_detail_page_it_was_started_from: \
                 lifecycle fixture worker thread could not be spawned");
@@ -7367,7 +7367,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// report has landed - the server is the only one that knows what it committed.
     #[test]
     fn back_from_the_player_rereads_the_page_so_play_resumes_where_the_stop_left_off() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving(false) else {
             eprintln!("SKIPPED back_from_the_player_rereads_the_page_so_play_resumes_where_the_stop_left_off: \
                 lifecycle fixture worker thread could not be spawned");
@@ -7378,7 +7378,7 @@ pub(crate) mod lifecycle_regression_tests {
         super::super::bridge::open_detail(&mut rig.app.pages, &mut rig.app.bridge, rig.sid, "1", None, None);
         settle(&mut rig.app, &mut t);
         play_with_a_landing_inside_the_dip(&mut rig, &mut t);
-        let reads_before = plx_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref());
+        let reads_before = ott_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref());
         let back = back_key(t + 16);
         step(&mut rig.app, &mut t, vec![back]);
         settle(&mut rig.app, &mut t);
@@ -7388,11 +7388,11 @@ pub(crate) mod lifecycle_regression_tests {
         // generation itself rather than counting frames.
         // The rig's engine decodes no frame, so its own teardown has no final position to report:
         // post the stop it would have (the production path past that point, mail and read-back).
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
-        plx_media::route::drain_scrobble();
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::drain_scrobble();
         poll_until("returning to the page re-read nothing: its resume point is still the one it opened with", || {
             step_and_run_jobs(&mut rig, &mut t);
-            plx_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref()) > reads_before
+            ott_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref()) > reads_before
         });
     }
 
@@ -7400,7 +7400,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// must show what the server now holds (watched), not what the page read when it opened.
     #[test]
     fn issue_680_an_episode_played_to_its_end_is_watched_on_the_detail_page_it_returns_to() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let played = Arc::new(AtomicBool::new(false));
         let flag = played.clone();
         let Some(mut rig) = Rig::serving_with(move |request: &str| {
@@ -7450,7 +7450,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(watched(&mut rig), Some(("1".into(), false)), "premise: the page opened on an unwatched episode");
         let origin = rig.app.pages.nav.top_page().unwrap().id;
         assert!(matches!(rig.app.pages.nav.top_page().unwrap().arg,
-            AppArg::Content(plx_screens::registry::ContentArg::Detail { .. })));
+            AppArg::Content(ott_screens::registry::ContentArg::Detail { .. })));
         rig.request();
         rig.accept_start();
         poll_until("the plan did not land through update", || {
@@ -7467,8 +7467,8 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(rig.app.pages.nav.top_page().map(|e| e.id), Some(origin), "EOS returned to the page");
         // The rig's engine decodes no frame, so its own teardown has no final position to report:
         // post the stop it would have (the production path past that point, mail and read-back).
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 60_000, 60_000)), None);
-        plx_media::route::drain_scrobble();
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 60_000, 60_000)), None);
+        ott_media::route::drain_scrobble();
         // The page learns of the stop from the read-back of the episode (and of its show, which the
         // episode's answer names), each a worker round trip: wait for the re-read, not for frames.
         poll_until("the episode strip still shows the read the page opened with", || {
@@ -7533,7 +7533,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// A Person page pushed over the page on top (a cast member opened from it).
     fn cover_with_person(rig: &mut Rig, t: &mut u32) {
         let below = rig.app.pages.nav.top_page().unwrap().id;
-        super::super::bridge::nav_push(&mut rig.app.pages, AppArg::Content(plx_screens::registry::ContentArg::Person {
+        super::super::bridge::nav_push(&mut rig.app.pages, AppArg::Content(ott_screens::registry::ContentArg::Person {
             sid: rig.sid, key: "9".into(), guid: "tag://9".into(), name: String::new(), thumb: String::new(),
         }));
         settle(&mut rig.app, t);
@@ -7543,9 +7543,9 @@ pub(crate) mod lifecycle_regression_tests {
     /// The filmography menu's Mark watched on the show (a Show-scope press from a catalog row), run
     /// until the server has taken it and been asked what it now holds.
     fn mark_show_and_read_back(rig: &mut Rig, t: &mut u32) {
-        assert!(rig.app.bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
-            sid: rig.sid, rk: "100".into(), write: plx_data::viewstate::Write::Watched,
-            scope: plx_data::viewstate::Scope::Show, guid: String::new(),
+        assert!(rig.app.bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
+            sid: rig.sid, rk: "100".into(), write: ott_data::viewstate::Write::Watched,
+            scope: ott_data::viewstate::Scope::Show, guid: String::new(),
         }).changed);
         poll_until("the write and its read-back never finished", || {
             step_and_run_jobs(rig, t);
@@ -7570,7 +7570,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// now holds for every episode, season tab included.
     #[test]
     fn a_show_marked_watched_under_a_covered_detail_page_is_all_watched_on_return() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let marked = Arc::new(AtomicBool::new(false));
         let Some(mut rig) = Rig::serving_with(marked_show_server(marked.clone(), false)) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -7594,7 +7594,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// ever received, so without a re-read of its own it comes back showing a lie.
     #[test]
     fn a_covered_detail_page_shows_what_the_server_holds_after_a_partial_write() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let marked = Arc::new(AtomicBool::new(false));
         let Some(mut rig) = Rig::serving_with(marked_show_server(marked.clone(), true)) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -7619,7 +7619,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// have started; once the reply is released the refetch runs exactly once.
     #[test]
     fn hubs_are_refetched_after_the_stop_lands_not_after_a_timer() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (hold, held) = mpsc::channel::<()>();
         let held = Mutex::new(held);
         let stop_seen = Arc::new(AtomicBool::new(false));
@@ -7644,11 +7644,11 @@ pub(crate) mod lifecycle_regression_tests {
         // The rig has no native engine, so teardown posts no `stopped` report. The engine makes
         // exactly this call (`engine.rs`, `route::scrobble_stop`); it is made here, once BACK's own
         // transcode stop has drained, so the held report is the only stop in flight.
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
         settle_after_back(&mut rig.app, &mut t);
         assert!(super::super::bridge::player(&rig.app.pages).is_none(), "premise: BACK left the player");
         poll_until("premise: the stopped timeline never reached the server", || stop_seen.load(Ordering::SeqCst));
-        assert!(!plx_media::route::scrobble_settled(), "premise: the stop is still in flight");
+        assert!(!ott_media::route::scrobble_settled(), "premise: the stop is still in flight");
         // The old 800 ms timer is long past; the stop has not landed.
         t += 5_000;
         for _ in 0..4 { step(&mut rig.app, &mut t, vec![]); }
@@ -7657,7 +7657,7 @@ pub(crate) mod lifecycle_regression_tests {
             "the hubs were re-read before the stop reached the server",
         );
         hold.send(()).unwrap();
-        poll_until("the stop never settled", plx_media::route::scrobble_settled);
+        poll_until("the stop never settled", ott_media::route::scrobble_settled);
         step(&mut rig.app, &mut t, vec![]);
         assert_eq!(rig.app.bridge.hub_refetches_for_test(), before + 1, "the refetch runs once the stop landed");
         for _ in 0..4 { step(&mut rig.app, &mut t, vec![]); }
@@ -7672,7 +7672,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// `stopped` is answered at once.
     #[test]
     fn hubs_are_refetched_once_stopped_lands_even_while_the_encoder_stop_is_held() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (hold, held) = mpsc::channel::<()>();
         let held = Mutex::new(held);
         let encoder_stop_seen = Arc::new(AtomicBool::new(false));
@@ -7697,17 +7697,17 @@ pub(crate) mod lifecycle_regression_tests {
         // As in `hubs_are_refetched_after_the_stop_lands_not_after_a_timer`: the engine's own
         // `scrobble_stop` call, made once BACK's stop has drained. The encoder is registered
         // first, so the worker's second leg is the held `transcode_stop`.
-        plx_media::route::install_active_encoder_for_test("rig-encoder");
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::install_active_encoder_for_test("rig-encoder");
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
         settle_after_back(&mut rig.app, &mut t);
         assert!(super::super::bridge::player(&rig.app.pages).is_none(), "premise: BACK left the player");
         poll_until("premise: the encoder stop never reached the server", || encoder_stop_seen.load(Ordering::SeqCst));
-        assert!(!plx_media::route::scrobble_settled(), "premise: the worker is inside the held encoder stop");
+        assert!(!ott_media::route::scrobble_settled(), "premise: the worker is inside the held encoder stop");
         t += 5_000;
         for _ in 0..4 { step(&mut rig.app, &mut t, vec![]); }
         let refetches = rig.app.bridge.hub_refetches_for_test();
         hold.send(()).unwrap();
-        plx_media::route::drain_scrobble();
+        ott_media::route::drain_scrobble();
         assert_eq!(
             refetches, before + 1,
             "the hubs waited for the server-side encoder stop, though `stopped` had landed",
@@ -7791,7 +7791,7 @@ pub(crate) mod lifecycle_regression_tests {
         let was_player = super::super::bridge::player(&app.pages).is_some();
         unsafe { playback_tick(app, &mut fr); }
         super::super::bridge::frame(&mut app.pages, &mut app.bridge,
-            plx_machine::machine::Tick { ms: *t, dt_us: advance * 1000 }, std::mem::take(&mut app.inputs));
+            ott_machine::machine::Tick { ms: *t, dt_us: advance * 1000 }, std::mem::take(&mut app.inputs));
         if was_player && super::super::bridge::player(&app.pages).is_none() {
             restore_played_entry(app);
         }
@@ -7800,16 +7800,16 @@ pub(crate) mod lifecycle_regression_tests {
         unsafe { update(app, &mut fr); }
     }
 
-    fn home_probe(app: &App) -> plx_screens::home::HomeProbe {
+    fn home_probe(app: &App) -> ott_screens::home::HomeProbe {
         let entry = app.pages.nav.tabs.stack.entries.iter().find(|e| e.arg == AppArg::Home).expect("a Home entry").id;
         app.pages.nav.entry(entry).and_then(|e| e.inst.as_ref()).and_then(|i| i.screen.as_any())
-            .and_then(|s| s.downcast_ref::<plx_screens::home::HomeScreen>())
+            .and_then(|s| s.downcast_ref::<ott_screens::home::HomeScreen>())
             .expect("a mounted Home").probe_for_test()
     }
 
     fn home_focus(app: &App) -> Option<u32> {
         let entry = app.pages.nav.tabs.stack.entries.iter().find(|e| e.arg == AppArg::Home)?.id;
-        app.pages.input.engine.current(plx_machine::machine::InputOwner::Entry(entry)).map(|key| key.elem)
+        app.pages.input.engine.current(ott_machine::machine::InputOwner::Entry(entry)).map(|key| key.elem)
     }
 
     /// The first Continue Watching card's rating key in the hubs the app holds right now.
@@ -7831,7 +7831,7 @@ pub(crate) mod lifecycle_regression_tests {
     fn home_with_continue_watching_at(rig: &mut Rig, t: &mut u32, col: usize) {
         rig.release.send(()).unwrap(); // nothing parks: the first request answers at once
         rig.app.bridge.seed_registered_browse_for_test([rig.sid, rig.sid]);
-        let _ = rig.app.bridge.hubs_run(plx_data::stores::hubs::HubsCmd::RefetchHubs);
+        let _ = rig.app.bridge.hubs_run(ott_data::stores::hubs::HubsCmd::RefetchHubs);
         poll_until("Home never read its Continue Watching", || {
             step(&mut rig.app, t, vec![]);
             rig.app.bridge.hub_len_for_test(0) == 3
@@ -7839,10 +7839,10 @@ pub(crate) mod lifecycle_regression_tests {
         settle(&mut rig.app, t);
         let entry = rig.app.pages.nav.top_page().unwrap().id;
         let instance = rig.app.pages.nav.instance_of(entry).unwrap();
-        rig.app.pages.emit(plx_machine::machine::MachineId::Nav, plx_machine::machine::Fx::Deliver(
-            plx_machine::machine::MachineId::Instance(instance),
-            plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-                plx_screens::registry::AppMsg::Home(plx_screens::registry::HomeCmd::FocusGrid { row: 0, col })))));
+        rig.app.pages.emit(ott_machine::machine::MachineId::Nav, ott_machine::machine::Fx::Deliver(
+            ott_machine::machine::MachineId::Instance(instance),
+            ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+                ott_screens::registry::AppMsg::Home(ott_screens::registry::HomeCmd::FocusGrid { row: 0, col })))));
         for _ in 0..12 { step(&mut rig.app, t, vec![]); }
         assert_eq!(cw_rk(&rig.app, col), "1", "premise: the focused Continue Watching tile holds episode 1");
         assert_eq!(home_focus(&rig.app), home_probe(&rig.app).cw_elems.get(col).copied(),
@@ -7856,7 +7856,7 @@ pub(crate) mod lifecycle_regression_tests {
         play_with_a_landing_inside_the_dip(rig, t);
         let back = back_key(*t + 16);
         step(&mut rig.app, t, vec![back]);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
         for _ in 0..40 {
             if rig.app.pages.nav.tabs.stack.transition.page_alpha() == 0.0 { return; }
             step(&mut rig.app, t, vec![]);
@@ -7869,7 +7869,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the first, focused, with nothing animating: Home appears already correct.
     #[test]
     fn a_refetch_landing_inside_the_return_hold_shows_on_the_first_home_frame() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -7907,7 +7907,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// element is the same one, no ghost for it) while the other cells animate.
     #[test]
     fn a_refetch_later_than_the_return_hold_animates_in_after_the_hold_is_released() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -7956,7 +7956,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// read's landing neither stands in for it nor takes its place.
     #[test]
     fn a_quiet_read_out_at_the_exit_is_superseded_by_the_prompted_refetch_the_hold_waits_on() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -7969,11 +7969,11 @@ pub(crate) mod lifecycle_regression_tests {
         play_with_a_landing_inside_the_dip(&mut rig, &mut t);
         let back = back_key(t + 16);
         step(&mut rig.app, &mut t, vec![back]);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
         poll_until("the server never took the stop", || server.stopped.load(Ordering::SeqCst));
         server.hold_hubs.store(true, Ordering::SeqCst);
         let gen = rig.app.bridge.hub_refetches_for_test();
-        let _ = rig.app.bridge.hubs_run(plx_data::stores::hubs::HubsCmd::RefetchSourceQuiet { sid: rig.sid });
+        let _ = rig.app.bridge.hubs_run(ott_data::stores::hubs::HubsCmd::RefetchSourceQuiet { sid: rig.sid });
         assert_eq!(rig.app.bridge.hub_refetches_for_test(), gen, "a quiet ask never moves the generation");
         assert!(rig.app.bridge.hub_source_settled(rig.sid), "premise: a quiet read is nobody's wait");
         assert!(rig.app.bridge.hubs_owed(), "premise: and it is out");
@@ -8013,8 +8013,8 @@ pub(crate) mod lifecycle_regression_tests {
     /// Home, the page the viewer is looking at, on the next one (focus moves one tile right).
     #[test]
     fn a_key_press_ends_the_return_hold_at_once() {
-        let _serial = plx_base::testlock::serial();
-        plx_base::eventlog::with_private_log(|| {
+        let _serial = ott_base::testlock::serial();
+        ott_base::eventlog::with_private_log(|| {
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8028,7 +8028,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(super::super::bridge::player(&rig.app.pages).is_some(), "premise: the dip is still waiting");
         assert!(rig.app.pages.nav.tabs.stack.transition.floor_held(), "premise: the hold is armed");
         assert_eq!(home_focus(&rig.app), Some(tiles[0]), "premise: focus is on the first tile");
-        let key = plx_ui::fixture::key(plx_machine::machine::Key::Right, plx_ui::fixture::tick(t + 16));
+        let key = ott_ui::fixture::key(ott_machine::machine::Key::Right, ott_ui::fixture::tick(t + 16));
         step(&mut rig.app, &mut t, vec![key]);
         assert_eq!(home_focus(&rig.app), Some(tiles[0]),
             "the press went to no page this frame: the player is still on top and must not get it");
@@ -8041,7 +8041,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert_eq!(first_cw_rk(&rig.app), "1", "the refetch was still out");
         for _ in 0..3 { step(&mut rig.app, &mut t, vec![]); }
         assert_eq!(home_focus(&rig.app), Some(tiles[1]), "the press reached Home: focus moved one tile right");
-        let log = std::fs::read_to_string(plx_base::eventlog::events_log()).unwrap_or_default();
+        let log = std::fs::read_to_string(ott_base::eventlog::events_log()).unwrap_or_default();
         assert!(log.contains("return hold released by key after"), "the release is logged with its cause: {log}");
         server.hold_hubs.store(false, Ordering::SeqCst);
         });
@@ -8052,7 +8052,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// pointer move or a system-keyboard event is not a decision to act on the new screen.
     #[test]
     fn the_backs_own_key_up_does_not_end_the_return_hold() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8062,13 +8062,13 @@ pub(crate) mod lifecycle_regression_tests {
         play_with_a_landing_inside_the_dip(&mut rig, &mut t);
         let back = back_key(t + 16);
         step(&mut rig.app, &mut t, vec![back]);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
         step(&mut rig.app, &mut t, vec![]);
-        let up = plx_ui::fixture::key_up(plx_machine::machine::Key::Back, plx_ui::fixture::tick(t + 16));
+        let up = ott_ui::fixture::key_up(ott_machine::machine::Key::Back, ott_ui::fixture::tick(t + 16));
         step(&mut rig.app, &mut t, vec![up]);
-        let mut repeat = plx_ui::fixture::key(plx_machine::machine::Key::Back, plx_ui::fixture::tick(t + 32));
-        if let plx_machine::machine::InputKind::Key { edge, .. } = &mut repeat.kind {
-            *edge = plx_machine::machine::Edge::Repeat;
+        let mut repeat = ott_ui::fixture::key(ott_machine::machine::Key::Back, ott_ui::fixture::tick(t + 32));
+        if let ott_machine::machine::InputKind::Key { edge, .. } = &mut repeat.kind {
+            *edge = ott_machine::machine::Edge::Repeat;
         }
         step(&mut rig.app, &mut t, vec![repeat]);
         assert!(rig.app.pages.nav.tabs.stack.transition.floor_held(),
@@ -8082,7 +8082,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// that has no reason to differ.
     #[test]
     fn an_exit_that_reported_no_stop_does_not_hold_the_return() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8112,7 +8112,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the hold ends when the played item's own server has answered.
     #[test]
     fn a_slow_second_source_does_not_spend_the_return_hold() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8125,10 +8125,10 @@ pub(crate) mod lifecycle_regression_tests {
         let hole_open = Arc::new(AtomicBool::new(true));
         let open = hole_open.clone();
         // Accepts and holds every connection without a word until the test is over.
-        let holder = plx_base::task::spawn_small_keeping("return-hold-silent-server", move || {
+        let holder = ott_base::task::spawn_small_keeping("return-hold-silent-server", move || {
             let mut held = Vec::new();
             while open.load(Ordering::SeqCst) {
-                match plx_base::testnet::accept(&hole) {
+                match ott_base::testnet::accept(&hole) {
                     Ok((socket, _)) => held.push(socket),
                     Err(_) => std::thread::sleep(Duration::from_millis(2)),
                 }
@@ -8154,7 +8154,7 @@ pub(crate) mod lifecycle_regression_tests {
             }
         }
         let silent = SilentServer { open: hole_open, thread: holder };
-        let slow = plx_plex::plex::register_for_test("slow-friend", "127.0.0.1", hole_port as i32,
+        let slow = ott_plex::plex::register_for_test("slow-friend", "127.0.0.1", hole_port as i32,
             "synthetic", "slow-friend");
         // (Not in Browse's pin table, so undecided, so it feeds Home: `pms::feeds_home`.)
         let _ = slow;
@@ -8181,7 +8181,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// element goes with the card: the focus never leaves it, and it is the first tile now.
     #[test]
     fn a_next_episode_that_jumps_to_column_zero_keeps_the_focus_inside_the_hold() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         server.jump.store(true, Ordering::SeqCst);
         let Some(mut rig) = server.rig() else { return };
@@ -8210,7 +8210,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// moves to column 0 with the focus on it.
     #[test]
     fn a_next_episode_that_jumps_to_column_zero_keeps_the_focus_when_it_lands_late() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         server.jump.store(true, Ordering::SeqCst);
         let Some(mut rig) = server.rig() else { return };
@@ -8241,7 +8241,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the hold: the dip does not sit out its bound for an answer that is never coming.
     #[test]
     fn a_failed_refetch_ends_the_return_hold_at_once() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = ReturnServer::new();
         let Some(mut rig) = server.rig() else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8367,12 +8367,12 @@ pub(crate) mod lifecycle_regression_tests {
     /// server was not scrobbled a second time (the stop it reported made the view count).
     #[test]
     fn library_play_to_the_end_returns_with_the_tile_watched() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(true) else { return };
         // A second source: with one server the end-of-stream fan-out has nowhere to go and is never
         // queued, which would leave the "no second scrobble" check below guarding nothing.
-        plx_plex::plex::register_for_test("lifecycle-fixture-copy", "127.0.0.1", 9, "synthetic", "lifecycle-copy");
+        ott_plex::plex::register_for_test("lifecycle-fixture-copy", "127.0.0.1", 9, "synthetic", "lifecycle-copy");
         let mut t = product_transition(&mut rig.app);
         settle(&mut rig.app, &mut t);
         library_with_grid(&mut rig, &mut t, 1);
@@ -8383,8 +8383,8 @@ pub(crate) mod lifecycle_regression_tests {
         settle(&mut rig.app, &mut t);
         assert_eq!(rig.app.pages.nav.top_page().map(|e| e.id), Some(origin), "the end returned to the Library");
         // the rig has no engine, so teardown posts no `stopped`: the engine's own call, at the end
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 600_000, 600_000)), None);
-        plx_media::route::drain_scrobble();
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 600_000, 600_000)), None);
+        ott_media::route::drain_scrobble();
         poll_until("the grid tile never read watched", || {
             step_and_run_jobs(&mut rig, &mut t);
             rig.app.bridge.grid_tile_for_test(0) == Some((true, false, 0))
@@ -8407,7 +8407,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// step left parked, and the request it sends is the one the server counts.
     #[test]
     fn the_recommended_page_fetches_the_sections_hubs() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(true) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8419,7 +8419,7 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(matches!(rig.app.route(), AppArg::LibraryRecommended { .. }), "premise: the Recommended page is on top");
         poll_until("the Recommended page never fetched the section's hubs", || {
             step(&mut rig.app, &mut t, vec![]);
-            rig.app.bridge.run_held_store_jobs_of_for_test(plx_data::stores::StoreId::Browse);
+            rig.app.bridge.run_held_store_jobs_of_for_test(ott_data::stores::StoreId::Browse);
             requests_matching(&rig, "/hubs/sections/", 0) > 0
         });
     }
@@ -8459,10 +8459,10 @@ pub(crate) mod lifecycle_regression_tests {
         let page = rig.app.pages.nav.top_page().unwrap();
         assert!(page.arg == AppArg::LibraryCollections { section: 0 }, "premise: the Collections page is on top");
         let instance = rig.app.pages.nav.instance_of(page.id).unwrap();
-        rig.app.pages.emit(plx_machine::machine::MachineId::Nav, plx_machine::machine::Fx::Deliver(
-            plx_machine::machine::MachineId::Instance(instance),
-            plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-                plx_screens::registry::AppMsg::Library(plx_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 0 })))));
+        rig.app.pages.emit(ott_machine::machine::MachineId::Nav, ott_machine::machine::Fx::Deliver(
+            ott_machine::machine::MachineId::Instance(instance),
+            ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+                ott_screens::registry::AppMsg::Library(ott_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 0 })))));
         for _ in 0..40 { step(&mut rig.app, &mut t, vec![]); }
         assert!(rig.app.bridge.grid_tile_for_test(0).is_some(), "premise: the page lists the server's collection");
         press_ok(&mut rig.app, &mut t);
@@ -8481,12 +8481,12 @@ pub(crate) mod lifecycle_regression_tests {
             std::thread::sleep(Duration::from_millis(2));
         }
         // Down off the header onto the first member, rest, then OK.
-        let tick = |t: u32| plx_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
+        let tick = |t: u32| ott_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
         for _ in 0..3 {
             if rig.app.bridge.collection_card_focused(&rig.app.pages) { break; }
-            let down = plx_ui::fixture::key(plx_machine::machine::Key::Down, tick(t));
+            let down = ott_ui::fixture::key(ott_machine::machine::Key::Down, tick(t));
             step(&mut rig.app, &mut t, vec![down]);
-            let up = plx_ui::fixture::key_up(plx_machine::machine::Key::Down, tick(t));
+            let up = ott_ui::fixture::key_up(ott_machine::machine::Key::Down, tick(t));
             step(&mut rig.app, &mut t, vec![up]);
             for _ in 0..40 {
                 rig.app.bridge.run_held_store_jobs_for_test();
@@ -8500,26 +8500,26 @@ pub(crate) mod lifecycle_regression_tests {
     }
 
     fn press_ok(app: &mut App, t: &mut u32) {
-        let tick = |t: u32| plx_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
-        let down = plx_ui::fixture::key(plx_machine::machine::Key::Ok, tick(*t));
+        let tick = |t: u32| ott_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
+        let down = ott_ui::fixture::key(ott_machine::machine::Key::Ok, tick(*t));
         step(app, t, vec![down]);
         for _ in 0..3 { step(app, t, vec![]); }
-        let up = plx_ui::fixture::key_up(plx_machine::machine::Key::Ok, tick(*t));
+        let up = ott_ui::fixture::key_up(ott_machine::machine::Key::Ok, tick(*t));
         step(app, t, vec![up]);
     }
 
     #[test]
     fn a_member_ok_on_a_collection_opened_from_the_collections_page_opens_its_detail() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some((mut rig, mut t)) = collections_page_to_member_ok() else { return };
         assert_eq!(super::super::words::route_word(&rig.app.route()), "detail",
             "OK on a member opens its detail page");
         // BACK walks the way it came: the collection, then the Collections page.
         for (word, listing) in [("collection", false), ("library", true)] {
-            let tick = plx_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
-            step(&mut rig.app, &mut t, vec![plx_ui::fixture::key(plx_machine::machine::Key::Back, tick)]);
-            let tick = plx_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
-            step(&mut rig.app, &mut t, vec![plx_ui::fixture::key_up(plx_machine::machine::Key::Back, tick)]);
+            let tick = ott_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
+            step(&mut rig.app, &mut t, vec![ott_ui::fixture::key(ott_machine::machine::Key::Back, tick)]);
+            let tick = ott_machine::machine::Tick { ms: t + 16, dt_us: 16_000 };
+            step(&mut rig.app, &mut t, vec![ott_ui::fixture::key_up(ott_machine::machine::Key::Back, tick)]);
             for _ in 0..60 { step(&mut rig.app, &mut t, vec![]); }
             assert_eq!(super::super::words::route_word(&rig.app.route()), word, "BACK returns to the {word} page");
             assert_eq!(matches!(rig.app.route(), AppArg::LibraryCollections { .. }), listing);
@@ -8532,7 +8532,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// alone: the TV run saw 3 focus lines in 80 s and a median of 1 fps against a floor of 30.
     #[test]
     fn the_library_sweep_moves_the_collections_page_and_the_fingerprint_reports_it() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving_with(|request: &str| {
             if request.contains("type=18") && request.contains("/library/sections/") {
                 let tiles: Vec<String> = (0..60).map(|i| format!(
@@ -8553,14 +8553,14 @@ pub(crate) mod lifecycle_regression_tests {
         assert!(matches!(rig.app.route(), AppArg::LibraryCollections { .. }), "premise: the Collections page is on top");
         let page = rig.app.pages.nav.top_page().unwrap();
         let instance = rig.app.pages.nav.instance_of(page.id).unwrap();
-        rig.app.pages.emit(plx_machine::machine::MachineId::Nav, plx_machine::machine::Fx::Deliver(
-            plx_machine::machine::MachineId::Instance(instance),
-            plx_machine::machine::Delivery::Screen(plx_ui::screen::ScreenEvent::App(
-                plx_screens::registry::AppMsg::Library(plx_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 0 })))));
+        rig.app.pages.emit(ott_machine::machine::MachineId::Nav, ott_machine::machine::Fx::Deliver(
+            ott_machine::machine::MachineId::Instance(instance),
+            ott_machine::machine::Delivery::Screen(ott_ui::screen::ScreenEvent::App(
+                ott_screens::registry::AppMsg::Library(ott_screens::registry::LibraryCmd::FocusGrid { row: 0, col: 0 })))));
         for _ in 0..40 { step(&mut rig.app, &mut t, vec![]); }
         assert!(rig.app.bridge.grid_tile_for_test(0).is_some(), "premise: the page lists the server's collections");
         let scroll = |app: &App| app.pages.nav.top_page().and_then(|page| page.inst.as_ref())
-            .and_then(|inst| inst.screen.as_any()).and_then(|any| any.downcast_ref::<plx_screens::library::LibraryScreen>())
+            .and_then(|inst| inst.screen.as_any()).and_then(|any| any.downcast_ref::<ott_screens::library::LibraryScreen>())
             .expect("the Collections page is a LibraryScreen").probe_scroll_target();
         let viewport_y = |app: &App| {
             let line = super::super::bridge::content_probe(&app.pages, &app.bridge);
@@ -8583,7 +8583,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the server's answer still parked, and the answer then agrees with it.
     #[test]
     fn a_stop_in_the_middle_shows_its_resume_point_before_the_server_answers() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(false) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8593,8 +8593,8 @@ pub(crate) mod lifecycle_regression_tests {
         server.hold_reads.store(true, Ordering::SeqCst); // the play's own reads are done
         let back = back_key(t + 16);
         step(&mut rig.app, &mut t, vec![back]);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
-        plx_media::route::drain_scrobble();
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
+        ott_media::route::drain_scrobble();
         poll_until("the tile never showed the resume point", || {
             step(&mut rig.app, &mut t, vec![]);
             rig.app.bridge.grid_tile_for_test(0).is_some_and(|tile| tile.2 == 150_000)
@@ -8609,7 +8609,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// request on its token) from the old one's stop.
     #[test]
     fn a_stop_that_lands_after_an_identity_change_reads_nothing_back() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(false) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8620,16 +8620,16 @@ pub(crate) mod lifecycle_regression_tests {
         step(&mut rig.app, &mut t, vec![back]);
         let from = rig.requests.lock().unwrap().len();
         server.hold_stop.store(true, Ordering::SeqCst);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
         poll_until("premise: the stopped POST never reached the server", || {
             requests_matching(&rig, "state=stopped", from) == 1
         });
         let _ = super::super::boot::activate_server_owned(&mut rig.app.bridge); // the identity changed
         server.hold_stop.store(false, Ordering::SeqCst);
-        plx_media::route::drain_scrobble();
-        assert!(!plx_media::route::stops_owed(), "the retired stop is no longer owed");
+        ott_media::route::drain_scrobble();
+        assert!(!ott_media::route::stops_owed(), "the retired stop is no longer owed");
         // before any frame: the mailbox itself, which the app would otherwise drain into the new stores
-        assert!(plx_media::route::take_landed_stops().is_empty(), "the old identity's stop reached the mailbox");
+        assert!(ott_media::route::take_landed_stops().is_empty(), "the old identity's stop reached the mailbox");
         // the read-back is a `StoreJob`: the rig's `Held` runner parks it, and only the sweep runs it
         for _ in 0..12 { step_and_run_jobs(&mut rig, &mut t); }
         assert_eq!(requests_matching(&rig, "GET /library/metadata/", from), 0, "the old identity's stop was read back");
@@ -8642,7 +8642,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// stored, so the resume point is the one the server holds).
     #[test]
     fn a_refused_stop_patches_the_detail_page_and_the_page_then_re_reads_itself() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(false) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8660,15 +8660,15 @@ pub(crate) mod lifecycle_regression_tests {
         settle(&mut rig.app, &mut t);
         assert!(rig.app.route().same_instance(&detail_arg(rig.sid)), "premise: Back returned to the Detail page");
         // Back re-requests the page it uncovers; that read is out (held) when the stop lands
-        let asked = plx_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref());
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
-        plx_media::route::drain_scrobble();
+        let asked = ott_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref());
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 150_000, 600_000)), None);
+        ott_media::route::drain_scrobble();
         poll_until("the Detail page never showed the position the viewer reached", || {
             step(&mut rig.app, &mut t, vec![]);
             resume(&rig) == Some(("1".into(), 150_000))
         });
         assert!(!server.stopped.load(Ordering::SeqCst), "premise: the server kept nothing");
-        assert!(plx_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref()) > asked,
+        assert!(ott_data::metadata::detail_generation_for_test(rig.app.bridge.metadata_mut().adapter_ref()) > asked,
             "the refused stop asked the page for a re-read of its own");
         let from = rig.requests.lock().unwrap().len();
         land_detail_reads(&mut rig, &mut t);
@@ -8680,7 +8680,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// the player owes a read-back and a hubs refetch, and neither goes out until the player leaves.
     #[test]
     fn no_reconcile_read_goes_out_while_the_player_is_on_top() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(false) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8688,9 +8688,9 @@ pub(crate) mod lifecycle_regression_tests {
         library_with_grid(&mut rig, &mut t, 1);
         play_from_here(&mut rig, &mut t);
         let (reads_from, refetches) = (rig.requests.lock().unwrap().len(), rig.app.bridge.hub_refetches_for_test());
-        assert!(rig.app.bridge.viewstate_run(plx_data::stores::viewstate::ViewStateCmd::Request {
-            sid: rig.sid, rk: "1".into(), write: plx_data::viewstate::Write::Watched,
-            scope: plx_data::viewstate::Scope::Leaf, guid: String::new(),
+        assert!(rig.app.bridge.viewstate_run(ott_data::stores::viewstate::ViewStateCmd::Request {
+            sid: rig.sid, rk: "1".into(), write: ott_data::viewstate::Write::Watched,
+            scope: ott_data::viewstate::Scope::Leaf, guid: String::new(),
         }).changed);
         poll_until("the write never reached the server", || {
             step_and_run_jobs(&mut rig, &mut t);
@@ -8717,7 +8717,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// still gets its own patch.
     #[test]
     fn two_stops_with_no_frame_between_them_each_patch_their_own_tile() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let server = StopServer::new();
         let Some(mut rig) = server.rig(false) else { return };
         let mut t = product_transition(&mut rig.app);
@@ -8725,9 +8725,9 @@ pub(crate) mod lifecycle_regression_tests {
         library_with_grid(&mut rig, &mut t, 2);
         play_from_here(&mut rig, &mut t);
         server.hold_reads.store(true, Ordering::SeqCst); // the play's own reads are done
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
-        plx_media::route::scrobble_stop(&mut rig.app.player.session, Some(("2".into(), 20_000, 60_000)), None);
-        plx_media::route::drain_scrobble();
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("1".into(), 30_000, 60_000)), None);
+        ott_media::route::scrobble_stop(&mut rig.app.player.session, Some(("2".into(), 20_000, 60_000)), None);
+        ott_media::route::drain_scrobble();
         step(&mut rig.app, &mut t, vec![]);
         let resumes = |rig: &Rig| [0, 1].map(|i| rig.app.bridge.grid_tile_for_test(i).map(|tile| tile.2));
         assert_eq!(resumes(&rig), [Some(30_000), Some(20_000)], "an episode's stop was lost");
@@ -8739,7 +8739,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// session was launched from (§5.1), not Home.
     #[test]
     fn an_end_of_stream_without_up_next_returns_to_the_detail_page() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving(false) else {
             eprintln!("SKIPPED an_end_of_stream_without_up_next_returns_to_the_detail_page: \
                 lifecycle fixture worker thread could not be spawned");
@@ -8750,7 +8750,7 @@ pub(crate) mod lifecycle_regression_tests {
         super::super::bridge::open_detail(&mut rig.app.pages, &mut rig.app.bridge, rig.sid, "1", None, None);
         settle(&mut rig.app, &mut t);
         let origin = play_with_a_landing_inside_the_dip(&mut rig, &mut t);
-        assert!(plx_media::route::up_next(&rig.app.player.session).is_none(), "a film: nothing queued");
+        assert!(ott_media::route::up_next(&rig.app.player.session).is_none(), "a film: nothing queued");
         end_the_stream(&mut rig.app, &mut t);
         settle(&mut rig.app, &mut t);
         assert!(
@@ -8766,7 +8766,7 @@ pub(crate) mod lifecycle_regression_tests {
     /// with its memory.
     #[test]
     fn back_from_a_session_started_on_home_returns_to_home() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving(false) else {
             eprintln!("SKIPPED back_from_a_session_started_on_home_returns_to_home: \
                 lifecycle fixture worker thread could not be spawned");
@@ -8783,17 +8783,17 @@ pub(crate) mod lifecycle_regression_tests {
     }
 
     /// Puts the Next episode preference back whatever the test did.
-    struct NextEpisodeGuard(plx_media::route::NextEpisodeMode);
+    struct NextEpisodeGuard(ott_media::route::NextEpisodeMode);
     impl NextEpisodeGuard {
-        fn set(mode: plx_media::route::NextEpisodeMode) -> Self {
-            let prior = plx_media::route::next_episode_mode();
-            plx_media::route::restore_next_episode_mode(mode);
+        fn set(mode: ott_media::route::NextEpisodeMode) -> Self {
+            let prior = ott_media::route::next_episode_mode();
+            ott_media::route::restore_next_episode_mode(mode);
             Self(prior)
         }
     }
     impl Drop for NextEpisodeGuard {
         fn drop(&mut self) {
-            plx_media::route::restore_next_episode_mode(self.0);
+            ott_media::route::restore_next_episode_mode(self.0);
         }
     }
 
@@ -8805,17 +8805,17 @@ pub(crate) mod lifecycle_regression_tests {
         rig.resolve();
         super::super::bridge::nav_push(&mut rig.app.pages, AppArg::Player);
         frame(&mut rig.app, 16);
-        plx_data::metadata::set_playing_markers_for_test(
+        ott_data::metadata::set_playing_markers_for_test(
             rig.app.bridge.metadata_mut().state_mut(),
-            vec![plx_data::metadata::Marker {
-                kind: plx_data::metadata::MarkerKind::Credits,
+            vec![ott_data::metadata::Marker {
+                kind: ott_data::metadata::MarkerKind::Credits,
                 start_ms: 0,
                 end_ms: 60_000,
                 final_seg: true,
             }],
         );
-        plx_media::player::restore_state_for_test(plx_media::player::PlaybackState::Playing as u8);
-        plx_media::player::SHARED
+        ott_media::player::restore_state_for_test(ott_media::player::PlaybackState::Playing as u8);
+        ott_media::player::SHARED
             .playpos_ns
             .store(30_000_000_000, std::sync::atomic::Ordering::Relaxed);
         let mut t = 16;
@@ -8831,29 +8831,29 @@ pub(crate) mod lifecycle_regression_tests {
     /// then plays the successor exactly as it always has.
     #[test]
     fn after_credits_requests_no_successor_until_the_stream_ends() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED after_credits_requests_no_successor_until_the_stream_ends: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::AfterCredits);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::AfterCredits);
         let mut t = playing_inside_final_credits(&mut rig);
         let fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         assert!(fr.ctrl.is_discs(), "inside the credits the row keeps the discs");
-        t += plx_appkit::up_next::COUNTDOWN_MS;
+        t += ott_appkit::up_next::COUNTDOWN_MS;
         step(&mut rig.app, &mut t, vec![]);
         let player = super::super::bridge::player(&rig.app.pages).unwrap();
         assert!(!player.up_next.expired(t), "no countdown was armed for the credits");
-        assert!(!plx_media::route::play_pending(), "the credits alone must not request the successor");
-        assert_eq!(plx_media::route::up_next(&rig.app.player.session).unwrap().rk, "2");
+        assert!(!ott_media::route::play_pending(), "the credits alone must not request the successor");
+        assert_eq!(ott_media::route::up_next(&rig.app.player.session).unwrap().rk, "2");
 
         // No engine in this rig (the state is forced), so nothing recovers under the end.
-        plx_media::player::SHARED.ended.store(true, std::sync::atomic::Ordering::Relaxed);
+        ott_media::player::SHARED.ended.store(true, std::sync::atomic::Ordering::Relaxed);
         let mut fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         fr.now = t;
         unsafe { playback_tick(&mut rig.app, &mut fr); }
-        assert!(plx_media::route::play_pending(), "the end of the stream still plays the next episode");
+        assert!(ott_media::route::play_pending(), "the end of the stream still plays the next episode");
     }
 
     /// **Next episode: Countdown** on the same rig as the test above, so the two differ only in
@@ -8861,27 +8861,27 @@ pub(crate) mod lifecycle_regression_tests {
     /// successor before the stream ends.
     #[test]
     fn countdown_requests_the_successor_from_inside_the_credits() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED countdown_requests_the_successor_from_inside_the_credits: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::Countdown);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Countdown);
         let mut t = playing_inside_final_credits(&mut rig);
         let fr = Frame::begin(&rig.app.player.session, rig.app.bridge.metadata_view());
         assert!(
-            matches!(fr.ctrl, plx_appkit::player_hud::ControlSlot::UpNext(_)),
+            matches!(fr.ctrl, ott_appkit::player_hud::ControlSlot::UpNext(_)),
             "inside the credits the tile takes over",
         );
-        assert!(!plx_media::route::play_pending(), "the countdown is still running");
-        assert_eq!(plx_media::route::playback_request_identity(&rig.app.player.session),
+        assert!(!ott_media::route::play_pending(), "the countdown is still running");
+        assert_eq!(ott_media::route::playback_request_identity(&rig.app.player.session),
             Some((rig.sid, "1")), "credits alone must retain the first episode");
-        t += plx_appkit::up_next::COUNTDOWN_MS;
+        t += ott_appkit::up_next::COUNTDOWN_MS;
         step(&mut rig.app, &mut t, vec![]);
         // step also pumps a completed resolver in update. Its busy flag may
         // already be cleared, but the exact admitted successor stays owned.
-        assert_eq!(plx_media::route::playback_request_identity(&rig.app.player.session),
+        assert_eq!(ott_media::route::playback_request_identity(&rig.app.player.session),
             Some((rig.sid, "2")), "the countdown requests the exact successor");
     }
 
@@ -8889,22 +8889,22 @@ pub(crate) mod lifecycle_regression_tests {
     /// film does: back to the page the session was launched from, nothing requested.
     #[test]
     fn off_returns_to_the_detail_page_at_the_end_of_an_episode_with_a_successor() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::serving(true) else {
             eprintln!("SKIPPED off_returns_to_the_detail_page_at_the_end_of_an_episode_with_a_successor: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::Off);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Off);
         let mut t = product_transition(&mut rig.app);
         settle(&mut rig.app, &mut t);
         super::super::bridge::open_detail(&mut rig.app.pages, &mut rig.app.bridge, rig.sid, "1", None, None);
         settle(&mut rig.app, &mut t);
         let origin = play_with_a_landing_inside_the_dip(&mut rig, &mut t);
-        assert!(plx_media::route::up_next(&rig.app.player.session).is_some(), "premise: a successor is queued");
+        assert!(ott_media::route::up_next(&rig.app.player.session).is_some(), "premise: a successor is queued");
         end_the_stream(&mut rig.app, &mut t);
         settle(&mut rig.app, &mut t);
-        assert!(!plx_media::route::play_pending(), "Off must not request the successor");
+        assert!(!ott_media::route::play_pending(), "Off must not request the successor");
         assert!(
             rig.app.route().same_instance(&detail_arg(rig.sid)),
             "end of stream landed on {:?}, not the detail page",
@@ -8925,14 +8925,14 @@ pub(crate) mod lifecycle_regression_tests {
     fn playing_live_at(rig: &mut Rig, pos_ms: i64) {
         start_film(rig);
         assert!(rig.app.adapters.player.is_live(), "fixture must create the actual Engine");
-        plx_media::player::SHARED.duration_ns.store(60_000_000_000, Ordering::Relaxed);
-        plx_media::player::SHARED.playpos_ns.store(pos_ms * 1_000_000, Ordering::Relaxed);
+        ott_media::player::SHARED.duration_ns.store(60_000_000_000, Ordering::Relaxed);
+        ott_media::player::SHARED.playpos_ns.store(pos_ms * 1_000_000, Ordering::Relaxed);
     }
 
     /// Where E1's `state=stopped` report and its `/:/scrobble` sit in the fixture's request log,
     /// once the stop's worker has finished.
     fn e1_stop_requests(rig: &Rig) -> (Option<usize>, Option<usize>) {
-        plx_media::route::drain_scrobble();
+        ott_media::route::drain_scrobble();
         let seen = rig.requests.lock().unwrap();
         (
             seen.iter().position(|l| {
@@ -8947,17 +8947,17 @@ pub(crate) mod lifecycle_regression_tests {
     /// episode unwatched: the loop's `play_up_next` arms the flag and the stop scrobbles after it.
     #[test]
     fn up_next_from_the_credits_scrobbles_the_episode_it_leaves() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED up_next_from_the_credits_scrobbles_the_episode_it_leaves: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::Countdown);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Countdown);
         playing_live_at(&mut rig, 30_000);
         let mut fr = rig.expire_countdown_on_mounted_player();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
-        assert!(plx_media::route::play_pending(), "the countdown requested the successor");
+        assert!(ott_media::route::play_pending(), "the countdown requested the successor");
 
         let (stopped, scrobbled) = e1_stop_requests(&rig);
         let stopped = stopped.expect("E1's `stopped` report reached the server");
@@ -8974,17 +8974,17 @@ pub(crate) mod lifecycle_regression_tests {
     /// server count the view, and a scrobble on top would record a second one.
     #[test]
     fn up_next_past_the_servers_threshold_posts_stopped_alone() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED up_next_past_the_servers_threshold_posts_stopped_alone: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::Countdown);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Countdown);
         playing_live_at(&mut rig, 59_000);
         let mut fr = rig.expire_countdown_on_mounted_player();
         unsafe { playback_tick(&mut rig.app, &mut fr); }
-        assert!(plx_media::route::play_pending(), "the countdown requested the successor");
+        assert!(ott_media::route::play_pending(), "the countdown requested the successor");
 
         let (stopped, scrobbled) = e1_stop_requests(&rig);
         assert!(stopped.is_some(), "E1's `stopped` report reached the server");
@@ -8996,17 +8996,17 @@ pub(crate) mod lifecycle_regression_tests {
     /// stop that leaves the player scrobbles the item the viewer finished.
     #[test]
     fn skipping_final_credits_scrobbles_the_item_it_finishes() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let Some(mut rig) = Rig::new() else {
             eprintln!("SKIPPED skipping_final_credits_scrobbles_the_item_it_finishes: \
                 lifecycle fixture worker thread could not be spawned");
             return;
         };
-        let _mode = NextEpisodeGuard::set(plx_media::route::NextEpisodeMode::Off);
+        let _mode = NextEpisodeGuard::set(ott_media::route::NextEpisodeMode::Off);
         playing_live_at(&mut rig, 30_000);
-        let skip = plx_appkit::player_hud::ControlSlot::Skip(plx_appkit::skip_pill::prompt_for(
-            plx_data::metadata::Marker {
-                kind: plx_data::metadata::MarkerKind::Credits,
+        let skip = ott_appkit::player_hud::ControlSlot::Skip(ott_appkit::skip_pill::prompt_for(
+            ott_data::metadata::Marker {
+                kind: ott_data::metadata::MarkerKind::Credits,
                 start_ms: 0,
                 end_ms: 60_000,
                 final_seg: true,
@@ -9023,7 +9023,7 @@ pub(crate) mod lifecycle_regression_tests {
             &mut app.pages,
             &mut app.bridge,
         );
-        assert!(!plx_media::route::play_pending(), "Off: the skip leaves the player and requests nothing");
+        assert!(!ott_media::route::play_pending(), "Off: the skip leaves the player and requests nothing");
 
         let (stopped, scrobbled) = e1_stop_requests(&rig);
         let stopped = stopped.expect("E1's `stopped` report reached the server");
@@ -9037,12 +9037,12 @@ pub(crate) mod lifecycle_regression_tests {
 
 #[cfg(test)]
 mod video_plane_gate_tests {
-    //! **The present gate's plane term, end to end.** It began in `plx_machine::idle`'s tests and lives here
+    //! **The present gate's plane term, end to end.** It began in `ott_machine::idle`'s tests and lives here
     //! because it needs three things no lower layer owns together: a `Player` (the bit's one
-    //! writer), the gate (`plx_machine::idle`, the machine layer) and this file's own source (the loop is
+    //! writer), the gate (`ott_machine::idle`, the machine layer) and this file's own source (the loop is
     //! the one consumer a unit test cannot drive). The gate-only half stayed beside the gate:
-    //! `plx_machine::idle`'s `the_present_gate_answers_true_only_while_the_plane_bit_is_set`.
-    use plx_machine::idle::{
+    //! `ott_machine::idle`'s `the_present_gate_answers_true_only_while_the_plane_bit_is_set`.
+    use ott_machine::idle::{
         invalidate, reset_for_test, should_present, take_local_damage, video_plane_bound,
     };
 
@@ -9069,9 +9069,9 @@ mod video_plane_gate_tests {
     /// `fr.player` back as `opaque_route`'s argument fails claim 3.
     #[test]
     fn the_present_gate_answers_true_only_while_the_plane_is_bound() {
-        let _g = plx_base::testlock::serial();
+        let _g = ott_base::testlock::serial();
         reset_for_test();
-        let mut player = plx_media::player::machine::Player::new();
+        let mut player = ott_media::player::machine::Player::new();
         assert!(!video_plane_bound(), "a fresh machine has no plane");
 
         invalidate();
@@ -9125,7 +9125,7 @@ mod video_plane_gate_tests {
             .next()
             .expect("the loop's source");
         assert!(
-            !src.contains("plx_platform::tv::window::opaque_route(fr.player)"),
+            !src.contains("ott_platform::tv::window::opaque_route(fr.player)"),
             "the opaque region must not be keyed on the ROUTE — the plane's bit is the question",
         );
         // **UNCONDITIONAL.** The claim this pins is not where the call sits relative to the
@@ -9140,7 +9140,7 @@ mod video_plane_gate_tests {
         // 200-line budget, so "the loop body's own depth" is now two claims: the call is at
         // `prepare_window`'s own body depth (four spaces, never inside that function's one
         // `if fr.present`), and `prepare_window` itself is called at the loop body's (eight).
-        const CALL: &str = "    plx_platform::tv::window::opaque_route(app.player.video_plane_bound);";
+        const CALL: &str = "    ott_platform::tv::window::opaque_route(app.player.video_plane_bound);";
         assert_eq!(
             src.lines().filter(|l| *l == CALL).count(),
             1,
@@ -9165,7 +9165,7 @@ mod pump_wiring_tests {
     //! SDL/GL context — so this pins the source text itself, the same idiom
     //! `app::words::focusprobe_player_overlay_delegates_to_the_shared_overlay_word_function` uses
     //! for the identical reason. Why `pump_season()` needs this pin at all: see
-    //! `plx_data::stores::metadata`'s module doc, and the commit that added this test.
+    //! `ott_data::stores::metadata`'s module doc, and the commit that added this test.
     /// **A frame's modal-dim count is cleared at the head of EVERY iteration**, on the player path
     /// and the preview-bound page too: neither calls `popover::host::begin_frame` (a hardware
     /// plane has no host to snapshot), so a count left by the last popover frame survived into the
@@ -9177,7 +9177,7 @@ mod pump_wiring_tests {
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app/run.rs"),
         )
         .expect("read run.rs");
-        const CALL: &str = "        plx_ui::popover::host::clear_dims();";
+        const CALL: &str = "        ott_ui::popover::host::clear_dims();";
         assert_eq!(
             src.lines().filter(|l| *l == CALL).count(),
             1,
@@ -9206,7 +9206,7 @@ mod pump_wiring_tests {
         //
         // Stage C1 note: these two now name `Bridge`'s own owned-store wrappers
         // (`metadata_pump_detail`/`metadata_pump_season`), not the old free
-        // `plx_data::stores::metadata::pump_detail`/`pump_season` — Metadata moved from a
+        // `ott_data::stores::metadata::pump_detail`/`pump_season` — Metadata moved from a
         // crate-global dispatcher to a per-`Bridge` owner in Stage B, and `run.rs`'s call site
         // moved with it. The pin exists to catch exactly that kind of silent drop, so it must
         // track the real call shape rather than the pre-ownership one.

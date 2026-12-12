@@ -3,7 +3,7 @@
 //! A plan is not a file-access grant and makes no playback/autoplay decision.
 
 use super::ott_local_session::AuthorityRef;
-use plx_data::ott::valid_local_relative_path;
+use ott_data::ott::valid_local_relative_path;
 
 pub(super) const OBSERVATION_LIMIT: usize = 256;
 const IDENTITY_BYTES: usize = 256;

@@ -1,9 +1,9 @@
 //! Retained Direct retry, addressed to the original admitted source.
 //! No resolver, registry lookup, selection PUT or encoder is reachable here.
 use super::*;
-use plx_base::task::{MainThread, time::Deadline};
-use plx_data::metadata::PlayingItem;
-use plx_plex::plex::DirectSourceWitness;
+use ott_base::task::{MainThread, time::Deadline};
+use ott_data::metadata::PlayingItem;
+use ott_plex::plex::DirectSourceWitness;
 
 #[derive(Clone, Debug)]
 pub(super) struct DirectSource {
@@ -81,7 +81,7 @@ pub fn prepare_retained_direct_retry(
 /// synthetic client. It does not bypass any retry/capture admission predicate.
 #[cfg(any(test, feature = "test-support"))]
 pub fn qualify_plex_direct_retry_fixture_for_test(
-    ps: &mut PlaybackSession, client: &'static plx_plex::plex::Client,
+    ps: &mut PlaybackSession, client: &'static ott_plex::plex::Client,
 ) -> bool {
     if ps.cur_sid != client.id() || ps.cur_part_id <= 0 { return false; }
     let part = format!("/library/parts/{}/file.mkv", ps.cur_part_id);
@@ -99,8 +99,8 @@ pub fn qualify_plex_direct_retry_fixture_for_test(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use plx_data::metadata::Stream;
-    use plx_base::task::OffFrame;
+    use ott_data::metadata::Stream;
+    use ott_base::task::OffFrame;
     use std::time::Duration;
     struct Reset;
     impl Drop for Reset {
@@ -108,12 +108,12 @@ mod tests {
             reset_player_control_for_test(&PlaybackSession::IDLE);
             crate::player::reset_audio_track();
             crate::player::reset_subtitle();
-            plx_plex::plex::reset_servers_for_test();
+            ott_plex::plex::reset_servers_for_test();
         }
     }
-    fn fixture() -> (PlaybackSession, PlayingItem, &'static plx_plex::plex::Client, Reset) {
-        let sid = plx_plex::plex::register_for_test("retained-retry-test", "127.0.0.1", 1, "fixture-token", "fixture-client");
-        let client = plx_plex::plex::client_for(sid).unwrap();
+    fn fixture() -> (PlaybackSession, PlayingItem, &'static ott_plex::plex::Client, Reset) {
+        let sid = ott_plex::plex::register_for_test("retained-retry-test", "127.0.0.1", 1, "fixture-token", "fixture-client");
+        let client = ott_plex::plex::client_for(sid).unwrap();
         let mut item = PlayingItem::with_subs(vec![Stream { id: 303, index: 3, codec: "srt".into(), ..Default::default() }]);
         item.sid = sid; item.rk = "same-item".into(); item.part_id = 77;
         item.audio = vec![Stream { id: 201, index: 1, codec: "aac".into(), channels: 2, sampling_rate: 48000, ..Default::default() }];
@@ -129,7 +129,7 @@ mod tests {
     fn deadline() -> Deadline { Deadline::after(&OffFrame::for_test(), Duration::from_secs(60)) }
     #[test]
     fn retained_retry_uses_new_attempt_without_losing_selection_or_source() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _, _reset) = fixture();
         let before = (ps.url.clone(), ps.cur_audio.clone(), ps.cur_sub_sid, ps.playback_identity.clone());
         let old_intent = track_intent_ticket();
@@ -152,7 +152,7 @@ mod tests {
     }
     #[test]
     fn expired_or_changed_part_and_missing_selection_refuse_before_intent() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, mut item, _, _reset) = fixture();
         let before = (ps.url.clone(), track_intent_ticket(), pending_route_start());
         assert!(matches!(prepare_retained_direct_retry(&mut ps, &item, None, Deadline::after(&OffFrame::for_test(), Duration::ZERO), &main()), Err(PlexTrackApplyError::Expired)));
@@ -164,7 +164,7 @@ mod tests {
     }
     #[test]
     fn deferred_retry_guard_is_revoked_before_effects_by_credential_or_new_intent() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, client, _reset) = fixture();
         let retry = prepare_retained_direct_retry(&mut ps, &item, None, deadline(), &main()).unwrap();
         let queued = crate::player::release::QueuedStart { route_start: retry.start, track_guard: Some(retry.guard) };
@@ -178,7 +178,7 @@ mod tests {
     }
     #[test]
     fn missing_source_authority_is_nonselectable_without_losing_initial_url() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _, _reset) = fixture();
         let url = ps.url.clone();
         ps.direct_source = None;
@@ -190,7 +190,7 @@ mod tests {
     }
     #[test]
     fn accepted_retry_retires_real_failure_but_refusal_preserves_it_and_resume() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let (mut ps, item, _, _reset) = fixture();
         note_engine_failure(&mut ps, crate::player::RuntimeFailure::MediaSource, 9_000_000_000);
         assert_eq!(engine_failure(&ps), Some(crate::player::RuntimeFailure::MediaSource));

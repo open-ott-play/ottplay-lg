@@ -2,7 +2,7 @@
 //! Action keys capture the runtime session revision; display rows retain identity.
 use super::*;
 use organization_runtime::{Mode, View};
-use plx_platform::i18n::msg;
+use ott_platform::i18n::msg;
 
 fn row(id: String, title: String, action: OttAction, enabled: bool) -> OttRow {
     OttRow { current_programme: None, content_title: None, guide: None, guide_available: false, records_available: false,
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn alphabetical_manage_disables_member_moves_but_keeps_category_moves_and_removal() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for alphabetical in [false, true] {
             for pending in [false, true] {
                 let mut state = fixture(Mode::Item);
@@ -164,7 +164,7 @@ mod tests {
 
     #[test]
     fn organization_rows_keep_identity_but_actions_capture_revision() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut state = fixture(Mode::Category);
         let first = build(&state, 1, "");
         state.revision += 1;
@@ -179,7 +179,7 @@ mod tests {
 
     #[test]
     fn organization_confirmations_open_on_cancel_and_keep_media_copy() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for mode in [Mode::ConfirmDelete, Mode::ConfirmReset] {
             let view = build(&fixture(mode), 1, "");
             assert_eq!(view.selected_row.as_deref(), Some("organization.back"));
@@ -192,7 +192,7 @@ mod tests {
 
     #[test]
     fn organization_pending_form_keeps_exit_and_disables_mutations() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         for mode in [Mode::Categories, Mode::Category, Mode::Item, Mode::AddItem,
             Mode::ConfirmDelete, Mode::ConfirmReset]
         {
@@ -206,7 +206,7 @@ mod tests {
 
     #[test]
     fn organization_member_picker_dispatches_add_without_starting_playback() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let view = build(&fixture(Mode::AddItem), 1, "");
         let member = view.rows.iter().find(|row| row.id.starts_with("organization.item:")).unwrap();
         assert_eq!(member.action, OttAction::EditSetting("organization.41.add:0".into()));
@@ -217,7 +217,7 @@ mod tests {
 
     #[test]
     fn organization_all_keeps_membership_and_copy_but_protects_category_identity() {
-        let _serial = plx_base::testlock::serial();
+        let _serial = ott_base::testlock::serial();
         let mut state = fixture(Mode::Category);
         state.category = Some(Row { id: catalog_organization::ALL_ID.into(), title: "All".into() });
         let view = build(&state, 1, "");

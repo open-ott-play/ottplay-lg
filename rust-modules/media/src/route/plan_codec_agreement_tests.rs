@@ -14,16 +14,16 @@ use crate::player::engine::{load_video_refused, LoadVideo};
 
 const CODECS: [&str; 4] = ["h264", "hevc", "vp9", "av1"];
 
-fn caps(hevc: bool, vp9: bool, av1: bool) -> plx_platform::devcaps::Caps {
-    plx_platform::devcaps::Caps { hevc, vp9, av1, ..plx_platform::devcaps::Caps::assumed() }
+fn caps(hevc: bool, vp9: bool, av1: bool) -> ott_platform::devcaps::Caps {
+    ott_platform::devcaps::Caps { hevc, vp9, av1, ..ott_platform::devcaps::Caps::assumed() }
 }
 
 #[test]
 fn the_profile_and_the_local_gate_name_the_same_codecs_for_every_capability_set() {
-    let dp = plx_data::metadata::DvPresentation::NotDv;
+    let dp = ott_data::metadata::DvPresentation::NotDv;
     for bits in 0..8u8 {
         let c = caps(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
-        let listed = plx_plex::plex::direct_play_video_codecs(&c);
+        let listed = ott_plex::plex::direct_play_video_codecs(&c);
         for codec in CODECS {
             assert_eq!(
                 listed.contains(&codec),
@@ -39,7 +39,7 @@ fn the_profile_and_the_local_gate_name_the_same_codecs_for_every_capability_set(
 fn a_refused_load_is_never_a_codec_the_profile_asked_for() {
     for bits in 0..8u8 {
         let c = caps(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
-        let listed = plx_plex::plex::direct_play_video_codecs(&c);
+        let listed = ott_plex::plex::direct_play_video_codecs(&c);
         for codec in CODECS {
             let lv = LoadVideo::of_stream(codec).expect("a fed codec");
             if load_video_refused(lv, &c) {
@@ -55,7 +55,7 @@ fn a_refused_load_is_never_a_codec_the_profile_asked_for() {
 
 #[test]
 fn forced_mode_feeds_exactly_what_the_load_does_not_refuse() {
-    let dp = plx_data::metadata::DvPresentation::NotDv;
+    let dp = ott_data::metadata::DvPresentation::NotDv;
     for bits in 0..8u8 {
         let c = caps(bits & 1 != 0, bits & 2 != 0, bits & 4 != 0);
         for codec in CODECS {

@@ -1,5 +1,5 @@
 use super::*;
-use plx_data::ott::{
+use ott_data::ott::{
     favorites::{Locator, Origin},
     multiview::{Scene, SceneId, SlotId},
 };
@@ -9,7 +9,7 @@ fn fixture() -> (App, Runtime) {
     app.running = true;
     let mut runtime = Runtime::unloaded(crate::app::ott_companion::Supervisor::inert_for_test());
     runtime.clock_sample = Some(
-        plx_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
+        ott_base::task::time::ClockSample::capture_main(app.adapters.player.mt())
             .expect("fixture clock"),
     );
     runtime.remote = Remote::disabled_for_test("dev_mv_sources", "fixture");
@@ -51,7 +51,7 @@ fn fixture() -> (App, Runtime) {
 fn ticket(handle: SourceHandle, slot: SlotId) -> ResolveTicket {
     let mut scene = Scene::new(SceneId::from_opaque(NonZeroU64::new(17).unwrap()));
     scene
-        .set_layout(plx_data::ott::multiview::Layout::Grid4)
+        .set_layout(ott_data::ott::multiview::Layout::Grid4)
         .unwrap();
     scene.bind_source(slot, handle.source_ref()).unwrap();
     scene
@@ -87,7 +87,7 @@ fn result(work: SourceWork) -> PreparedMetadata {
 
 #[test]
 fn inactive_favorite_binding_preserves_saved_global_playback_and_opaque_snapshot_ownership() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let before = serde_json::to_value(&runtime.saved).unwrap();
     let snapshot = Snapshot::capture(&runtime).unwrap();
@@ -121,7 +121,7 @@ fn inactive_favorite_binding_preserves_saved_global_playback_and_opaque_snapshot
 
 #[test]
 fn per_slot_cancellation_and_snapshot_retirement_are_isolated_and_reach_workers() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let snapshot = Snapshot::capture(&runtime).unwrap();
     let handle = snapshot.rows().next().unwrap().handle;
@@ -139,20 +139,20 @@ fn per_slot_cancellation_and_snapshot_retirement_are_isolated_and_reach_workers(
     assert!(!cb.load(Ordering::Acquire));
     // Actual resolver entry refuses cancellation before any network/source IO.
     assert!(matches!(
-        a.prepare_metadata(&plx_base::task::OffFrame::for_test()),
+        a.prepare_metadata(&ott_base::task::OffFrame::for_test()),
         Err(Error::Cancelled)
     ));
     drop(snapshot);
     assert!(cb.load(Ordering::Acquire));
     assert!(matches!(
-        b.prepare_metadata(&plx_base::task::OffFrame::for_test()),
+        b.prepare_metadata(&ott_base::task::OffFrame::for_test()),
         Err(Error::Cancelled)
     ));
 }
 
 #[test]
 fn changed_source_removed_favorite_and_a_b_a_epoch_refuse_pending_completion() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     for mutation in 0..4 {
         let (app, mut runtime) = fixture();
         let snapshot = Snapshot::capture(&runtime).unwrap();
@@ -183,7 +183,7 @@ fn changed_source_removed_favorite_and_a_b_a_epoch_refuse_pending_completion() {
 
 #[test]
 fn completion_uses_existing_resolved_parental_gate_and_current_snapshot() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let snapshot = Snapshot::capture(&runtime).unwrap();
     let handle = snapshot.rows().next().unwrap().handle;
@@ -226,7 +226,7 @@ fn completion_uses_existing_resolved_parental_gate_and_current_snapshot() {
 
 #[test]
 fn work_admission_bounds_pending_captures_and_rejects_foreign_handles() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let snapshot = Snapshot::capture(&runtime).unwrap();
     let handle = snapshot.rows().next().unwrap().handle;
@@ -255,7 +255,7 @@ fn work_admission_bounds_pending_captures_and_rejects_foreign_handles() {
 
 #[test]
 fn plex_and_device_local_are_not_exported_as_http_grants() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let profile = &mut runtime.saved.profiles.profiles[0];
     profile.kind = ProviderKind::Plex;
@@ -298,7 +298,7 @@ fn plex_and_device_local_are_not_exported_as_http_grants() {
 
 #[test]
 fn mismatched_media_ticket_cannot_resolve_the_handle_item() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let snapshot = Snapshot::capture(&runtime).unwrap();
     let handle = snapshot.rows().next().unwrap().handle;
@@ -306,7 +306,7 @@ fn mismatched_media_ticket_cannot_resolve_the_handle_item() {
     scene
         .bind_source(SlotId::SLOT_0, handle.source_ref())
         .unwrap();
-    let wrong = plx_data::ott::multiview::MediaRef::from_opaque(NonZeroU64::new(u64::MAX).unwrap());
+    let wrong = ott_data::ott::multiview::MediaRef::from_opaque(NonZeroU64::new(u64::MAX).unwrap());
     let request = scene
         .begin_resolution(SlotId::SLOT_0, handle.source_ref(), wrong)
         .unwrap();
@@ -327,7 +327,7 @@ fn opaque_counter_is_checked_and_never_wraps_or_mints_zero() {
 
 #[test]
 fn accepted_favorite_a_removed_a_cannot_revive_snapshot_work_or_active_authority() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     let (app, mut runtime) = fixture();
     let snapshot = Snapshot::capture(&runtime).unwrap();
     let handle = snapshot.rows().next().unwrap().handle;

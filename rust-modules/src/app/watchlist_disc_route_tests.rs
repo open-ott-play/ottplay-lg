@@ -12,20 +12,20 @@
 
 use super::*;
 use super::test_support::{detail_arg, World};
-use plx_data::catalog::Membership;
-use plx_data::watchlist::ledger::Intent;
-use plx_plex::plex::watchlist::WatchKind;
-use plx_screens::watchlist::page::{WatchlistScreen, PILL_ELEM};
+use ott_data::catalog::Membership;
+use ott_data::watchlist::ledger::Intent;
+use ott_plex::plex::watchlist::WatchKind;
+use ott_screens::watchlist::page::{WatchlistScreen, PILL_ELEM};
 
 /// The movie the Home hero and the Detail page stand for: a catalog id the scripted list (titles
 /// `[1; 12]` .. `[40; 12]`) does not hold, so its disc reads "Add" once the list has landed.
 const HEX: [u8; 12] = [0xa1; 12];
 
-fn home(w: &World) -> &plx_screens::home::HomeScreen {
+fn home(w: &World) -> &ott_screens::home::HomeScreen {
     w.d.top_screen().and_then(|s| s.as_any()).and_then(|a| a.downcast_ref()).expect("Home is the top page")
 }
 
-fn detail(w: &World) -> &plx_screens::detail::DetailScreen {
+fn detail(w: &World) -> &ott_screens::detail::DetailScreen {
     w.d.top_screen().and_then(|s| s.as_any()).and_then(|a| a.downcast_ref()).expect("a Detail page is the top page")
 }
 
@@ -176,7 +176,7 @@ fn the_sort_and_filter_menu_reorders_narrows_and_resets_the_grid_by_keys() {
     assert_eq!(w.elem(), Some(2), "premise: the highlight is on Type > TV Shows");
     w.press(Key::Ok);
     assert_eq!(page(&w).tiles().len(), 20, "the grid holds the shows");
-    assert_eq!(page(&w).count(), Some(plx_screens::watchlist::header::Count::Of { shown: 20, total: 40 }));
+    assert_eq!(page(&w).count(), Some(ott_screens::watchlist::header::Count::Of { shown: 20, total: 40 }));
     let readout = page(&w).count().and_then(|c| c.readout()).expect("a narrowed list reads out");
     assert!(readout.contains("20") && readout.contains("40"), "the header's read-out names both numbers: {readout:?}");
 
@@ -202,7 +202,7 @@ fn the_sort_and_filter_menu_reorders_narrows_and_resets_the_grid_by_keys() {
 /// run to rest.
 #[test]
 fn a_focused_icon_only_hero_control_draws_no_name_on_the_home_hero_and_the_detail_hero() {
-    use plx_platform::i18n::msg::{
+    use ott_platform::i18n::msg::{
         browse_menu_go_episode, browse_menu_go_movie, browse_menu_go_season, browse_menu_go_show,
         watchlist_action_add, watchlist_action_on_list,
     };
@@ -229,7 +229,7 @@ fn a_focused_icon_only_hero_control_draws_no_name_on_the_home_hero_and_the_detai
         let mut w = mount();
         w.frames(60);
         let at_play = said(&mut w);
-        let play = w.drawn().words.into_iter().find(|(text, _)| text == plx_appkit::hero_layout::play_text(false))
+        let play = w.drawn().words.into_iter().find(|(text, _)| text == ott_appkit::hero_layout::play_text(false))
             .unwrap_or_else(|| panic!("{case}: premise: the Play pill draws its label; drew {at_play:?}")).1;
         let focus_at_play = w.elem();
         for key in keys { w.press(*key); }
@@ -243,8 +243,8 @@ fn a_focused_icon_only_hero_control_draws_no_name_on_the_home_hero_and_the_detai
             // The band under the control row, as far down as a caption of the old kind stood: from
             // the Play label's line to the bottom of the `CD`-tall row (centred on it) and a caption
             // below that.
-            let row_bottom = play.y + play.h * 0.5 + plx_appkit::hero_layout::CD * 0.5;
-            let band = play.y + play.h..row_bottom + plx_ui::theme::space::XS + 2.0 * plx_ui::theme::size::CAPTION as f32;
+            let row_bottom = play.y + play.h * 0.5 + ott_appkit::hero_layout::CD * 0.5;
+            let band = play.y + play.h..row_bottom + ott_ui::theme::space::XS + 2.0 * ott_ui::theme::size::CAPTION as f32;
             let in_band: Vec<_> = drawn.words.iter().filter(|(_, at)| band.contains(&at.y)).collect();
             if !in_band.is_empty() { problems.push(format!("{case}, face {face}: text stands under the control row: {in_band:?}")); }
             let now = said(&mut w);

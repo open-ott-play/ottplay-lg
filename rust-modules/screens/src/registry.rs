@@ -34,11 +34,11 @@ pub use crate::settings::caption_policy_of;
 use std::collections::HashMap;
 use std::sync::Arc;
 use crate::settings::{Family, RouteSurface};
-use plx_data::stores::{StoreCmd, StoreId, StoreWork};
-use plx_machine::machine::{
+use ott_data::stores::{StoreCmd, StoreId, StoreWork};
+use ott_machine::machine::{
     Canon, Chrome, Cx, Effects, EntryId, Host, InstanceId, LogicalState, ScreenId,
 };
-use plx_ui::screen::{Mounter, ReturnState, Screen};
+use ott_ui::screen::{Mounter, ReturnState, Screen};
 
 /// The one conversion from a catalog row to the plain facts `ui` draws a tile from. It lives here
 /// because a screen may name `registry` but never a sibling screen, and `ui` cannot name the row.
@@ -51,8 +51,8 @@ pub mod captions;
 pub enum AppFx {
     /// Native multi-provider catalogue requests.
     Ott(crate::ott::OttOut),
-    Session(plx_session::auth::SessionCmd),
-    SessionEffect(plx_session::auth::owner::SessionFx),
+    Session(ott_session::auth::SessionCmd),
+    SessionEffect(ott_session::auth::owner::SessionFx),
     /// Account and install preference IO, admitted by the application before work starts.
     Preferences(PreferenceCmd),
     /// A store command, executed as a `Deliver` to the store machine in the same drain.
@@ -84,7 +84,7 @@ pub enum AppFx {
 
 /// The mounted player answers one opaque reminder token; Runtime revalidates
 /// its instance, current source, calendar and ordinary playback admission.
-pub fn reminder_answer(reply: plx_machine::machine::InstanceId, token: plx_data::ott::reminders::PromptToken, accept: bool) -> AppFx {
+pub fn reminder_answer(reply: ott_machine::machine::InstanceId, token: ott_data::ott::reminders::PromptToken, accept: bool) -> AppFx {
     AppFx::Ott(crate::ott::OttOut::Action {
         reply, action: crate::ott::OttAction::ReminderAnswer { token, accept },
     })
@@ -93,8 +93,8 @@ pub fn reminder_answer(reply: plx_machine::machine::InstanceId, token: plx_data:
 /// A private live receipt. Requests contain account credentials and are intentionally unsupported
 /// by the controlled recorder/replay codec; the bridge must reject them before execution.
 pub struct AccountPreferenceReply {
-    pub request: Option<plx_plex::plex::account::PreferenceRequest>,
-    pub outcome: Result<plx_plex::plex::account::PreferenceSnapshot, plx_plex::plex::account::PreferenceError>,
+    pub request: Option<ott_plex::plex::account::PreferenceRequest>,
+    pub outcome: Result<ott_plex::plex::account::PreferenceSnapshot, ott_plex::plex::account::PreferenceError>,
 }
 
 /// Outcome of an admitted language change. Durability and live publication are
@@ -109,18 +109,18 @@ pub enum PreferenceCmd {
     /// Capture the live profile only after admission.
     Load { reply: std::sync::mpsc::Sender<AccountPreferenceReply> },
     Save {
-        request: plx_plex::plex::account::PreferenceRequest,
-        base: plx_plex::plex::account::PreferenceSnapshot,
-        update: plx_plex::plex::account::PreferenceUpdate,
+        request: ott_plex::plex::account::PreferenceRequest,
+        base: ott_plex::plex::account::PreferenceSnapshot,
+        update: ott_plex::plex::account::PreferenceUpdate,
         reply: std::sync::mpsc::Sender<AccountPreferenceReply>,
     },
-    /// One live player setting's pick (`plx_media::route::Choice`): the app writes it through the
+    /// One live player setting's pick (`ott_media::route::Choice`): the app writes it through the
     /// media door, and `reply` learns whether the write was durable.
-    Choose(plx_media::route::Choice, std::sync::mpsc::Sender<bool>),
-    Language { language: plx_platform::i18n::Preference, reply: std::sync::mpsc::Sender<LanguageApplyResult> },
+    Choose(ott_media::route::Choice, std::sync::mpsc::Sender<bool>),
+    Language { language: ott_platform::i18n::Preference, reply: std::sync::mpsc::Sender<LanguageApplyResult> },
     /// The Interface resolution picked in its picker: install-wide, applied at the next launch. The
     /// app writes it through the session; `reply` learns whether the write was durable.
-    UiResolution { mode: plx_plex::plex::session::UiResolution, reply: std::sync::mpsc::Sender<bool> },
+    UiResolution { mode: ott_plex::plex::session::UiResolution, reply: std::sync::mpsc::Sender<bool> },
 }
 
 
@@ -174,8 +174,8 @@ pub(crate) use crate::{about_panel::AboutPanelScreen, tracks_panel::audio_rows a
 ///   the page being left is not one BACK can return to.
 pub struct ItemMenuReq {
     pub act: crate::item_menu::Action,
-    pub sid: plx_plex::plex::ServerId,
-    pub item: Option<plx_data::pms::PmsMovie>,
+    pub sid: ott_plex::plex::ServerId,
+    pub item: Option<ott_data::pms::PmsMovie>,
     /// The detail page's season tab the menu was opened on, as `(show_rk, season index)`
     /// ([`ItemMenuKind::Season`]); `None` for every other entry point. It is what a Mark
     /// watched/unwatched row scopes its write to when `item` carries no row to read the scope off.
@@ -194,31 +194,31 @@ pub use viewport_protocol::{PlayerViewportAction, PlayerViewportFailure, PlayerV
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrackCommitRequest {
-    pub reply: plx_machine::machine::Addr,
-    pub source: plx_appkit::track_menu::TrackCommitSource,
-    pub commit: plx_appkit::track_menu::TrackCommit,
+    pub reply: ott_machine::machine::Addr,
+    pub source: ott_appkit::track_menu::TrackCommitSource,
+    pub commit: ott_appkit::track_menu::TrackCommit,
 }
 
 /// A visible player menu asks to browse the catalog for the playback it offered.
 /// The app verifies both the menu instance and the opaque playback identity.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerCatalogRequest {
-    pub owner: plx_machine::machine::InstanceId,
-    pub source: plx_media::route::PlaybackIdentity,
+    pub owner: ott_machine::machine::InstanceId,
+    pub source: ott_media::route::PlaybackIdentity,
 }
 
 /// A display offer for the source-bound More panel, distinct from fullscreen input.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerMenuOffer {
-    pub source: plx_media::route::PlaybackIdentity,
-    pub actions: plx_appkit::more_menu::PlaybackMenuCapabilities,
+    pub source: ott_media::route::PlaybackIdentity,
+    pub actions: ott_appkit::more_menu::PlaybackMenuCapabilities,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerMenuRequest {
-    pub owner: plx_machine::machine::InstanceId,
-    pub id: plx_machine::machine::RequestId,
+    pub owner: ott_machine::machine::InstanceId,
+    pub id: ott_machine::machine::RequestId,
     pub offer: PlayerMenuOffer,
-    pub action: plx_appkit::more_menu::PlaybackMenuAction,
+    pub action: ott_appkit::more_menu::PlaybackMenuAction,
 }
 
 /// An OTT action from the ordinary fullscreen player. The application owns
@@ -245,18 +245,18 @@ pub enum OttPlayerAction {
 /// never inferred by a screen from firmware, provider names or a UI theme.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OttPlayerSource {
-    Playback(plx_media::route::PlaybackIdentity),
+    Playback(ott_media::route::PlaybackIdentity),
     /// A queued source selection, not an installed decoder or playback identity.
-    Pending { generation: u64, play_generation: u64, ticket: plx_media::route::PlayRequestTicket },
+    Pending { generation: u64, play_generation: u64, ticket: ott_media::route::PlayRequestTicket },
 }
 impl OttPlayerSource {
-    pub fn playback(&self) -> Option<&plx_media::route::PlaybackIdentity> {
+    pub fn playback(&self) -> Option<&ott_media::route::PlaybackIdentity> {
         match self { Self::Playback(identity) => Some(identity), Self::Pending { .. } => None }
     }
     pub fn pending(&self) -> bool { matches!(self, Self::Pending { .. }) }
 }
-impl From<plx_media::route::PlaybackIdentity> for OttPlayerSource {
-    fn from(identity: plx_media::route::PlaybackIdentity) -> Self { Self::Playback(identity) }
+impl From<ott_media::route::PlaybackIdentity> for OttPlayerSource {
+    fn from(identity: ott_media::route::PlaybackIdentity) -> Self { Self::Playback(identity) }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,7 +273,7 @@ pub struct OttPlayerOffer {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OttPlayerRequest {
-    pub owner: plx_machine::machine::InstanceId,
+    pub owner: ott_machine::machine::InstanceId,
     pub source: OttPlayerSource,
     pub action: OttPlayerAction,
 }
@@ -288,7 +288,7 @@ pub struct OttPlayerRequest {
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerReq {
     /// Revision-bound selection in an explicitly admitted multi-view scene.
-    Multiview(plx_appkit::multiview_chrome::Event),
+    Multiview(ott_appkit::multiview_chrome::Event),
     /// Source-bound OTT action from the actual fullscreen Player instance.
     OttAction(OttPlayerRequest),
     /// Open the shared OTT catalog without replacing the admitted player.
@@ -330,9 +330,9 @@ pub enum PlayerReq {
     /// `PlayerScreen` performs.
     CommitSeek(i64),
     /// Apply the `…` popover's chosen row.
-    More(plx_appkit::more_menu::Action),
+    More(ott_appkit::more_menu::Action),
     /// Apply the Info card's focused action.
-    Info(plx_appkit::info_panel::InfoAction),
+    Info(ott_appkit::info_panel::InfoAction),
     /// The panel took a DOWN past its own bottom: drop the HUD's ring onto the tabs row.
     FocusTabs,
     /// Keep the transport alive for an explicit read-time hold, such as `HUD_MENU_MS`.
@@ -340,14 +340,14 @@ pub enum PlayerReq {
     /// Rearm ordinary information using the accepted per-application timeout.
     ExtendDefaultHud,
     /// Close Classic live information without hiding a replacement playback.
-    HideInfo(plx_media::route::PlaybackIdentity),
+    HideInfo(ott_media::route::PlaybackIdentity),
     /// The Info card's OK landed on a control FACE, which has a press dip of its own: arm the
     /// tvOS press and commit on the spring-back rather than acting now.
     ArmInfoPress,
     /// The track menu picked a row. `route::commit_audio_selection`/`commit_subtitle_selection`
     /// take the playback session's `&mut`, which a screen never has (§2.2) — so the panel decides
     /// and the loop performs, exactly as every other request in this enum.
-    CommitTrack(plx_appkit::track_menu::TrackCommit),
+    CommitTrack(ott_appkit::track_menu::TrackCommit),
     /// **Present one of the player's overlays directly** (restructure phase 12) — the tabs row's OK
     /// (`OverlayKind::Info`/`::Chapters`, the old `key_ok`'s `focus == 2` arm) and the failure
     /// read-out's own recovery escape (`OverlayKind::More` on its Quality page, the old
@@ -367,7 +367,7 @@ pub enum PlayerReq {
     /// (`PressCommit`, [`PlayerScreen`](crate::player::PlayerScreen)): perform this command. The screen resolves the command of the control the
     /// engine holds, so the app's performer (`app::playback::perform_hud_command`) never reads a
     /// cursor. OK on the row is this; a pointer click on the row is still [`ArmControlRow`](PlayerReq::ArmControlRow).
-    Command(plx_appkit::player_hud::command::HudCommand),
+    Command(ott_appkit::player_hud::command::HudCommand),
     /// **A press on a stand-in committed** — the Skip pill, or one of the Up Next pair — after the
     /// same dip. A stand-in's meaning depends on the segment it offers, which the app resolves on
     /// the committing frame (`app::playback::activate_ctrl_row`), so it carries no command.
@@ -381,13 +381,13 @@ pub enum PlayerReq {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SearchReq {
     Back,
-    Detail { sid: plx_plex::plex::ServerId, rk: String },
-    Person { sid: plx_plex::plex::ServerId, key: String, guid: String, name: String, thumb: String },
-    ItemMenu { sid: plx_plex::plex::ServerId, rk: String },
+    Detail { sid: ott_plex::plex::ServerId, rk: String },
+    Person { sid: ott_plex::plex::ServerId, key: String, guid: String, name: String, thumb: String },
+    ItemMenu { sid: ott_plex::plex::ServerId, rk: String },
     /// OK on a Collections-shelf hit. `rk` is the collection's ratingKey (empty for a tag-shaped
     /// hit from a server that ignored `includeCollections`), `tag` its tag id; both are checked
     /// against the retained selection before the route is built from it.
-    Collection { sid: plx_plex::plex::ServerId, rk: String, tag: i64 },
+    Collection { sid: ott_plex::plex::ServerId, rk: String, tag: i64 },
     Tab(HomeTab),
     Account,
 }
@@ -395,9 +395,9 @@ pub enum SearchReq {
 /// Bounded actions emitted by the owned Home page. Item identity is always server-scoped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HomeReq {
-    Play { sid: plx_plex::plex::ServerId, rk: String, resume_ns: i64 },
-    Detail { sid: plx_plex::plex::ServerId, rk: String },
-    ItemMenu { sid: plx_plex::plex::ServerId, rk: String },
+    Play { sid: ott_plex::plex::ServerId, rk: String, resume_ns: i64 },
+    Detail { sid: ott_plex::plex::ServerId, rk: String },
+    ItemMenu { sid: ott_plex::plex::ServerId, rk: String },
     /// BACK from the shelves: fold to the hero and seat the engine in its remembered hero group.
     FoldToHero,
     Account,
@@ -435,22 +435,22 @@ pub enum HomeCmd {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LibraryReq {
     /// Evaluated after dispatch by the application, where the input owner can report a live arm.
-    PublishShelves { target: plx_data::stores::browse::SectionAddress, hidden_page: bool, at_head: bool },
-    Menu { kind: LibraryMenuKind, anchor: [u32; 4], target: plx_data::stores::browse::SectionAddress,
+    PublishShelves { target: ott_data::stores::browse::SectionAddress, hidden_page: bool, at_head: bool },
+    Menu { kind: LibraryMenuKind, anchor: [u32; 4], target: ott_data::stores::browse::SectionAddress,
         /// The `Sources` menu's contents: the directory sections the header's fold hid (empty for
         /// every other menu).
         folded: Vec<u32>,
         /// The header control the menu hangs from: the page lifts it out of its own pass while
         /// the menu is up (`Screen::opener`).
         control: u32 },
-    Play { sid: plx_plex::plex::ServerId, rk: String, resume_ns: i64 },
+    Play { sid: ott_plex::plex::ServerId, rk: String, resume_ns: i64 },
     /// Open the item's page. `from_deck` is the SHELF's answer (this library's own Continue
     /// Watching shelf): a deck episode opens its show, any other card its own page.
-    Detail { sid: plx_plex::plex::ServerId, rk: String, from_deck: bool },
-    ItemMenu { sid: plx_plex::plex::ServerId, rk: String, from_deck: bool },
+    Detail { sid: ott_plex::plex::ServerId, rk: String, from_deck: bool },
+    ItemMenu { sid: ott_plex::plex::ServerId, rk: String, from_deck: bool },
     Account,
     Tab(HomeTab),
-    BackToHome { kind: plx_data::stores::browse::SecKind },
+    BackToHome { kind: ott_data::stores::browse::SecKind },
     /// Push the library's Collections or Recommended page over this one (OK on the header's
     /// control): `AppArg::LibraryCollections` / `LibraryRecommended` for `section`, the section's
     /// key on its server. Never `Listing::All`, which is this page.
@@ -467,8 +467,8 @@ pub enum LibraryMenuKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryMenuArg {
-    pub host: plx_machine::machine::InstanceId,
-    pub target: plx_data::stores::browse::SectionAddress,
+    pub host: ott_machine::machine::InstanceId,
+    pub target: ott_data::stores::browse::SectionAddress,
     pub kind: LibraryMenuKind,
     /// Bit-preserving rest rectangle; valid in canonical arguments without float equality.
     pub anchor: [u32; 4],
@@ -478,11 +478,11 @@ pub struct LibraryMenuArg {
     /// The page's entry and the control the menu grew out of. Every header menu names it, "+N"
     /// included: the page leaves the control out of its pass and the opener lift draws it lit
     /// above the panel's scrim (design review S12).
-    pub opener: Option<(plx_machine::machine::EntryId, u32)>,
+    pub opener: Option<(ott_machine::machine::EntryId, u32)>,
 }
 
-impl plx_machine::machine::LogicalState for LibraryMenuArg {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for LibraryMenuArg {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(self.host.0).u32(self.target.epoch).u32(u32::from(self.target.sid.raw()))
             .u64(self.target.section as u64).u32(match self.kind {
                 LibraryMenuKind::Sort => 0, LibraryMenuKind::Filter => 1,
@@ -503,15 +503,15 @@ impl plx_machine::machine::LogicalState for LibraryMenuArg {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WatchlistMenuArg {
     /// The page entry the menu hangs off.
-    pub host: plx_machine::machine::EntryId,
+    pub host: ott_machine::machine::EntryId,
     /// The value the rows open on.
     pub options: crate::watchlist::options::WatchlistOptionsState,
     /// The pill's drawn rect, bit-preserving ([`LibraryMenuArg::anchor`]'s rule).
     pub anchor: [u32; 4],
 }
 
-impl plx_machine::machine::LogicalState for WatchlistMenuArg {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for WatchlistMenuArg {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(self.host.0);
         self.options.write_canon(c);
         for value in self.anchor { c.u32(value); }
@@ -531,17 +531,17 @@ impl plx_machine::machine::LogicalState for WatchlistMenuArg {
 #[derive(Clone)]
 pub struct ItemMenuArg {
     /// The server every action's ratingKey names — see [`ItemMenuReq`].
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     /// The item the menu is about. For a card it is the row's own key, repeated here so the
     /// identity questions (`same_instance`, the canonical hash) need not look inside the row.
     pub rk: String,
     pub kind: ItemMenuKind,
     /// The PAGE entry the menu hangs off: its focused element is the anchor the panel sits beside
     /// and the tile lifted back out of the modal dim (the dispatcher's lift pass).
-    pub host: plx_machine::machine::EntryId,
+    pub host: ott_machine::machine::EntryId,
     /// …and which element that is, as the host page's own focus at the press frame. The surface
     /// takes input the moment it is presented, so the host's live cursor is not the answer.
-    pub focus: Option<plx_machine::machine::FocusKey<u32>>,
+    pub focus: Option<ott_machine::machine::FocusKey<u32>>,
     /// The focused tile's drawn rect, bit-preserving so a canonical argument needs no float
     /// equality — [`LibraryMenuArg::anchor`]'s rule. The presenter resolves the centred fallback
     /// (`item_menu::fallback_anchor`) before storing it, so this is always a real rect.
@@ -565,7 +565,7 @@ pub struct ItemMenuArg {
 pub struct CatalogRef {
     /// `plex://movie|show/<24 hex>`.
     pub guid: String,
-    pub kind: plx_data::watchlist::model::Kind,
+    pub kind: ott_data::watchlist::model::Kind,
     pub title: String,
 }
 
@@ -583,22 +583,22 @@ pub enum ItemMenuKind {
     Card {
         /// Boxed because it is by far the largest thing an `AppArg` can carry, and every other
         /// variant of that enum would pay for it inline.
-        row: Box<plx_data::pms::PmsMovie>,
+        row: Box<ott_data::pms::PmsMovie>,
         from_deck: bool,
     },
     /// The detail page's episode filmstrip. `mark` is resolved by the page through the same
     /// `ep_state` that draws the still's own state line, so the tile and the menu opened on it
     /// cannot describe one episode two ways.
     /// `versions` is the episode's (two or more for the Play Version row), captured at open.
-    Episode { mark: plx_ui::widgets::PosterMark, versions: Vec<plx_data::pms::MediaVersion> },
+    Episode { mark: ott_ui::widgets::PosterMark, versions: Vec<ott_data::pms::MediaVersion> },
     /// The detail page's season tabs. `show_rk` is the show the page has loaded and `index` the
     /// tab's season number (`Season::index`): together the address of the season's episodes, which
     /// is all a season-scoped write reaches them by (`viewstate::Scope::Season`).
-    Season { mark: plx_ui::widgets::PosterMark, show_rk: String, index: i64 },
+    Season { mark: ott_ui::widgets::PosterMark, show_rk: String, index: i64 },
     /// A Watchlist tile that is not playable on a reachable server (plan §1.9): no PMS item, so
     /// `sid` is `UNSET` and `rk` empty; the subject is [`ItemMenuArg::catalog`] and `state` picks the
     /// rows (`item_menu::hold::rows_for`).
-    Catalog { state: plx_data::watchlist::model::TileState },
+    Catalog { state: ott_data::watchlist::model::TileState },
 }
 
 /// **Identity, not contents.** `PmsMovie` is a wire DTO with no `PartialEq` of its own, and one
@@ -631,8 +631,8 @@ impl PartialEq for ItemMenuArg {
 }
 impl Eq for ItemMenuArg {}
 
-impl plx_machine::machine::LogicalState for ItemMenuArg {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for ItemMenuArg {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         c.u32(u32::from(self.sid.raw())).str(&self.rk);
         match &self.kind {
             ItemMenuKind::Card { row, from_deck } => { c.u32(0).bool(*from_deck).u32(row.kind as u32); }
@@ -652,7 +652,7 @@ impl plx_machine::machine::LogicalState for ItemMenuArg {
 /// Addressed simulator/harness intentions. They are resolved by the mounted instance.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LibraryCmd {
-    Enter(plx_data::stores::browse::SecKind),
+    Enter(ott_data::stores::browse::SecKind),
     /// Seat focus on one grid card (tests, and the screenshot pipeline's `plxnative-libgrid`).
     FocusGrid { row: usize, col: usize },
     /// Seat focus on one card of a hub shelf of the Recommended page, `shelf` counted from the top
@@ -663,7 +663,7 @@ pub enum LibraryCmd {
     OpenMenu(LibraryMenuKind),
     /// Choose a TYPE menu value exactly as its row does (the screenshot pipeline's and the fps
     /// suite's `plxnative-libtype`).
-    SetType(plx_data::browse::LibraryType),
+    SetType(ott_data::browse::LibraryType),
     /// Open the Collections or Recommended page exactly as OK on its header control does (the
     /// screenshot pipeline's `plxnative-libtype=collections|recommended`, i.e. the
     /// `library-collections` and `library-recommended` scenarios).
@@ -677,7 +677,7 @@ pub enum LibraryCmd {
 /// Stable section identity. PMS section keys are server-local, never globally unique.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct LibrarySectionIdentity {
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     pub key: i64,
 }
 
@@ -689,7 +689,7 @@ pub enum LibraryIdentity {
     Shelf {
         section: LibrarySectionIdentity,
         hub: String,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         rk: String,
     },
     ShelfSlot {
@@ -700,7 +700,7 @@ pub enum LibraryIdentity {
     },
     Grid {
         section: LibrarySectionIdentity,
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         rk: String,
     },
     GridSlot {
@@ -745,8 +745,8 @@ pub struct LibraryViewport {
     pub shelves: Vec<(String, f32)>,
 }
 
-impl plx_machine::machine::LogicalState for LibraryViewport {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for LibraryViewport {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         let Self { epoch, section, scroll, shelves } = self;
         c.u32(*epoch).u32(u32::from(section.sid.raw())).u64(section.key as u64).f32(*scroll);
         c.seq(shelves.len());
@@ -756,23 +756,23 @@ impl plx_machine::machine::LogicalState for LibraryViewport {
 }
 
 // `ContentArg`: an item's or person's identity travels with the navigation entry, never in a
-// screen global. The type lives in `plx_data::stores` (the data layer's `search` hit names it as its
+// screen global. The type lives in `ott_data::stores` (the data layer's `search` hit names it as its
 // route); this is the screens' spelling of it.
-pub use plx_data::stores::ContentArg;
+pub use ott_data::stores::ContentArg;
 
 /// Application payload on the container's return state. Focus itself remains engine-owned.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum DetailIdentity {
     /// A published placeholder with no server-side identity yet; never equal to a landed item.
     Slot(u32),
-    Season { sid: plx_plex::plex::ServerId, show: String, rk: String },
-    Episode { sid: plx_plex::plex::ServerId, rk: String, text: bool },
-    Related { sid: plx_plex::plex::ServerId, rk: String },
-    Cast { sid: plx_plex::plex::ServerId, key: String, guid: String, name: String, role: String },
-    Extra { sid: plx_plex::plex::ServerId, rk: String },
+    Season { sid: ott_plex::plex::ServerId, show: String, rk: String },
+    Episode { sid: ott_plex::plex::ServerId, rk: String, text: bool },
+    Related { sid: ott_plex::plex::ServerId, rk: String },
+    Cast { sid: ott_plex::plex::ServerId, key: String, guid: String, name: String, role: String },
+    Extra { sid: ott_plex::plex::ServerId, rk: String },
     /// A card of the collection shelf. Its own variant rather than `Related`: the two shelves are
     /// different rows, and a movie that moves between them across a refetch is a different card.
-    CollectionMember { sid: plx_plex::plex::ServerId, rk: String },
+    CollectionMember { sid: ott_plex::plex::ServerId, rk: String },
 }
 
 #[derive(Clone, Debug)]
@@ -783,14 +783,14 @@ pub struct DetailKey {
 
 #[derive(Clone, Debug, Default)]
 pub struct DetailMemory {
-    pub spot: plx_data::metadata::Spot,
+    pub spot: ott_data::metadata::Spot,
     pub keys: Vec<DetailKey>,
     pub next_elem: u32,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardIdentity {
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     pub rk: String,
     pub elem: u32,
 }
@@ -833,7 +833,7 @@ impl CardKeys {
 
     /// The element `(sid, rk)` owns, interning a fresh one on first sight. `page` names the page
     /// in the exhaustion panic.
-    pub fn intern(&mut self, sid: plx_plex::plex::ServerId, rk: &str, page: &str) -> u32 {
+    pub fn intern(&mut self, sid: ott_plex::plex::ServerId, rk: &str, page: &str) -> u32 {
         if let Some(elem) = self.elem_for(sid, rk) { return elem; }
         let elem = self.next;
         self.next = elem.checked_add(1).unwrap_or_else(|| panic!("{page} element-key space exhausted"));
@@ -845,8 +845,8 @@ impl CardKeys {
     /// found through one index built for the pass, so a page landing costs O(cards + keys)
     /// rather than a scan of every key per card.
     pub fn intern_all<'a>(&mut self,
-        cards: impl Iterator<Item = (plx_plex::plex::ServerId, &'a str)>, page: &str) -> Vec<u32> {
-        let mut known: HashMap<(plx_plex::plex::ServerId, String), u32> =
+        cards: impl Iterator<Item = (ott_plex::plex::ServerId, &'a str)>, page: &str) -> Vec<u32> {
+        let mut known: HashMap<(ott_plex::plex::ServerId, String), u32> =
             self.keys.iter().map(|k| ((k.sid, k.rk.clone()), k.elem)).collect();
         cards.map(|(sid, rk)| {
             if let Some(&elem) = known.get(&(sid, rk.to_string())) { return elem; }
@@ -870,8 +870,8 @@ impl CardKeys {
         self.next = self.next.max(saved.next).max(after).max(first);
     }
 
-    pub fn elem_for(&self, sid: plx_plex::plex::ServerId, rk: &str) -> Option<u32> {
-        self.keys.iter().find(|k| plx_plex::plex::same_item((k.sid, k.rk.as_str()), (sid, rk))).map(|k| k.elem)
+    pub fn elem_for(&self, sid: ott_plex::plex::ServerId, rk: &str) -> Option<u32> {
+        self.keys.iter().find(|k| ott_plex::plex::same_item((k.sid, k.rk.as_str()), (sid, rk))).map(|k| k.elem)
     }
 
     /// The identity that owns `elem`.
@@ -900,7 +900,7 @@ impl CardKeys {
 
     /// This registry's canonical bytes after the page's `next` — `len` then `(sid, rk, elem)` per
     /// key, the order every card page and both [`PageMemory`] arms have always written.
-    fn write_keys(&self, c: &mut plx_machine::machine::Canon) {
+    fn write_keys(&self, c: &mut ott_machine::machine::Canon) {
         for key in &self.keys { c.u32(u32::from(key.sid.raw())).str(&key.rk).u32(key.elem); }
     }
 }
@@ -965,7 +965,7 @@ pub struct CardPageMemory {
 
 impl CardPageMemory {
     /// `tag` is the [`PageMemory`] arm's canonical tag: 2 for Person, 7 for Collection.
-    fn write(&self, tag: u32, c: &mut plx_machine::machine::Canon) {
+    fn write(&self, tag: u32, c: &mut ott_machine::machine::Canon) {
         c.u32(tag).u32(self.cards.next).bool(self.header_marked).seq(self.cards.len());
         self.cards.write_keys(c);
         if tag == 7 {
@@ -1007,16 +1007,16 @@ pub struct FilmographyMemory {
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum HomeHubIdentity {
     ContinueWatching,
-    Identifier { sid: plx_plex::plex::ServerId, id: Arc<str>, key: Arc<str> },
-    Key { sid: plx_plex::plex::ServerId, key: Arc<str> },
+    Identifier { sid: ott_plex::plex::ServerId, id: Arc<str>, key: Arc<str> },
+    Key { sid: ott_plex::plex::ServerId, key: Arc<str> },
     Ephemeral { generation: u32, ordinal: u32 },
 }
 
 impl HomeHubIdentity {
     /// The identity as the store publishes it, borrowed, to look a published row up by; `None` for an
     /// ephemeral row, which the store gave no identity.
-    pub fn borrowed(&self) -> Option<plx_data::pms::HubIdentity<'_>> {
-        use plx_data::pms::HubIdentity;
+    pub fn borrowed(&self) -> Option<ott_data::pms::HubIdentity<'_>> {
+        use ott_data::pms::HubIdentity;
         match self {
             Self::ContinueWatching => Some(HubIdentity::ContinueWatching),
             Self::Identifier { sid, id, key } => Some(HubIdentity::Identifier { sid: *sid, id, key }),
@@ -1034,7 +1034,7 @@ pub struct HomeGroupKey {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum HomeItemIdentity {
-    Item { hub: HomeHubIdentity, sid: plx_plex::plex::ServerId, rk: Arc<str> },
+    Item { hub: HomeHubIdentity, sid: ott_plex::plex::ServerId, rk: Arc<str> },
     Slot { hub: HomeHubIdentity, generation: u32, ordinal: u32 },
 }
 
@@ -1055,7 +1055,7 @@ pub struct HomeMemory {
     pub items: Arc<Vec<HomeItemKey>>,
     pub next_group: u32,
     pub next_elem: u32,
-    pub carousel: Option<(plx_plex::plex::ServerId, String)>,
+    pub carousel: Option<(ott_plex::plex::ServerId, String)>,
     pub strip_chosen: bool,
     pub scroll_y: f32,
     /// Stable group keys, not row ordinals: provider reorder must not transfer a viewport.
@@ -1063,7 +1063,7 @@ pub struct HomeMemory {
     /// The Continue Watching cards the page showed when it left, as `(element, server, rating key,
     /// show)`, and the window offset they were read at: what lets a return to a changed row hand a
     /// show's element to the card that replaced its episode (`HomeScreen::adopt_shows`).
-    pub cw_shows: Vec<(u32, plx_plex::plex::ServerId, String, String)>,
+    pub cw_shows: Vec<(u32, ott_plex::plex::ServerId, String, String)>,
     pub cw_offset: usize,
 }
 
@@ -1082,7 +1082,7 @@ pub enum PageMemory {
 }
 
 impl PageMemory {
-    /// What an entry far below the top keeps (`plx_ui::containers::stack::DEEP`): Detail's key
+    /// What an entry far below the top keeps (`ott_ui::containers::stack::DEEP`): Detail's key
     /// table shrinks to the focused card's identity, so the page that reloads on return seats the
     /// same card by it; `next_elem` stays, so no key minted later reuses a released number. The
     /// other pages bound their own memory (Home and Library prune theirs, the card pages keep one
@@ -1095,8 +1095,8 @@ impl PageMemory {
     }
 }
 
-impl plx_machine::machine::LogicalState for DetailIdentity {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for DetailIdentity {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         match self {
             Self::Slot(local) => { c.u32(4).u32(*local); }
             Self::Season { sid, show, rk } => { c.u32(0).u32(u32::from(sid.raw())).str(show).str(rk); }
@@ -1110,8 +1110,8 @@ impl plx_machine::machine::LogicalState for DetailIdentity {
     fn probe(&self, out: &mut String) { out.push_str("detail_identity"); }
 }
 
-impl plx_machine::machine::LogicalState for PageMemory {
-    fn write(&self, c: &mut plx_machine::machine::Canon) {
+impl ott_machine::machine::LogicalState for PageMemory {
+    fn write(&self, c: &mut ott_machine::machine::Canon) {
         match self {
             Self::None => { c.u32(0); }
             Self::Detail(memory) => {
@@ -1183,11 +1183,11 @@ impl plx_machine::machine::LogicalState for PageMemory {
     fn probe(&self, out: &mut String) { out.push_str("page_memory"); }
 }
 
-fn write_library_section(section: &LibrarySectionIdentity, c: &mut plx_machine::machine::Canon) {
+fn write_library_section(section: &LibrarySectionIdentity, c: &mut ott_machine::machine::Canon) {
     c.u32(u32::from(section.sid.raw())).u64(section.key as u64);
 }
 
-fn write_library_identity(identity: &LibraryIdentity, c: &mut plx_machine::machine::Canon) {
+fn write_library_identity(identity: &LibraryIdentity, c: &mut ott_machine::machine::Canon) {
     match identity {
         LibraryIdentity::Library(section) => { c.u32(0); write_library_section(section, c); }
         LibraryIdentity::Shelf { section, hub, sid, rk } => {
@@ -1211,7 +1211,7 @@ fn write_library_identity(identity: &LibraryIdentity, c: &mut plx_machine::machi
     }
 }
 
-fn write_home_hub(hub: &HomeHubIdentity, c: &mut plx_machine::machine::Canon) {
+fn write_home_hub(hub: &HomeHubIdentity, c: &mut ott_machine::machine::Canon) {
     match hub {
         HomeHubIdentity::ContinueWatching => { c.u32(0); }
         HomeHubIdentity::Identifier { sid, id, key } => {
@@ -1232,7 +1232,7 @@ pub enum ContentReq {
     Play { play: PlayIntent, resume_ns: i64 },
     /// Start a hero preview. Does not push the player route.
     PreviewStart {
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         rk: String,
         part: String,
         vcodec: String,
@@ -1318,10 +1318,10 @@ impl ContentPanel {
     /// `None` back means "this page cannot offer that panel", which the caller drops.
     pub fn surface(
         self,
-        host: plx_machine::machine::InstanceId,
-        subject: Option<(plx_plex::plex::ServerId, &str)>,
-    ) -> Option<(plx_ui::containers::modal::Style, AppArg)> {
-        use plx_ui::containers::modal::Style;
+        host: ott_machine::machine::InstanceId,
+        subject: Option<(ott_plex::plex::ServerId, &str)>,
+    ) -> Option<(ott_ui::containers::modal::Style, AppArg)> {
+        use ott_ui::containers::modal::Style;
         Some(match self {
             Self::AltSources { anchor } => {
                 let (sid, rk) = subject?;
@@ -1369,7 +1369,7 @@ impl ContentPanel {
 pub enum PlayIntent {
     /// An item off this page's own metadata.
     Item {
-        sid: plx_plex::plex::ServerId,
+        sid: ott_plex::plex::ServerId,
         rk: String,
         part: String,
         vcodec: String,
@@ -1377,16 +1377,16 @@ pub enum PlayIntent {
         title: String,
         context: String,
         /// The version picked on the Play Version panel, `None` for the default (`Media[0]`).
-        version: Option<plx_plex::plex::MediaId>,
+        version: Option<ott_plex::plex::MediaId>,
     },
     /// The alternative source the page had selected (`route::request_play_movie`). Owned rather
     /// than a `&'static` catalog borrow: it is held inside `PageAction`/`AppFx` across a frame
     /// boundary, and once Detail's `selected` becomes an owned per-page snapshot (rather than a
     /// process-wide catalog read) there is no `'static` row left to borrow.
     Movie {
-        item: plx_data::pms::PmsMovie,
+        item: ott_data::pms::PmsMovie,
         /// As [`PlayIntent::Item`]'s.
-        version: Option<plx_plex::plex::MediaId>,
+        version: Option<ott_plex::plex::MediaId>,
     },
 }
 
@@ -1395,11 +1395,11 @@ impl<H: AppLike<Memory = PageMemory>> ContentLike for H {}
 
 /// A host publishing the Person model borrowed from its concrete store owner for this frame.
 pub trait PersonLike: AppLike + Sized {
-    fn person<'a>(cx: &Cx<'a, Self>) -> plx_data::person::PersonView<'a>;
+    fn person<'a>(cx: &Cx<'a, Self>) -> ott_data::person::PersonView<'a>;
 }
 
 pub trait CollectionLike: AppLike + Sized {
-    fn collection<'a>(cx: &Cx<'a, Self>) -> plx_data::collection::CollectionView<'a>;
+    fn collection<'a>(cx: &Cx<'a, Self>) -> ott_data::collection::CollectionView<'a>;
 
     /// **The title of the page BACK returns to**, as the user sees it on that page: the entry
     /// beneath this one on the navigation stack, read from the container ([`Host::views_over`]),
@@ -1412,13 +1412,13 @@ pub trait CollectionLike: AppLike + Sized {
 
 /// A host publishing the Metadata layer's read surface borrowed from its concrete store owner
 /// for this frame — the same shape [`PersonLike`] gives Person, for a screen generic over `H`
-/// that needs `plx_data::metadata::MetadataView` rather than the app-concrete `Bridge`.
+/// that needs `ott_data::metadata::MetadataView` rather than the app-concrete `Bridge`.
 pub trait MetadataLike: AppLike + Sized {
-    fn metadata<'a>(cx: &Cx<'a, Self>) -> plx_data::metadata::MetadataView<'a>;
+    fn metadata<'a>(cx: &Cx<'a, Self>) -> ott_data::metadata::MetadataView<'a>;
     /// The subtitle search the player's Search page reads. PROVIDED, defaulting to `None` — a host
     /// that offers no search shows no Search row — so the many test hosts that only need metadata
     /// owe nothing; the production host overrides it with the store's view.
-    fn subtitle_search<'a>(_cx: &Cx<'a, Self>) -> Option<plx_data::subsearch::SubSearchView<'a>> {
+    fn subtitle_search<'a>(_cx: &Cx<'a, Self>) -> Option<ott_data::subsearch::SubSearchView<'a>> {
         None
     }
 }
@@ -1426,7 +1426,7 @@ pub trait MetadataLike: AppLike + Sized {
 /// A host that publishes Home's retained catalog view. The view is borrowed from the rig-owned
 /// snapshot and is therefore valid for the complete step/draw query without per-frame cloning.
 pub trait HomeLike: AppLike<Memory = PageMemory> + Sized {
-    fn hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::pms::HubsView<'a>;
+    fn hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::pms::HubsView<'a>;
 }
 
 /// A host that publishes this frame's playback session (spec §2.3). The player's owned screens
@@ -1440,35 +1440,35 @@ pub trait PlayerLike: AppLike<Memory = PageMemory> + Sized {
     /// `Some(paused)` transfers fresh-key HUD sampling from ingress to this Player.
     /// The pause fact belongs to the current immutable input publication. Hosts that
     /// keep ingress sampling, including replay/script fixtures, return `None`.
-    fn hud_key_prelude(_cx: &Cx<'_, Self>, _source: plx_machine::machine::Source) -> Option<bool> {
+    fn hud_key_prelude(_cx: &Cx<'_, Self>, _source: ott_machine::machine::Source) -> Option<bool> {
         None
     }
     /// Exact admitted scene chrome; absent for ordinary fullscreen playback.
-    fn multiview_offer(_cx: &Cx<'_, Self>) -> Option<plx_appkit::multiview_chrome::ChromeFrame> { None }
-    fn session<'a>(cx: &Cx<'a, Self>) -> &'a plx_media::route::PlaybackSession;
+    fn multiview_offer(_cx: &Cx<'_, Self>) -> Option<ott_appkit::multiview_chrome::ChromeFrame> { None }
+    fn session<'a>(cx: &Cx<'a, Self>) -> &'a ott_media::route::PlaybackSession;
     /// Passive capability and accepted transform of the current fullscreen picture.
     fn geometry_offer(_cx: &Cx<'_, Self>) -> Option<PlayerGeometryOffer> { None }
     /// App-owned availability, captured by a menu before it offers catalog entry.
     fn playback_menu_offer(_cx: &Cx<'_, Self>) -> Option<PlayerMenuOffer> { None }
-    fn ott_catalog_offer(_cx: &Cx<'_, Self>) -> Option<plx_media::route::PlaybackIdentity> {
+    fn ott_catalog_offer(_cx: &Cx<'_, Self>) -> Option<ott_media::route::PlaybackIdentity> {
         None
     }
     /// Current input-adapter publication; ordinary desktop or foreign playback
     /// has no offer and retains the existing transport controls.
-    fn ott_player_offer(_cx: &Cx<'_, Self>, _source: plx_machine::machine::Source) -> Option<OttPlayerOffer> {
+    fn ott_player_offer(_cx: &Cx<'_, Self>, _source: ott_machine::machine::Source) -> Option<OttPlayerOffer> {
         None
     }
 }
 
 pub trait SearchLike: AppLike<Memory = PageMemory> + Sized {
-    fn search<'a>(cx: &Cx<'a, Self>) -> plx_data::search::view::SearchView<'a>;
+    fn search<'a>(cx: &Cx<'a, Self>) -> ott_data::search::view::SearchView<'a>;
 }
 
 /// A host that publishes all three retained Library views captured at the frame split.
 pub trait LibraryLike: AppLike<Memory = PageMemory> + Sized {
-    fn listing<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::ListingView<'a>;
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a>;
-    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::HubsView<'a>;
+    fn listing<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::ListingView<'a>;
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a>;
+    fn section_hubs<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::HubsView<'a>;
     /// How many collections the directory's section `section` (an index into
     /// `directory(cx).sections()`, which names the server as well as the section key) holds, from
     /// the `type=18` `Size:0` probe of `/library/sections/{id}/all` (`totalSize`). `None` = not
@@ -1494,18 +1494,18 @@ pub struct Forbidden;
 /// Full Library hosts implement this automatically; the nested Settings host carries only this
 /// one publication so its Onboard child never falls back to the compatibility selector.
 pub trait DirectoryLike: AppLike + Sized {
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a>;
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a>;
 }
 
 impl<H: LibraryLike> DirectoryLike for H {
-    fn directory<'a>(cx: &Cx<'a, Self>) -> plx_data::stores::browse::DirectoryView<'a> {
+    fn directory<'a>(cx: &Cx<'a, Self>) -> ott_data::stores::browse::DirectoryView<'a> {
         LibraryLike::directory(cx)
     }
 }
 
 /// Session's immutable frame publication; playback retains its separate `session` view.
 pub trait AuthLike: AppLike + Sized {
-    fn auth<'a>(cx: &Cx<'a, Self>) -> plx_session::auth::SessionRead<'a>;
+    fn auth<'a>(cx: &Cx<'a, Self>) -> ott_session::auth::SessionRead<'a>;
     /// Whether this host can deliver sign-in reports. Consent alone cannot supply a destination.
     fn incident_reporting_available(_cx: &Cx<'_, Self>) -> bool { false }
 }
@@ -1534,12 +1534,12 @@ pub struct OttClockSample {
 /// The application's messages (spec §3.1).
 pub enum AppMsg {
     PlayerMenuResult { request: PlayerMenuRequest, outcome: Result<(), &'static str> },
-    PlayerViewportSource(Option<plx_media::player::viewport::Source>),
+    PlayerViewportSource(Option<ott_media::player::viewport::Source>),
     /// Addressed live playback presentation; excluded with playback from controlled recording/replay.
-    PlayerInfoPresentation(plx_appkit::info_panel::InfoPresentation),
+    PlayerInfoPresentation(ott_appkit::info_panel::InfoPresentation),
     PlayerViewportReply { outcome: PlayerViewportOutcome },
     PlayerGeometryReply { outcome: PlayerGeometryOutcome },
-    TrackCommitReply { outcome: plx_appkit::track_menu::TrackCommitOutcome },
+    TrackCommitReply { outcome: ott_appkit::track_menu::TrackCommitOutcome },
     Ott(crate::ott::OttOut),
     OttSnapshot(std::sync::Arc<crate::ott::OttView>),
     /// Accepted UTC and localized label for display only; never input or EPG authority.
@@ -1551,20 +1551,20 @@ pub enum AppMsg {
     OttExitDismiss { token: u64 },
     /// An applied source activation retired this exact draft, without submitting it.
     OttEditorRetired { session: u64 },
-    Session(plx_session::auth::owner::SessionEvent),
+    Session(ott_session::auth::owner::SessionEvent),
     Consent(ConsentCmd),
     RestartReply { correlation: u32, accepted: bool },
     SelectionReply { correlation: u32, accepted: bool, flow_epoch: u64 },
     BackReply { correlation: u32, resumed: bool },
     Store(StoreCmd),
     StoreWork(StoreWork),
-    HubsResult(plx_data::stores::hubs::HubsResult),
+    HubsResult(ott_data::stores::hubs::HubsResult),
     Home(HomeCmd),
     Library(LibraryCmd),
-    LibraryEdit { target: plx_data::stores::browse::SectionAddress, edit: plx_data::stores::browse::QueryEdit },
-    LibrarySelect(plx_data::stores::browse::SectionAddress),
+    LibraryEdit { target: ott_data::stores::browse::SectionAddress, edit: ott_data::stores::browse::QueryEdit },
+    LibrarySelect(ott_data::stores::browse::SectionAddress),
     DetailRestore {
-        spot: plx_data::metadata::Spot,
+        spot: ott_data::metadata::Spot,
         episode: Option<String>,
     },
     /// The server said something new about this Detail page's item, its season or its show (a
@@ -1580,7 +1580,7 @@ pub enum AppMsg {
     AltSourceOpen(ContentArg),
     /// The *Play Version* surface committed a row: play that version of the page's item, as its
     /// Play pill would (resuming). The surface names the version and the page plays it.
-    PlayVersion(plx_plex::plex::MediaId),
+    PlayVersion(ott_plex::plex::MediaId),
     /// One addressed, fresh caller snapshot after an admitted Browse Settings return.
     OttBrowseReturn { snapshot: std::sync::Arc<crate::ott::OttView>, memory: crate::ott::Memory, classic: bool },
 }
@@ -1612,7 +1612,7 @@ pub enum LoopReq {
     OnboardBack,
     /// **Phase 10, the profile menu's five rows.** `screens::account_menu` is a surface on the
     /// shared `ModalStack` and owns its own rows, cursor and dismissal — but not one of the five
-    /// things a row DOES. Three call `plx_session::auth` and then flip `app.route` (a screen may not
+    /// things a row DOES. Three call `ott_session::auth` and then flip `app.route` (a screen may not
     /// name `Route` at all, §2.1); one presents another surface, whose `Style` is the
     /// application's to choose and not a screen's (`Navigation::next_style`); and one reaches
     /// `crate::lab`. Each is therefore a request the loop performs, exactly as `LibraryReq` and
@@ -1704,12 +1704,12 @@ pub mod word {
 /// screen's Done/Try again) the next time anyone TYPED the mismatch, rather than the next time
 /// anyone ran the app on a television.
 pub const BAND: u32 = 0x4000_0000;
-const _: () = assert!(BAND >= plx_ui::geom::NAMESPACE_FLOOR);
+const _: () = assert!(BAND >= ott_ui::geom::NAMESPACE_FLOOR);
 /// The decision alert's two answers (Cancel, Delete), above the band.
 pub const ALERT: u32 = 0x4000_0100;
 
 const _: () = assert!(
-    BAND == plx_ui::table_screen::BAND_BASE,
+    BAND == ott_ui::table_screen::BAND_BASE,
     "screens::registry::BAND and ui::table_screen::BAND_BASE are the same address in two crates \
      that cannot import from each other; keep them numerically identical"
 );
@@ -1876,7 +1876,7 @@ mod tests {
     #[test]
     fn card_keys_prune_to_twice_the_window_plus_256_and_never_drop_a_named_key() {
         let mut keys = CardKeys::new(0x1000);
-        let sid = plx_plex::plex::ServerId::UNSET;
+        let sid = ott_plex::plex::ServerId::UNSET;
         let elems: Vec<u32> = (0..2000).map(|i| keys.intern(sid, &format!("m{i}"), "test")).collect();
         let (oldest, middle, newest) = (elems[0], elems[900], elems[1999]);
         keys.prune(50, |elem| elem == oldest || elem == middle);
@@ -1957,7 +1957,7 @@ mod tests {
 /// beneath another ([`Host::views_over`]) cannot drift: an id is a screen's identity in a recorded
 /// state, so these numbers are the ones `id` has always answered.
 pub mod page_id {
-    use plx_machine::machine::ScreenId;
+    use ott_machine::machine::ScreenId;
     pub const HOME: ScreenId = ScreenId(4);
     pub const LIBRARY: ScreenId = ScreenId(7);
     pub const DETAIL: ScreenId = ScreenId(8);
@@ -2148,7 +2148,7 @@ impl LogicalState for AppArg {
     fn probe(&self, out: &mut String) { out.push_str("app_arg"); }
 }
 
-impl plx_ui::screen::ScreenArg for AppArg {
+impl ott_ui::screen::ScreenArg for AppArg {
     /// **Which pages draw the shared top tab bar** — `route_wears_tab_bar`'s body, in the one
     /// place that ever asked it. Exhaustive on purpose: a new screen must not be able to answer
     /// this by accident, because the page each surface stands on is what answers for the chrome
@@ -2257,7 +2257,7 @@ impl plx_ui::screen::ScreenArg for AppArg {
         // …and the same reason `id` collapses the payload: `Settings(Root)` and
         // `Settings(Legal)` are the same SCREEN, so a container must never be able to think it
         // is holding two of them.
-        <Self as plx_ui::screen::ScreenArg>::id(self) == <Self as plx_ui::screen::ScreenArg>::id(other)
+        <Self as ott_ui::screen::ScreenArg>::id(self) == <Self as ott_ui::screen::ScreenArg>::id(other)
     }
 }
 
@@ -2274,9 +2274,9 @@ impl plx_ui::screen::ScreenArg for AppArg {
 /// `ui::trail::Node` until phase 12, i.e. a whole history entry used as a carrier for its `Spot`.
 #[derive(Clone)]
 pub struct DetailSeed {
-    pub sid: plx_plex::plex::ServerId,
+    pub sid: ott_plex::plex::ServerId,
     pub rk: String,
-    pub spot: plx_data::metadata::Spot,
+    pub spot: ott_data::metadata::Spot,
 }
 
 #[derive(Default)]
@@ -2291,7 +2291,7 @@ pub struct AppMounter {
     /// many episodes the chain runs for. That was `Origin::Unchanged` and a `set_origin` call;
     /// it is now the absence of a write.
     pub player_origin: Option<crate::player::Origin>,
-    pub library_kind: Option<plx_data::stores::browse::SecKind>,
+    pub library_kind: Option<ott_data::stores::browse::SecKind>,
     /// The NEXT player's start policy: Ordinary resolves the accepted timeout at mount;
     /// Fixed retains an explicit capture/read-time hold. It is a seed rather than a constant
     /// because `start_playback` is what knows which, and because the deadline must be stamped from
@@ -2311,7 +2311,7 @@ pub struct AppMounter {
 /// it for its own host exactly as the dispatcher instantiates everything else.
 impl<H> Mounter<H> for AppMounter
 where
-    H: plx_machine::machine::Host<Arg = AppArg> + HomeLike + LibraryLike + SearchLike + PlayerLike + AuthLike + PersonLike + CollectionLike + MetadataLike,
+    H: ott_machine::machine::Host<Arg = AppArg> + HomeLike + LibraryLike + SearchLike + PlayerLike + AuthLike + PersonLike + CollectionLike + MetadataLike,
 {
     fn mount(
         &mut self,
@@ -2322,7 +2322,7 @@ where
         fx: &mut Effects<'_, H>,
     ) -> Box<dyn Screen<H>> {
         let entry = match cx.owner {
-            plx_machine::machine::InputOwner::Entry(e) => e,
+            ott_machine::machine::InputOwner::Entry(e) => e,
             _ => EntryId(0),
         };
         match arg {
@@ -2342,7 +2342,7 @@ where
             AppArg::VersionsPanel(arg) => {
                 let versions = H::metadata(cx)
                     .current()
-                    .filter(|d| plx_plex::plex::same_item((d.sid, d.rk.as_str()), (arg.sid, arg.rk.as_str())))
+                    .filter(|d| ott_plex::plex::same_item((d.sid, d.rk.as_str()), (arg.sid, arg.rk.as_str())))
                     .map_or(&[][..], crate::detail::hero_versions);
                 Box::new(crate::versions_panel::VersionsPanelScreen::new(entry, arg.clone(), versions))
             }
@@ -2406,8 +2406,8 @@ where
             AppArg::Login => Box::new(crate::login::LoginScreen::new(entry, H::auth(cx))),
             AppArg::Profiles => {
                 let screen = crate::profiles::ProfilesScreen::new(entry, H::auth(cx));
-                fx.push(plx_machine::machine::Fx::App(AppFx::Session(
-                    plx_session::auth::SessionCmd::DismissPinError,
+                fx.push(ott_machine::machine::Fx::App(AppFx::Session(
+                    ott_session::auth::SessionCmd::DismissPinError,
                 )));
                 Box::new(screen)
             }
@@ -2418,7 +2418,7 @@ where
             }
             AppArg::Library => {
                 let kind = self.library_kind.or_else(|| H::directory(cx).current().map(|i| H::directory(cx).sections()[i].kind))
-                    .unwrap_or(plx_data::stores::browse::SecKind::Movie);
+                    .unwrap_or(ott_data::stores::browse::SecKind::Movie);
                 let mut page = crate::library::LibraryScreen::new(entry, id, kind);
                 if let PageMemory::Library(memory) = &ret.memory { page.restore(memory); }
                 Box::new(page)
@@ -2426,7 +2426,7 @@ where
             // The server's hubs for the library, on their own screen.
             AppArg::LibraryRecommended { .. } => {
                 let kind = self.library_kind.or_else(|| H::directory(cx).current().map(|i| H::directory(cx).sections()[i].kind))
-                    .unwrap_or(plx_data::stores::browse::SecKind::Movie);
+                    .unwrap_or(ott_data::stores::browse::SecKind::Movie);
                 let mut page = crate::library::RecommendedScreen::new(entry, id, kind);
                 if let PageMemory::Library(memory) = &ret.memory { page.restore(memory); }
                 Box::new(page)
@@ -2435,7 +2435,7 @@ where
             // when it mounts, wears the "Films > Collections" crumb for a header, and hands the section back when left.
             AppArg::LibraryCollections { .. } => {
                 let kind = self.library_kind.or_else(|| H::directory(cx).current().map(|i| H::directory(cx).sections()[i].kind))
-                    .unwrap_or(plx_data::stores::browse::SecKind::Movie);
+                    .unwrap_or(ott_data::stores::browse::SecKind::Movie);
                 Box::new(crate::library::LibraryScreen::new(entry, id, kind).with_listing(crate::library::Listing::Collections))
             }
             AppArg::Search => {
@@ -2501,9 +2501,9 @@ pub fn every_surface_arg() -> Vec<AppArg> {
     use crate::player::overlay::{OverlayKind, PlayerOverlayArg};
     let mut args = vec![
         AppArg::LibraryMenu(LibraryMenuArg {
-            host: plx_machine::machine::InstanceId(1),
-            target: plx_data::stores::browse::SectionAddress {
-                epoch: 0, sid: plx_plex::plex::ServerId::UNSET, section: 0,
+            host: ott_machine::machine::InstanceId(1),
+            target: ott_data::stores::browse::SectionAddress {
+                epoch: 0, sid: ott_plex::plex::ServerId::UNSET, section: 0,
             },
             kind: LibraryMenuKind::Sort,
             anchor: [0; 4],
@@ -2512,9 +2512,9 @@ pub fn every_surface_arg() -> Vec<AppArg> {
         }),
         AppArg::AccountMenu,
         AppArg::ItemMenu(ItemMenuArg {
-            sid: plx_plex::plex::ServerId::UNSET,
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "1".into(),
-            kind: ItemMenuKind::Card { row: Box::new(plx_data::pms::PmsMovie::default()), from_deck: false },
+            kind: ItemMenuKind::Card { row: Box::new(ott_data::pms::PmsMovie::default()), from_deck: false },
             host: EntryId(0),
             focus: None,
             anchor: [0; 4],
@@ -2534,14 +2534,14 @@ pub fn every_surface_arg() -> Vec<AppArg> {
         // standing a real Detail page up first, would make this derivation depend on the
         // metadata store landing.
         AppArg::AltSources(crate::alt_sources::AltSourcesArg {
-            host: plx_machine::machine::InstanceId(1),
-            sid: plx_plex::plex::ServerId::UNSET,
+            host: ott_machine::machine::InstanceId(1),
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "1".into(),
             anchor: [0; 4],
         }),
         AppArg::VersionsPanel(crate::versions_panel::VersionsArg {
-            host: plx_machine::machine::InstanceId(1),
-            sid: plx_plex::plex::ServerId::UNSET,
+            host: ott_machine::machine::InstanceId(1),
+            sid: ott_plex::plex::ServerId::UNSET,
             rk: "1".into(),
             anchor: [0; 4],
         }),
@@ -2807,17 +2807,17 @@ pub const SCREEN_SHAPES: &[&str] = &[
 // gains two entries, appended (`SCREEN_SHAPES` lists both). One bump; the three replay fixtures were
 // re-recorded against it; the previous pin was 0x2560_8275_1136_934c.
 // Chrome handoff (FIX-A): the top chrome / capsule handoff is one state type the page owns
-// (`plx_ui::scroll_chrome::Handoff`: the decided state and the two drawn alphas), in the canon and
+// (`ott_ui::scroll_chrome::Handoff`: the decided state and the two drawn alphas), in the canon and
 // the shape string of `LibraryScreen` and of the Watchlist page (which drops its private head ramp
 // for it). One bump; the three replay fixtures were re-recorded against it; the previous pin was
 // 0xbd4f_cd3e_ff97_a15f.
-// Grid let-go canon: `plx_ui::poster_grid::GridPop::write` writes the pop, then the let-gos in
+// Grid let-go canon: `ott_ui::poster_grid::GridPop::write` writes the pop, then the let-gos in
 // flight as a counted sequence (`c.seq`, a `(cell, spring)` each), where it wrote one slot per
 // let-go with no count -- a stream that did not match the one `shrink` slot `LibraryGrid` declared
 // and was not self-delimiting. `LibraryGrid`'s `shrink:(index:Option<u32>,sp:..)` becomes
 // `let_gos:[(index:u32,sp:..)]`. One bump; the three replay fixtures were re-recorded against it;
 // the previous pin was 0xcbaf_3fdb_0c28_ad38.
-// Grid bands slot card: `plx_ui::poster_grid::GridBands::write` has written each open band's card
+// Grid bands slot card: `ott_ui::poster_grid::GridBands::write` has written each open band's card
 // (`c.option(s.card, ..)`, the one whose caption it carries) after the row and the spring since the
 // Library redesign (#843), and `LibraryGrid` declared the slot without it. The slot is now
 // `(row:u32,sp:..,card:Option<u32>)`, in write order; the Collection and Watchlist grids name
@@ -2917,14 +2917,14 @@ const SCREEN_SHAPES_PIN: u64 = 7325516116693834611;
 #[cfg(test)]
 mod arg_tests {
     use super::*;
-    use plx_ui::screen::ScreenArg as _;
+    use ott_ui::screen::ScreenArg as _;
 
     /// **The screen half of the recorder's shape pin** (§5.4), asserted here rather than in
     /// `app/recorder.rs` because this is the array a new screen joins — so the bump lands in the
     /// same file, and the same commit, as the entry that caused it.
     #[test]
     fn the_screen_shape_inventory_is_pinned() {
-        assert_eq!(plx_ui::rec::state_fp(SCREEN_SHAPES), SCREEN_SHAPES_PIN);
+        assert_eq!(ott_ui::rec::state_fp(SCREEN_SHAPES), SCREEN_SHAPES_PIN);
     }
 
     /// **One `ScreenId` per surface VARIANT.** Ids are allocated forward here precisely so a
@@ -2937,7 +2937,7 @@ mod arg_tests {
     /// `mem::discriminant` rather than over equality of the arguments themselves.
     #[test]
     fn two_different_surface_variants_never_share_a_screen_id() {
-        use plx_ui::screen::ScreenArg;
+        use ott_ui::screen::ScreenArg;
         let args = every_surface_arg();
         for (i, a) in args.iter().enumerate() {
             for b in args.iter().skip(i + 1) {
@@ -2991,14 +2991,14 @@ mod arg_tests {
         }
         for r in [
             AppArg::Content(crate::registry::ContentArg::Detail {
-                sid: plx_plex::plex::ServerId::UNSET, rk: String::new(),
+                sid: ott_plex::plex::ServerId::UNSET, rk: String::new(),
             }),
             AppArg::Content(crate::registry::ContentArg::Person {
-                sid: plx_plex::plex::ServerId::UNSET, key: String::new(), guid: String::new(),
+                sid: ott_plex::plex::ServerId::UNSET, key: String::new(), guid: String::new(),
                 name: String::new(), thumb: String::new(),
             }),
             AppArg::Content(crate::registry::ContentArg::Collection(
-                plx_plex::plex::collections::CollectionRef::by_tag(plx_plex::plex::ServerId::UNSET, 0, 1, ""),
+                ott_plex::plex::collections::CollectionRef::by_tag(ott_plex::plex::ServerId::UNSET, 0, 1, ""),
             )),
             AppArg::Login,
             AppArg::Profiles,
@@ -3014,8 +3014,8 @@ mod arg_tests {
 
     #[test]
     fn collection_content_arg_has_the_pinned_canonical_field_order() {
-        let sid = plx_plex::plex::ServerId::from_raw(7);
-        let arg = ContentArg::Collection(plx_plex::plex::collections::CollectionRef {
+        let sid = ott_plex::plex::ServerId::from_raw(7);
+        let arg = ContentArg::Collection(ott_plex::plex::collections::CollectionRef {
             sid, rk: "50077".into(), sec: 8, tag: 77, name: "Fixture".into(),
         });
         let mut expected = Canon::new();
@@ -3025,8 +3025,8 @@ mod arg_tests {
 
     #[test]
     fn collection_identity_never_compares_a_tag_with_a_rating_key() {
-        let sid = plx_plex::plex::ServerId::from_raw(2);
-        let by_rk = |rk: &str, tag| ContentArg::Collection(plx_plex::plex::collections::CollectionRef {
+        let sid = ott_plex::plex::ServerId::from_raw(2);
+        let by_rk = |rk: &str, tag| ContentArg::Collection(ott_plex::plex::collections::CollectionRef {
             sid, rk: rk.into(), sec: 4, tag, name: "A".into(),
         });
         // The rule itself is `CollectionRef::same_collection`'s (graded in `plex::collections`);
@@ -3041,9 +3041,9 @@ mod arg_tests {
     #[test]
     fn the_collection_more_sheet_is_its_own_alert_surface() {
         let (style, arg) = ContentPanel::CollectionAbout
-            .surface(plx_machine::machine::InstanceId(1), None)
+            .surface(ott_machine::machine::InstanceId(1), None)
             .expect("a page with no item subject can still offer its summary");
-        assert!(matches!(style, plx_ui::containers::modal::Style::Alert));
+        assert!(matches!(style, ott_ui::containers::modal::Style::Alert));
         assert!(matches!(arg, AppArg::CollectionAbout));
         assert_ne!(arg.id(), AppArg::AboutPanel.id(),
             "the Detail About sheet and the Collection summary are distinct surfaces");
@@ -3052,16 +3052,16 @@ mod arg_tests {
 
     #[test]
     fn collection_is_its_own_page_identity() {
-        let a = AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef {
-            sid: plx_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 1, name: "A".into(),
+        let a = AppArg::Content(ContentArg::Collection(ott_plex::plex::collections::CollectionRef {
+            sid: ott_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 1, name: "A".into(),
         }));
-        let b = AppArg::Content(ContentArg::Collection(plx_plex::plex::collections::CollectionRef {
-            sid: plx_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 9, name: "Renamed".into(),
+        let b = AppArg::Content(ContentArg::Collection(ott_plex::plex::collections::CollectionRef {
+            sid: ott_plex::plex::ServerId::UNSET, rk: "50001".into(), sec: 1, tag: 9, name: "Renamed".into(),
         }));
         assert_eq!(a.id(), ScreenId(23));
         assert!(a.same_instance(&b));
         assert!(!a.same_instance(&AppArg::Content(ContentArg::Detail {
-            sid: plx_plex::plex::ServerId::UNSET, rk: "50001".into(),
+            sid: ott_plex::plex::ServerId::UNSET, rk: "50001".into(),
         })));
     }
 }

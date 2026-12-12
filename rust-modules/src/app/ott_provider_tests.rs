@@ -7,7 +7,7 @@ use std::sync::{mpsc, Arc};
 
 fn ready() {
     assert!(
-        plx_net::net::global_init() && plx_net::net::available(),
+        ott_net::net::global_init() && ott_net::net::available(),
         "provider transport tests require host libcurl"
     );
 }
@@ -95,7 +95,7 @@ fn row(id: usize) -> String {
 
 #[test]
 fn native_m3u_publishes_first_row_before_response_finishes() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     let (published, received) = mpsc::channel();
     let tail_written = Arc::new(AtomicBool::new(false));
@@ -143,7 +143,7 @@ fn native_m3u_publishes_first_row_before_response_finishes() {
 
 #[test]
 fn native_m3u_cancellation_stops_remaining_rows_in_the_same_chunk() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     let body = format!("#EXTM3U\n{}", (1..=130).map(row).collect::<String>()).into_bytes();
     response(200, body, |url| {
@@ -170,7 +170,7 @@ fn native_m3u_cancellation_stops_remaining_rows_in_the_same_chunk() {
 
 #[test]
 fn native_cancelled_request_does_not_open_a_socket() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
@@ -193,7 +193,7 @@ fn native_cancelled_request_does_not_open_a_socket() {
 
 #[test]
 fn native_http_errors_never_publish_a_successful_looking_playlist() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     for status in [401, 403, 500] {
         response(status, format!("#EXTM3U\n{}", row(1)).into_bytes(), |url| {
@@ -216,7 +216,7 @@ fn native_http_errors_never_publish_a_successful_looking_playlist() {
 
 #[test]
 fn native_xtream_refused_auth_does_not_start_catalogue_requests() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     response(
         200,
@@ -243,7 +243,7 @@ fn native_xtream_refused_auth_does_not_start_catalogue_requests() {
 
 #[test]
 fn native_redirect_does_not_forward_credentials_or_dial_the_target() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     let target = TcpListener::bind("127.0.0.1:0").unwrap();
     target.set_nonblocking(true).unwrap();
@@ -278,7 +278,7 @@ fn native_redirect_does_not_forward_credentials_or_dial_the_target() {
 
 #[test]
 fn native_transport_and_m3u_enforce_byte_bounds() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     response(200, vec![b'x'; ott::MAX_CATALOG_LINE_BYTES + 1], |url| {
         let cancel = AtomicBool::new(false);
@@ -330,7 +330,7 @@ fn m3u_distinct_streams_with_duplicate_labels_remain_selectable() {
 
 #[test]
 fn native_http_keeps_unauthorized_status_for_session_refresh() {
-    let _serial = plx_base::testlock::serial();
+    let _serial = ott_base::testlock::serial();
     ready();
     for status in [401, 403] {
         response(
