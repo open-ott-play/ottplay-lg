@@ -449,6 +449,9 @@ fn a_surface_above_the_page_holds_the_rows_motion_but_focus_leaving_it_closes_it
 /// length when the selection plate's landing counted.
 #[test]
 fn the_rows_motion_wakes_the_gate_but_never_holds_a_page_freeze() {
+    // It steps the process-wide present gate: without this lock it advanced the gate under the
+    // spring tests' own assertions, which failed about one run in four.
+    let _serial = ott_base::testlock::serial();
     let page = header("Title");
     let layout = page.layout(1920.0, &Fixed);
     let (mut capsules, mut pop) = (TabStrip::new(), CtlPop::<1>::new());

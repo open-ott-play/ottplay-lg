@@ -77,6 +77,9 @@ playlist that became a master — walks exactly as before, which is what keeps a
 provider that issues a session per request correct. On this provider that is one
 of the two master→variant hops, measured at 3–7 seconds.
 
-The lazy note is spent by the start that uses it, so a second start of the same
-source reads the provider again. Two tests pin the reuse and the fallback
-(`external_hls_fetch_tests`).
+The note is NOT spent by the start that uses it: a viewer stepping back and forth
+between two channels returns to one whose playlist was read seconds ago, and that
+return is the second slow change. Its age is the whole guard — a note older than
+fifteen seconds is discarded, and the playback's own refresh follows the live edge
+from whatever the start used. Three tests pin the reuse, the repeated start and the
+fallback (`external_hls_fetch_tests`).

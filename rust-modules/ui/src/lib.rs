@@ -2642,14 +2642,17 @@ mod spring_tests {
         let _g = ott_base::testlock::serial();
         reset_for_test();
         let mut s = Spring::at(1.0);
-        note_present(10_000);
+        // A frame far from the one every other caller of this process-wide gate uses: a bystander
+        // that steps the gate without the lock (there is one) answers 10_016 for its own frame and
+        // must not be readable as this jump's report.
+        note_present(500_000);
         frame_begin(1.0 / 60.0);
         s.jump(1.0); // already there
-        assert!(!should_present(10_016));
+        assert!(!should_present(500_016));
 
         frame_begin(1.0 / 60.0);
         s.jump(2.0); // teleported
-        assert!(should_present(10_032));
+        assert!(should_present(500_032));
     }
 
     /// `step` parks a released spring one ulp off its target and leaves it there; `land` is what puts
