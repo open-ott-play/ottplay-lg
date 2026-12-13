@@ -744,6 +744,9 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
                 }
                 // This table describes one segment, not all variants/tracks in
                 // the presentation. Keep its rows for the existing manual menu.
+                // The same answer this start will need; see `ADMITTED_MEDIA`. Keyed by the
+                // SOURCE, not by the segment this probe opened.
+                note_admitted_media(&source_url, &landed, &text);
                 info.tracks.mark_incomplete();
                 info.duration_ns = if media.ended {
                     media
@@ -795,6 +798,54 @@ impl InitialPlaylistIo for PlaybackPlaylist<'_> {
     }
 }
 
+/// **The media playlist admission just read, for the playback start that follows it.**
+///
+/// A channel change reads this playlist twice: once to inspect the stream's codecs, and once
+/// again to start playback — and at this provider the master→variant hop is seconds, so the
+/// viewer waits for both. Admission notes its own answer here, and the playback start uses it
+/// when it is the SAME source, FRESH, and still parses to a media playlist. Anything else — a
+/// different source, an old note, a playlist that became a master — falls back to the walk this
+/// start always did, which is what keeps a per-session provider correct.
+static ADMITTED_MEDIA: std::sync::Mutex<Option<AdmittedMedia>> = std::sync::Mutex::new(None);
+
+struct AdmittedMedia {
+    source: String,
+    landed: String,
+    text: String,
+    at: Instant,
+}
+
+/// The longest a note may be reused, in seconds. Admission and playback are seconds apart on a
+/// channel change; a note older than this belongs to a request nobody is starting.
+const ADMITTED_MEDIA_MAX_AGE_S: u64 = 15;
+
+fn note_admitted_media(source: &str, landed: &str, text: &str) {
+    let note = AdmittedMedia { source: source.to_string(), landed: landed.to_string(),
+        text: text.to_string(), at: Instant::now() };
+    *ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = Some(note);
+}
+
+/// The note for `source`, if it is fresh and its URL is the one this start would ask for.
+fn admitted_media_for(source: &str) -> Option<(String, String)> {
+    let mut held = ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner());
+    let note = held.as_ref()?;
+    if note.source != source || note.at.elapsed() > Duration::from_secs(ADMITTED_MEDIA_MAX_AGE_S) {
+        *held = None;
+        return None;
+    }
+    Some((note.landed.clone(), note.text.clone()))
+}
+
+/// Take the note for `source`: it is spent by the start that uses it, so a second start of the
+/// same source reads the provider rather than an answer a previous request consumed.
+fn take_admitted_media(source: &str) -> Option<(String, String)> {
+    let taken = admitted_media_for(source);
+    if taken.is_some() {
+        *ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+    taken
+}
+
 /// Establish a fresh plain-HLS context exactly once, before any queue or codec
 /// state is committed. One absolute allowance covers the whole master chain.
 /// The returned media response is consumed directly; its URL is frozen for all
@@ -802,6 +853,14 @@ impl InitialPlaylistIo for PlaybackPlaylist<'_> {
 fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
     io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
 {
+    // Admission's own answer, when it is this source's and still fresh: the walk below is the
+    // fallback, not the only path. A playlist that no longer parses as media — a master, a
+    // refusal, an unrelated address — walks as before.
+    if let Some((landed, text)) = take_admitted_media(source) {
+        if let Ok(Playlist::Media(media)) = parse(&landed, &text) {
+            return Ok((landed, media));
+        }
+    }
     let deadline = deadline.min(io.now() + Duration::from_secs(15));
     let mut url = ott_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
     for depth in 0..4 {
