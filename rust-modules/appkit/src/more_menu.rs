@@ -100,6 +100,12 @@ pub enum Action {
     OpenTracks(crate::player_hud::command::TrackTab),
     /// flip `crate::app::diagnostics`'s overlay on/off
     ToggleStats,
+    /// The original's "Return to the previous channel": the same channel step CH− makes.
+    PreviousChannel,
+    /// The original's "Exit player": ends this playback and returns to where it came from.
+    ExitPlayback,
+    /// The original's "Full screen": closes this panel and returns to the video behind it.
+    FullScreen,
     /// select a rung of the playback-quality ladder ([`ott_media::route::set_quality`])
     SetQuality(ott_media::route::Quality),
     /// select a playback speed, in thousandths (one of [`ott_media::player::PLAY_RATES`];
@@ -401,6 +407,9 @@ impl FormId for Action {
             Action::SetQuality(Quality::P720Low) => 15,
             Action::SetQuality(Quality::P480) => 16,
             // 20..=26 by the speed's place in the ladder; a value off the ladder is never offered
+            Action::PreviousChannel => 51,
+            Action::ExitPlayback => 52,
+            Action::FullScreen => 53,
             Action::SetSpeed(r) => {
                 20 + ott_media::player::PLAY_RATES.iter().position(|x| *x == *r).map_or(9, |i| i as u32)
             }
@@ -1298,24 +1307,26 @@ where
 /// restart player and exit player are its rows that this application has no action for, so they are
 /// absent rather than misplaced.
 fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> bool) -> Vec<Action> {
+    // The original's order, verbatim: sound track, subtitles, previous channel, play, restart
+    // stream, category selection, EPG and archive, channel recordings, settings, exit player,
+    // information, favorite lists, full screen. Its aspect, zoom, seek and PiP rows have no action
+    // in this application and the playlist row is the provider chooser, so those are absent.
     let mut v = vec![
         Action::OpenTracks(crate::player_hud::command::TrackTab::Audio),
         Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles),
+        Action::PreviousChannel,
     ];
     for action in [PlaybackMenuAction::TogglePause, PlaybackMenuAction::ReloadStream,
-        PlaybackMenuAction::Categories, PlaybackMenuAction::Guide, PlaybackMenuAction::Records,
-        PlaybackMenuAction::Description, PlaybackMenuAction::Favorites]
+        PlaybackMenuAction::Categories, PlaybackMenuAction::Guide, PlaybackMenuAction::Records]
     {
         if available(action) { v.push(Action::Playback(action)); }
     }
-    if catalog { v.extend([Action::OpenCatalog, Action::OpenSettings]); }
-    // The Plex player's own rows follow the screen menu: its chapters, playback from the beginning
-    // and item page are not screen-menu rows, and the archive guard is not either.
-    for action in [PlaybackMenuAction::ReturnLive, PlaybackMenuAction::Chapters,
-        PlaybackMenuAction::FromBeginning, PlaybackMenuAction::GoToDetail]
-    {
-        if available(action) { v.push(Action::Playback(action)); }
-    }
+    if catalog { v.push(Action::OpenSettings); }
+    v.push(Action::ExitPlayback);
+    if available(PlaybackMenuAction::Description) { v.push(Action::Playback(PlaybackMenuAction::Description)); }
+    if available(PlaybackMenuAction::Favorites) { v.push(Action::Playback(PlaybackMenuAction::Favorites)); }
+    v.push(Action::FullScreen);
+    if catalog { v.push(Action::OpenCatalog); }
     v
 }
 
@@ -1363,6 +1374,9 @@ fn label(a: Action) -> std::borrow::Cow<'static, str> {
         Action::SetQuality(q) => q.label().into(),
         Action::SetSpeed(r) => speed_label(r).into(),
         Action::SendDiagnostics => ott_platform::i18n::msg::widgets_menu_diagnostics().into(),
+        Action::PreviousChannel => ott_platform::i18n::msg::ott_menu_row_previous_channel().into(),
+        Action::ExitPlayback => ott_platform::i18n::msg::ott_menu_row_exit_player().into(),
+        Action::FullScreen => ott_platform::i18n::msg::ott_menu_row_full_screen().into(),
         Action::None => "".into(),
     }
 }
@@ -1394,7 +1408,9 @@ fn is_on(a: Action) -> bool {
     match a {
         Action::ToggleStats => stats_on(),
         // a rung is not a switch — see `row_for`, which gives it the leading mark instead
-        Action::SetQuality(_) | Action::SetSpeed(_) | Action::SendDiagnostics | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_) | Action::None => false,
+        Action::SetQuality(_) | Action::SetSpeed(_) | Action::SendDiagnostics | Action::OpenCatalog | Action::OpenSettings
+            | Action::Playback(_) | Action::OpenTracks(_) | Action::PreviousChannel | Action::ExitPlayback
+            | Action::FullScreen | Action::None => false,
     }
 }
 
@@ -1436,7 +1452,8 @@ fn row_for(presentation: &MorePresentationFacts, a: Action) -> Row {
     match a {
         Action::SetQuality(q) => Row::new(label(a)).detail(quality_detail(q, presentation.source_decodable)),
         // a picker row like a rung: the leading mark comes from the page's `choice`
-        Action::SetSpeed(_) | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_) => Row::new(label(a)),
+        Action::SetSpeed(_) | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_)
+            | Action::PreviousChannel | Action::ExitPlayback | Action::FullScreen => Row::new(label(a)),
         _ => Row::new(label(a)).toggle(a == Action::ToggleStats && presentation.stats_on),
     }
 }
@@ -1891,15 +1908,16 @@ mod tests {
         let ps = ott_media::route::PlaybackSession::default();
         let menu = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
         let keys = menu.keys();
-        // The original's screen menu, restricted to the rows this application has, in its order:
-        // audio, subtitle, pause/play, restart stream, categories, EPG, records, description,
-        // favorites, media library, settings.
-        let expected = [8, 9, 43, 44, 40, 41, 42, 49, 50, 5, 36];
+        // The original's screen menu, restricted to the rows this application has, in its own
+        // order: sound track, subtitles, previous channel, play, restart stream, categories, EPG,
+        // channel recordings, settings, exit player, information, favorite lists, full screen,
+        // and the channel list it returns to.
+        let expected = [8, 9, 51, 43, 44, 40, 41, 42, 36, 52, 49, 50, 53, 5];
         assert_eq!(&keys[..expected.len()], &expected,
             "screen menu rows follow the original's order: {keys:?}");
-        // The player's own rows are not screen-menu rows: stats, the quality ladder and the Plex
-        // additions stay out of the LEFT menu.
-        for key in [1, 10, 11, 12, 13, 14, 15, 16, 2] {
+        // The player's own rows are not screen-menu rows: stats, the quality ladder, the speed
+        // ladder and the Plex additions stay out of the LEFT menu.
+        for key in [1, 10, 11, 12, 13, 14, 15, 16, 2, 45, 46, 47, 48] {
             assert!(!keys.contains(&key), "player row {key} in the screen menu: {keys:?}");
         }
     }

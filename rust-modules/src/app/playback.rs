@@ -136,6 +136,9 @@ pub(crate) fn apply_more_action(ps: &mut ott_media::route::PlaybackSession, pa: 
         ott_appkit::more_menu::Action::OpenCatalog | ott_appkit::more_menu::Action::OpenTracks(_)
             | ott_appkit::more_menu::Action::OpenSettings
             | ott_appkit::more_menu::Action::Playback(_)
+            | ott_appkit::more_menu::Action::FullScreen
+            | ott_appkit::more_menu::Action::PreviousChannel
+            | ott_appkit::more_menu::Action::ExitPlayback
             | ott_appkit::more_menu::Action::None => {}
     }
 }
@@ -865,7 +868,8 @@ pub(crate) fn player_requests(
         match req {
             // The app consumes these before ordinary transport dispatch. A caller
             // bypassing that owner cannot turn an unverified request into navigation.
-            PlayerReq::OpenCatalog(_) | PlayerReq::OpenSettings(_) | PlayerReq::OttAction(_) | PlayerReq::Menu(_) | PlayerReq::Multiview(_) => {}
+            PlayerReq::OpenCatalog(_) | PlayerReq::OpenSettings(_) | PlayerReq::OttAction(_) | PlayerReq::Menu(_)
+                | PlayerReq::Multiview(_) | PlayerReq::PreviousChannel => {}
             PlayerReq::RetryPlayback => {
                 retry_failed_playback(&mut player.session, pa, bridge.metadata_mut(), None, AttemptOrigin::UserRetry);
             }

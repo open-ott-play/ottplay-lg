@@ -302,5 +302,17 @@
   "ott.menu_row_settings": {
     "value": "Player settings",
     "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_previous_channel": {
+    "value": "Return to the previous channel",
+    "description": "Row in the original player's screen menu."
+  },
+  "ott.menu_row_exit_player": {
+    "value": "Exit player",
+    "description": "Row in the original player's screen menu."
+  },
+  "ott.menu_row_full_screen": {
+    "value": "Full screen",
+    "description": "Row in the original player's screen menu."
   }
 }

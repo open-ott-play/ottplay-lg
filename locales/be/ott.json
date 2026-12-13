@@ -62,5 +62,8 @@
   "ott.menu_row_description": "Паказаць апісанне бягучай перадачы",
   "ott.menu_row_favorites": "Спісы абранага",
   "ott.menu_row_catalog": "Вярнуцца да спісу каналаў",
-  "ott.menu_row_settings": "Налады прайгравальніка"
+  "ott.menu_row_settings": "Налады прайгравальніка",
+  "ott.menu_row_previous_channel": "Вярнуцца на папярэдні канал",
+  "ott.menu_row_exit_player": "Выйсці з прайгравальніка",
+  "ott.menu_row_full_screen": "Поўны экран"
 }

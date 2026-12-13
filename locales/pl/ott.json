@@ -62,5 +62,8 @@
   "ott.menu_row_description": "Pokaż opis bieżącego programu",
   "ott.menu_row_favorites": "Listy ulubionych",
   "ott.menu_row_catalog": "Wróć do listy kanałów",
-  "ott.menu_row_settings": "Ustawienia odtwarzacza"
+  "ott.menu_row_settings": "Ustawienia odtwarzacza",
+  "ott.menu_row_previous_channel": "Wróć do poprzedniego kanału",
+  "ott.menu_row_exit_player": "Wyjdź z odtwarzacza",
+  "ott.menu_row_full_screen": "Pełny ekran"
 }

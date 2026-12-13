@@ -62,5 +62,8 @@
   "ott.menu_row_description": "Beschreibung der laufenden Sendung anzeigen",
   "ott.menu_row_favorites": "Favoritenlisten",
   "ott.menu_row_catalog": "Zurück zur Senderliste",
-  "ott.menu_row_settings": "Player-Einstellungen"
+  "ott.menu_row_settings": "Player-Einstellungen",
+  "ott.menu_row_previous_channel": "Zum vorherigen Sender zurückkehren",
+  "ott.menu_row_exit_player": "Player beenden",
+  "ott.menu_row_full_screen": "Vollbild"
 }

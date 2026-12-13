@@ -62,5 +62,8 @@
   "ott.menu_row_description": "Afficher la description de l’émission en cours",
   "ott.menu_row_favorites": "Listes des favoris",
   "ott.menu_row_catalog": "Revenir à la liste des chaînes",
-  "ott.menu_row_settings": "Paramètres du lecteur"
+  "ott.menu_row_settings": "Paramètres du lecteur",
+  "ott.menu_row_previous_channel": "Revenir à la chaîne précédente",
+  "ott.menu_row_exit_player": "Quitter le lecteur",
+  "ott.menu_row_full_screen": "Plein écran"
 }

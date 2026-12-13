@@ -62,5 +62,8 @@
   "ott.menu_row_description": "A futó műsor leírásának megjelenítése",
   "ott.menu_row_favorites": "Kedvencek listái",
   "ott.menu_row_catalog": "Visszatérés a csatornalistához",
-  "ott.menu_row_settings": "Lejátszó beállításai"
+  "ott.menu_row_settings": "Lejátszó beállításai",
+  "ott.menu_row_previous_channel": "Visszatérés az előző csatornához",
+  "ott.menu_row_exit_player": "Kilépés a lejátszóból",
+  "ott.menu_row_full_screen": "Teljes képernyő"
 }

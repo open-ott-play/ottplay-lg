@@ -86,6 +86,14 @@ mod multiview_admission_tests;
 #[cfg(all(test, feature = "hostsim"))]
 #[path = "ott_multiview_v1_bridge_tests.rs"]
 mod multiview_v1_bridge_tests;
+/// The original screen menu's "Return to the previous channel": one step down the catalogue,
+/// performed through the same `playback_step` the CH− key uses.
+pub(super) fn previous_channel_step(app: &mut App) {
+    let Some(mut runtime) = app.ott.take() else { return };
+    let _ = playback_step::perform(&mut runtime, app, -1);
+    app.ott = Some(runtime);
+}
+
 pub(super) fn multiview_player_action(app: &mut App, event: ott_appkit::multiview_chrome::Event) {
     multiview_ui::player_action(app, event);
 }
