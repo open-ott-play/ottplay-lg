@@ -51,5 +51,16 @@
   "ott.favorite_removed": "Eltávolítva a kedvencek közül",
   "ott.favorite_update_failed": "A kedvencek frissítése nem sikerült",
   "ott.input_keyboard_hint": "OK · Bevitel",
-  "ott.input_hidden_hint": "Rejtett · OK"
+  "ott.input_hidden_hint": "Rejtett · OK",
+  "ott.menu_row_audio": "Hangsáv váltása",
+  "ott.menu_row_subtitles": "Felirat váltása",
+  "ott.menu_row_pause": "Lejátszás szüneteltetése vagy folytatása",
+  "ott.menu_row_live": "Adás újraindítása vagy visszatérés az élő adáshoz",
+  "ott.menu_row_categories": "Kategóriaválasztás",
+  "ott.menu_row_guide": "A csatorna EPG-jének és archívumának megjelenítése",
+  "ott.menu_row_records": "A csatorna archívumának megjelenítése",
+  "ott.menu_row_description": "A futó műsor leírásának megjelenítése",
+  "ott.menu_row_favorites": "Kedvencek listái",
+  "ott.menu_row_catalog": "Visszatérés a csatornalistához",
+  "ott.menu_row_settings": "Lejátszó beállításai"
 }
