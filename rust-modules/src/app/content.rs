@@ -556,6 +556,10 @@ pub(crate) fn content_requests(app: &mut App, fr: &Frame) {
                     Ok(None) | Err(_) => continue,
                 }
             }
+            ott_screens::registry::PlayerReq::PreviousChannel => {
+                super::ott_runtime::previous_channel_step(app);
+                continue;
+            }
             ott_screens::registry::PlayerReq::OttAction(request) => {
                 match super::ott_runtime::remote_player_action(app, request) {
                     Ok(Some(request)) => request,

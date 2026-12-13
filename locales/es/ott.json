@@ -62,5 +62,8 @@
   "ott.menu_row_description": "Mostrar la descripción del programa en curso",
   "ott.menu_row_favorites": "Listas de favoritos",
   "ott.menu_row_catalog": "Volver a la lista de canales",
-  "ott.menu_row_settings": "Ajustes del reproductor"
+  "ott.menu_row_settings": "Ajustes del reproductor",
+  "ott.menu_row_previous_channel": "Volver al canal anterior",
+  "ott.menu_row_exit_player": "Salir del reproductor",
+  "ott.menu_row_full_screen": "Pantalla completa"
 }

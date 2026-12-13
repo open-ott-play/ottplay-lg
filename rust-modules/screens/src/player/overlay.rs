@@ -822,6 +822,18 @@ impl PlayerOverlayScreen {
                     Self::ask(fx, PlayerReq::OpenOverlay(OverlayKind::Tracks { tab: tab.index() }));
                     self.closing(fx);
                 }
+                // The screen menu's two runtime rows: a channel step and ending this playback are
+                // the app's, so they are asked for rather than performed here.
+                MoreOk::Action(ott_appkit::more_menu::Action::PreviousChannel) => {
+                    self.dismiss(fx);
+                    Self::ask(fx, PlayerReq::PreviousChannel);
+                    self.closing(fx);
+                }
+                MoreOk::Action(ott_appkit::more_menu::Action::ExitPlayback) => {
+                    self.dismiss(fx);
+                    Self::ask(fx, PlayerReq::Exit);
+                    self.closing(fx);
+                }
                 MoreOk::Action(action) => {
                     self.dismiss(fx);
                     Self::ask(fx, PlayerReq::More(action));
