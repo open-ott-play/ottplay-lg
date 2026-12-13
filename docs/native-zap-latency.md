@@ -66,3 +66,17 @@ duplication is deliberate; the cost is the provider's.
 - Connection reuse across channels is blocked by a documented boundary in
   `curlio` (inspection and playback own separate HTTP contexts), and it would
   save ~0.4 s — an order of magnitude less than lever 1.
+
+## What changed (0.5.9)
+
+Lever 1, in the media layer and without a signature change: admission notes the
+media playlist it read (`ADMITTED_MEDIA`, keyed by the source, fifteen seconds
+at most), and the playback start uses that note when it is the same source and
+still parses to a media playlist. Everything else — another source, an old note, a
+playlist that became a master — walks exactly as before, which is what keeps a
+provider that issues a session per request correct. On this provider that is one
+of the two master→variant hops, measured at 3–7 seconds.
+
+The lazy note is spent by the start that uses it, so a second start of the same
+source reads the provider again. Two tests pin the reuse and the fallback
+(`external_hls_fetch_tests`).
