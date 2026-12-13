@@ -51,5 +51,16 @@
   "ott.favorite_removed": "Rimosso dai preferiti",
   "ott.favorite_update_failed": "Impossibile aggiornare i preferiti",
   "ott.input_keyboard_hint": "OK · Modifica",
-  "ott.input_hidden_hint": "Nascosto · OK"
+  "ott.input_hidden_hint": "Nascosto · OK",
+  "ott.menu_row_audio": "Cambia la traccia audio",
+  "ott.menu_row_subtitles": "Cambia i sottotitoli",
+  "ott.menu_row_pause": "Metti in pausa o riprendi la riproduzione",
+  "ott.menu_row_live": "Riavvia il flusso o torna al live",
+  "ott.menu_row_categories": "Scelta della categoria",
+  "ott.menu_row_guide": "Mostra EPG e archivio del canale",
+  "ott.menu_row_records": "Mostra le registrazioni dell'archivio del canale",
+  "ott.menu_row_description": "Mostra la descrizione del programma in onda",
+  "ott.menu_row_favorites": "Elenchi dei preferiti",
+  "ott.menu_row_catalog": "Torna all'elenco dei canali",
+  "ott.menu_row_settings": "Impostazioni del lettore"
 }

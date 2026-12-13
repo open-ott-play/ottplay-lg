@@ -51,5 +51,16 @@
   "ott.favorite_removed": "Eliminado de Favoritos",
   "ott.favorite_update_failed": "No se pudieron actualizar los Favoritos",
   "ott.input_keyboard_hint": "OK · Editar",
-  "ott.input_hidden_hint": "Oculto · OK"
+  "ott.input_hidden_hint": "Oculto · OK",
+  "ott.menu_row_audio": "Cambiar la pista de audio",
+  "ott.menu_row_subtitles": "Cambiar los subtítulos",
+  "ott.menu_row_pause": "Pausar o reanudar la reproducción",
+  "ott.menu_row_live": "Reiniciar el flujo o volver al directo",
+  "ott.menu_row_categories": "Selección de categoría",
+  "ott.menu_row_guide": "Mostrar EPG y archivo del canal",
+  "ott.menu_row_records": "Mostrar las grabaciones del archivo del canal",
+  "ott.menu_row_description": "Mostrar la descripción del programa en curso",
+  "ott.menu_row_favorites": "Listas de favoritos",
+  "ott.menu_row_catalog": "Volver a la lista de canales",
+  "ott.menu_row_settings": "Ajustes del reproductor"
 }

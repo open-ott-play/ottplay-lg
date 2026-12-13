@@ -498,6 +498,36 @@ fn options_form(
     visibility: crate::menu_visibility::Visibility,
     failure: Option<(PlaybackMenuAction, &str)>,
 ) -> MoreSection {
+    options_form_with(presentation, rows, visibility, failure, false)
+}
+
+/// The row's own line in the left panel of the ORIGINAL's screen menu — its title and
+/// description, as its own `#listDetail` shows them. Rows this application adds (the Plex
+/// player's) have no such copy and are named by their label alone.
+fn screen_menu_detail(a: Action) -> Option<&'static str> {
+    match a {
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => Some(ott_platform::i18n::msg::ott_menu_row_audio()),
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => Some(ott_platform::i18n::msg::ott_menu_row_subtitles()),
+        Action::Playback(PlaybackMenuAction::TogglePause) => Some(ott_platform::i18n::msg::ott_menu_row_pause()),
+        Action::Playback(PlaybackMenuAction::ReloadStream) => Some(ott_platform::i18n::msg::ott_menu_row_live()),
+        Action::Playback(PlaybackMenuAction::Categories) => Some(ott_platform::i18n::msg::ott_menu_row_categories()),
+        Action::Playback(PlaybackMenuAction::Guide) => Some(ott_platform::i18n::msg::ott_menu_row_guide()),
+        Action::Playback(PlaybackMenuAction::Records) => Some(ott_platform::i18n::msg::ott_menu_row_records()),
+        Action::Playback(PlaybackMenuAction::Description) => Some(ott_platform::i18n::msg::ott_menu_row_description()),
+        Action::Playback(PlaybackMenuAction::Favorites) => Some(ott_platform::i18n::msg::ott_menu_row_favorites()),
+        Action::OpenCatalog => Some(ott_platform::i18n::msg::ott_menu_row_catalog()),
+        Action::OpenSettings => Some(ott_platform::i18n::msg::ott_menu_row_settings()),
+        _ => None,
+    }
+}
+
+fn options_form_with(
+    presentation: &MorePresentationFacts,
+    rows: &[Action],
+    visibility: crate::menu_visibility::Visibility,
+    failure: Option<(PlaybackMenuAction, &str)>,
+    screen_menu: bool,
+) -> MoreSection {
     let mut options = FormSection::new(ott_platform::i18n::msg::widgets_menu_options());
     let visible_failure_row = failure.is_some_and(|(action, _)| rows.contains(&Action::Playback(action))
         && (action != PlaybackMenuAction::Categories || visibility.visible(crate::menu_visibility::Item::Categories)));
@@ -515,7 +545,11 @@ fn options_form(
             _ => None,
         };
         if item.is_some_and(|item| !visibility.visible(item)) { continue; }
-        options = options.item(MoreRow::Act(a), RowKind::Button, a, row_for(presentation, a));
+        let mut row = row_for(presentation, a);
+        if screen_menu {
+            if let Some(detail) = screen_menu_detail(a) { row = row.detail(detail); }
+        }
+        options = options.item(MoreRow::Act(a), RowKind::Button, a, row);
         if let Some((action, note)) = failure.filter(|(action, _)| a == Action::Playback(*action)) {
             let _ = action;
             options = options.note(note);
@@ -787,8 +821,8 @@ impl MoreMenuState {
         if self.screen_menu {
             // The screen menu's rows are the application's own, not the Plex player's capabilities: a
             // live M3U playback admits few of those, which emptied this menu when it filtered by them.
-            return Form::new().section(options_form(&self.presentation, &self.rows, self.visibility,
-                self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str()))));
+            return Form::new().section(options_form_with(&self.presentation, &self.rows, self.visibility,
+                self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())), true));
         }
         root_form_with_feedback(&self.presentation, &self.rows, self.forced, self.current, self.speed, &self.speeds,
             self.visibility, self.geometry, self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())))
@@ -979,7 +1013,7 @@ impl MoreMenuState {
         let speed = ott_media::player::play_rate_permille();
         let speeds = ott_media::player::speed_offer(ps);
         // No drill-in rows: the original's screen menu has no quality or speed page.
-        form.set_or_open(Form::new().section(options_form(&presentation, &rows, visibility, None)), None);
+        form.set_or_open(Form::new().section(options_form_with(&presentation, &rows, visibility, None, true)), None);
         Self {
             form,
             presentation,
