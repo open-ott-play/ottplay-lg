@@ -766,6 +766,9 @@ impl MoreMenuState {
     }
 
     pub fn set_playback_capabilities(&mut self, ps: &ott_media::route::PlaybackSession, capabilities: PlaybackMenuCapabilities) -> bool {
+        // The screen menu's rows are the original's, published by this application; the Plex
+        // player's capabilities describe a different menu and cannot take its rows away.
+        if self.screen_menu { return false; }
         if self.playback_capabilities == capabilities { return false; }
         self.playback_capabilities = capabilities;
         self.refresh(ps)
@@ -781,6 +784,12 @@ impl MoreMenuState {
     #[cfg(any(test, feature = "test-support"))]
     pub fn playback_failure_note(&self) -> Option<&str> { self.playback_failure.as_ref().map(|(_, note)| note.as_str()) }
     fn root_form(&self) -> MoreForm {
+        if self.screen_menu {
+            // The screen menu's rows are the application's own, not the Plex player's capabilities: a
+            // live M3U playback admits few of those, which emptied this menu when it filtered by them.
+            return Form::new().section(options_form(&self.presentation, &self.rows, self.visibility,
+                self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str()))));
+        }
         root_form_with_feedback(&self.presentation, &self.rows, self.forced, self.current, self.speed, &self.speeds,
             self.visibility, self.geometry, self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())))
     }
@@ -960,7 +969,9 @@ impl MoreMenuState {
         let caps = PlaybackMenuCapabilities::default();
         let rows = screen_menu_rows(true, &|_| true);
         let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
-        form.table.compact = true;
+        // Drawn as the classic channel list draws its rows — full-width highlight and the row
+        // height the list uses — not as the player's compact card.
+        form.table.compact = false;
         form.table.min_panel_w = theme::layout::PLAYER_MENU_MIN_W;
         let visibility = crate::menu_visibility::projected();
         let presentation = MorePresentationFacts::capture(ps);
