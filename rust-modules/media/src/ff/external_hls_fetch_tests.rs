@@ -294,6 +294,21 @@ fn the_playback_start_reuses_the_admission_media_playlist_without_a_second_walk(
 }
 
 #[test]
+fn a_second_start_of_the_same_source_reuses_the_note_it_still_holds() {
+    let source = "https://fixture.invalid/channel.m3u8";
+    let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
+    note_admitted_media(source, &landed, &text);
+    for start in 1..=2 {
+        let mut io = FakePlaylistFetch::new(Vec::new());
+        let deadline = io.now + Duration::from_secs(15);
+        let (_, media) = initial_playback_media(source, true, deadline, &mut io)
+            .unwrap_or_else(|_| panic!("start {start} reuses the admission note"));
+        assert_eq!(media.segments.len(), 1);
+        assert!(io.requests.is_empty(), "start {start} walks: {:?}", io.requests);
+    }
+}
+
+#[test]
 fn an_admission_note_for_another_source_or_a_master_playlist_falls_back_to_the_walk() {
     let source = "https://fixture.invalid/channel.m3u8";
     let (landed, live_text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");

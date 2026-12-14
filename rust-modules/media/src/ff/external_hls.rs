@@ -816,7 +816,8 @@ struct AdmittedMedia {
 }
 
 /// The longest a note may be reused, in seconds. Admission and playback are seconds apart on a
-/// channel change; a note older than this belongs to a request nobody is starting.
+/// channel change, and a step back to a channel read this recently is the same case; a note older
+/// than this belongs to a request nobody is starting.
 const ADMITTED_MEDIA_MAX_AGE_S: u64 = 15;
 
 fn note_admitted_media(source: &str, landed: &str, text: &str) {
@@ -836,14 +837,14 @@ fn admitted_media_for(source: &str) -> Option<(String, String)> {
     Some((note.landed.clone(), note.text.clone()))
 }
 
-/// Take the note for `source`: it is spent by the start that uses it, so a second start of the
-/// same source reads the provider rather than an answer a previous request consumed.
+/// The note for `source`, if it is recent enough to start from.
+///
+/// It is NOT spent by the start that uses it: a viewer stepping back and forth between two
+/// channels returns to a channel whose playlist was read seconds ago, and that return is the second
+/// slow change. The age bound is the whole guard — a playlist read longer ago is discarded, and the
+/// playback's own refresh follows the live edge from whatever the start used.
 fn take_admitted_media(source: &str) -> Option<(String, String)> {
-    let taken = admitted_media_for(source);
-    if taken.is_some() {
-        *ADMITTED_MEDIA.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
-    taken
+    admitted_media_for(source)
 }
 
 /// Establish a fresh plain-HLS context exactly once, before any queue or codec
