@@ -1370,6 +1370,32 @@ impl PlayerScreen {
             if failed {
                 return Handled::Yes;
             }
+            // In Classic a click on the picture is the SAME command the OK key is — it opens the
+            // channel list over the playback, as the original's does. A Magic Mouse delivers OK as a
+            // click, and this arm toggled play/pause there instead, so a live channel stopped and
+            // started again on every press.
+            // Only where OK would open it: a live OTT channel in Classic. A Plex item keeps the
+            // pointer's own toggle — the decision comes from the same offer the key uses.
+            if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic {
+                if let (Some(source), ott_machine::machine::MachineId::Instance(owner)) =
+                    (H::ott_catalog_offer(cx), fx.from())
+                {
+                    // Only a live OTT source: the catalogue offer is built for it, and its own
+                    // playback is what the pointer must not toggle. A Plex item keeps the toggle.
+                    if ott_media::route::playback_identity_matches(H::session(cx), &source)
+                        && matches!(ott_media::player::state(H::session(cx)),
+                            ott_media::player::PlaybackState::Playing
+                                | ott_media::player::PlaybackState::Paused
+                                | ott_media::player::PlaybackState::Buffering)
+                    {
+                        Self::ask(fx, PlayerReq::OttAction(crate::registry::OttPlayerRequest {
+                            owner, source: source.into(),
+                            action: crate::registry::OttPlayerAction::OpenCatalog,
+                        }));
+                        return Handled::Yes;
+                    }
+                }
+            }
             self.hud.dismissed = false;
             self.hud.extend_default(now);
             self.publish();
