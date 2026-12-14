@@ -38,8 +38,17 @@ impl MoreMenuState {
 
     pub(super) fn paint_classic(&self, p: Painter, measure: &dyn Measure) {
         self.panel_rect_for_mode(UiMode::Classic, measure);
-        let layout = Layout::new(Rect::FULL, measure, false);
-        ott_ui::classic::ground(p, Rect::FULL);
+        // The menu keeps the video in the top-left preview slot, as the Classic channel list does:
+        // the ground is painted AROUND that aperture, not over the whole frame.
+        let layout = Layout::new(Rect::FULL, measure, self.screen_menu);
+        let aperture = layout.preview;
+        if self.screen_menu && aperture.w > 0.0 && aperture.h > 0.0 {
+            ott_ui::classic::ground_around(p, Rect::FULL, aperture,
+                ott_ui::palette::color(ott_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND));
+            ott_gfx::gfx::frame_clear_through();
+        } else {
+            ott_ui::classic::ground(p, Rect::FULL);
+        }
         ott_ui::classic::caption(p, layout, self.form.table.title().unwrap_or_else(|| msg::classic_player_menu()), measure);
         self.form.table.draw(p, layout.list, measure);
         {
