@@ -1030,8 +1030,12 @@ impl MoreMenuState {
         let current = ott_media::route::quality();
         let speed = ott_media::player::play_rate_permille();
         let speeds = ott_media::player::speed_offer(ps);
-        // No drill-in rows: the original's screen menu has no quality or speed page.
-        form.set_or_open(Form::new().section(options_form_with(&presentation, &rows, visibility, None, true)), None);
+        // No drill-in rows: the original's screen menu has no quality or speed page. Two sections,
+        // as its own list shows: the playback rows, a gap, then the player's own.
+        let (head, tail) = rows.split_at(screen_menu_split(&rows));
+        form.set_or_open(Form::new()
+            .section(options_form_with(&presentation, head, visibility, None, true))
+            .section(options_form_with(&presentation, tail, visibility, None, true)), None);
         Self {
             form,
             presentation,
@@ -1316,10 +1320,11 @@ where
 /// restart player and exit player are its rows that this application has no action for, so they are
 /// absent rather than misplaced.
 fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> bool) -> Vec<Action> {
-    // The original's order, verbatim: sound track, subtitles, previous channel, play, restart
-    // stream, category selection, EPG and archive, channel recordings, settings, exit player,
-    // information, favorite lists, full screen. Its aspect, zoom, seek and PiP rows have no action
-    // in this application and the playlist row is the provider chooser, so those are absent.
+    // The original's rows in its own order and its own two groups: the playback rows, then a gap,
+    // then the player's own — settings, exit, information, favorites, full screen. Its aspect, zoom,
+    // seek, PiP and restart-player rows have no action here and the playlist row is the provider
+    // chooser, so those are absent. Settings is this application's and is always reachable: it does
+    // not need a catalogue to open, which is why it no longer waits on `catalog`.
     let mut v = vec![
         Action::OpenTracks(crate::player_hud::command::TrackTab::Audio),
         Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles),
@@ -1330,13 +1335,21 @@ fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> boo
     {
         if available(action) { v.push(Action::Playback(action)); }
     }
-    if catalog { v.push(Action::OpenSettings); }
+    v.push(Action::OpenSettings);
     v.push(Action::ExitPlayback);
     if available(PlaybackMenuAction::Description) { v.push(Action::Playback(PlaybackMenuAction::Description)); }
     if available(PlaybackMenuAction::Favorites) { v.push(Action::Playback(PlaybackMenuAction::Favorites)); }
     v.push(Action::FullScreen);
     if catalog { v.push(Action::OpenCatalog); }
     v
+}
+
+/// Where the ORIGINAL's gap falls: after the playback rows and before the player's own. The screen
+/// menu is drawn in two sections (`Form::section`), so the gap is the table's section spacing and
+/// not a spacer row nobody can focus.
+fn screen_menu_split(rows: &[Action]) -> usize {
+    let tail = [Action::OpenSettings, Action::ExitPlayback, Action::FullScreen, Action::OpenCatalog];
+    rows.iter().position(|action| tail.contains(action)).unwrap_or(rows.len())
 }
 
 fn rows_for(forced: bool) -> Vec<Action> {
@@ -1942,6 +1955,9 @@ mod tests {
         let expected = [8, 9, 51, 43, 44, 40, 41, 42, 36, 52, 49, 50, 53, 5];
         assert_eq!(&keys[..expected.len()], &expected,
             "screen menu rows follow the original's order: {keys:?}");
+        // Settings is this application's and is always reachable, whatever the catalogue offers.
+        let bare = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
+        assert!(bare.keys().contains(&36), "settings is offered without a catalogue: {:?}", bare.keys());
         // The player's own rows are not screen-menu rows: stats, the quality ladder, the speed
         // ladder and the Plex additions stay out of the LEFT menu.
         for key in [1, 10, 11, 12, 13, 14, 15, 16, 2, 45, 46, 47, 48] {

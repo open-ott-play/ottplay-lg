@@ -42,10 +42,13 @@ impl MoreMenuState {
         // the ground is painted AROUND that aperture, not over the whole frame.
         let layout = Layout::new(Rect::FULL, measure, self.screen_menu);
         let aperture = layout.preview;
+        // The order is the channel list's (`screens::ott`): clear the frame THROUGH first, so the
+        // video plane is what the aperture shows, and paint the ground AROUND it after. The reverse
+        // order clears the ground again and the video fills the whole frame.
         if self.screen_menu && aperture.w > 0.0 && aperture.h > 0.0 {
+            ott_gfx::gfx::frame_clear_through();
             ott_ui::classic::ground_around(p, Rect::FULL, aperture,
                 ott_ui::palette::color(ott_ui::palette::Role::Background, theme::CLASSIC_BACKGROUND));
-            ott_gfx::gfx::frame_clear_through();
         } else {
             ott_ui::classic::ground(p, Rect::FULL);
         }
