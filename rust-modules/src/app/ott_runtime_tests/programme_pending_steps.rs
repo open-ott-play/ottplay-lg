@@ -161,22 +161,6 @@ fn admitted_queue_survives_progressive_append_and_rapid_steps_keep_the_latest_de
 }
 
 #[test]
-fn a_channel_step_retires_the_old_stream_before_the_new_one_resolves() {
-    let _lock = ott_base::testlock::serial();
-    let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Playing));
-    let mut app = browse_other_category_then_return(false);
-    assert_eq!(ott_media::player::state(&app.player.session),
-        ott_media::player::PlaybackState::Playing, "premise: the old channel is playing");
-    rocker(&mut app, 480);
-    // The old stream is stopped BEFORE the new channel resolves: leaving it playing had it
-    // downloading and decoding through the whole resolve, and the new channel then waited behind
-    // it on the same pipe and the same decoder.
-    assert_ne!(ott_media::player::state(&app.player.session),
-        ott_media::player::PlaybackState::Playing, "the old stream must not keep playing");
-    assert_eq!(queued(&app), Some("b"));
-}
-
-#[test]
 fn admitted_queue_rejects_replaced_removed_or_revoked_source_without_browse_fallback() {
     let _lock = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));

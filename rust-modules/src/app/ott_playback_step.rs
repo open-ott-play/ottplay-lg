@@ -607,19 +607,6 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, offset: i64)
     let list = runtime.explicit_step.anchor.as_ref().and_then(|anchor| anchor.list.clone())
         .or_else(|| runtime.playing.as_ref().and_then(|playing| admitted_list(runtime, playing)).cloned());
     runtime.explicit_step.step_list = list;
-    // The OLD stream stops before the new channel resolves. Leaving it playing had it
-    // downloading and decoding through the whole resolve — seconds at this provider's second
-    // playlist hop — so the new channel waited behind it on the same pipe and the same decoder.
-    // Retiring the installed media in place keeps the Player mounted, its return target and this
-    // selection; the resolve below then starts the new channel with the pipe to itself.
-    if runtime.playing.as_ref().is_some_and(|playing| playing.selection_id != id)
-        && matches!(ott_media::player::state(&app.player.session),
-            ott_media::player::PlaybackState::Playing | ott_media::player::PlaybackState::Paused
-                | ott_media::player::PlaybackState::Buffering | ott_media::player::PlaybackState::Seeking)
-    {
-        super::playback::replace_player_in_place(&mut app.player, &mut app.adapters.player,
-            &mut app.repause_at, &mut app.pages);
-    }
     let result = runtime.play_with_policy(app, &id, false);
     runtime.explicit_step.step_list = None;
     result?;
