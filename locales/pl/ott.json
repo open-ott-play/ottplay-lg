@@ -51,5 +51,19 @@
   "ott.favorite_removed": "Usunięto z ulubionych",
   "ott.favorite_update_failed": "Nie udało się zaktualizować ulubionych",
   "ott.input_keyboard_hint": "OK · Wpisz",
-  "ott.input_hidden_hint": "Ukryte · OK"
+  "ott.input_hidden_hint": "Ukryte · OK",
+  "ott.menu_row_audio": "Zmień ścieżkę dźwiękową",
+  "ott.menu_row_subtitles": "Zmień napisy",
+  "ott.menu_row_pause": "Wstrzymaj lub wznow odtwarzanie",
+  "ott.menu_row_live": "Uruchom ponownie strumień lub wróć do transmisji na żywo",
+  "ott.menu_row_categories": "Wybór kategorii",
+  "ott.menu_row_guide": "Pokaż EPG i archiwum kanału",
+  "ott.menu_row_records": "Pokaż nagrania archiwum kanału",
+  "ott.menu_row_description": "Pokaż opis bieżącego programu",
+  "ott.menu_row_favorites": "Listy ulubionych",
+  "ott.menu_row_catalog": "Wróć do listy kanałów",
+  "ott.menu_row_settings": "Ustawienia odtwarzacza",
+  "ott.menu_row_previous_channel": "Wróć do poprzedniego kanału",
+  "ott.menu_row_exit_player": "Wyjdź z odtwarzacza",
+  "ott.menu_row_full_screen": "Pełny ekran"
 }

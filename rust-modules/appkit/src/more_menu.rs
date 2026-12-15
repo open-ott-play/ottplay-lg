@@ -100,6 +100,12 @@ pub enum Action {
     OpenTracks(crate::player_hud::command::TrackTab),
     /// flip `crate::app::diagnostics`'s overlay on/off
     ToggleStats,
+    /// The original's "Return to the previous channel": the same channel step CH− makes.
+    PreviousChannel,
+    /// The original's "Exit player": ends this playback and returns to where it came from.
+    ExitPlayback,
+    /// The original's "Full screen": closes this panel and returns to the video behind it.
+    FullScreen,
     /// select a rung of the playback-quality ladder ([`ott_media::route::set_quality`])
     SetQuality(ott_media::route::Quality),
     /// select a playback speed, in thousandths (one of [`ott_media::player::PLAY_RATES`];
@@ -401,6 +407,9 @@ impl FormId for Action {
             Action::SetQuality(Quality::P720Low) => 15,
             Action::SetQuality(Quality::P480) => 16,
             // 20..=26 by the speed's place in the ladder; a value off the ladder is never offered
+            Action::PreviousChannel => 51,
+            Action::ExitPlayback => 52,
+            Action::FullScreen => 53,
             Action::SetSpeed(r) => {
                 20 + ott_media::player::PLAY_RATES.iter().position(|x| *x == *r).map_or(9, |i| i as u32)
             }
@@ -498,6 +507,36 @@ fn options_form(
     visibility: crate::menu_visibility::Visibility,
     failure: Option<(PlaybackMenuAction, &str)>,
 ) -> MoreSection {
+    options_form_with(presentation, rows, visibility, failure, false)
+}
+
+/// The row's own line in the left panel of the ORIGINAL's screen menu — its title and
+/// description, as its own `#listDetail` shows them. Rows this application adds (the Plex
+/// player's) have no such copy and are named by their label alone.
+fn screen_menu_detail(a: Action) -> Option<&'static str> {
+    match a {
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => Some(ott_platform::i18n::msg::ott_menu_row_audio()),
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles) => Some(ott_platform::i18n::msg::ott_menu_row_subtitles()),
+        Action::Playback(PlaybackMenuAction::TogglePause) => Some(ott_platform::i18n::msg::ott_menu_row_pause()),
+        Action::Playback(PlaybackMenuAction::ReloadStream) => Some(ott_platform::i18n::msg::ott_menu_row_live()),
+        Action::Playback(PlaybackMenuAction::Categories) => Some(ott_platform::i18n::msg::ott_menu_row_categories()),
+        Action::Playback(PlaybackMenuAction::Guide) => Some(ott_platform::i18n::msg::ott_menu_row_guide()),
+        Action::Playback(PlaybackMenuAction::Records) => Some(ott_platform::i18n::msg::ott_menu_row_records()),
+        Action::Playback(PlaybackMenuAction::Description) => Some(ott_platform::i18n::msg::ott_menu_row_description()),
+        Action::Playback(PlaybackMenuAction::Favorites) => Some(ott_platform::i18n::msg::ott_menu_row_favorites()),
+        Action::OpenCatalog => Some(ott_platform::i18n::msg::ott_menu_row_catalog()),
+        Action::OpenSettings => Some(ott_platform::i18n::msg::ott_menu_row_settings()),
+        _ => None,
+    }
+}
+
+fn options_form_with(
+    presentation: &MorePresentationFacts,
+    rows: &[Action],
+    visibility: crate::menu_visibility::Visibility,
+    failure: Option<(PlaybackMenuAction, &str)>,
+    screen_menu: bool,
+) -> MoreSection {
     let mut options = FormSection::new(ott_platform::i18n::msg::widgets_menu_options());
     let visible_failure_row = failure.is_some_and(|(action, _)| rows.contains(&Action::Playback(action))
         && (action != PlaybackMenuAction::Categories || visibility.visible(crate::menu_visibility::Item::Categories)));
@@ -515,7 +554,11 @@ fn options_form(
             _ => None,
         };
         if item.is_some_and(|item| !visibility.visible(item)) { continue; }
-        options = options.item(MoreRow::Act(a), RowKind::Button, a, row_for(presentation, a));
+        let mut row = row_for(presentation, a);
+        if screen_menu {
+            if let Some(detail) = screen_menu_detail(a) { row = row.detail(detail); }
+        }
+        options = options.item(MoreRow::Act(a), RowKind::Button, a, row);
         if let Some((action, note)) = failure.filter(|(action, _)| a == Action::Playback(*action)) {
             let _ = action;
             options = options.note(note);
@@ -766,6 +809,9 @@ impl MoreMenuState {
     }
 
     pub fn set_playback_capabilities(&mut self, ps: &ott_media::route::PlaybackSession, capabilities: PlaybackMenuCapabilities) -> bool {
+        // The screen menu's rows are the original's, published by this application; the Plex
+        // player's capabilities describe a different menu and cannot take its rows away.
+        if self.screen_menu { return false; }
         if self.playback_capabilities == capabilities { return false; }
         self.playback_capabilities = capabilities;
         self.refresh(ps)
@@ -781,6 +827,12 @@ impl MoreMenuState {
     #[cfg(any(test, feature = "test-support"))]
     pub fn playback_failure_note(&self) -> Option<&str> { self.playback_failure.as_ref().map(|(_, note)| note.as_str()) }
     fn root_form(&self) -> MoreForm {
+        if self.screen_menu {
+            // The screen menu's rows are the application's own, not the Plex player's capabilities: a
+            // live M3U playback admits few of those, which emptied this menu when it filtered by them.
+            return Form::new().section(options_form_with(&self.presentation, &self.rows, self.visibility,
+                self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())), true));
+        }
         root_form_with_feedback(&self.presentation, &self.rows, self.forced, self.current, self.speed, &self.speeds,
             self.visibility, self.geometry, self.playback_failure.as_ref().map(|(action, note)| (*action, note.as_str())))
     }
@@ -811,12 +863,21 @@ impl MoreMenuState {
     /// follows, and the card animates to it ([`Self::update`]). Returns whether it rebuilt.
     pub fn refresh(&mut self, ps: &ott_media::route::PlaybackSession) -> bool {
         let forced = ott_media::route::forced_direct_play(ps);
-        let mut rows = rows_for(forced);
-        if let Some(availability) = self.track_availability {
-            rows.retain(|action| availability.offers(*action));
+        // The screen menu's rows are the application's own; the Plex player's capabilities and
+        // track inventory describe a different menu and cannot take its rows away. Rebuilding it from
+        // `rows_for` collapsed it to the two rows that playback happened to offer.
+        let mut rows = if self.screen_menu {
+            screen_menu_rows(self.catalog_available, &|_| true)
+        } else {
+            rows_for(forced)
+        };
+        if !self.screen_menu {
+            if let Some(availability) = self.track_availability {
+                rows.retain(|action| availability.offers(*action));
+            }
+            if self.catalog_available { rows.extend([Action::OpenCatalog, Action::OpenSettings]); }
+            rows.extend(PlaybackMenuAction::ALL.into_iter().filter(|action| self.playback_capabilities.contains(*action)).map(Action::Playback));
         }
-        if self.catalog_available { rows.extend([Action::OpenCatalog, Action::OpenSettings]); }
-        rows.extend(PlaybackMenuAction::ALL.into_iter().filter(|action| self.playback_capabilities.contains(*action)).map(Action::Playback));
         self.refresh_to(
             ps,
             forced,
@@ -960,15 +1021,21 @@ impl MoreMenuState {
         let caps = PlaybackMenuCapabilities::default();
         let rows = screen_menu_rows(true, &|_| true);
         let mut form = FormTable::new(ott_ui::table_screen::BAND_BASE);
-        form.table.compact = true;
+        // Drawn as the classic channel list draws its rows — full-width highlight and the row
+        // height the list uses — not as the player's compact card.
+        form.table.compact = false;
         form.table.min_panel_w = theme::layout::PLAYER_MENU_MIN_W;
         let visibility = crate::menu_visibility::projected();
         let presentation = MorePresentationFacts::capture(ps);
         let current = ott_media::route::quality();
         let speed = ott_media::player::play_rate_permille();
         let speeds = ott_media::player::speed_offer(ps);
-        // No drill-in rows: the original's screen menu has no quality or speed page.
-        form.set_or_open(Form::new().section(options_form(&presentation, &rows, visibility, None)), None);
+        // No drill-in rows: the original's screen menu has no quality or speed page. Two sections,
+        // as its own list shows: the playback rows, a gap, then the player's own.
+        let (head, tail) = rows.split_at(screen_menu_split(&rows));
+        form.set_or_open(Form::new()
+            .section(options_form_with(&presentation, head, visibility, None, true))
+            .section(options_form_with(&presentation, tail, visibility, None, true)), None);
         Self {
             form,
             presentation,
@@ -1253,25 +1320,36 @@ where
 /// restart player and exit player are its rows that this application has no action for, so they are
 /// absent rather than misplaced.
 fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> bool) -> Vec<Action> {
+    // The original's rows in its own order and its own two groups: the playback rows, then a gap,
+    // then the player's own — settings, exit, information, favorites, full screen. Its aspect, zoom,
+    // seek, PiP and restart-player rows have no action here and the playlist row is the provider
+    // chooser, so those are absent. Settings is this application's and is always reachable: it does
+    // not need a catalogue to open, which is why it no longer waits on `catalog`.
     let mut v = vec![
         Action::OpenTracks(crate::player_hud::command::TrackTab::Audio),
         Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles),
+        Action::PreviousChannel,
     ];
     for action in [PlaybackMenuAction::TogglePause, PlaybackMenuAction::ReloadStream,
-        PlaybackMenuAction::Categories, PlaybackMenuAction::Guide, PlaybackMenuAction::Records,
-        PlaybackMenuAction::Description, PlaybackMenuAction::Favorites]
+        PlaybackMenuAction::Categories, PlaybackMenuAction::Guide, PlaybackMenuAction::Records]
     {
         if available(action) { v.push(Action::Playback(action)); }
     }
-    if catalog { v.extend([Action::OpenCatalog, Action::OpenSettings]); }
-    // The Plex player's own rows follow the screen menu: its chapters, playback from the beginning
-    // and item page are not screen-menu rows, and the archive guard is not either.
-    for action in [PlaybackMenuAction::ReturnLive, PlaybackMenuAction::Chapters,
-        PlaybackMenuAction::FromBeginning, PlaybackMenuAction::GoToDetail]
-    {
-        if available(action) { v.push(Action::Playback(action)); }
-    }
+    v.push(Action::OpenSettings);
+    v.push(Action::ExitPlayback);
+    if available(PlaybackMenuAction::Description) { v.push(Action::Playback(PlaybackMenuAction::Description)); }
+    if available(PlaybackMenuAction::Favorites) { v.push(Action::Playback(PlaybackMenuAction::Favorites)); }
+    v.push(Action::FullScreen);
+    if catalog { v.push(Action::OpenCatalog); }
     v
+}
+
+/// Where the ORIGINAL's gap falls: after the playback rows and before the player's own. The screen
+/// menu is drawn in two sections (`Form::section`), so the gap is the table's section spacing and
+/// not a spacer row nobody can focus.
+fn screen_menu_split(rows: &[Action]) -> usize {
+    let tail = [Action::OpenSettings, Action::ExitPlayback, Action::FullScreen, Action::OpenCatalog];
+    rows.iter().position(|action| tail.contains(action)).unwrap_or(rows.len())
 }
 
 fn rows_for(forced: bool) -> Vec<Action> {
@@ -1318,6 +1396,9 @@ fn label(a: Action) -> std::borrow::Cow<'static, str> {
         Action::SetQuality(q) => q.label().into(),
         Action::SetSpeed(r) => speed_label(r).into(),
         Action::SendDiagnostics => ott_platform::i18n::msg::widgets_menu_diagnostics().into(),
+        Action::PreviousChannel => ott_platform::i18n::msg::ott_menu_row_previous_channel().into(),
+        Action::ExitPlayback => ott_platform::i18n::msg::ott_menu_row_exit_player().into(),
+        Action::FullScreen => ott_platform::i18n::msg::ott_menu_row_full_screen().into(),
         Action::None => "".into(),
     }
 }
@@ -1349,7 +1430,9 @@ fn is_on(a: Action) -> bool {
     match a {
         Action::ToggleStats => stats_on(),
         // a rung is not a switch — see `row_for`, which gives it the leading mark instead
-        Action::SetQuality(_) | Action::SetSpeed(_) | Action::SendDiagnostics | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_) | Action::None => false,
+        Action::SetQuality(_) | Action::SetSpeed(_) | Action::SendDiagnostics | Action::OpenCatalog | Action::OpenSettings
+            | Action::Playback(_) | Action::OpenTracks(_) | Action::PreviousChannel | Action::ExitPlayback
+            | Action::FullScreen | Action::None => false,
     }
 }
 
@@ -1391,7 +1474,8 @@ fn row_for(presentation: &MorePresentationFacts, a: Action) -> Row {
     match a {
         Action::SetQuality(q) => Row::new(label(a)).detail(quality_detail(q, presentation.source_decodable)),
         // a picker row like a rung: the leading mark comes from the page's `choice`
-        Action::SetSpeed(_) | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_) => Row::new(label(a)),
+        Action::SetSpeed(_) | Action::OpenCatalog | Action::OpenSettings | Action::Playback(_) | Action::OpenTracks(_)
+            | Action::PreviousChannel | Action::ExitPlayback | Action::FullScreen => Row::new(label(a)),
         _ => Row::new(label(a)).toggle(a == Action::ToggleStats && presentation.stats_on),
     }
 }
@@ -1842,19 +1926,41 @@ mod tests {
     /// **Force Direct Play leaves no Quality row and no page**: no rung can change what plays under
     /// it, so none is offered and a quality entry lands on the root's first row, Playback speed.
     #[test]
+    fn a_refresh_keeps_the_screen_menus_rows_and_never_falls_back_to_the_players() {
+        let ps = ott_media::route::PlaybackSession::default();
+        let mut menu = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
+        let before = menu.keys();
+        // The overlay publishes the player's capabilities and track inventory on install; neither may
+        // take the screen menu's rows away. This is the regression that collapsed it to two rows.
+        menu.set_playback_capabilities(&ps, PlaybackMenuCapabilities::default());
+        // The three audio tracks this report is about: the player's inventory offers audio and no
+        // subtitles, which is exactly the filter that used to rebuild the menu.
+        menu.set_track_availability(&ps, TrackMenuAvailability::for_playback(&ps,
+            ott_data::stores::metadata::MetadataStore::default().view()));
+        // A refresh is free to be a no-op: what matters is that the rows did not change.
+        menu.refresh(&ps);
+        assert_eq!(menu.keys(), before, "the screen menu keeps its own rows");
+        assert!(menu.keys().len() > 2, "and never collapses to the player's two: {:?}", menu.keys());
+    }
+
+    #[test]
     fn screen_menu_names_the_originals_rows_in_its_order() {
         let ps = ott_media::route::PlaybackSession::default();
         let menu = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
         let keys = menu.keys();
-        // The original's screen menu, restricted to the rows this application has, in its order:
-        // audio, subtitle, pause/play, restart stream, categories, EPG, records, description,
-        // favorites, media library, settings.
-        let expected = [8, 9, 43, 44, 40, 41, 42, 49, 50, 5, 36];
+        // The original's screen menu, restricted to the rows this application has, in its own
+        // order: sound track, subtitles, previous channel, play, restart stream, categories, EPG,
+        // channel recordings, settings, exit player, information, favorite lists, full screen,
+        // and the channel list it returns to.
+        let expected = [8, 9, 51, 43, 44, 40, 41, 42, 36, 52, 49, 50, 53, 5];
         assert_eq!(&keys[..expected.len()], &expected,
             "screen menu rows follow the original's order: {keys:?}");
-        // The player's own rows are not screen-menu rows: stats, the quality ladder and the Plex
-        // additions stay out of the LEFT menu.
-        for key in [1, 10, 11, 12, 13, 14, 15, 16, 2] {
+        // Settings is this application's and is always reachable, whatever the catalogue offers.
+        let bare = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
+        assert!(bare.keys().contains(&36), "settings is offered without a catalogue: {:?}", bare.keys());
+        // The player's own rows are not screen-menu rows: stats, the quality ladder, the speed
+        // ladder and the Plex additions stay out of the LEFT menu.
+        for key in [1, 10, 11, 12, 13, 14, 15, 16, 2, 45, 46, 47, 48] {
             assert!(!keys.contains(&key), "player row {key} in the screen menu: {keys:?}");
         }
     }

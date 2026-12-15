@@ -258,5 +258,61 @@
     "translate": false,
     "value": "OTT Home is unavailable in the current context",
     "description": "No platform acceptance is available; source/owner, kiosk, background state or platform support may prevent this action."
+  },
+  "ott.menu_row_audio": {
+    "value": "Switch sound track",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_subtitles": {
+    "value": "Switch subtitle",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_pause": {
+    "value": "Pause or resume playback",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_live": {
+    "value": "Restart the stream or return to live",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_categories": {
+    "value": "Category selection",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_guide": {
+    "value": "Show EPG and archive for the channel",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_records": {
+    "value": "Show the channel's archive records",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_description": {
+    "value": "Show the description of the playing programme",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_favorites": {
+    "value": "Favorite lists",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_catalog": {
+    "value": "Return to the channel list",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_settings": {
+    "value": "Player settings",
+    "description": "Row description in the original player's screen menu."
+  },
+  "ott.menu_row_previous_channel": {
+    "value": "Return to the previous channel",
+    "description": "Row in the original player's screen menu."
+  },
+  "ott.menu_row_exit_player": {
+    "value": "Exit player",
+    "description": "Row in the original player's screen menu."
+  },
+  "ott.menu_row_full_screen": {
+    "value": "Full screen",
+    "description": "Row in the original player's screen menu."
   }
 }

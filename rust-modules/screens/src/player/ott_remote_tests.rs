@@ -246,6 +246,13 @@ fn all_visible_hud_groups_keep_shared_arrows_and_ok_including_the_scrubber() {
             page.hud.visible_at_press = true;
             let (handled, requests) = send(&mut page, &session, Some(&offer), UiMode::Modern,
                 sym, 0, Edge::Down, false, Some(focus));
+            // LEFT is the menu key in the original and opens it whether or not the
+            // transport is showing; every other arrow keeps the HUD's ownership.
+            if sym == consts::SDLK_LEFT {
+                assert_eq!(ott(&requests)[0].action, Action::OpenScreenMenu,
+                    "visible {focus}: LEFT opens the screen menu");
+                continue;
+            }
             assert!(ott(&requests).is_empty(), "visible {focus} must not use fullscreen action {sym}");
             if focus == player_hud::ELEM_SCRUB && [consts::SDLK_UP, consts::SDLK_DOWN].contains(&sym) {
                 assert_eq!(handled, Handled::No, "shared engine owns scrubber-to-row/tab travel");

@@ -334,6 +334,9 @@ pub enum PlayerReq {
     CommitSeek(i64),
     /// Apply the `…` popover's chosen row.
     More(ott_appkit::more_menu::Action),
+    /// The original screen menu's "Return to the previous channel": one channel step back,
+    /// performed where the runtime is (the menu itself holds no runtime).
+    PreviousChannel,
     /// Apply the Info card's focused action.
     Info(ott_appkit::info_panel::InfoAction),
     /// The panel took a DOWN past its own bottom: drop the HUD's ring onto the tabs row.

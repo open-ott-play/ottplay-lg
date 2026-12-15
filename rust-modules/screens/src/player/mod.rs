@@ -1370,6 +1370,32 @@ impl PlayerScreen {
             if failed {
                 return Handled::Yes;
             }
+            // In Classic a click on the picture is the SAME command the OK key is — it opens the
+            // channel list over the playback, as the original's does. A Magic Mouse delivers OK as a
+            // click, and this arm toggled play/pause there instead, so a live channel stopped and
+            // started again on every press.
+            // Only where OK would open it: a live OTT channel in Classic. A Plex item keeps the
+            // pointer's own toggle — the decision comes from the same offer the key uses.
+            if H::ui_mode(&cx.views) == ott_machine::machine::UiMode::Classic {
+                if let (Some(source), ott_machine::machine::MachineId::Instance(owner)) =
+                    (H::ott_catalog_offer(cx), fx.from())
+                {
+                    // Only a live OTT source: the catalogue offer is built for it, and its own
+                    // playback is what the pointer must not toggle. A Plex item keeps the toggle.
+                    if ott_media::route::playback_identity_matches(H::session(cx), &source)
+                        && matches!(ott_media::player::state(H::session(cx)),
+                            ott_media::player::PlaybackState::Playing
+                                | ott_media::player::PlaybackState::Paused
+                                | ott_media::player::PlaybackState::Buffering)
+                    {
+                        Self::ask(fx, PlayerReq::OttAction(crate::registry::OttPlayerRequest {
+                            owner, source: source.into(),
+                            action: crate::registry::OttPlayerAction::OpenCatalog,
+                        }));
+                        return Handled::Yes;
+                    }
+                }
+            }
             self.hud.dismissed = false;
             self.hud.extend_default(now);
             self.publish();
@@ -1528,8 +1554,12 @@ impl PlayerScreen {
         let reveal_only_categories = matches!(remote, Some(RemoteButton::Blue))
             && self.scrub.reveal && !self.scrub.key.engaged && !self.scrub.drag
             && !self.transport_tap;
-        if self.hud_policy != HudPolicy::Normal
-            || (self.scrub.is_live() && !reveal_only_categories)
+        // LEFT is FOSS's menu key and works whether or not the transport is showing;
+        // every other arrow keeps the HUD's own ownership. This is why the menu
+        // appeared to open only sometimes: any press while the HUD was up was dropped.
+        let screen_menu_key = key == Key::Left { alt: false };
+        if (self.hud_policy != HudPolicy::Normal || (self.scrub.is_live() && !reveal_only_categories))
+            && !screen_menu_key
         { return None; }
         // This is the PRE-press sample. note_global_press has already cleared
         // dismissal by this point and must not turn a bare press into HUD input.
@@ -1551,7 +1581,7 @@ impl PlayerScreen {
             actionable_hud_target_focused(self.slot, focused),
         );
         if direction_or_ok && self.hud.visible_at_press && !info_cycle && !open_catalog_on_ok && !recovery_browse
-            && !ott_appkit::player_hud::transport_hidden(ps) {
+            && !screen_menu_key && !ott_appkit::player_hud::transport_hidden(ps) {
             return None;
         }
         let action = match key {

@@ -279,6 +279,56 @@ fn pure_plain_live_bootstrap_uses_fresh_master_child_and_freezes_its_landed_medi
 }
 
 #[test]
+fn the_playback_start_reuses_the_admission_media_playlist_without_a_second_walk() {
+    let source = "https://fixture.invalid/channel.m3u8";
+    let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
+    note_admitted_media(source, &landed, &text);
+    // No fetch is scripted: a start that walked would fail with an empty list of steps.
+    let mut io = FakePlaylistFetch::new(Vec::new());
+    let deadline = io.now + Duration::from_secs(15);
+    let (media_url, media) = initial_playback_media(source, true, deadline, &mut io)
+        .expect("the admitted media playlist starts playback");
+    assert_eq!(media_url, landed);
+    assert_eq!(media.segments.len(), 1);
+    assert!(io.requests.is_empty(), "no second master->variant walk: {:?}", io.requests);
+}
+
+#[test]
+fn a_second_start_of_the_same_source_reuses_the_note_it_still_holds() {
+    let source = "https://fixture.invalid/channel.m3u8";
+    let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
+    note_admitted_media(source, &landed, &text);
+    for start in 1..=2 {
+        let mut io = FakePlaylistFetch::new(Vec::new());
+        let deadline = io.now + Duration::from_secs(15);
+        let (_, media) = initial_playback_media(source, true, deadline, &mut io)
+            .unwrap_or_else(|_| panic!("start {start} reuses the admission note"));
+        assert_eq!(media.segments.len(), 1);
+        assert!(io.requests.is_empty(), "start {start} walks: {:?}", io.requests);
+    }
+}
+
+#[test]
+fn an_admission_note_for_another_source_or_a_master_playlist_falls_back_to_the_walk() {
+    let source = "https://fixture.invalid/channel.m3u8";
+    let (landed, live_text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
+    let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\n/other.m3u8\n";
+    for note in [("https://fixture.invalid/other.m3u8", landed.as_str(), live_text.as_str()),
+        (source, landed.as_str(), master)]
+    {
+        note_admitted_media(note.0, note.1, note.2);
+        let mut io = FakePlaylistFetch::new(vec![
+            (Duration::from_secs(1), Ok((landed.clone(), live_text.clone()))),
+        ]);
+        let deadline = io.now + Duration::from_secs(15);
+        let (_, media) = initial_playback_media(source, true, deadline, &mut io)
+            .expect("a foreign or master note falls back to the walk");
+        assert_eq!(media.segments.len(), 1);
+        assert_eq!(io.requests.len(), 1, "the walk is the fallback: {:?}", io.requests);
+    }
+}
+
+#[test]
 fn pure_live_bootstrap_keeps_the_existing_four_document_nesting_limit() {
     for master_count in [3, 4] {
         let source = "https://fixture.invalid/level0.m3u8";
