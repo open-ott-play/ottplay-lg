@@ -1064,7 +1064,7 @@ pub mod test_ca_bundle {
 mod loopback_pms {
     use std::io::{Read, Write};
     use std::net::TcpListener;
-    use std::sync::{Arc, Once};
+    use std::sync::{Arc, OnceLock};
 
     /// A minted self-signed certificate, the key rustls needs to terminate TLS with it, and its
     /// PEM form for `test_ca_bundle::set`.
@@ -1195,24 +1195,26 @@ mod loopback_pms {
         }
     }
 
-    fn ring_provider_once() {
-        static ONCE: Once = Once::new();
-        ONCE.call_once(|| {
-            // rustls deprecates the *ring* provider because it has no post-quantum
-            // key exchange, but it is the only provider this crate enables
-            // (`ring`, not `aws_lc_rs`), and rustls keeps calling it itself under
-            // the same scoped allow. Switching to aws-lc-rs is a separate change.
-            #[allow(deprecated)]
-            let _ = rustls::crypto::ring::default_provider().install_default();
-        });
+    /// The provider this crate enables: `ring`, not `aws_lc_rs`. rustls deprecates it (no
+    /// post-quantum key exchange), so the scoped allow keeps a newer rustls's deprecation from
+    /// failing a `-D warnings` test build; switching to aws-lc-rs is a separate change.
+    #[allow(deprecated)]
+    fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
+        static PROVIDER: OnceLock<Arc<rustls::crypto::CryptoProvider>> = OnceLock::new();
+        PROVIDER
+            .get_or_init(|| Arc::new(rustls::crypto::ring::default_provider()))
+            .clone()
     }
 
     fn tls_config(cert: &TestCert) -> Arc<rustls::ServerConfig> {
-        ring_provider_once();
         let mut certs = vec![cert.cert_der.clone()];
         certs.extend(cert.chain_tail.iter().cloned());
         let key = cert.key_der.clone_key();
-        let cfg = rustls::ServerConfig::builder()
+        // The provider is passed rather than installed as the process default: `builder()` is
+        // deprecated since rustls 0.23.49, and this is the one configuration built here.
+        let cfg = rustls::ServerConfig::builder_with_provider(ring_provider())
+            .with_safe_default_protocol_versions()
+            .expect("test tls protocol versions")
             .with_no_client_auth()
             .with_single_cert(certs, key)
             .expect("test tls server config");
