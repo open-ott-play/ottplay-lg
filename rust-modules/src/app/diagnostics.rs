@@ -611,13 +611,13 @@ fn device_rows() -> Vec<Field> {
     // same kind of fact — what this installation is — and it reads the boot probe's answer rather
     // than the directory: the count can only change while the television is off, so a per-frame
     // read would return the same number for no reason.
-    let dm = ott_platform::webos::dev_mode::status();
+    let dm = ott_platform::tv::dev_mode::status();
     v.push(
         Field::new(
             ott_platform::i18n::msg::browse_diagnostics_field_dev_mode(),
             dev_mode_line(dm),
         )
-        .fault(ott_platform::webos::dev_mode::fault(dm)),
+        .fault(ott_platform::tv::dev_mode::fault(dm)),
     );
 
     // What the SoC's own table claims, and — the half that cannot be left out — WHETHER IT WAS
@@ -654,9 +654,9 @@ fn device_rows() -> Vec<Field> {
 ///
 /// Pure, so all four states are host-testable without a television, and so the row cannot be
 /// written by the panel any other way than the status it was handed.
-fn dev_mode_line(s: &ott_platform::webos::dev_mode::Status) -> String {
+fn dev_mode_line(s: &ott_platform::tv::dev_mode::Status) -> String {
     use ott_platform::i18n::msg;
-    use ott_platform::webos::dev_mode::{self, Evidence};
+    use ott_platform::tv::dev_mode::{self, Evidence};
     match s.evidence {
         Evidence::Unreadable => msg::browse_diagnostics_dev_mode_unreadable().to_string(),
         Evidence::Read if !s.on => msg::browse_diagnostics_dev_mode_off().to_string(),
@@ -2568,7 +2568,7 @@ mod tests {
     #[test]
     fn the_dev_mode_row_states_each_state_and_never_one_for_another() {
         use ott_platform::i18n::msg;
-        use ott_platform::webos::dev_mode::{self, Evidence, Status};
+        use ott_platform::tv::dev_mode::{self, Evidence, Status};
         let line = |s: &Status| {
             let val = dev_mode_line(s);
             let lines = ott_ui::widgets::value_lines(&val, FIELD_COL_W);
