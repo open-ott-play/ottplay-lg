@@ -280,6 +280,9 @@ fn pure_plain_live_bootstrap_uses_fresh_master_child_and_freezes_its_landed_medi
 
 #[test]
 fn the_playback_start_reuses_the_admission_media_playlist_without_a_second_walk() {
+    // The admission note is one process-global slot: a test that leaves it alone is a test
+    // another thread's note can finish under (external_hls.rs's `ADMITTED_MEDIA`).
+    let _serial = ott_base::testlock::serial();
     let source = "https://fixture.invalid/channel.m3u8";
     let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
     note_admitted_media(source, &landed, &text);
@@ -295,10 +298,13 @@ fn the_playback_start_reuses_the_admission_media_playlist_without_a_second_walk(
 
 #[test]
 fn a_second_start_of_the_same_source_reuses_the_note_it_still_holds() {
+    let _serial = ott_base::testlock::serial();
     let source = "https://fixture.invalid/channel.m3u8";
     let (landed, text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
-    note_admitted_media(source, &landed, &text);
     for start in 1..=2 {
+        // Re-noted per start: the note is the admission's, and the second walk is the one
+        // this test rules out, not a note older than ADMITTED_MEDIA_MAX_AGE_S by wall clock.
+        note_admitted_media(source, &landed, &text);
         let mut io = FakePlaylistFetch::new(Vec::new());
         let deadline = io.now + Duration::from_secs(15);
         let (_, media) = initial_playback_media(source, true, deadline, &mut io)
@@ -310,6 +316,7 @@ fn a_second_start_of_the_same_source_reuses_the_note_it_still_holds() {
 
 #[test]
 fn an_admission_note_for_another_source_or_a_master_playlist_falls_back_to_the_walk() {
+    let _serial = ott_base::testlock::serial();
     let source = "https://fixture.invalid/channel.m3u8";
     let (landed, live_text) = live_manifest("https://fixture.invalid/channel/edge.m3u8");
     let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\n/other.m3u8\n";
