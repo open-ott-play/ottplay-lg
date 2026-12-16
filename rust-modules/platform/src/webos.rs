@@ -38,6 +38,7 @@ use crate::tv::device::{Hardware, Info, NyxFile};
 
 // OTTPlay Native uses only the permissions granted by Developer Mode.
 pub mod caps;
+pub mod dev_mode;
 pub mod removable;
 pub mod removable_identity;
 pub mod toast;
@@ -101,6 +102,9 @@ pub fn probe() {
     let device_info = probe_hw();
     crate::tv::device::publish_probe(crate::tv::device::Probe { os_info, device_info });
     probe_jail();
+    // LAST, and so it cannot keep the three answers above from being published: Developer Mode's
+    // counter only changes while the set is off, so one boot-time read is the whole answer.
+    dev_mode::probe();
 }
 
 // ---- which SET this is, as opposed to which webOS ---------------------------------------------

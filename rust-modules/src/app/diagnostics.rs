@@ -605,6 +605,21 @@ fn device_rows() -> Vec<Field> {
         },
     ));
 
+    // Developer Mode's own bookkeeping, and the one row here a user can still ACT on: at ten real
+    // power-offs the firmware turns Developer Mode off, and the next boot runs `rm -rf
+    // /media/developer`, which takes this app with it. It sits beside Firmware because it is the
+    // same kind of fact — what this installation is — and it reads the boot probe's answer rather
+    // than the directory: the count can only change while the television is off, so a per-frame
+    // read would return the same number for no reason.
+    let dm = ott_platform::tv::dev_mode::status();
+    v.push(
+        Field::new(
+            ott_platform::i18n::msg::browse_diagnostics_field_dev_mode(),
+            dev_mode_line(dm),
+        )
+        .fault(ott_platform::tv::dev_mode::fault(dm)),
+    );
+
     // What the SoC's own table claims, and — the half that cannot be left out — WHETHER IT WAS
     // READ. `devcaps` falls back to the 49SM9000PLA profile when the table is missing or
     // unparseable, so the values alone cannot tell a measurement from this project's dev set. A
@@ -631,6 +646,35 @@ fn device_rows() -> Vec<Field> {
         ),
     ));
     v
+}
+
+/// The Dev Mode row's value: `on · 3/10 power-offs`, plus one word when there is a problem —
+/// `NO TOKEN` for the empty flag `setDevMode(true)` writes, which the next boot's online check
+/// deletes along with Developer Mode, and a bare `off` for a set where it has already gone.
+///
+/// Pure, so all four states are host-testable without a television, and so the row cannot be
+/// written by the panel any other way than the status it was handed.
+fn dev_mode_line(s: &ott_platform::tv::dev_mode::Status) -> String {
+    use ott_platform::i18n::msg;
+    use ott_platform::tv::dev_mode::{self, Evidence};
+    match s.evidence {
+        Evidence::Unreadable => msg::browse_diagnostics_dev_mode_unreadable().to_string(),
+        Evidence::Read if !s.on => msg::browse_diagnostics_dev_mode_off().to_string(),
+        Evidence::Read => {
+            let mut line = format!(
+                "{} · {}/{} {}",
+                msg::browse_diagnostics_dev_mode_on(),
+                s.counter,
+                dev_mode::LIMIT,
+                msg::browse_diagnostics_dev_mode_power_offs()
+            );
+            if dev_mode::token_missing(s) {
+                line.push_str(" · ");
+                line.push_str(msg::browse_diagnostics_dev_mode_no_token());
+            }
+            line
+        }
+    }
 }
 
 /// The Decoder row's value: `HEVC WxH · VP9 | no VP9 · [AV1 [WxH] ·] <device table | ASSUMED>`.
@@ -2515,6 +2559,49 @@ mod tests {
             "Decoder = {}",
             val("Decoder")
         );
+    }
+
+    /// The Dev Mode row says each state it can be in and never one for another: an unread
+    /// directory is not "off", an absent flag is not "zero power-offs", and the empty flag
+    /// `setDevMode(true)` writes is a token fault rather than a healthy count. All of them on ONE
+    /// line, which is the device block's rule and what makes the row photographable.
+    #[test]
+    fn the_dev_mode_row_states_each_state_and_never_one_for_another() {
+        use ott_platform::i18n::msg;
+        use ott_platform::tv::dev_mode::{self, Evidence, Status};
+        let line = |s: &Status| {
+            let val = dev_mode_line(s);
+            let lines = ott_ui::widgets::value_lines(&val, FIELD_COL_W);
+            assert_eq!(lines.len(), 1, "`{val}` wraps to {} lines", lines.len());
+            val
+        };
+
+        // Never read: the panel's own "I do not know", which is a fault — and not `off`.
+        assert_eq!(line(&Status::default()), msg::browse_diagnostics_dev_mode_unreadable());
+
+        let off = dev_mode::status_from(Vec::<&str>::new(), None);
+        assert_eq!(off.evidence, Evidence::Read);
+        assert_eq!(line(&off), msg::browse_diagnostics_dev_mode_off());
+
+        let fresh = dev_mode::status_from(Vec::<&str>::new(), Some(dev_mode::TOKEN_BYTES));
+        assert_eq!(line(&fresh), "on · 0/10 power-offs");
+        assert!(!dev_mode::fault(&fresh), "a fresh enable is healthy");
+
+        let counted = dev_mode::status_from(["dc3"], Some(dev_mode::TOKEN_BYTES));
+        assert_eq!(line(&counted), "on · 3/10 power-offs");
+        assert!(!dev_mode::fault(&counted));
+
+        // The empty flag: still on, and one boot with a network from gone.
+        let no_token = dev_mode::status_from(["dc3"], Some(0));
+        assert!(line(&no_token).ends_with("NO TOKEN"), "{}", line(&no_token));
+        assert!(dev_mode::fault(&no_token));
+
+        // Two power-offs of headroom: the row is the one that shouts first.
+        let warn = format!("dc{}", dev_mode::WARN_AT);
+        let risk = dev_mode::status_from([warn.as_str()], Some(dev_mode::TOKEN_BYTES));
+        assert!(!dev_mode::token_missing(&risk));
+        assert!(dev_mode::at_risk(&risk));
+        assert!(dev_mode::fault(&risk));
     }
 
     /// Without AV1 in the table the Decoder value is exactly what it was before the AV1 segment

@@ -1,5 +1,6 @@
 //! The television, as everything outside the port sees it (step L15, docs/module-layers.md).
 pub mod device;
+pub mod dev_mode;
 pub mod home;
 pub mod home_integration;
 pub mod removable;
