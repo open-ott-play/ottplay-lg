@@ -2,13 +2,13 @@
   "repository": "open-ott-play/ottplay-lg",
   "toolkit": {
     "entry": "victron-venus/venus-os-ci-toolkit/.github/workflows/entry.yml",
-    "entry_revision": "5e21b40f0dbb999294eb3aff631eae9f30ea1bbe",
+    "entry_revision": "4ca9fd7be6ebb96a1dc3f5a26e1e6f0f325b612f",
     "channel": "prototype",
     "allowed_channels": [
       "prototype"
     ],
     "allowed_revisions": [
-      "5e21b40f0dbb999294eb3aff631eae9f30ea1bbe"
+      "4ca9fd7be6ebb96a1dc3f5a26e1e6f0f325b612f"
     ],
     "require_annotated_tag": true,
     "require_main_ancestry": false,
