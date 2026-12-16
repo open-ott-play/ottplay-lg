@@ -81,6 +81,9 @@ must use the same verified package. See
 For supported application preferences, PIN policy and schema-based remote
 configuration, see [native LG settings](docs/native-settings.md).
 
+To land a change, cut the next beta and install an IPK on a television with
+Developer Mode only, see [RUNBOOK.md](RUNBOOK.md).
+
 ## License
 
 GPL-3.0-or-later. Original PlxNative copyright and earlier MIT grants remain
