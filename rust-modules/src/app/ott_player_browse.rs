@@ -280,7 +280,8 @@ fn current_offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::Playb
         if surfaces.next().is_some()
             || !matches!(surface.phase, Phase::Opening | Phase::Open)
             || !matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
-                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
+                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }
+                    | ott_screens::player::overlay::OverlayKind::ScreenMenu))
         { return None; }
     }
     let Some(playing) = runtime.playing.as_ref() else {
@@ -300,9 +301,6 @@ pub(super) fn menu_owner(runtime: &Runtime, app: &mut App, request: &PlayerCatal
         return Err(CHANGED);
     }
     input_policy::navigation(runtime)?;
-    if offer(runtime, app).as_ref() != Some(&request.source)
-        || app.bridge.ott_catalog_offer() != Some(&request.source)
-    { return Err(CHANGED); }
     let entry = app.pages.nav.entry_of_instance(request.owner).ok_or(CHANGED)?;
     if app.pages.nav.input_owner() != Some(ott_machine::machine::InputOwner::Entry(entry)) {
         return Err(CHANGED);
@@ -311,8 +309,17 @@ pub(super) fn menu_owner(runtime: &Runtime, app: &mut App, request: &PlayerCatal
         .find(|surface| surface.entry.id == entry).ok_or(CHANGED)?;
     if !matches!(surface.phase, Phase::Opening | Phase::Open)
         || !matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
-            if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
+            if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }
+                | ott_screens::player::overlay::OverlayKind::ScreenMenu))
         || surface.entry.inst.as_ref().is_none_or(|body| body.staged || body.id != request.owner)
+    { return Err(CHANGED); }
+    // The screen menu has NO catalogue above the player: its Settings opens over playback
+    // alone, where `ott_catalog_offer` is legitimately absent. Any other More panel keeps
+    // requiring the catalogue offer to name the same source.
+    let screen_menu = matches!(&surface.entry.arg, AppArg::PlayerOverlay(arg)
+        if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::ScreenMenu));
+    if offer(runtime, app).as_ref() != Some(&request.source)
+        || (!screen_menu && app.bridge.ott_catalog_offer() != Some(&request.source))
     { return Err(CHANGED); }
 
     Ok(entry)
