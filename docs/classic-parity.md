@@ -96,6 +96,7 @@ table (contract `actions`) is:
 | Aspect / zoom | Not exposed as classic menu actions (HUD has no such rows). | `rust-modules/appkit/src/more_menu.rs` |
 | Player menu | Stats / Audio / Subtitles / Diagnostics rows (modern HUD menu), not the original's action list. | `more_menu.rs::rows_for` |
 | Main screen | Channel list is the main screen (matches), with a footer that shows only Back. | `docs/classic-list-settings.md` |
+| Screen menu keys (since 2026-12-17) | LEFT opens the original's rows with its remote keys on them — `1` sound track, `3` previous channel, `7` restart stream, `9` settings, `0` exit player, and the colours `BLUE` categories, `RED` EPG, `GREEN` records — and a fresh press of one selects and performs its row, as the contract's `bindings` say. `Description` and `Full screen` are not rows (the original's information is this application's HUD card; full screen is a desktop window control). Settings opens from the menu without a catalogue above the player. | `more_menu.rs::screen_menu_rows`, `screen_menu_binding`; `overlay.rs`'s `ScreenEvent::Input`; `ott_player_browse.rs::menu_owner` |
 
 So the design is close at the *screens* level and different at the *menu* level:
 the original is a numbered/coloured action menu per screen, LG is a single list

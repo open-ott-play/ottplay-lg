@@ -66,7 +66,8 @@ fn source_current(origin: &Origin, runtime: &Runtime, app: &App) -> bool {
         && app.adapters.player.is_live()
         && app.pages.nav.entry(origin.menu).is_some_and(|entry|
             matches!(&entry.arg, AppArg::PlayerOverlay(arg)
-                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }))
+                if matches!(arg.kind, ott_screens::player::overlay::OverlayKind::More { .. }
+                    | ott_screens::player::overlay::OverlayKind::ScreenMenu))
             && entry.inst.as_ref().is_some_and(|body| body.id == origin.owner && !body.staged))
         && app.pages.nav.modals.surfaces.iter().any(|surface|
             surface.entry.id == origin.menu && matches!(surface.phase, Phase::Opening | Phase::Open))

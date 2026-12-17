@@ -530,6 +530,54 @@ fn screen_menu_detail(a: Action) -> Option<&'static str> {
     }
 }
 
+/// The remote key the ORIGINAL binds to this row and its menu shows beside it: its number
+/// badge (0-9) or its colour (`BLUE`, `RED`, `GREEN`; `YELLOW` is the media library, which has
+/// no row here). This application draws no colour swatch, so the badge is its WORD at the row's
+/// leading edge, and `screen_menu_binding` below is the same word's key.
+fn screen_menu_hint(a: Action) -> Option<&'static str> {
+    match a {
+        Action::OpenTracks(crate::player_hud::command::TrackTab::Audio) => Some("1"),
+        Action::PreviousChannel => Some("3"),
+        Action::Playback(PlaybackMenuAction::ReloadStream) => Some("7"),
+        Action::Playback(PlaybackMenuAction::Categories) => Some("BLUE"),
+        Action::Playback(PlaybackMenuAction::Guide) => Some("RED"),
+        Action::Playback(PlaybackMenuAction::Records) => Some("GREEN"),
+        Action::OpenSettings => Some("9"),
+        Action::ExitPlayback => Some("0"),
+        _ => None,
+    }
+}
+
+/// The ORIGINAL's key bindings (`contracts/classic-screen-menu-v1.json`'s `bindings`) for the
+/// rows this application's screen menu has: the remote's number buttons (`sym` is the ASCII
+/// digit — `consts::classify` does not spell digits, the PIN keypad reads them the same way) and
+/// the measured colour buttons (`wcode` 486 RED, 487 GREEN, 488 YELLOW, 489 BLUE). The
+/// original's `2` (information), `8` (restart player, no action here), `5`/`6` (PiP) and `YELLOW`
+/// (the media library, no row here) stay unbound rather than being reassigned.
+fn screen_menu_binding(sym: u32, wcode: u32) -> Option<Action> {
+    if let Ok(digit) = u8::try_from(sym) {
+        if !digit.is_ascii_digit() { return colour_binding(sym, wcode); }
+        return match digit {
+            b'1' => Some(Action::OpenTracks(crate::player_hud::command::TrackTab::Audio)),
+            b'3' => Some(Action::PreviousChannel),
+            b'7' => Some(Action::Playback(PlaybackMenuAction::ReloadStream)),
+            b'9' => Some(Action::OpenSettings),
+            b'0' => Some(Action::ExitPlayback),
+            _ => None,
+        };
+    }
+    colour_binding(sym, wcode)
+}
+
+fn colour_binding(sym: u32, wcode: u32) -> Option<Action> {
+    match ott_ui::consts::remote_button(sym, wcode)? {
+        ott_ui::consts::RemoteButton::Blue => Some(Action::Playback(PlaybackMenuAction::Categories)),
+        ott_ui::consts::RemoteButton::Red => Some(Action::Playback(PlaybackMenuAction::Guide)),
+        ott_ui::consts::RemoteButton::Green => Some(Action::Playback(PlaybackMenuAction::Records)),
+        _ => None,
+    }
+}
+
 fn options_form_with(
     presentation: &MorePresentationFacts,
     rows: &[Action],
@@ -557,6 +605,7 @@ fn options_form_with(
         let mut row = row_for(presentation, a);
         if screen_menu {
             if let Some(detail) = screen_menu_detail(a) { row = row.detail(detail); }
+            if let Some(hint) = screen_menu_hint(a) { row.label = format!("{hint}  {}", row.label); }
         }
         options = options.item(MoreRow::Act(a), RowKind::Button, a, row);
         if let Some((action, note)) = failure.filter(|(action, _)| a == Action::Playback(*action)) {
@@ -1088,6 +1137,17 @@ impl MoreMenuState {
         true
     }
 
+    /// The screen menu's own key binding: a fresh press of a key the original binds selects
+    /// that row and reports its action, for the caller to perform exactly as OK does. `None` for
+    /// every other key, and outside the screen menu.
+    pub fn screen_menu_hotkey(&mut self, sym: u32, wcode: u32) -> Option<Action> {
+        if !self.screen_menu { return None; }
+        let action = screen_menu_binding(sym, wcode)?;
+        let index = self.form.index_of(&MoreRow::Act(action))?;
+        self.form.table.sel = i32::try_from(index).ok()?;
+        Some(action)
+    }
+
     /// OK on the highlighted row: an action to perform (the container dismisses the panel
     /// afterward), or a Nav row that opened its page.
     pub fn on_ok(&mut self, ps: &ott_media::route::PlaybackSession) -> MoreOk {
@@ -1321,10 +1381,12 @@ where
 /// absent rather than misplaced.
 fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> bool) -> Vec<Action> {
     // The original's rows in its own order and its own two groups: the playback rows, then a gap,
-    // then the player's own — settings, exit, information, favorites, full screen. Its aspect, zoom,
-    // seek, PiP and restart-player rows have no action here and the playlist row is the provider
-    // chooser, so those are absent. Settings is this application's and is always reachable: it does
-    // not need a catalogue to open, which is why it no longer waits on `catalog`.
+    // then the player's own — settings, exit, favorites. Its aspect, zoom, seek, PiP and
+    // restart-player rows have no action here and the playlist row is the provider chooser, so those
+    // are absent. DESCRIPTION and FULL SCREEN are gone: the original's `2` information is the HUD's
+    // own card on this application and its full screen is a desktop window control a television has no
+    // window for — both were rows a viewer pressed and nothing happened. Settings is this
+    // application's and is always offered: it does not need a catalogue to open.
     let mut v = vec![
         Action::OpenTracks(crate::player_hud::command::TrackTab::Audio),
         Action::OpenTracks(crate::player_hud::command::TrackTab::Subtitles),
@@ -1337,9 +1399,7 @@ fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> boo
     }
     v.push(Action::OpenSettings);
     v.push(Action::ExitPlayback);
-    if available(PlaybackMenuAction::Description) { v.push(Action::Playback(PlaybackMenuAction::Description)); }
     if available(PlaybackMenuAction::Favorites) { v.push(Action::Playback(PlaybackMenuAction::Favorites)); }
-    v.push(Action::FullScreen);
     if catalog { v.push(Action::OpenCatalog); }
     v
 }
@@ -1348,7 +1408,7 @@ fn screen_menu_rows(catalog: bool, available: &dyn Fn(PlaybackMenuAction) -> boo
 /// menu is drawn in two sections (`Form::section`), so the gap is the table's section spacing and
 /// not a spacer row nobody can focus.
 fn screen_menu_split(rows: &[Action]) -> usize {
-    let tail = [Action::OpenSettings, Action::ExitPlayback, Action::FullScreen, Action::OpenCatalog];
+    let tail = [Action::OpenSettings, Action::ExitPlayback, Action::OpenCatalog];
     rows.iter().position(|action| tail.contains(action)).unwrap_or(rows.len())
 }
 
@@ -1950,11 +2010,10 @@ mod tests {
         let keys = menu.keys();
         // The original's screen menu, restricted to the rows this application has, in its own
         // order: sound track, subtitles, previous channel, play, restart stream, categories, EPG,
-        // channel recordings, settings, exit player, information, favorite lists, full screen,
-        // and the channel list it returns to.
-        let expected = [8, 9, 51, 43, 44, 40, 41, 42, 36, 52, 49, 50, 53, 5];
-        assert_eq!(&keys[..expected.len()], &expected,
-            "screen menu rows follow the original's order: {keys:?}");
+        // channel recordings, settings, exit player, favorite lists and the channel list it returns
+        // to. Its description (49) and full screen (53) are not rows here.
+        let expected = [8, 9, 51, 43, 44, 40, 41, 42, 36, 52, 50, 5];
+        assert_eq!(keys, expected, "screen menu rows follow the original's order: {keys:?}");
         // Settings is this application's and is always reachable, whatever the catalogue offers.
         let bare = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
         assert!(bare.keys().contains(&36), "settings is offered without a catalogue: {:?}", bare.keys());
@@ -1963,6 +2022,42 @@ mod tests {
         for key in [1, 10, 11, 12, 13, 14, 15, 16, 2, 45, 46, 47, 48] {
             assert!(!keys.contains(&key), "player row {key} in the screen menu: {keys:?}");
         }
+    }
+
+    /// The screen menu's rows show the original's remote keys, and a fresh press of one picks
+    /// its row — the digits on the number buttons (`sym`), the colours on their measured
+    /// `wcode`s. `2` and `8` have no action here, and YELLOW is the media library (no row).
+    #[test]
+    fn the_screen_menu_shows_the_originals_keys_and_they_pick_their_rows() {
+        use crate::player_hud::command::TrackTab;
+        let ps = ott_media::route::PlaybackSession::default();
+        let mut menu = MoreMenuState::new_screen_menu(&ps, crate::player_hud::classic::frame_geometry().row);
+        let label = |menu: &mut MoreMenuState, action: Action| {
+            let i = menu.form.index_of(&MoreRow::Act(action)).expect("row") as i32;
+            menu.form.table.row_mut(i).expect("row").label.clone()
+        };
+        for (action, hint) in [
+            (Action::OpenTracks(TrackTab::Audio), "1"),
+            (Action::PreviousChannel, "3"),
+            (Action::Playback(PlaybackMenuAction::ReloadStream), "7"),
+            (Action::Playback(PlaybackMenuAction::Categories), "BLUE"),
+            (Action::Playback(PlaybackMenuAction::Guide), "RED"),
+            (Action::Playback(PlaybackMenuAction::Records), "GREEN"),
+            (Action::OpenSettings, "9"),
+            (Action::ExitPlayback, "0"),
+        ] {
+            let text = label(&mut menu, action);
+            assert!(text.starts_with(&format!("{hint}  ")), "{hint}: {text}");
+        }
+        assert_eq!(menu.screen_menu_hotkey(u32::from(b'3'), 0), Some(Action::PreviousChannel));
+        assert_eq!(menu.form.selected_id(), Some(&MoreRow::Act(Action::PreviousChannel)));
+        assert_eq!(menu.screen_menu_hotkey(u32::from(b'9'), 0), Some(Action::OpenSettings));
+        assert_eq!(menu.screen_menu_hotkey(u32::from(b'2'), 0), None, "no information row");
+        assert_eq!(menu.screen_menu_hotkey(u32::from(b'8'), 0), None, "no restart-player row");
+        assert_eq!(menu.screen_menu_hotkey(0, 489), Some(Action::Playback(PlaybackMenuAction::Categories)));
+        assert_eq!(menu.screen_menu_hotkey(0, 486), Some(Action::Playback(PlaybackMenuAction::Guide)));
+        assert_eq!(menu.screen_menu_hotkey(0, 487), Some(Action::Playback(PlaybackMenuAction::Records)));
+        assert_eq!(menu.screen_menu_hotkey(0, 488), None, "YELLOW is the media library, no row here");
     }
 
     #[test]

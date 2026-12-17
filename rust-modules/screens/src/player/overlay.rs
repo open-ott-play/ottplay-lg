@@ -806,9 +806,13 @@ impl PlayerOverlayScreen {
                     self.request_catalog(fx);
                 }
                 MoreOk::Action(ott_appkit::more_menu::Action::OpenSettings) => {
-                    // Settings is presented above this exact More panel. Keep its
-                    // selection and leave replacement/auth admission to the app.
-                    if let Some(source) = self.catalog_source.clone() {
+                    // Settings is presented above this exact More panel. Keep its selection and
+                    // leave replacement/auth admission to the app. The screen menu has no
+                    // catalogue below it: its source is the playback its own offer named
+                    // (`menu_offer`), so Settings opens there instead of doing nothing.
+                    let source = self.catalog_source.clone().or_else(|| self.menu_offer.as_ref()
+                        .map(|offer| offer.source.clone()));
+                    if let Some(source) = source {
                         if let MachineId::Instance(owner) = fx.from() {
                             Self::ask(fx, PlayerReq::OpenSettings(crate::registry::PlayerCatalogRequest { owner, source }));
                         }
@@ -1142,6 +1146,20 @@ impl<H: crate::registry::PlayerLike + crate::registry::MetadataLike> Machine<H> 
                     key, sym, wcode, edge, at_edge,
                 } = input.kind
                 {
+                    // The screen menu carries the ORIGINAL's remote bindings (`contracts/
+                    // classic-screen-menu-v1.json`): a fresh press of a key one of its rows names
+                    // selects that row and performs it, exactly as the original's `command(code)`
+                    // → `invoke(id)` does. A held key is not a repeat of that action.
+                    if edge == Edge::Down && !at_edge {
+                        let hotkey = match &mut self.panel {
+                            Panel::More(p) => p.screen_menu_hotkey(sym, wcode),
+                            _ => None,
+                        };
+                        if hotkey.is_some() {
+                            self.activate(ps, cx, fx);
+                            return Handled::Yes;
+                        }
+                    }
                     return self.key(ps, cx, consts::classify_input(key, sym, wcode), edge, at_edge, input.at.ms, fx);
                 }
                 // **An open panel owns the click and closes on it.** Four `modal_of` arms of
