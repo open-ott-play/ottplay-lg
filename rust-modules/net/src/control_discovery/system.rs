@@ -33,6 +33,7 @@ fn gateway_domains() -> Vec<String> {
 #[cfg(not(target_os = "linux"))]
 fn gateway_domains() -> Vec<String> { Vec::new() }
 
+#[cfg(any(target_os = "linux", test))]
 fn route_gateway(route: &str) -> Option<[u8; 4]> {
     for line in route.lines().skip(1) {
         let mut parts = line.split_whitespace();
@@ -50,6 +51,7 @@ fn route_gateway(route: &str) -> Option<[u8; 4]> {
     }
     None
 }
+#[cfg(any(target_os = "linux", test))]
 fn domain_from_ptr(name: &str) -> Option<String> {
     let host = super::canonical_host(name.trim_end_matches('.'))?;
     let (_, suffix) = host.split_once('.')?;
