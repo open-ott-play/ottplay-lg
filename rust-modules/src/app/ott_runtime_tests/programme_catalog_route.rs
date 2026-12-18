@@ -119,6 +119,9 @@ fn open_more(app: &mut App) {
             "the real Classic Yellow key must mount the More surface");
         return;
     }
+    // The ordinary loop publishes this frame's playback before dispatch; the
+    // HUD path opens the panel through the same published session.
+    run::publish_playback_frame(app, matches!(app.route(), AppArg::Player));
     key(app, Key::Up);
     let wanted = HudCommand::OpenMore(MorePage::Root);
     for _ in 0..8 {
@@ -972,10 +975,9 @@ fn classic_native_catalogue_offer_requires_ready_installed_source_without_pendin
     let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let _registry = NativeCatalogRegistry;
-    for gate in ["modern", "empty-rk", "request", "session", "stopped", "client", "pending-modal"] {
+    for gate in ["empty-rk", "request", "session", "stopped", "client", "pending-modal"] {
         let (mut app, sid) = native_catalog_app();
         match gate {
-            "modern" => app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern),
             "empty-rk" => route::install_plex_identity_for_test(&mut app.player.session, sid, ""),
             "request" => route::install_plex_request_for_test(&mut app.player.session, sid, "43"),
             "session" => {
@@ -995,6 +997,11 @@ fn classic_native_catalogue_offer_requires_ready_installed_source_without_pendin
         assert!(app.ott.as_ref().unwrap().catalog_next.is_none(), "{gate}");
         assert!(app.ott.as_ref().unwrap().playing.is_none(), "{gate}");
     }
+    // Modern presents the same installed source; it is not a Classic-only offer.
+    let (mut app, _) = native_catalog_app();
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern);
+    assert!(player_browse::offer(app.ott.as_ref().unwrap(), &app).is_some(),
+        "modern presents the installed native source");
 }
 
 #[test]

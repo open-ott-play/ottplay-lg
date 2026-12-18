@@ -30,8 +30,6 @@ fn native_source(runtime: &Runtime, app: &App) -> Option<NativeSource> {
 // Source eligibility only; callers admitting an action also reject pending navigation.
 fn native_playback_source(runtime: &Runtime, app: &App) -> Option<NativeSource> {
     if runtime.playing.is_some()
-        || runtime.interface_mode() != ott_machine::machine::UiMode::Classic
-        || app.bridge.ui_mode() != ott_machine::machine::UiMode::Classic
         || !ready(app) || !runtime.loaded || runtime.persistence_uncertain
         || public_preferences::write_refusal(runtime).is_some()
         || !app.bridge.session_ready_current()

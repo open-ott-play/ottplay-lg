@@ -10,9 +10,10 @@ const CHANGED: &str = "Playback changed; reopen the menu";
 const UNAVAILABLE: &str = "This action is no longer available for the playing source";
 
 fn eligible(runtime: &Runtime, app: &App) -> bool {
-    runtime.interface_mode() == ott_machine::machine::UiMode::Classic
-        && app.bridge.ui_mode() == ott_machine::machine::UiMode::Classic
-        && runtime.setup.is_none() && runtime.edit_session.is_none()
+    // Classic and Modern are presentations of one installed playback. The
+    // source-bound rows the player advertises belong to both, not only to the
+    // Classic screen menu.
+    runtime.setup.is_none() && runtime.edit_session.is_none()
         && runtime.play_target.is_none() && runtime.resolver_next.is_none()
         && runtime.pending_play.is_none() && !retained_request_replaces_installed(app)
 }
