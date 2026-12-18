@@ -735,7 +735,8 @@ fn inspect_from_first(url: &str, cancelled: Arc<AtomicBool>, mut first: Option<(
                 source.reopen_until(&url, Some(deadline), &mut Owner::Inspect(&cancelled))
                     .map_err(super::inspect::initial_open_failure)?;
                 let mut info = super::inspect::raw_opened_http(source, Arc::clone(&cancelled), deadline)?;
-                let mp2 = info.video_codec == "h264" && info.audio_codec == "mp2"
+                let mp2 = matches!(info.video_codec.as_str(), "h264" | "hevc")
+                    && info.audio_codec == "mp2"
                     && info.tracks.audio.first().is_some_and(|track|
                         hls_mp2::format(&track.codec, track.channels, track.sample_rate)
                             && track.decoder_available);
@@ -980,8 +981,8 @@ pub(super) fn demux_video_for_epoch(
     entry_duration_ns: Option<i64>,
 ) -> Result<(), HlsExit> {
     VideoState::fresh(video_codec).map_err(HlsExit::Failed)?;
-    if video_codec == "hevc" && !matches!(acodec, "aac" | "ac3") {
-        return Err(HlsExit::Failed("HEVC HLS requires AAC or AC-3 audio"));
+    if video_codec == "hevc" && !matches!(acodec, "aac" | "ac3" | "mp2") {
+        return Err(HlsExit::Failed("HEVC HLS requires AAC, AC-3 or MP2 audio"));
     }
     if let Some(presentation) = presentation { presentation.invalidate_live_clock(); }
     let mut net = HlsNet { hs, curl: None };
