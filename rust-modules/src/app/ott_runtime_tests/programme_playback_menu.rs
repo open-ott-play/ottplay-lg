@@ -4,10 +4,10 @@ use super::*;
 use ott_appkit::more_menu::PlaybackMenuAction as Action;
 use ott_screens::registry::{PlayerMenuRequest, PlayerReq};
 
-fn menu_app(live: bool) -> App {
+fn menu_app_mode(live: bool, mode: ott_machine::machine::UiMode) -> App {
     let mut app = catalog_app();
-    app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(0));
-    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
+    app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(u8::from(mode != ott_machine::machine::UiMode::Classic)));
+    app.bridge.apply_ui_mode(mode);
     if live {
         let runtime = app.ott.as_mut().unwrap();
         let mut profile = runtime.playing.as_ref().unwrap().profile.clone();
@@ -35,6 +35,10 @@ fn menu_app(live: bool) -> App {
     open_more(&mut app);
     super::super::super::super::publish_remote_player_offer(&mut app);
     app
+}
+
+fn menu_app(live: bool) -> App {
+    menu_app_mode(live, ott_machine::machine::UiMode::Classic)
 }
 
 fn request(app: &mut App, action: Action) -> PlayerMenuRequest {
@@ -375,5 +379,34 @@ fn records_more_offers_only_advertised_archive_and_rechecks_before_opening() {
         }
         assert_eq!(route::playback_identity(&app.player.session), source);
         assert!(app.ott.as_ref().unwrap().play_target.is_none());
+    }
+}
+
+
+#[test]
+fn modern_more_offers_and_performs_the_players_source_bound_actions() {
+    let _serial = ott_base::testlock::serial();
+    let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
+    for live in [false, true] {
+        let mut app = menu_app_mode(live, ott_machine::machine::UiMode::Modern);
+        let offer = app.bridge.playback_menu_offer().unwrap();
+        let actions = offer.actions;
+        assert_eq!(actions.guide, live);
+        assert_eq!(actions.toggle_pause, !live);
+        assert!(actions.reload_stream);
+        assert!(!actions.records && !actions.return_live);
+        let action = if live { Action::Guide } else { Action::TogglePause };
+        let request = request(&mut app, action);
+        let result = perform(&mut app, request);
+        if live {
+            assert!(matches!(result, Ok(None)));
+            let runtime = app.ott.as_ref().unwrap();
+            assert!(runtime.guide.is_some());
+            assert_eq!(runtime.page, "guide");
+        } else {
+            assert!(matches!(result, Ok(Some(PlayerReq::Transport(None)))));
+        }
+        assert!(app.ott.as_ref().unwrap().play_target.is_none());
+        assert!(app.pages.has_pending_surface_navigation());
     }
 }

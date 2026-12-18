@@ -184,9 +184,12 @@ fn accessibility_capabilities_refuse_missing_metadata_live_unknown_duration_and_
     player::SHARED.duration_ns.store(0, Ordering::Release);
     publish(&mut app);
     assert!(!app.bridge.playback_menu_offer().unwrap().actions.from_beginning);
+    app.ott.as_mut().unwrap().saved.settings.insert("interfaceMode".into(), json!(1));
     app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Modern);
     publish(&mut app);
-    assert!(app.bridge.playback_menu_offer().is_none());
+    let caps = app.bridge.playback_menu_offer().unwrap().actions;
+    assert!(!caps.chapters && !caps.go_to_detail && !caps.from_beginning,
+        "Modern presents the same source-bound capabilities, not the Plex player's");
 
     let mut app = catalog_app();
     let runtime = app.ott.as_mut().unwrap();

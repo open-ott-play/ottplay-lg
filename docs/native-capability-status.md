@@ -27,6 +27,12 @@ explicit saved choice of Classic or Modern is retained.
 - Settings, descriptions, notifications, parental admission, track selection and
   kiosk controls use runtime capabilities and source ownership, not renderer
   policy. See `native-settings.md` for supported settings and import boundaries.
+- The source-bound player menu actions — categories, guide, records, pause/play,
+  restart stream, return live, description, Favorites, chapters, from beginning
+  and go to detail — are published from the installed playback in Classic and
+  Modern alike. The Modern `…` menu and the original screen menu share that one
+  offer; the player's advertised capabilities and current source still decide
+  which rows appear and which actions are admitted.
 
 ## Playback ownership and recovery
 
