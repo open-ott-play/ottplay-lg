@@ -279,6 +279,56 @@ fn pure_plain_live_bootstrap_uses_fresh_master_child_and_freezes_its_landed_medi
 }
 
 #[test]
+fn expired_live_provider_session_resolves_the_source_again_for_the_next_playlist() {
+    let source = "https://fixture.invalid/channel/master.m3u8";
+    let stale = "https://fixture.invalid/old-session/media.m3u8";
+    let selected = "https://fixture.invalid:443/new-session/media.m3u8";
+    let landed = "https://fixture.invalid/new-session/index.m3u8";
+    let refusals = [
+        Ok((stale.into(), "<h1>Forbidden (No client session found)</h1>".into())),
+        Err(FetchFailure {
+            reason: "HLS playlist server returned HTTP 403", outcome: TraceOutcome::Refused, cancelled: false,
+        }),
+    ];
+    for refusal in refusals {
+        let mut io = FakePlaylistFetch::new(vec![
+            (Duration::from_secs(1), refusal),
+            (Duration::from_secs(1), Ok(master_manifest(source, "/new-session/media.m3u8"))),
+            (Duration::from_secs(1), Ok(live_manifest(landed))),
+        ]);
+        let mut media_url = stale.to_string();
+        let deadline = io.now + Duration::from_secs(15);
+        let (renewed, media) = refresh_playback_media(source, &mut media_url, true, deadline, &mut io).unwrap();
+        assert_eq!(renewed, landed);
+        assert_eq!(media_url, landed);
+        assert_eq!(media.segments.len(), 1);
+        assert!(!media.ended);
+        assert_eq!(io.requests, vec![
+            (stale.into(), deadline, 0),
+            ("https://fixture.invalid:443/channel/master.m3u8".into(), deadline, 0),
+            (selected.into(), deadline, 1),
+        ]);
+    }
+}
+
+#[test]
+fn finite_and_presentation_refresh_keep_their_terminal_playlist_errors() {
+    let selected = "https://fixture.invalid/selected/media.m3u8";
+    for (refusal, expected) in [
+        ((selected.into(), "<h1>Forbidden (No client session found)</h1>".into()), "Invalid HLS playlist header"),
+        (master_manifest(selected, "/another-session/media.m3u8"), "HLS media address became a master playlist"),
+    ] {
+        let mut io = FakePlaylistFetch::new(vec![(Duration::ZERO, Ok(refusal))]);
+        let mut media_url = selected.to_string();
+        let deadline = io.now + Duration::from_secs(15);
+        assert!(matches!(refresh_playback_media(selected, &mut media_url, false, deadline, &mut io),
+            Err(HlsExit::Failed(reason)) if reason == expected));
+        assert_eq!(media_url, selected);
+        assert_eq!(io.requests.len(), 1, "finite and presentation inputs never follow a fresh master");
+    }
+}
+
+#[test]
 fn the_playback_start_reuses_the_admission_media_playlist_without_a_second_walk() {
     // The admission note is one process-global slot: a test that leaves it alone is a test
     // another thread's note can finish under (external_hls.rs's `ADMITTED_MEDIA`).

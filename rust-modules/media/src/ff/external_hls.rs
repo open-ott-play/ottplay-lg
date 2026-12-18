@@ -849,8 +849,8 @@ fn take_admitted_media(source: &str) -> Option<(String, String)> {
 
 /// Establish a fresh plain-HLS context exactly once, before any queue or codec
 /// state is committed. One absolute allowance covers the whole master chain.
-/// The returned media response is consumed directly; its URL is frozen for all
-/// subsequent refreshes instead of creating another provider session each time.
+/// The returned media URL is kept for subsequent refreshes; a live provider
+/// that rotates its client session is resolved again by [`refresh_playback_media`].
 fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
     io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
 {
@@ -862,6 +862,12 @@ fn initial_playback_media(source: &str, allow_master: bool, deadline: Instant,
             return Ok((landed, media));
         }
     }
+    walk_playback_media(source, allow_master, deadline, io)
+}
+
+fn walk_playback_media(source: &str, allow_master: bool, deadline: Instant,
+    io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
+{
     let deadline = deadline.min(io.now() + Duration::from_secs(15));
     let mut url = ott_data::ott::http_url(source).ok_or(HlsExit::Failed("Invalid HLS address"))?;
     for depth in 0..4 {
@@ -892,6 +898,35 @@ fn playback_media_refresh(landed: &str, text: &str) -> Result<Media, HlsExit> {
     match parse(landed, text).map_err(HlsExit::Failed)? {
         Playlist::Media(media) => Ok(media),
         Playlist::Master(_) => Err(HlsExit::Failed("HLS media address became a master playlist")),
+    }
+}
+
+/// Resolve the admitted live source again after its provider session ended.
+fn renew_playback_media(source: &str, media_url: &mut String, deadline: Instant,
+    io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
+{
+    crate::player::log("hls: live media session ended; resolving the live source again");
+    let (renewed, media) = walk_playback_media(source, true, deadline, io)?;
+    *media_url = renewed.clone();
+    Ok((renewed, media))
+}
+
+/// Refresh the media playlist inside the playback's existing context. A provider
+/// may answer the frozen live child with a refusal page, an error status or a
+/// fresh master once its client session expires; plain live playback then walks
+/// the admitted source again instead of ending the channel with a terminal
+/// playlist error. Finite and presentation-owned sources keep their strict
+/// media-only refresh.
+fn refresh_playback_media(source: &str, media_url: &mut String, allow_master: bool,
+    deadline: Instant, io: &mut impl InitialPlaylistIo) -> Result<(String, Media), HlsExit>
+{
+    let refreshed = io.fetch(media_url, deadline, 0)
+        .and_then(|(landed, text)| playback_media_refresh(&landed, &text).map(|media| (landed, media)));
+    match refreshed {
+        Ok(playlist) => Ok(playlist),
+        Err(error) if allow_master && !matches!(error, HlsExit::Aborted) =>
+            renew_playback_media(source, media_url, deadline, io),
+        Err(error) => Err(error),
     }
 }
 
@@ -959,8 +994,10 @@ pub(super) fn demux_video_for_epoch(
     let mut media_bitrate = crate::player::media_bitrate::MediaBitrate::default();
     let mut last_progress = Instant::now();
     let mut resyncs = 0_u32;
+    let mut renewed_segment = None;
     let recovery_generation = SHARED.hls_candidate_generation.load(Ordering::Acquire);
-    let (media_url, first_media) = initial_playback_media(url, may_bootstrap_live_entry(entry_duration_ns, presentation.is_some()),
+    let allow_live_bootstrap = may_bootstrap_live_entry(entry_duration_ns, presentation.is_some());
+    let (mut media_url, first_media) = initial_playback_media(url, allow_live_bootstrap,
         Instant::now() + Duration::from_secs(15),
         &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
     let mut first_media = Some((media_url.clone(), first_media));
@@ -971,9 +1008,13 @@ pub(super) fn demux_video_for_epoch(
         let playlist_deadline = cold_entry.as_ref().and_then(|search| search.deadline)
             .map_or(Instant::now() + Duration::from_secs(15), |at| at.min(Instant::now() + Duration::from_secs(15)));
         let (landed, media) = if let Some(first) = first_media.take() { first } else {
-            let (landed, text) = fetch_in_session(&media_url, &mut Owner::Playback(aq), &mut net.curl,
-                playlist_deadline, PlaylistStage::Playback, 0).map_err(FetchFailure::into_hls)?;
-            let media = playback_media_refresh(&landed, &text)?;
+            let previous_url = media_url.clone();
+            let (landed, media) = refresh_playback_media(url, &mut media_url, allow_live_bootstrap,
+                playlist_deadline,
+                &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
+            if media_url != previous_url {
+                resyncs = 0;
+            }
             (landed, media)
         };
         let target = SHARED.seek_to_ns.swap(-1, Ordering::Acquire);
@@ -1127,6 +1168,17 @@ pub(super) fn demux_video_for_epoch(
                 Err(HlsExit::PrimeExpired) if search_limit.is_some() => {
                     crate::player::log("hls: bounded cold-entry search expired");
                     return Err(HlsExit::Failed("HLS segment does not begin with an IDR"));
+                }
+                Err(HlsExit::OpenFailed { outcome: TraceOutcome::Refused, .. })
+                    if allow_live_bootstrap && renewed_segment != Some(segment.inner.sequence) =>
+                {
+                    renewed_segment = Some(segment.inner.sequence);
+                    let deadline = Instant::now() + Duration::from_secs(15);
+                    let (landed, renewed) = renew_playback_media(url, &mut media_url, deadline,
+                        &mut PlaybackPlaylist { owner: Owner::Playback(aq), transport: &mut net.curl })?;
+                    first_media = Some((landed, renewed));
+                    resyncs = 0;
+                    continue 'refresh;
                 }
                 other => other?,
             };
