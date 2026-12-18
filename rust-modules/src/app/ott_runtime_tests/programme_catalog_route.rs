@@ -199,23 +199,20 @@ fn surface_action(app: &mut App, action: OttAction) {
 }
 
 #[test]
-fn modern_catalog_menu_and_back_keep_the_same_player_and_decoder() {
+fn modern_catalog_menu_and_back_stop_playback_and_keep_the_list() {
     let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Modern);
-    let identity = route::playback_identity(&app.player.session);
-    let source = route::external_source(&app.player.session);
     let page = app.pages.top_page();
     let origin = bridge::player(&app.pages).unwrap().origin;
-    let position = player::SHARED.playpos_ns.load(Ordering::Acquire);
     let generation = app.ott.as_ref().unwrap().generation;
     open_more(&mut app);
     choose_catalog(&mut app);
     assert!(matches!(app.route(), AppArg::Player));
     assert_eq!(app.ott.as_ref().unwrap().page, "channels");
-    assert_eq!(route::playback_identity(&app.player.session), identity);
-    assert_eq!(route::external_source(&app.player.session), source);
-    assert!(app.adapters.player.is_live());
+    assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+    assert!(!app.adapters.player.is_live(), "Native engine stops behind the list");
+    assert_eq!(player::state(&app.player.session), player::PlaybackState::Idle);
     assert_eq!(app.pages.top_page(), page);
     assert_eq!(bridge::player(&app.pages).unwrap().origin, origin);
     assert!(bridge::ott_visible(&app.pages));
@@ -233,28 +230,27 @@ fn modern_catalog_menu_and_back_keep_the_same_player_and_decoder() {
     assert!(!app.pages.surface_up());
     assert!(matches!(app.route(), AppArg::Player));
     assert_eq!(app.pages.top_page(), page, "return reuses Player, without PopTo its launch page");
-    assert_eq!(route::playback_identity(&app.player.session), identity);
-    assert_eq!(route::external_source(&app.player.session), source);
-    assert_eq!(player::SHARED.playpos_ns.load(Ordering::Acquire), position);
     assert_eq!(app.ott.as_ref().unwrap().generation, generation);
-    assert!(app.adapters.player.is_live());
+    assert!(app.ott.as_ref().unwrap().playing.is_none());
+    assert!(!app.adapters.player.is_live());
     assert!(app.player.pending_exit.is_none());
     assert!(!app.refresh_hubs);
 }
 
 #[test]
-fn modern_catalog_categories_and_providers_do_not_cancel_the_admitted_stream() {
+fn modern_catalog_categories_and_providers_stop_the_admitted_stream() {
     let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = continuity_catalog_app(ott_machine::machine::UiMode::Modern);
-    let identity = route::playback_identity(&app.player.session);
     let page = app.pages.top_page();
-    let epoch = app.ott.as_ref().unwrap().playback_epoch;
     open_more(&mut app);
     choose_catalog(&mut app);
     let surface = ott_surface(&app);
+    assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+    assert!(!app.adapters.player.is_live());
     surface_action(&mut app, OttAction::ShowCategories);
     assert_eq!(app.ott.as_ref().unwrap().page, "categories");
+    assert!(app.ott.as_ref().unwrap().playing.is_none());
     key(&mut app, Key::Back);
     assert_eq!(app.ott.as_ref().unwrap().page, "channels");
     assert_eq!(ott_surface(&app), surface);
@@ -268,10 +264,9 @@ fn modern_catalog_categories_and_providers_do_not_cancel_the_admitted_stream() {
     key(&mut app, Key::Back);
     assert!(ott_surface(&app).is_none());
     assert_eq!(app.pages.top_page(), page);
-    assert_eq!(route::playback_identity(&app.player.session), identity);
-    assert_eq!(app.ott.as_ref().unwrap().playback_epoch, epoch);
+    assert!(app.ott.as_ref().unwrap().playing.is_none());
     assert!(!app.ott.as_ref().unwrap().cancel.load(Ordering::Acquire));
-    assert!(app.adapters.player.is_live());
+    assert!(!app.adapters.player.is_live());
     assert!(app.player.pending_exit.is_none());
 }
 
@@ -521,6 +516,9 @@ fn native_eos_under_catalog_admits_one_successor_without_exiting_player() {
     let _serial = ott_base::testlock::serial();
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     let mut app = catalog_app();
+    // A catalogue over running video is Classic's panel behaviour now that
+    // Modern's list is a destination that stops playback.
+    app.bridge.apply_ui_mode(ott_machine::machine::UiMode::Classic);
     // The common programme fixture is paused. Resume through the same native
     // request dispatcher that commits viewer transport and continuity intent.
     assert!(lifecycle::viewer_paused());

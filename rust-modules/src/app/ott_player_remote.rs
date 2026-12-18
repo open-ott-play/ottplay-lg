@@ -101,7 +101,13 @@ pub(super) fn offer(runtime: &Runtime, app: &App) -> Option<OttPlayerOffer> {
             accept: Action::OpenCatalog, guide: false, records: false });
     }
     if runtime.playing.is_none() {
-        if app.pages.surface_up() || input_policy::navigation(runtime).is_err() { return None; }
+        if app.pages.surface_up() || app.pages.nav.suspended
+            || input_policy::navigation(runtime).is_err() { return None; }
+        if runtime.failed_playback.is_none() && player_browse::modern_retained_list(runtime, app) {
+            let source = ott_media::route::playback_identity(&app.player.session)?;
+            return Some(OttPlayerOffer { source: source.into(), recovery_only: false,
+                seek_arrows: false, accept: Action::OpenCatalog, guide: false, records: false });
+        }
         let source = player_browse::native_identity(runtime, app)?;
         let accept = if runtime.view_selection().1 || !lifecycle::viewer_paused() {
             Action::OpenCatalog
@@ -193,7 +199,7 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &OttPlayerR
                 // browsing cannot reopen or resume the failed decoder.
                 failed_playback::admissible(runtime, app).ok_or(CHANGED)?;
                 player_browse::present(runtime, app, None, page);
-            } else if runtime.playing.is_none() {
+            } else if runtime.playing.is_none() && !player_browse::modern_retained_list(runtime, app) {
                 player_browse::open_native(runtime, app, request.source.playback().ok_or(CHANGED)?, None, page)?;
             } else {
                 player_browse::present(runtime, app, None, page);

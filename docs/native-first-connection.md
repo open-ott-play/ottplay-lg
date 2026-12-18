@@ -10,6 +10,8 @@ Updating the native application preserves its own saved data. A web-player insta
 
 The Device ID is a public receiver identifier, not a credential. After configuration load confirms its persistence, the device writes this identifier once to its existing private diagnostic event log for local Developer Mode troubleshooting. No controller endpoint or access token is added to that message. Credentials received during pairing use the protected storage transaction; failure to save them is not successful pairing.
 
+Find command server reads the network's DNS search suffix from resolver configuration when the app jail exposes it. When no readable resolver configuration exists, the default gateway's reverse DNS name supplies that suffix before the service lookup, so no controller domain or host is compiled into the player.
+
 ## Existing native Plex sign-in
 
 Choosing Plex remotely restores missing profile metadata from the same currently credential-eligible native server snapshot used by the interface. This is one protected profile save with the original remote receipt; it does not copy or replace native account credentials or start a sign-in flow. Existing usable profiles retain their IDs and deliberately disabled duplicates are not enabled unnecessarily.

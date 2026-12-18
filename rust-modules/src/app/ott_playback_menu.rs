@@ -193,7 +193,7 @@ pub(super) fn perform(runtime: &mut Runtime, app: &mut App, request: &PlayerMenu
     app.rec.refuse("source-bound playback menu actions are not replayable");
     let forward = match request.action {
         Action::Categories => {
-            if runtime.playing.is_none() {
+            if runtime.playing.is_none() && !player_browse::modern_retained_list(runtime, app) {
                 player_browse::open_native(runtime, app, &request.offer.source, Some(entry), "categories")?;
             } else {
                 player_browse::present(runtime, app, Some(entry), "categories");

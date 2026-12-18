@@ -50,10 +50,11 @@ fn accept_category(app: &mut App, category: &str) {
     idle(app);
 }
 
-// Browse contains only "other". Modern allows returning to fullscreen from
-// that list while preserving both its category and the separately admitted queue.
+// Browse contains only "other". Closing the Classic list over playback
+// returns to fullscreen while preserving both its category and the separately
+// admitted queue.
 fn browse_other_category_then_return(finite: bool) -> App {
-    let mut app = admitted_category_queue_for(UiMode::Modern, finite);
+    let mut app = admitted_category_queue_for(UiMode::Classic, finite);
     super::player_remote::open_fullscreen_catalog(&mut app);
     accept_category(&mut app, "Browse");
     assert_eq!(commands::selected_ids(app.ott.as_ref().unwrap()), ["other"]);

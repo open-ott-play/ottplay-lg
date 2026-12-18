@@ -283,12 +283,26 @@ fn current_offer(runtime: &Runtime, app: &App) -> Option<ott_media::route::Playb
         { return None; }
     }
     let Some(playing) = runtime.playing.as_ref() else {
+        if modern_retained_list(runtime, app) {
+            return ott_media::route::playback_identity(&app.player.session);
+        }
         return native_playback_source(runtime, app).map(|source| source.identity);
     };
     if !playing_matches(playing, app) { return None; }
     let source = playing.identity.as_ref()?;
     ott_media::route::playback_identity_matches(&app.player.session, source)
         .then(|| source.clone())
+}
+
+/// Modern's retained Player still owns its Ott list after playback stops.
+/// Classic uses the same list as a panel over playback; native Plex keeps its
+/// own list entry rather than this retained Ott destination.
+pub(super) fn modern_retained_list(runtime: &Runtime, app: &App) -> bool {
+    app.bridge.ui_mode() == ott_machine::machine::UiMode::Modern
+        && (runtime.playing.is_some() || runtime.modern_stopped_list)
+        && super::bridge::player(&app.pages).and_then(|player| player.origin)
+            .and_then(|origin| app.pages.nav.entry(origin.entry))
+            .is_some_and(|entry| matches!(entry.arg, AppArg::Ott))
 }
 
 pub(super) fn menu_owner(runtime: &Runtime, app: &mut App, request: &PlayerCatalogRequest)
@@ -328,7 +342,7 @@ pub(super) fn open(runtime: &mut Runtime, app: &mut App, request: &PlayerCatalog
 {
     let entry = menu_owner(runtime, app, request)?;
     let page = if runtime.view_selection().1 { "favorites" } else { "channels" };
-    if runtime.playing.is_none() {
+    if runtime.playing.is_none() && !modern_retained_list(runtime, app) {
         return open_native(runtime, app, &request.source, Some(entry), page);
     }
     present(runtime, app, Some(entry), page);
@@ -353,6 +367,15 @@ pub(super) fn present(runtime: &mut Runtime, app: &mut App,
     app.bridge.publish_ott_player_offer(None);
     if let Some(entry) = dismiss {
         app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Dismiss(entry));
+    }
+    // In Modern the list is a destination, not a panel over running video:
+    // opening it from the player menu stops the channel/film/video and returns
+    // to the list the player was launched from. Classic keeps FOSS's panel over
+    // playback, and a list with no managed playback behind it keeps its panel.
+    let modern_list = modern_retained_list(runtime, app) && runtime.playing.is_some();
+    if modern_list {
+        runtime.stop_for_modern_list(app);
+        runtime.changed();
     }
     app.pages.nav.next_style = Style::PlayerPanel { survives_failure: true };
     app.pages.request(MachineId::Nav, ott_machine::machine::NavOp::Present(AppArg::Ott));
@@ -488,7 +511,8 @@ fn settings_origin_current(origin: &SettingsOrigin, runtime: &Runtime, app: &App
                 && ott_media::route::playback_identity_matches(&app.player.session, source)
                 && runtime.play_target.is_none() && runtime.pending_play.is_none()
                 && !app.player.lifecycle.awaiting_load() && !app.decoder_parked
-                && app.adapters.player.is_live(),
+                && (app.adapters.player.is_live()
+                    || (runtime.modern_stopped_list && runtime.playing.is_none())),
             None => app.pages.top_page() == Some(origin.owner) && matches!(app.route(), AppArg::Ott),
         }
 }

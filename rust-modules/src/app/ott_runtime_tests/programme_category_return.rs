@@ -131,7 +131,7 @@ fn modern_categories_back_retains_nested_catalog_navigation() {
     let _globals = Globals(player::swap_state_for_test(player::PlaybackState::Idle));
     for direct in [false, true] {
         let mut app = continuity_catalog_app(UiMode::Modern);
-        let before = retained_player(&app);
+        assert!(app.ott.as_ref().unwrap().playing.is_some(), "premise: managed playback is active");
         if direct {
             open_direct_categories(&mut app);
         } else {
@@ -141,14 +141,18 @@ fn modern_categories_back_retains_nested_catalog_navigation() {
         }
         let surface = ott_surface(&app).unwrap();
         assert_eq!(app.ott.as_ref().unwrap().page, "categories");
+        assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+        assert!(!app.adapters.player.is_live(), "the native engine is stopped");
+        assert!(app.player.pending_exit.is_none());
 
         key(&mut app, Key::Back);
 
         assert_eq!(app.ott.as_ref().unwrap().page, "channels", "direct={direct}");
         assert_eq!(ott_surface(&app), Some(surface), "Modern keeps the catalog panel");
         assert_eq!(input_owner(&app), surface);
-        assert_eq!(retained_player(&app), before);
-        assert_no_player_replacement(&app);
+        assert!(app.ott.as_ref().unwrap().playing.is_none());
+        assert!(!app.adapters.player.is_live());
+        assert!(app.player.pending_exit.is_none());
     }
 }
 

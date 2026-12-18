@@ -316,9 +316,14 @@ fn native_blue_opens_categories_and_back_keeps_the_same_paused_decoder() {
         }
         assert!(!app.pages.surface_up());
         assert_eq!(app.pages.top_page(), owner);
-        assert_eq!(route::playback_identity(&app.player.session), identity);
-        assert_eq!(lifecycle::viewer_paused(), paused);
-        assert!(app.adapters.player.is_live());
+        if mode == UiMode::Modern {
+            assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+            assert!(!app.adapters.player.is_live());
+        } else {
+            assert_eq!(route::playback_identity(&app.player.session), identity);
+            assert_eq!(lifecycle::viewer_paused(), paused);
+            assert!(app.adapters.player.is_live());
+        }
     }
 }
 

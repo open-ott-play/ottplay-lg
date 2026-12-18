@@ -873,6 +873,8 @@ pub(super) struct Runtime {
     play_cancel: Arc<AtomicBool>,
     play_ticket: Option<ott_media::route::PlayRequestTicket>,
     playing: Option<Playing>,
+    // Modern's list remains the retained destination after it stopped playback.
+    modern_stopped_list: bool,
     // A rare receipt must not add another full Playing to every Runtime stack copy.
     failed_playback: Option<Box<failed_playback::FailedPlayback>>,
     pending_play: Option<Invocation>,
@@ -1380,6 +1382,7 @@ impl Runtime {
             play_cancel: Arc::new(AtomicBool::new(false)),
             play_ticket: None,
             playing: None,
+            modern_stopped_list: false,
             failed_playback: None,
             pending_play: None,
             favorites: ott_data::ott::favorites_wire::Protocol::default(),
@@ -2336,12 +2339,27 @@ impl Runtime {
         self.continuity.stop(self.generation);
         self.release_active_lease();
         self.playing = None;
+        self.modern_stopped_list = false;
         self.resume_floor = None;
         self.changed();
     }
     fn stop_catalog(&mut self, app: &mut App) {
         self.checkpoint(app, true);
         self.retire_catalog_playback(app);
+        self.log_retry_cancelled(continuity_diagnostics::Reason::Changed);
+    }
+    /// Modern's list is a destination, not a panel over running video: stop
+    /// the installed playback while retaining its Player screen underneath.
+    pub(super) fn stop_for_modern_list(&mut self, app: &mut App) {
+        self.checkpoint(app, true);
+        self.retire_catalog_playback(app);
+        playback::stop_player_playback(
+            &mut app.player,
+            &mut app.adapters.player,
+            &mut app.repause_at,
+            &mut app.pages,
+        );
+        self.modern_stopped_list = true;
         self.log_retry_cancelled(continuity_diagnostics::Reason::Changed);
     }
     fn consume_exit(&mut self, app: &mut App) {
@@ -8621,6 +8639,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
         .take()
         .filter(|(owner, _)| request.continuation.as_ref() == Some(owner));
     runtime.playing = None;
+    runtime.modern_stopped_list = false;
     runtime.active_lease = None;
     let selection_id = request.id;
     let position_ms = request.position_ms;
@@ -8772,6 +8791,7 @@ fn start_resolved_with<R: playback::PlaybackResources>(
             None
         };
     runtime.playing_attachment = runtime.play_attachment.clone();
+    runtime.modern_stopped_list = false;
     runtime.playing = Some(Playing {
         channel_capture,
         kiosk_selection: request.kiosk_selection,
