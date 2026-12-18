@@ -49,6 +49,7 @@ fn held_catalog_for_mode(mode:ott_machine::machine::UiMode) {
         runtime_tick(&mut app);idle(&mut app);
         assert_eq!(app.bridge.ui_mode(),mode);
     }
+    let modern = mode != ott_machine::machine::UiMode::Classic;
     let identity = route::playback_identity(&app.player.session);
     let source = player::viewport::capture_source(&mut app.adapters.player, &app.player.session)
         .expect("ready native source");
@@ -64,6 +65,10 @@ fn held_catalog_for_mode(mode:ott_machine::machine::UiMode) {
         frame(&mut app, Vec::new());
     }
     let owner = ott_surface(&app).expect("actual Channel list activation mounted catalog");
+    if modern {
+        assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+        assert!(!app.adapters.player.is_live());
+    }
     let mut had_layout = held_catalog_has_layout(&app, owner);
     // Four 16 ms frames stay below the production 100 ms text-hold deadline,
     // but allow the real Source -> Set -> Submitted queue to run if misadmitted.
@@ -84,26 +89,38 @@ fn held_catalog_for_mode(mode:ott_machine::machine::UiMode) {
         .find(|surface| surface.entry.id == entry).unwrap();
     assert!(!surface.motion.held());
     assert!(surface.motion.appear > 0.0);
-    for _ in 0..12 {
-        crate::app::player_viewport::sync(&mut app);
-        frame(&mut app, Vec::new());
-        if !player::ffi_host::place_calls_for_test().is_empty() { break; }
+    if modern {
+        for _ in 0..12 {
+            crate::app::player_viewport::sync(&mut app);
+            frame(&mut app, Vec::new());
+        }
+        assert!(player::ffi_host::place_calls_for_test().is_empty(),
+            "a stopped Modern list needs no native placement");
+        assert!(!crate::app::player_viewport::composite(&mut app));
+        assert!(app.ott.as_ref().unwrap().playing.is_none());
+        assert!(!app.adapters.player.is_live());
+    } else {
+        for _ in 0..12 {
+            crate::app::player_viewport::sync(&mut app);
+            frame(&mut app, Vec::new());
+            if !player::ffi_host::place_calls_for_test().is_empty() { break; }
+        }
+        assert_eq!(player::ffi_host::place_calls_for_test().len(), 1,
+            "released catalog must issue the real native placement");
+        assert!(!crate::app::player_viewport::composite(&mut app),
+            "queued Submitted is not yet an acknowledged screen aperture");
+        for _ in 0..4 {
+            frame(&mut app, Vec::new());
+            if crate::app::player_viewport::composite(&mut app) { break; }
+        }
+        assert!(crate::app::player_viewport::composite(&mut app));
+        assert_eq!(player::ffi_host::place_calls_for_test().len(), 1);
+        assert_eq!(route::playback_identity(&app.player.session), identity);
+        assert_eq!(player::viewport::capture_source(&mut app.adapters.player, &app.player.session), Some(source));
+        assert_eq!(app.pages.top_page(), page);
+        assert!(app.adapters.player.is_live());
+        assert_eq!(player::SHARED.playpos_ns.load(Ordering::Acquire), 7_000_000_000);
     }
-    assert_eq!(player::ffi_host::place_calls_for_test().len(), 1,
-        "released catalog must issue the real native placement");
-    assert!(!crate::app::player_viewport::composite(&mut app),
-        "queued Submitted is not yet an acknowledged screen aperture");
-    for _ in 0..4 {
-        frame(&mut app, Vec::new());
-        if crate::app::player_viewport::composite(&mut app) { break; }
-    }
-    assert!(crate::app::player_viewport::composite(&mut app));
-    assert_eq!(player::ffi_host::place_calls_for_test().len(), 1);
-    assert_eq!(route::playback_identity(&app.player.session), identity);
-    assert_eq!(player::viewport::capture_source(&mut app.adapters.player, &app.player.session), Some(source));
-    assert_eq!(app.pages.top_page(), page);
-    assert!(app.adapters.player.is_live());
-    assert_eq!(player::SHARED.playpos_ns.load(Ordering::Acquire), 7_000_000_000);
 }
 
 

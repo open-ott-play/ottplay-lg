@@ -179,15 +179,29 @@ fn fullscreen_channel_steps_reopen_a_fresh_catalogue_at_thirty_three() {
     for mode in [UiMode::Classic, UiMode::Modern] {
         for (code, presses) in [(480, 32), (481, 8)] {
             let mut app = forty_channels(mode);
-            let first_panel = open_fullscreen_catalog(&mut app);
-            let identity = route::playback_identity(&app.player.session);
-            let generation = app.ott.as_ref().unwrap().play_generation;
-            key(&mut app, if mode == UiMode::Classic { Key::Ok } else { Key::Back });
-            assert!(!app.pages.surface_up());
-            assert!(queued(&app).is_none());
-            assert_eq!(app.ott.as_ref().unwrap().play_generation, generation);
-            assert_eq!(route::playback_identity(&app.player.session), identity);
-            step_to_thirty_three(&mut app, code, presses);
+            let first_panel = if mode == UiMode::Classic {
+                let panel = open_fullscreen_catalog(&mut app);
+                let identity = route::playback_identity(&app.player.session);
+                let generation = app.ott.as_ref().unwrap().play_generation;
+                key(&mut app, Key::Ok);
+                assert!(!app.pages.surface_up());
+                assert!(queued(&app).is_none());
+                assert_eq!(app.ott.as_ref().unwrap().play_generation, generation);
+                assert_eq!(route::playback_identity(&app.player.session), identity);
+                step_to_thirty_three(&mut app, code, presses);
+                panel
+            } else {
+                // Modern's list stops playback, so step the fullscreen channel
+                // first, then enter the list and return to the retained Player.
+                step_to_thirty_three(&mut app, code, presses);
+                let panel = open_fullscreen_catalog(&mut app);
+                assert!(app.ott.as_ref().unwrap().playing.is_none(), "Modern list stops playback");
+                assert!(!app.adapters.player.is_live());
+                key(&mut app, Key::Back);
+                assert!(!app.pages.surface_up());
+                assert!(queued(&app).is_none());
+                panel
+            };
             let identity = route::playback_identity(&app.player.session);
             let generation = app.ott.as_ref().unwrap().play_generation;
             let panel = open_fullscreen_catalog(&mut app);
@@ -224,7 +238,11 @@ fn browsing_after_channel_change_survives_publication_without_following_playback
         let identity = route::playback_identity(&app.player.session);
         let mut runtime = app.ott.take().unwrap();
         assert_eq!(runtime.view().selected_row.as_deref(), Some("34"));
-        assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "33");
+        if mode == UiMode::Classic {
+            assert_eq!(runtime.playing.as_ref().unwrap().selection_id, "33");
+        } else {
+            assert!(runtime.playing.is_none(), "Modern list stops playback");
+        }
         runtime.catalog.entries[32].description = "Updated programme".into();
         runtime.catalog_revision += 1;
         runtime.changed();
@@ -236,5 +254,8 @@ fn browsing_after_channel_change_survives_publication_without_following_playback
         key(&mut app, Key::Ok);
         assert_eq!(queued(&app), Some("34"), "real form focus preserves the newer browse choice");
         assert_eq!(route::playback_identity(&app.player.session), identity);
+        if mode == UiMode::Modern {
+            assert!(app.ott.as_ref().unwrap().playing.is_none(), "activation only queues the focused channel");
+        }
     }
 }

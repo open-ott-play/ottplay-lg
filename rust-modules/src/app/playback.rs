@@ -1098,6 +1098,19 @@ pub(crate) fn replace_player_in_place(
     retire_player_resources(player, pa, repause_at, pages);
 }
 
+/// Stop the installed playback without scheduling a return to its origin.
+/// Used when Modern opens a list over the retained Player: the list replaces
+/// the video, not runs behind it, while Back at the list still returns to the
+/// retained player screen without a stale navigation pop.
+pub(super) fn stop_player_playback(
+    player: &mut ott_media::player::machine::Player,
+    pa: &mut ott_media::player::adapter::PlayerAdapter,
+    repause_at: &mut i64,
+    pages: &mut ott_ui::dispatch::Dispatcher<super::bridge::AppHost>,
+) {
+    retire_player_resources(player, pa, repause_at, pages);
+}
+
 fn teardown_player(
     player: &mut ott_media::player::machine::Player,
     pa: &mut ott_media::player::adapter::PlayerAdapter,
