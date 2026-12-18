@@ -6,17 +6,54 @@ use std::io::Read;
 const MAX_CONFIG_BYTES: u64 = 65536;
 
 pub(super) fn domains() -> Vec<String> {
-    for path in ["/etc/resolv.conf", "/var/run/connman/resolv.conf"] {
+    for path in ["/etc/resolv.conf", "/var/run/resolv.conf", "/var/run/connman/resolv.conf"] {
         if let Ok(file) = std::fs::File::open(path) {
             let mut bytes = Vec::new();
             if file.take(MAX_CONFIG_BYTES + 1).read_to_end(&mut bytes).is_ok()
                 && bytes.len() <= MAX_CONFIG_BYTES as usize
             {
-                if let Ok(text) = std::str::from_utf8(&bytes) { return parse_domains(text); }
+                if let Ok(text) = std::str::from_utf8(&bytes) {
+                    let domains = parse_domains(text);
+                    if !domains.is_empty() { return domains; }
+                }
             }
         }
     }
-    Vec::new()
+    // A webOS app jail has no resolv.conf but the network suffix is still
+    // observable through the default gateway's reverse name.
+    gateway_domains()
+}
+
+#[cfg(target_os = "linux")]
+fn gateway_domains() -> Vec<String> {
+    let route = std::fs::read_to_string("/proc/net/route").unwrap_or_default();
+    let Some(ip) = route_gateway(&route) else { return Vec::new(); };
+    linux::ptr_name(ip).and_then(|name| domain_from_ptr(&name)).into_iter().collect()
+}
+#[cfg(not(target_os = "linux"))]
+fn gateway_domains() -> Vec<String> { Vec::new() }
+
+fn route_gateway(route: &str) -> Option<[u8; 4]> {
+    for line in route.lines().skip(1) {
+        let mut parts = line.split_whitespace();
+        let _iface = parts.next()?;
+        let destination = parts.next()?;
+        let gateway = parts.next()?;
+        if destination != "00000000" || gateway == "00000000" { continue; }
+        let raw = u32::from_str_radix(gateway, 16).ok()?;
+        return Some([
+            (raw & 0xff) as u8,
+            ((raw >> 8) & 0xff) as u8,
+            ((raw >> 16) & 0xff) as u8,
+            ((raw >> 24) & 0xff) as u8,
+        ]);
+    }
+    None
+}
+fn domain_from_ptr(name: &str) -> Option<String> {
+    let host = super::canonical_host(name.trim_end_matches('.'))?;
+    let (_, suffix) = host.split_once('.')?;
+    super::canonical_host(suffix)
 }
 fn parse_domains(text: &str) -> Vec<String> {
     let mut result = Vec::new();
@@ -71,6 +108,12 @@ mod linux {
         if length >= bytes.len() { return Err(Error::TooLarge); }
         wire::parse(&bytes[..length],name,kind,search)
     }
+    pub(super) fn ptr_name(ip: [u8; 4]) -> Option<String> {
+        let name = format!("{}.{}.{}.{}.in-addr.arpa.", ip[3], ip[2], ip[1], ip[0]);
+        let answer = query(&name, 12, false).ok()?;
+        let record = answer.records.first()?;
+        super::super::wire_name(&record.data)
+    }
 }
 pub(super) fn query(name: &str, kind: u16, search: bool) -> Result<wire::Answer, Error> {
     #[cfg(target_os = "linux")]
@@ -85,5 +128,14 @@ mod tests {
     fn resolver_search_precedence_and_comments() {
         assert_eq!(parse_domains("search first second # ignore\ndomain final;ignore"),vec!["final"]);
         assert_eq!(parse_domains("domain first\nsearch lan.example local"),vec!["lan.example","local"]);
+    }
+    #[test]
+    fn route_gateway_and_reverse_name_supply_the_network_suffix() {
+        let route = "Iface\tDestination\tGateway\tFlags\neth0\t00000000\t01A0A8C0\t0003\n";
+        assert_eq!(route_gateway(route), Some([192, 168, 160, 1]));
+        assert_eq!(route_gateway("Iface\tDestination\tGateway\nwlan0\t00000000\t00000000\n"), None);
+        assert_eq!(domain_from_ptr("Heaven.alvit.cf."), Some("alvit.cf".into()));
+        assert_eq!(domain_from_ptr("lg.alvit.cf."), Some("alvit.cf".into()));
+        assert_eq!(domain_from_ptr("router"), None);
     }
 }
